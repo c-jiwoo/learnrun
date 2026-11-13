@@ -1,6 +1,7 @@
 package com.learnrun.feature.tracking.engine
 
 import com.learnrun.core.domain.assessment.AssessmentPhrases
+import com.learnrun.core.domain.assessment.AssessmentRules
 import com.learnrun.core.domain.assessment.AssessmentRunPolicy
 import com.learnrun.core.domain.assessment.model.AssessmentHudState
 import com.learnrun.core.domain.model.Axis
@@ -18,6 +19,7 @@ import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.runTest
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
+import org.junit.jupiter.api.Assertions.assertNotNull
 import org.junit.jupiter.api.Assertions.assertNull
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
@@ -118,6 +120,31 @@ class AssessmentTrackingIntegrationTest {
             assertEquals(1, h.events.count { it is RunEvent.Finished })
         }
 
+    // 019 FR-008: 멈추면 HUD에 남은 초가 보이고, 일시정지 중에는 멈춤 시간을 세지 않아 20초 멈춤으로 끝나지 않는다.
+    @Test
+    fun `멈춘 채 일시정지하면 20초가 지나도 측정이 끝나지 않는다`() =
+        runTest(UnconfinedTestDispatcher()) {
+            val h = EngineHarness(TrackingStarts.firstAssessment(), backgroundScope, policy = AssessmentRunPolicy)
+            h.engine.begin()
+            val track = TrackReplaySource.load(ReplayStream.SIGNAL_WAIT_30S)
+            h.replay(track, toSecond = 130)
+            val stopped =
+                h.holder.snapshot.value!!
+                    .policyView as AssessmentHudState
+            val endsIn = stopped.stopEndsInMs
+            assertNotNull(endsIn)
+            assertTrue(endsIn!! in 1L..AssessmentRules.STOP_END_MS, "$endsIn")
+
+            h.engine.pause()
+            h.idle(20)
+            assertFalse(h.engine.finished)
+            val paused =
+                h.holder.snapshot.value!!
+                    .policyView as AssessmentHudState
+            assertNull(paused.stopEndsInMs)
+            assertEquals(stopped.movingMs, paused.movingMs)
+        }
+
     @Test
     fun `2026-11-09 전에 시작한 걷고 달리기 run은 구간 cue 없이 시작 안내만 내고 사용자 종료도 보존한다`() =
         runTest(UnconfinedTestDispatcher()) {
@@ -133,7 +160,7 @@ class AssessmentTrackingIntegrationTest {
             val walking =
                 h.holder.snapshot.value!!
                     .policyView as AssessmentHudState
-            assertEquals(65_000L, walking.elapsedMs)
+            assertEquals(65_000L, walking.movingMs)
             assertTrue(walking.distanceMeters > 0)
             h.replay(track, fromSecond = 66, toSecond = 125)
             // 걷기·달리기 구간을 되살리지 않으므로(003 T141) 구간 전환 안내는 없다.

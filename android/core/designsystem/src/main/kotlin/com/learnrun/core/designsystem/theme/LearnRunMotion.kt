@@ -55,6 +55,8 @@ data class LearnRunMotion(
     /** 단계에 맞춰 멈추는 스프링. 살짝 넘쳤다 돌아온다. */
     val stageSnapDamping: Float = 0.82f,
     val stageSnapStiffness: Float = 300f,
+    /** 1단계·마지막 단계로 멈출 때의 감쇠비. 넘치면 범위 밖에서 다음 단계 쪽으로 튀므로 넘치지 않게 멈춘다. */
+    val stageEdgeDamping: Float = 1f,
     /** 섬 이름표·깃발·추천 알약이 떠오를 때 올라오는 거리와 시작 배율. */
     val labelEnterOffset: Dp = 8.dp,
     val labelEnterScale: Float = 0.9f,

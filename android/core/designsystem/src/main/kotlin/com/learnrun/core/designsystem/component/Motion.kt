@@ -36,6 +36,7 @@ import androidx.compose.ui.composed
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.Layout
@@ -67,6 +68,9 @@ fun Modifier.enterUp(delayMillis: Int = 0): Modifier =
         graphicsLayer {
             alpha = progress.value
             translationY = (1f - progress.value) * motion.enterOffset.toPx()
+            // 투명도를 그리는 동작마다 곱한다. 오프스크린 버퍼를 쓰면 칸 밖으로 나간 그림자(키캡·카드)가 잘렸다가
+            // 다 올라온 순간 튀어나오므로, 그림자도 카드와 같은 투명도로 함께 나타나게 한다.
+            compositingStrategy = CompositingStrategy.ModulateAlpha
         }
     }
 
@@ -117,6 +121,8 @@ fun StaggeredColumn(
                     val fraction = motion.enter.easing.transform(linear)
                     alpha = fraction
                     translationY = (1f - fraction) * offset
+                    // enterUp과 같이 칸 밖 그림자가 잘리지 않게 오프스크린 버퍼 없이 투명도를 곱한다.
+                    compositingStrategy = CompositingStrategy.ModulateAlpha
                 }
             }
         }

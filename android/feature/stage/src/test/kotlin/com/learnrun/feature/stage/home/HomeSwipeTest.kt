@@ -1,6 +1,9 @@
 package com.learnrun.feature.stage.home
 
+import com.learnrun.core.designsystem.theme.LearnRunMotion
 import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertFalse
+import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
 
 class HomeSwipeTest {
@@ -31,5 +34,31 @@ class HomeSwipeTest {
         assertEquals(7.5f, rubberStage(raw = 7.5f, upper = 30, resistance = 0.3f))
         assertEquals(0.7f, rubberStage(raw = 0f, upper = 30, resistance = 0.3f), 1e-6f)
         assertEquals(30.3f, rubberStage(raw = 31f, upper = 30, resistance = 0.3f), 1e-6f)
+    }
+
+    @Test
+    fun `끝 단계 밖으로 넘친 위치는 끝 단계에 멈춰 있는 것으로 본다`() {
+        assertEquals(1, browseBase(position = 0.7f, upper = 30))
+        assertEquals(30, browseBase(position = 30.3f, upper = 30))
+        assertFalse(browseMoving(position = 0.7f, upper = 30))
+        assertFalse(browseMoving(position = 30.3f, upper = 30))
+        assertFalse(browseMoving(position = 1f, upper = 30))
+    }
+
+    @Test
+    fun `범위 안에서 단계 사이에 있으면 옮겨 가는 중이다`() {
+        assertEquals(4, browseBase(position = 4.3f, upper = 30))
+        assertTrue(browseMoving(position = 4.3f, upper = 30))
+        assertTrue(browseMoving(position = 1.02f, upper = 30))
+        assertTrue(browseMoving(position = 29.98f, upper = 30))
+    }
+
+    @Test
+    fun `끝 단계로 멈출 때만 넘치지 않는 감쇠를 쓴다`() {
+        val motion = LearnRunMotion()
+        assertEquals(motion.stageEdgeDamping, snapDamping(target = 1, upper = 30, motion = motion))
+        assertEquals(motion.stageEdgeDamping, snapDamping(target = 30, upper = 30, motion = motion))
+        assertEquals(motion.stageSnapDamping, snapDamping(target = 5, upper = 30, motion = motion))
+        assertEquals(1f, motion.stageEdgeDamping)
     }
 }

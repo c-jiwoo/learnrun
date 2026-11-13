@@ -33,10 +33,17 @@
 - **결정**: `RunEngine.advance`에서 `motion.stopped`이면 `movingMs`를 더하지 않는다. 러닝 화면의 큰 숫자(`RemainingCard` 남은 시간이 없을 때), `liveStats`, `pausedStats`, `ExpandedMap` 큰 숫자·통계를 `movingMs`로 바꾼다. 남은 시간(`Remaining.Time`)은 원래 움직인 시간 기준으로 계산하는지 확인하고, 경과 시간 기준이면 같이 바꾼다. `AssessmentEndPolicy`의 HUD 시간도 `movingMs`로 바꾼다. `elapsedMs`는 기록·결과 화면 "총 시간"에만 남긴다.
 - **첫 측정 멈춤**: `EngineTick.stoppedForMs`를 snapshot에 올려 첫 측정 HUD에 "멈췄어요 · N초 뒤 측정이 끝나요"를 보여 준다. 일시정지 중에는 `stoppedForMs`를 늘리지 않는다.
 - **주의**: 006 FR-038 연속 이동(`tracker`)은 이미 멈춤을 빼고 있어 바뀌지 않는다. 008·009가 쓰는 `movingMs` 값이 줄어드는 영향은 단위 테스트(`RunEngineTest`)로 확인한다.
+- **영향**: 저장되는 `Tracking.movingMs`가 멈춘 시간만큼 줄어든다. 사용처는 모두 `movingMs`를 그대로 쓴다. "이동 시간"은 006 FR-031대로 멈춤을 뺀 값이어야 하고, 지금까지는 화면·저장 값만 멈춤을 넣고 판정은 STOPPED_EXCLUDED 구간으로 따로 빼서 둘이 어긋났다.
+  - 009 짧은 기록(`ShortRunPolicy`): 워밍업 3분은 008 워밍업 제외와 같은 기준이라 실제로 움직인 시간으로 센다. 신호 대기로 경과는 5분이어도 움직인 시간이 3분 미만이면 지우는 것이 의도다. 거리 500m 기준은 그대로라 거리를 달린 기록은 보류 대상으로 남는다(`ShortRunPolicyTest`).
+  - 008 `PersistenceGate`: 피로 조건의 지속 시간은 달린 시간으로 잰다. 멈춰 선 시간으로 2분을 채워 피로 신호가 열리지 않는다(`PersistenceGateTest`).
+  - 004 `JourneyBasisRules`: 연속 거리가 없는 기록은 거리 × 연속/이동 시간으로 환산한다. 거리는 원래 멈춤을 빼고 쌓으므로 이동 시간도 멈춤을 빼야 실제 달린 비율이 된다(`JourneyRulesTest`).
+  - 평균 페이스·칼로리·기록 화면 "이동 시간"·주간 리포트도 멈춤을 뺀 값을 쓴다. 경과 시간(`elapsedMs`)은 바뀌지 않는다.
+  - 멈춤 확정 전 느려진 약 4초는 되돌리지 않아(화면 타이머가 뒤로 가지 않게) 구간 기준 값보다 그만큼 길 수 있다.
 
 ## R6. 지도 카메라 (QA-05)
 
 - **결정**: Kakao Maps SDK 2.15.2의 `moveCamera(update, CameraAnimation.from(durationMs))`를 쓴다. 화면 위아래 여백만큼의 중심 보정(`CameraShift`)은 move-end에서 다시 옮기지 않고 목표 좌표를 미리 계산해 한 번에 옮긴다. 정확도 20m 초과 위치와 직전 카메라 목표에서 정확도 반경 안으로만 움직인 위치는 카메라를 옮기지 않는다(경로 선은 그대로).
+- **정확도 나쁨이 이어질 때**: 정확도 20m 초과 위치라도 카메라 목표에서 50m(초안 값)와 정확도 반경보다 멀어지면 옮긴다. 빌딩 숲에서 정확도 25~40m가 몇 분 이어지면 지금 위치 표시가 화면 밖으로 나갔다가 정확도가 좋아지는 순간 크게 튀기 때문이다(MR 리뷰).
 - **확인 필요**: `CameraAnimation.from` 오버로드는 구현 때 aar로 확인한다.
 
 ## R7. 뒤로가기 (QA-12·19·21)

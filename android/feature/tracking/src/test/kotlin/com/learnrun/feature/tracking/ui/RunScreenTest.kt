@@ -4,10 +4,12 @@ import androidx.activity.ComponentDialog
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.isDialog
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
@@ -625,9 +627,32 @@ class RunScreenTest {
                 ),
             ),
         )
-        compose.onNodeWithText("멈춤 · 25초 뒤 종료").assertExists()
+        compose.onNodeWithText("멈췄어요 · 25초 뒤 종료").assertExists()
 
         show(RunUiState(timeAxis.copy(journeyKind = com.learnrun.core.domain.model.stage.JourneyKind.EXTEND, stopped = true)))
-        compose.onNodeWithText("멈춤(판정 제외)").assertExists()
+        compose.onNodeWithText("멈췄어요").assertExists()
+    }
+
+    // 019 FR-007·FR-008: 큰 숫자·지도 말풍선·아래 지표가 모두 움직인 시간이고, 경과 시간(01:35)은 보이지 않는다.
+    private val untimed =
+        running.copy(remaining = null, continuousGoalMs = null, elapsedMs = 95_000, movingMs = 61_000)
+
+    @Test
+    fun `멈추면 멈췄어요와 함께 모든 타이머가 움직인 시간을 보인다`() {
+        show(RunUiState(untimed.copy(stopped = true, stoppedForMs = 8_000)))
+
+        compose.onNodeWithText("멈췄어요").assertExists()
+        compose.onNodeWithTag(RunScreenTags.REMAINING).assertTextEquals("01:01")
+        compose.onAllNodesWithText("움직인 시간").assertCountEquals(2)
+        compose.onAllNodesWithText("01:35", substring = true).assertCountEquals(0)
+    }
+
+    @Test
+    fun `일시정지하면 타이머는 움직인 시간에 멈추고 일시정지한 시간은 따로 보인다`() {
+        show(RunUiState(untimed.copy(state = RunSessionState.PAUSED, pauseKind = PauseKind.MANUAL, pausedForMs = 34_000)))
+
+        compose.onNodeWithTag(RunScreenTags.REMAINING).assertTextEquals("01:01")
+        compose.onNodeWithText("00:34").assertExists()
+        compose.onAllNodesWithText("01:35", substring = true).assertCountEquals(0)
     }
 }

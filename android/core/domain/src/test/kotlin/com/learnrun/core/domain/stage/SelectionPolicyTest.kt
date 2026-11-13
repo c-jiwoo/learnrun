@@ -9,6 +9,11 @@ import com.learnrun.core.domain.model.Goal
 import com.learnrun.core.domain.model.Id
 import com.learnrun.core.domain.model.PaceRange
 import com.learnrun.core.domain.model.UserProfile
+import com.learnrun.core.domain.model.stage.JourneyKind
+import com.learnrun.core.domain.model.stage.LadderChoice
+import com.learnrun.core.domain.model.stage.LadderReservation
+import com.learnrun.core.domain.model.stage.LadderReservationStatus
+import com.learnrun.core.domain.model.stage.ReservationBoundary
 import com.learnrun.core.domain.model.stage.StageState
 import com.learnrun.core.domain.stage.model.ChallengeAvailability
 import com.learnrun.core.domain.stage.model.LadderBasis
@@ -462,6 +467,95 @@ class SelectionPolicyTest {
                 },
         )
     }
+
+    @TestFactory
+    fun `거리 고정 여정은 저장된 고정 거리와 함께 출발 목표를 해석한다`(): List<DynamicTest> =
+        listOf(
+            "줄이기 10km" to
+                journeyLadder(
+                    Goal(Axis.DISTANCE, distanceMeters = 10_000.0),
+                    Goal(Axis.DISTANCE, distanceMeters = 10_000.0, targetTimeMs = 4_559_000),
+                    PaceRange(440.9, 470.9),
+                    JourneyKind.REDUCE,
+                ),
+            "거리 버티기 5km" to
+                journeyLadder(
+                    Goal(Axis.DISTANCE, distanceMeters = 5_000.0),
+                    Goal(Axis.DISTANCE, distanceMeters = 1_500.0),
+                    PaceRange(530.0, 560.0),
+                    JourneyKind.HOLD,
+                ),
+        ).map { (name, ladder) ->
+            DynamicTest.dynamicTest(name) {
+                val fixed = requireNotNull(ladder.targetDistanceMeters)
+                val plan = plan(ladder, current = 2)
+                assertEquals(fixed, plan.maintenance?.targetDistanceMeters)
+                for (kind in listOf(RunSlotKind.MAINTENANCE, RunSlotKind.CHALLENGE)) {
+                    val result = assertInstanceOf(DomainResult.Success::class.java, policy.resolve(plan, RunSelection(kind)))
+                    val target = assertInstanceOf(ResolvedRunTarget::class.java, result.value)
+                    assertEquals(fixed, target.targetDistanceMeters)
+                }
+                val lower = RunSelection(RunSlotKind.MAINTENANCE, StageSelection.Lower(1))
+                assertEquals(DomainResult.Success(plan.lowerStageTargets[1]), policy.resolve(plan, lower))
+            }
+        }
+
+    @TestFactory
+    fun `거리 고정 여정 목표가 고정 거리와 어긋나면 출발하지 않는다`(): List<DynamicTest> {
+        val reduce =
+            plan(
+                journeyLadder(
+                    Goal(Axis.DISTANCE, distanceMeters = 10_000.0),
+                    Goal(Axis.DISTANCE, distanceMeters = 10_000.0, targetTimeMs = 4_559_000),
+                    PaceRange(440.9, 470.9),
+                    JourneyKind.REDUCE,
+                ),
+                current = 2,
+            )
+        val maintenance = requireNotNull(reduce.maintenance)
+        return listOf(
+            "고정 거리보다 긴 목표" to maintenance.copy(goal = Goal(Axis.DISTANCE, distanceMeters = 10_500.0)),
+            "줄이기 목표 거리가 고정 거리와 다름" to maintenance.copy(goal = maintenance.goal.copy(distanceMeters = 9_000.0)),
+            "목표 거리 없음" to maintenance.copy(goal = Goal(Axis.DISTANCE, durationMs = 60_000)),
+        ).map { (name, target) ->
+            DynamicTest.dynamicTest(name) {
+                assertEquals(stale(), policy.resolve(reduce.copy(maintenance = target), RunSelection(RunSlotKind.MAINTENANCE)))
+            }
+        }
+    }
+
+    private fun journeyLadder(
+        goal: Goal,
+        first: Goal,
+        pace: PaceRange,
+        kind: JourneyKind,
+    ): StageLadder =
+        StageRuleEngineImpl()
+            .createInitialLadder(
+                LadderReservation(
+                    id = Id(UUID(0, 3)),
+                    userId = userId,
+                    measurementId = measurementId,
+                    axis = goal.axis,
+                    goal = goal,
+                    recommendedFirstGoal = first,
+                    reason = "MEASURED",
+                    recommendedPace = pace,
+                    choice = null,
+                    selectedFirstGoal = null,
+                    selectedAt = null,
+                    boundary = ReservationBoundary.INITIAL_SELECTION,
+                    status = LadderReservationStatus.AWAITING_SELECTION,
+                    appliedLadderId = null,
+                    startStageNumber = null,
+                    appliedAt = null,
+                    appliedWeek = null,
+                    journeyKind = kind,
+                ),
+                LadderChoice.DEFAULT,
+                3,
+                clock,
+            ).ladder
 
     @Test
     fun `목표와 페이스는 상태 캐시가 아니라 사다리의 현재 단계에서 계산한다`() {
