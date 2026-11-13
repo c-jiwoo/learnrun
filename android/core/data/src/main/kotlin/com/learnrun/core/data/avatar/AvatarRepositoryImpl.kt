@@ -20,7 +20,7 @@ import javax.inject.Inject
 import javax.inject.Singleton
 
 /**
- * 본인 프로필 사진(019 FR-019, research R12). 사진 주소는 계정 DB users.avatar_url(Room 28)에 두고, 사진 바이트는
+ * 본인 프로필 사진(019 FR-019, research R12). 사진 주소는 계정 DB users.avatar_url(Room 29)에 두고, 사진 바이트는
  * `cacheDir/avatars/{userId}-{v}.jpg`와 메모리에 캐시한다. 주소의 `?v=`가 바뀌면 다른 파일이라 이전 사진은 지운다.
  * 이미지 라이브러리 없이 [FoundationApi.getAvatar]로 바이트를 받는다.
  */

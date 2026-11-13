@@ -33,7 +33,7 @@ data class UserEntity(
     @ColumnInfo(name = "purge_at") val purgeAt: Instant?,
     // 1.1.0. 지금은 읽는 곳이 없고 하위 호환을 위해 둔다(001 data-model 1절).
     @ColumnInfo(name = "account_hint") val accountHint: String?,
-    // 001 1.8.0(019 FR-019, Room 28). 본인 프로필 사진 주소. 사진이 없으면 null.
+    // 001 1.8.0(019 FR-019, Room 29). 본인 프로필 사진 주소. 사진이 없으면 null.
     @ColumnInfo(name = "avatar_url") val avatarUrl: String? = null,
 )
 
