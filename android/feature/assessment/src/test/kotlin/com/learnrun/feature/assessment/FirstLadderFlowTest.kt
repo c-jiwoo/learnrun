@@ -155,9 +155,9 @@ class FirstLadderFlowTest {
         assertEquals(1, started)
     }
 
-    // S15P31E104-589: 아래 조절기의 여정 목표(4.2km)와 1단계(3.86km)의 관계를 카드에 함께 보인다(QA F39). 조절기를 움직이면 같이 바뀐다.
+    // S15P31E104-589: 여정 목표(4.2km)와 1단계(3.86km)의 관계는 늘 보이지 않고, 조절기 +/−를 누를 때만 잠깐 보인다(QA F39).
     @Test
-    fun stageCardShowsJourneyGoalAndFirstStageRelation() {
+    fun stepperPressBrieflyShowsJourneyGoalAndFirstStageRelation() {
         val extend = { meters: Double -> Goal(Axis.DURATION, durationMs = 1_800_000, distanceMeters = meters) }
         val range = JourneyGoalRange(extend(3_900.0), extend(6_200.0), JourneyGoalUnit.TENTH_KM)
         val steps = requireNotNull(JourneyGoalSteps.of(JourneyKind.EXTEND, extend(4_200.0), range, extend(4_200.0)))
@@ -177,15 +177,23 @@ class FirstLadderFlowTest {
                 goalSteps = steps,
             ),
         )
-        composeRule.setContent { LearnRunTheme(darkTheme = false) { LadderRecommendScreen(state = state, onStart = {}) } }
+        composeRule.setContent {
+            LearnRunTheme(darkTheme = false) {
+                LadderRecommendScreen(state = state, onStart = {}, onStepGoal = { state = state.copy(selectedIntermediate = it) })
+            }
+        }
+        composeRule.onNodeWithTag(LadderRecommendTestTags.GOAL_RELATION).assertDoesNotExist()
 
-        composeRule
-            .onNodeWithTag(LadderRecommendTestTags.GOAL_RELATION)
-            .performScrollTo()
-            .assertTextEquals("최종 목표 4.2km · 스테이지 1은 3.86km부터")
+        // 4.2km에서 + 한 번이면 4.5km다. 안내가 사라지기 전에 확인하려고 시계를 직접 넘긴다.
+        composeRule.onNodeWithTag("${LadderRecommendTestTags.GOAL_STEP}_plus").performScrollTo()
+        composeRule.mainClock.autoAdvance = false
+        composeRule.onNodeWithTag("${LadderRecommendTestTags.GOAL_STEP}_plus").performClick()
+        composeRule.mainClock.advanceTimeBy(1_000)
+        composeRule.onNodeWithTag(LadderRecommendTestTags.GOAL_RELATION).assertTextEquals("최종 목표 4.5km · 스테이지 1은 3.86km부터")
 
-        composeRule.runOnIdle { state = state.copy(selectedIntermediate = extend(5_000.0)) }
-        composeRule.onNodeWithTag(LadderRecommendTestTags.GOAL_RELATION).assertTextEquals("최종 목표 5km · 스테이지 1은 3.86km부터")
+        // 몇 초 뒤 사라진다.
+        composeRule.mainClock.advanceTimeBy(3_000)
+        composeRule.onNodeWithTag(LadderRecommendTestTags.GOAL_RELATION).assertDoesNotExist()
     }
 
     @Test

@@ -1,5 +1,8 @@
 package com.learnrun.feature.assessment.recommend
 
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -16,6 +19,10 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -64,6 +71,7 @@ import com.learnrun.feature.assessment.goalText
 import com.learnrun.feature.assessment.journeyGoalText
 import com.learnrun.feature.assessment.journeyKindText
 import com.learnrun.feature.assessment.sceneGlow
+import kotlinx.coroutines.delay
 
 object LadderRecommendTestTags {
     const val START = "assessment_recommend_start"
@@ -331,16 +339,6 @@ private fun StageCard(
                     style = LearnRunTheme.typography.title,
                     color = colors.textPrimary,
                 )
-                // 아래에서 고르는 값은 여정 끝 목표이고 이 카드는 1단계다. 두 값의 관계를 함께 보여
-                // 고른 목표가 무시된 것처럼 보이지 않게 한다(S15P31E104-589, QA F39).
-                journeyGoalRelation(state)?.let { relation ->
-                    Text(
-                        text = relation,
-                        modifier = Modifier.padding(top = spacing.xxs).testTag(LadderRecommendTestTags.GOAL_RELATION),
-                        style = LearnRunTheme.typography.caption,
-                        color = colors.textSecondary,
-                    )
-                }
             }
         }
         Spacer(Modifier.height(spacing.section))
@@ -449,59 +447,89 @@ private fun GoalStepPicker(
     val index = steps.indexOf(state.selectedIntermediate).takeIf { it >= 0 } ?: steps.startIndex
     val current = steps.values[index]
     val notice = if (state.unreachableNotice) unreachableNotice(kind, state.finalGoal) else null
-    JourneyGoalPicker(
-        title =
-            stringResource(
-                if (steps.ownGoal) R.string.assessment_recommend_goal_confirm_title else R.string.assessment_recommend_goal_pick_title,
-            ),
-        description =
-            when {
-                steps.ownGoal && steps.values.size > 1 -> {
-                    stringResource(R.string.assessment_recommend_goal_reachable_body, stepValueText(steps.hardest, kind))
-                }
+    // +/−를 누를 때만 고른 여정 목표와 1단계 값의 관계를 잠깐 보인다. 늘 보이는 줄은 두지 않는다(S15P31E104-589, QA F39).
+    var relationShown by remember { mutableIntStateOf(0) }
+    var relationVisible by remember { mutableStateOf(false) }
+    LaunchedEffect(relationShown) {
+        if (relationShown == 0) return@LaunchedEffect
+        relationVisible = true
+        delay(GOAL_RELATION_HINT_MS)
+        relationVisible = false
+    }
+    Column {
+        JourneyGoalPicker(
+            title =
+                stringResource(
+                    if (steps.ownGoal) R.string.assessment_recommend_goal_confirm_title else R.string.assessment_recommend_goal_pick_title,
+                ),
+            description =
+                when {
+                    steps.ownGoal && steps.values.size > 1 -> {
+                        stringResource(R.string.assessment_recommend_goal_reachable_body, stepValueText(steps.hardest, kind))
+                    }
 
-                steps.ownGoal -> {
-                    stringResource(R.string.assessment_recommend_goal_reachable_max)
-                }
+                    steps.ownGoal -> {
+                        stringResource(R.string.assessment_recommend_goal_reachable_max)
+                    }
 
-                notice == null -> {
-                    stringResource(R.string.assessment_recommend_goal_empty_body)
-                }
+                    notice == null -> {
+                        stringResource(R.string.assessment_recommend_goal_empty_body)
+                    }
 
-                else -> {
-                    null
-                }
-            },
-        notice = notice,
-        options = emptyList(),
-        selectedIndex = -1,
-        onSelect = {},
-        stepper =
-            JourneyGoalStepper(
-                value = stepValueText(current, kind),
-                prefix = stepPrefixText(current, kind),
-                easyEnd = stepValueText(steps.easiest, kind),
-                hardEnd = stepValueText(steps.hardest, kind),
-                tag =
-                    when {
-                        steps.ownGoal -> JourneyGoalStepTag.MY_GOAL
-                        kind == JourneyKind.REDUCE -> JourneyGoalStepTag.FASTEST
-                        else -> JourneyGoalStepTag.FARTHEST
+                    else -> {
+                        null
+                    }
+                },
+            notice = notice,
+            options = emptyList(),
+            selectedIndex = -1,
+            onSelect = {},
+            stepper =
+                JourneyGoalStepper(
+                    value = stepValueText(current, kind),
+                    prefix = stepPrefixText(current, kind),
+                    easyEnd = stepValueText(steps.easiest, kind),
+                    hardEnd = stepValueText(steps.hardest, kind),
+                    tag =
+                        when {
+                            steps.ownGoal -> JourneyGoalStepTag.MY_GOAL
+                            kind == JourneyKind.REDUCE -> JourneyGoalStepTag.FASTEST
+                            else -> JourneyGoalStepTag.FARTHEST
+                        },
+                    showTag = index == steps.startIndex,
+                    canEasier = index > 0 && !state.choosing,
+                    canHarder = index < steps.values.lastIndex && !state.choosing,
+                    onEasier = {
+                        steps.values.getOrNull(index - 1)?.let(onStepGoal)
+                        relationShown += 1
                     },
-                showTag = index == steps.startIndex,
-                canEasier = index > 0 && !state.choosing,
-                canHarder = index < steps.values.lastIndex && !state.choosing,
-                onEasier = { steps.values.getOrNull(index - 1)?.let(onStepGoal) },
-                onHarder = { steps.values.getOrNull(index + 1)?.let(onStepGoal) },
-                testTagPrefix = LadderRecommendTestTags.GOAL_STEP,
-            ),
-        modifier =
-            Modifier
-                .padding(horizontal = LearnRunTheme.spacing.screenHorizontal)
-                .padding(top = LearnRunTheme.spacing.lg)
-                .testTag(LadderRecommendTestTags.INTERMEDIATE),
-    )
+                    onHarder = {
+                        steps.values.getOrNull(index + 1)?.let(onStepGoal)
+                        relationShown += 1
+                    },
+                    testTagPrefix = LadderRecommendTestTags.GOAL_STEP,
+                ),
+            modifier =
+                Modifier
+                    .padding(horizontal = LearnRunTheme.spacing.screenHorizontal)
+                    .padding(top = LearnRunTheme.spacing.lg)
+                    .testTag(LadderRecommendTestTags.INTERMEDIATE),
+        )
+        AnimatedVisibility(
+            visible = relationVisible,
+            modifier = Modifier.align(Alignment.CenterHorizontally).padding(top = LearnRunTheme.spacing.sm),
+            enter = fadeIn(LearnRunTheme.motion.enter.tween()),
+            exit = fadeOut(LearnRunTheme.motion.exit.tween()),
+        ) {
+            journeyGoalRelation(state)?.let { relation ->
+                LearnRunTag(text = relation, modifier = Modifier.testTag(LadderRecommendTestTags.GOAL_RELATION))
+            }
+        }
+    }
 }
+
+/** 조절기를 누른 뒤 관계 안내를 보이는 시간. */
+private const val GOAL_RELATION_HINT_MS = 3_000L
 
 /**
  * 늘리기·줄이기 여정에서 지금 고른 여정 목표와 1단계 값의 관계 한 줄("최종 목표 4.2km · 스테이지 1은 3.86km부터").
