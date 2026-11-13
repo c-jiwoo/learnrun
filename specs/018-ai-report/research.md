@@ -1,3 +1,5 @@
+> 2026-11-13(S15P31E104-550): 014 친구 기능을 제거했다. 아래 친구 관련 결정·완료 작업은 당시 기록이다. 친구 탭·설정·MVP2 플래그·집계는 없어졌고, FCM 기기 등록·발송은 018 주간 리포트용 공용 push 패키지에 남긴다.
+
 # Research: AI 러닝 리포트 — 러닝 리포트와 주간 리포트
 
 **Input**: [spec.md](spec.md), 010 [plan](../010-ai-feedback/plan.md)·[research](../010-ai-feedback/research.md)·[contracts](../010-ai-feedback/contracts/), dev 코드(2026-11-05 기준 `server/src/main/java/com/learnrun/feedback`, `friends/push`, `profile`, `android/feature/{feedback,report,records}`, `android/app/.../push`·`settings`).

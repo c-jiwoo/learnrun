@@ -226,7 +226,7 @@ Epic: S15P31E104-241
 - **001 계약 1.1.0 사용 항목**
   - `Tracking.completed`(006 FR-039, 인터벌은 007이 같은 값을 채움): T013, T020, T022
   - 로그인 응답 `accountHint`: 012는 읽지 않는다. 주석만 T074에서 고친다
-- **014**: FCM token 등록은 014가 정한다(014 spec Assumptions). 012에는 FCM task가 없다.
+- **공용 push·018**: FCM token 등록은 공용 push 패키지가 맡고 018 주간 리포트에서 쓴다(2026-11-13 014 제거, S15P31E104-550). 012에는 FCM task가 없다.
 
 ### Within Each User Story
 
