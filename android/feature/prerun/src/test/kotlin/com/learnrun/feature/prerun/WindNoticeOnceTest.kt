@@ -46,7 +46,11 @@ class WindNoticeOnceTest {
     private val weather = MutableStateFlow<WindForecast>(WindForecast.Loading)
 
     private fun strong(speed: Double = 5.0) =
-        WindForecast.Loaded(listOf(WeatherHour(Instant.parse("2026-10-23T05:00:00Z"), speed, 270.0)), strongWind = true)
+        WindForecast.Loaded(
+            listOf(WeatherHour(Instant.parse("2026-10-23T05:00:00Z"), speed, 270.0)),
+            strongWind = true,
+            fetchedAt = Instant.parse("2026-10-23T05:00:00Z"),
+        )
 
     @BeforeEach
     fun setUp() {
@@ -147,7 +151,12 @@ class WindNoticeOnceTest {
         runTest {
             val viewModel = open()
 
-            weather.value = WindForecast.Loaded(listOf(WeatherHour(Instant.parse("2026-10-23T05:00:00Z"), 4.9, 270.0)), strongWind = false)
+            weather.value =
+                WindForecast.Loaded(
+                    listOf(WeatherHour(Instant.parse("2026-10-23T05:00:00Z"), 4.9, 270.0)),
+                    strongWind = false,
+                    fetchedAt = Instant.parse("2026-10-23T05:00:00Z"),
+                )
             weather.value = WindForecast.Unavailable
 
             assertFalse(viewModel.windNotice.value)
