@@ -10,6 +10,7 @@ import com.learnrun.core.domain.friends.FriendRepository
 import com.learnrun.core.domain.friends.FriendsHome
 import com.learnrun.core.domain.friends.RequestSource
 import com.learnrun.core.domain.friends.SendRequestOutcome
+import com.learnrun.core.domain.input.InputFilters
 import com.learnrun.feature.friends.FriendMessages
 import com.learnrun.feature.friends.FriendText
 import com.learnrun.feature.friends.R
@@ -55,7 +56,10 @@ class AddFriendViewModel
         val state: StateFlow<AddFriendState> = mutableState.asStateFlow()
 
         fun onInputChange(value: String) {
-            mutableState.update { it.copy(input = value.uppercase().take(MAX_INPUT), result = null, succeeded = false) }
+            // 화면 칸과 같은 필터(019 data-model "입력 필터"): 소문자는 대문자로, 하이픈·공백 등은 지우고 8자에서 자른다.
+            mutableState.update {
+                it.copy(input = InputFilters.friendCode(it.input, value) ?: it.input, result = null, succeeded = false)
+            }
         }
 
         fun send() {
@@ -100,8 +104,5 @@ class AddFriendViewModel
         private companion object {
             const val TAG = "LearnRunFriends"
             const val NANOS_PER_MS = 1_000_000L
-
-            // 하이픈·공백을 넣어 붙여 넣어도 받아 둔다. 서버로 보내기 전에 정규화한다.
-            const val MAX_INPUT = 16
         }
     }

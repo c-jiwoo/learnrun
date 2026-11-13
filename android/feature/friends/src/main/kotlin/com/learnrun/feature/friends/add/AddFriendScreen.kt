@@ -20,6 +20,7 @@ import com.learnrun.core.designsystem.component.LearnRunPrimaryButton
 import com.learnrun.core.designsystem.component.LearnRunTextField
 import com.learnrun.core.designsystem.component.LearnRunTopBar
 import com.learnrun.core.designsystem.theme.LearnRunTheme
+import com.learnrun.core.domain.input.InputFilters
 import com.learnrun.feature.friends.R
 import com.learnrun.feature.friends.resolve
 
@@ -67,6 +68,7 @@ fun AddFriendScreen(
                 placeholder = stringResource(R.string.friends_add_code_placeholder),
                 errorText = state.result?.takeIf { !state.succeeded }?.resolve(),
                 enabled = !state.sending,
+                inputFilter = InputFilters.friendCode,
                 keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Characters, imeAction = ImeAction.Send),
                 keyboardActions = KeyboardActions(onSend = { onSend() }),
             )

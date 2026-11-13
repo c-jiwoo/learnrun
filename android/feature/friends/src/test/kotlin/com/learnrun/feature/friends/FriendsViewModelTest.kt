@@ -140,11 +140,13 @@ class FriendsViewModelTest {
             viewModel.onInputChange("bcde")
             assertEquals("BCDE", viewModel.state.value.input)
             assertFalse(viewModel.state.value.canSend)
-            viewModel.onInputChange("bcde-3456")
+            // 붙여넣은 하이픈은 지우고 8자에서 자른다(019 data-model "입력 필터").
+            viewModel.onInputChange("bcde-3456-78")
+            assertEquals("BCDE3456", viewModel.state.value.input)
             assertTrue(viewModel.state.value.canSend)
 
             viewModel.send()
-            assertEquals(listOf("BCDE-3456" to RequestSource.MANUAL), repository.sent)
+            assertEquals(listOf("BCDE3456" to RequestSource.MANUAL), repository.sent)
             assertTrue(viewModel.state.value.succeeded)
             assertEquals(FriendText(R.string.friends_add_requested, listOf("민지")), viewModel.state.value.result)
 
