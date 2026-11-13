@@ -83,7 +83,7 @@ class AssessmentNavGraphTest {
 
         composeRule.onNodeWithText("적당해요", substring = true).performScrollTo().performClick()
         composeRule.onNodeWithTag(AssessmentResultTestTags.NEXT).performScrollTo().performClick()
-        composeRule.onNodeWithTag(LadderRecommendTestTags.START).performScrollTo().performClick()
+        composeRule.onNodeWithTag(LadderRecommendTestTags.START).performClick()
         composeRule.waitForIdle()
 
         assertEquals(listOf(runId to 3), repository.savedValid)
@@ -129,7 +129,7 @@ class AssessmentNavGraphTest {
 
         composeRule.onNodeWithText("적당해요", substring = true).performScrollTo().performClick()
         composeRule.onNodeWithTag(AssessmentResultTestTags.NEXT).performScrollTo().performClick()
-        composeRule.onNodeWithTag(LadderRecommendTestTags.KEEP).performScrollTo().performClick()
+        composeRule.onNodeWithTag(LadderRecommendTestTags.KEEP).performClick()
         composeRule.waitForIdle()
 
         assertEquals(listOf(reservation.id), repository.dismissed)

@@ -1,11 +1,14 @@
 package com.learnrun.feature.assessment
 
+import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
+import androidx.compose.ui.test.assertIsNotDisplayed
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertIsNotSelected
 import androidx.compose.ui.test.assertIsSelected
@@ -14,6 +17,7 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.unit.dp
 import com.learnrun.core.designsystem.theme.LearnRunTheme
 import com.learnrun.core.domain.model.Axis
 import com.learnrun.core.domain.model.Goal
@@ -146,7 +150,40 @@ class FirstLadderFlowTest {
         composeRule.onNodeWithText("10분을 쉬지 않고 달렸으니 9분부터 늘려 가요").performScrollTo().assertIsDisplayed()
         composeRule.onNodeWithText("6'45\" ~ 7'15\"", substring = true).performScrollTo().assertIsDisplayed()
         composeRule.onNodeWithText("조금 쉽게", substring = true).assertDoesNotExist()
-        composeRule.onNodeWithTag(LadderRecommendTestTags.START).performScrollTo().performClick()
+        composeRule.onNodeWithTag(LadderRecommendTestTags.START).performClick()
+
+        assertEquals(1, started)
+    }
+
+    // S15P31E104-587: 내용이 길어도 '시작'은 스크롤 없이 첫 화면 아래에 보인다(QA F27: 두 번 스크롤해야 보였다).
+    @Test
+    fun startStaysPinnedAtBottomWithoutScrolling() {
+        val five = Goal(Axis.DURATION, durationMs = 5 * 60_000L)
+        val ten = Goal(Axis.DURATION, durationMs = 10 * 60_000L)
+        val state =
+            LadderRecommendUiState.Ready(
+                kind = JourneyKind.HOLD,
+                firstGoal = Goal(Axis.DURATION, durationMs = 2 * 60_000L + 42_000L),
+                reason = "3분을 쉬지 않고 달렸으니 2분 42초부터 늘려 가요",
+                pace = PaceRange(405.0, 435.0),
+                intermediateOptions = listOf(five, ten),
+                selectedIntermediate = ten,
+                finalGoal = Goal(Axis.DURATION, durationMs = 30 * 60_000L),
+                reassessment = false,
+                applyAxis = Axis.DURATION,
+                applyGoal = Goal(Axis.DURATION, durationMs = 30 * 60_000L),
+                choosing = false,
+            )
+        var started = 0
+        composeRule.setContent {
+            LearnRunTheme(darkTheme = false) {
+                LadderRecommendScreen(state = state, onStart = { started++ }, modifier = Modifier.size(360.dp, 640.dp))
+            }
+        }
+
+        // 여정 목표 선택은 첫 화면 밖에 있어도 '시작'은 바로 보이고 누를 수 있다.
+        composeRule.onNodeWithText("이번 여정의 중간 목표").assertIsNotDisplayed()
+        composeRule.onNodeWithTag(LadderRecommendTestTags.START).assertIsDisplayed().performClick()
 
         assertEquals(1, started)
     }

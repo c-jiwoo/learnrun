@@ -136,8 +136,8 @@ class InvalidAndReassessFlowTest {
             }
         }
 
-        composeRule.onNodeWithTag(LadderRecommendTestTags.START).performScrollTo().performClick()
-        composeRule.onNodeWithTag(LadderRecommendTestTags.KEEP).performScrollTo().performClick()
+        composeRule.onNodeWithTag(LadderRecommendTestTags.START).performClick()
+        composeRule.onNodeWithTag(LadderRecommendTestTags.KEEP).performClick()
         composeRule.onNodeWithText("새 여정 시작", useUnmergedTree = true).assertExists()
         composeRule.onNodeWithText("지금 여정 계속", useUnmergedTree = true).assertExists()
         composeRule.onNodeWithText("바로 1단계부터 달려요", substring = true).performScrollTo().assertIsDisplayed()
@@ -182,7 +182,7 @@ class InvalidAndReassessFlowTest {
             ) { LadderRecommendScreen(state = proposal(reassessment = false), onStart = {}) }
         }
 
-        composeRule.onNodeWithTag(LadderRecommendTestTags.START).performScrollTo().assertIsDisplayed()
+        composeRule.onNodeWithTag(LadderRecommendTestTags.START).assertIsDisplayed()
         composeRule.onNodeWithText("시작", useUnmergedTree = true).assertExists()
         composeRule.onNodeWithText("조금 쉽게", substring = true).assertDoesNotExist()
         composeRule.onNodeWithText("선택 후 다음 러닝부터 적용", substring = true).assertDoesNotExist()

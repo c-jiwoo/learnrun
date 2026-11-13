@@ -151,6 +151,8 @@ private fun Proposal(
     AssessmentDioramaFrame(
         background = firstZoneSky(),
         modifier = modifier,
+        // 디오라마·1단계 카드·여정 목표 선택으로 내용이 길어 '시작'이 첫 화면 밖으로 밀렸다. 아래에 고정한다(S15P31E104-587).
+        pinBottom = true,
         bottom = {
             // "시작" 하나로 여정을 정한다. "조금 쉽게"·"지금 스테이지 유지"는 2026-11-06에 없앴다(FR-015).
             LearnRunKeycapButton(

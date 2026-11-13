@@ -71,12 +71,18 @@ internal fun firstZoneSky(): Brush {
 internal fun AssessmentDioramaFrame(
     background: Brush,
     modifier: Modifier = Modifier,
+    // true면 [bottom]을 스크롤 밖 화면 아래에 고정한다. 내용이 길어 버튼이 첫 화면 밖으로 밀리는 화면에 쓴다.
+    pinBottom: Boolean = false,
     bottom: @Composable ColumnScope.() -> Unit,
     content: @Composable ColumnScope.(viewportHeight: Dp) -> Unit,
 ) {
     val spacing = LearnRunTheme.spacing
     BoxWithConstraints(modifier = modifier.fillMaxSize().background(background).safeDrawingPadding()) {
         val viewport = maxHeight
+        if (pinBottom) {
+            PinnedBottomLayout(viewport, bottom, content)
+            return@BoxWithConstraints
+        }
         Column(
             modifier =
                 Modifier
@@ -93,6 +99,47 @@ internal fun AssessmentDioramaFrame(
                 content = bottom,
             )
         }
+    }
+}
+
+/**
+ * 버튼을 화면 아래에 고정하고 내용만 스크롤한다. 버튼 위에 바탕색으로 녹는 띠를 두어 내용이 버튼 뒤로 자연스럽게 사라진다.
+ * 첫 측정 뒤 시작 스테이지 화면에서 '시작'이 두 번 스크롤해야 보이던 문제(S15P31E104-587, QA F27) 때문에 둔다.
+ */
+@Composable
+private fun PinnedBottomLayout(
+    viewport: Dp,
+    bottom: @Composable ColumnScope.() -> Unit,
+    content: @Composable ColumnScope.(viewportHeight: Dp) -> Unit,
+) {
+    val spacing = LearnRunTheme.spacing
+    val surface = LearnRunTheme.colors.surface
+    Column(Modifier.fillMaxSize()) {
+        Box(Modifier.weight(1f).fillMaxWidth()) {
+            Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
+                content(viewport)
+                // 끝까지 내려도 마지막 항목이 띠 아래에 걸리지 않게 띠 높이만큼 비운다. 스크롤 modifier 뒤 padding으로 두면
+                // 접근성 '보이게 스크롤'이 그 padding을 뺀 영역을 화면으로 보고, 끝에 걸린 항목에서 끝나지 않는다.
+                Spacer(Modifier.height(spacing.xl))
+            }
+            Box(
+                Modifier
+                    .align(Alignment.BottomCenter)
+                    .fillMaxWidth()
+                    .height(spacing.xl)
+                    .background(Brush.verticalGradient(listOf(surface.copy(alpha = 0f), surface))),
+            )
+        }
+        Column(
+            modifier =
+                Modifier
+                    .fillMaxWidth()
+                    .background(surface)
+                    .padding(horizontal = spacing.xl)
+                    .padding(bottom = spacing.xxl),
+            verticalArrangement = Arrangement.spacedBy(spacing.md),
+            content = bottom,
+        )
     }
 }
 
