@@ -8,6 +8,7 @@ import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.navigation.NavGraph.Companion.findStartDestination
 import androidx.navigation.NavHostController
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.rememberNavController
@@ -193,6 +194,37 @@ class RecordsNavigationTest {
         assertRoute(LearnRunRoutes.SETTINGS)
         back()
         assertRoute(LearnRunRoutes.STAGE)
+    }
+
+    // S15P31E104-583: 메뉴 없는 화면의 하단 버튼을 연달아 누르면 두 번째 탭이 새로 생긴 메뉴의 '기록'에 떨어졌다.
+    // 기록 탭에 저장된 성장세가 되살아나 홈 대신 성장세로 갔다(QA 4차 F55). 메뉴가 다 들어오기 전 탭은 받지 않는다.
+    @Test
+    fun `menu appearing after a full screen ignores taps until it settles`() {
+        setShell()
+        openRecordsTab()
+        navigate(RecordsDestinations.GROWTH)
+        composeRule.onNodeWithTag(NavigationTestTags.tab(TopLevelDestination.SETTINGS)).performClick()
+        navigate(LearnRunRoutes.settingsItem(SettingsItem.GOAL))
+        composeRule.onNodeWithTag(NavigationTestTags.tab(TopLevelDestination.RECORDS)).assertDoesNotExist()
+
+        composeRule.mainClock.autoAdvance = false
+        // 측정 수준 안내의 '확인'(AssessmentNavigation.onFinished)과 같은 이동이다.
+        composeRule.runOnIdle {
+            navController.navigate(LearnRunRoutes.STAGE) {
+                popUpTo(navController.graph.findStartDestination().id)
+                launchSingleTop = true
+            }
+        }
+        composeRule.mainClock.advanceTimeBy(FRAMES_MILLIS)
+        composeRule.onNodeWithTag(NavigationTestTags.tab(TopLevelDestination.RECORDS)).performClick()
+        composeRule.mainClock.advanceTimeBy(FRAMES_MILLIS)
+        assertRoute(LearnRunRoutes.STAGE)
+
+        // 메뉴가 다 들어온 뒤에는 평소처럼 기록 탭이 저장된 성장세를 되살린다.
+        composeRule.mainClock.autoAdvance = true
+        openRecordsTab()
+        assertRoute(RecordsDestinations.GROWTH)
+        assertRecordsSelected()
     }
 
     @Test
