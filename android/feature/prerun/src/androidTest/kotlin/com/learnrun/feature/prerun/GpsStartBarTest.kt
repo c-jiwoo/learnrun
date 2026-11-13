@@ -53,20 +53,20 @@ class GpsStartBarTest {
     @Test
     fun searchingReadyAndSlowUpdateStartWithoutAnotherAction() {
         show()
-        composeRule.onNodeWithText("GPS를 찾는 중이에요").assertIsDisplayed()
+        composeRule.onNodeWithText("위치를 잡는 중이에요. 잡히면 시작할 수 있어요").assertIsDisplayed()
         composeRule.onNodeWithTag(PreRunTestTags.PRIMARY_ACTION).assertIsNotEnabled()
         composeRule.runOnIdle {
             state = state.copy(gps = GpsStatus.READY, primaryAction = PreRunPrimaryAction.Start(true))
             notice = true
         }
-        composeRule.onNodeWithText("잡혔어요").assertIsDisplayed()
+        composeRule.onNodeWithText("위치를 잡았어요").assertIsDisplayed()
         composeRule.onNodeWithText("바로 출발하면 첫 100~200m 기록이 튈 수 있어요").assertIsDisplayed()
         composeRule.onNodeWithTag(PreRunTestTags.PRIMARY_ACTION).assertIsEnabled().performClick()
         assertEquals(1, starts)
         composeRule.runOnIdle {
             state = state.copy(gps = GpsStatus.SLOW, primaryAction = PreRunPrimaryAction.Start(false))
         }
-        composeRule.onNodeWithText("하늘이 보이는 곳으로 나가 보세요").assertIsDisplayed()
+        composeRule.onNodeWithText("위치가 잘 안 잡혀요. 건물이나 나무가 없는 탁 트인 곳으로 옮겨 보세요").assertIsDisplayed()
         composeRule.onNodeWithTag(PreRunTestTags.PRIMARY_ACTION).assertIsNotEnabled()
     }
 
@@ -82,8 +82,8 @@ class GpsStartBarTest {
                         primaryAction = PreRunPrimaryAction.PermissionCard(PermissionCardKind.PERMISSION),
                     )
             }
-            composeRule.onNodeWithText("위치 권한이 있어야 시작할 수 있어요").assertIsDisplayed()
-            composeRule.onNodeWithText("위치 권한 확인").performClick()
+            composeRule.onNodeWithText("위치 권한이 꺼져 있어요").assertIsDisplayed()
+            composeRule.onNodeWithText("켜기").performClick()
             assertEquals(PermissionCardKind.PERMISSION, resolved)
             composeRule.onNodeWithText("뒤로").performClick()
             composeRule.runOnIdle {
@@ -94,8 +94,8 @@ class GpsStartBarTest {
                         primaryAction = PreRunPrimaryAction.PermissionCard(PermissionCardKind.LOCATION_OFF),
                     )
             }
-            composeRule.onNodeWithText("위치 서비스를 켜야 시작할 수 있어요").assertIsDisplayed()
-            composeRule.onNodeWithText("위치 설정 열기").performClick()
+            composeRule.onNodeWithText("위치가 꺼져 있어요").assertIsDisplayed()
+            composeRule.onNodeWithText("켜기").performClick()
             assertEquals(PermissionCardKind.LOCATION_OFF, resolved)
         }
         assertEquals(2, backs)
