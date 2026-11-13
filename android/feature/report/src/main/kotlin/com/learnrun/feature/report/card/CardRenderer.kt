@@ -7,6 +7,7 @@ import android.graphics.ImageDecoder
 import android.graphics.Paint
 import android.graphics.Rect
 import android.net.Uri
+import android.os.Build
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -202,7 +203,7 @@ class PhotoOnlyImage(
                 Rect(0, 0, CardRenderer.WIDTH_PX, CardRenderer.HEIGHT_PX),
                 Paint(Paint.FILTER_BITMAP_FLAG or Paint.ANTI_ALIAS_FLAG),
             )
-            check(card.compress(Bitmap.CompressFormat.WEBP_LOSSY, WEBP_QUALITY, out)) { "사진 이미지를 쓰지 못했다" }
+            check(card.compress(webpFormat(), WEBP_QUALITY, out)) { "사진 이미지를 쓰지 못했다" }
         } finally {
             card.recycle()
             if (readable !== source) readable.recycle()
@@ -211,6 +212,11 @@ class PhotoOnlyImage(
 
     companion object {
         private const val WEBP_QUALITY = 85
+
+        // API 30 전에는 WEBP 하나뿐이고 quality가 100 미만이면 손실 압축이다.
+        @Suppress("DEPRECATION")
+        private fun webpFormat(): Bitmap.CompressFormat =
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) Bitmap.CompressFormat.WEBP_LOSSY else Bitmap.CompressFormat.WEBP
 
         /** [width]×[height] 사진에서 카드 비율(4:5)로 가운데를 자른 영역. */
         fun centerCrop(
