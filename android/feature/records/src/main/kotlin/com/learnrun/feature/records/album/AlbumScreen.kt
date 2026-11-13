@@ -9,7 +9,6 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.aspectRatio
@@ -241,7 +240,7 @@ private fun AlbumCell(
         ) +
             (if (cell.runIds.size > 1) stringResource(R.string.album_cell_runs, cell.runIds.size) else "") +
             (if (cell.isToday) stringResource(R.string.album_cell_today) else "")
-    BoxWithConstraints(
+    Box(
         Modifier
             .fillMaxWidth()
             .semantics { contentDescription = label }
@@ -280,7 +279,7 @@ private fun AlbumCell(
             } else {
                 Island(
                     stage = cell.stageNumber,
-                    detail = IslandDetail.MINI,
+                    detail = IslandDetail.FULL,
                     modifier =
                         Modifier
                             .fillMaxWidth(ISLAND_WIDTH_FRACTION)
