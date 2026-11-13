@@ -51,6 +51,8 @@ class WeatherFreshnessPolicyTest {
         assertEquals(hours, (kept as WindForecast.Loaded).hours)
         // 새로 받지 못한 보관본이라 받은 시각과 함께 stale로 낸다(019 FR-024).
         assertTrue(kept.stale)
+        // 인터넷은 되는데 서버에서 못 받은 경우라 오프라인 표시는 붙이지 않는다.
+        assertFalse(kept.offline)
         assertEquals(now.minus(Duration.ofMinutes(30)), kept.fetchedAt)
 
         val stale = WeatherFreshnessPolicy.onRefreshFailed(cache(Duration.ofMinutes(61)), now, queryLat, queryLon)
@@ -70,6 +72,7 @@ class WeatherFreshnessPolicyTest {
         )
         val kept = WeatherFreshnessPolicy.onRefreshFailed(cache(Duration.ofMinutes(30)), now, queryLat, queryLon, offline = true)
         assertTrue((kept as WindForecast.Loaded).stale)
+        assertTrue(kept.offline)
     }
 
     @Test
@@ -78,7 +81,10 @@ class WeatherFreshnessPolicyTest {
         assertEquals(hours, shown?.hours)
         assertEquals(now.minus(Duration.ofMinutes(59)), shown?.fetchedAt)
         assertFalse(shown!!.stale)
-        assertTrue(WeatherFreshnessPolicy.cached(cache(Duration.ofMinutes(59)), now, stale = true)!!.stale)
+        assertFalse(shown.offline)
+        val offline = WeatherFreshnessPolicy.cached(cache(Duration.ofMinutes(59)), now, offline = true)!!
+        assertTrue(offline.stale)
+        assertTrue(offline.offline)
         assertEquals(null, WeatherFreshnessPolicy.cached(cache(Duration.ofMinutes(61)), now))
         assertEquals(null, WeatherFreshnessPolicy.cached(null, now))
     }

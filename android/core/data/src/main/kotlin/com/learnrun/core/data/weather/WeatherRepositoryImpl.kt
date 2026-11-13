@@ -32,7 +32,7 @@ import javax.inject.Inject
 /**
  * Room `weather_cache`를 먼저 보고 [WeatherFreshnessPolicy]가 다시 묻게 할 때만 서버에 묻는다. 실패 응답은 저장하지 않는다.
  * 006 [LocationUpdates]에는 마지막 위치 조회가 없어 첫 fix를 기다려 묻는다(research 4절).
- * 인터넷이 없거나 새로 받지 못해 보관본을 보여 줄 때는 `stale`로 내고, 보관본도 없으면 오프라인일 때 [WindForecast.Offline]을 낸다(019 FR-024).
+ * 인터넷이 없거나 새로 받지 못해 보관본을 보여 줄 때는 `stale`(인터넷이 없으면 `offline`도)로 내고, 보관본도 없으면 오프라인일 때 [WindForecast.Offline]을 낸다(019 FR-024).
  */
 class WeatherRepositoryImpl
     @Inject
@@ -54,7 +54,7 @@ class WeatherRepositoryImpl
                 show(WindForecast.Loading)
                 var cache = readCache()
                 val offlineAtStart = !network.isOnline()
-                when (val cached = WeatherFreshnessPolicy.cached(cache, clock.now(), stale = offlineAtStart)) {
+                when (val cached = WeatherFreshnessPolicy.cached(cache, clock.now(), offline = offlineAtStart)) {
                     null -> if (offlineAtStart) show(WindForecast.Offline)
                     else -> show(cached)
                 }

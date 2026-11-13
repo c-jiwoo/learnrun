@@ -243,7 +243,7 @@ class WeatherRepositoryTest {
 
             repository.forecasts().test {
                 assertEquals(WindForecast.Loading, awaitItem())
-                assertEquals(loaded(fetchedAt = now.minus(Duration.ofMinutes(12)), stale = true), awaitItem())
+                assertEquals(loaded(fetchedAt = now.minus(Duration.ofMinutes(12)), stale = true, offline = true), awaitItem())
 
                 sendFix(accuracy = 5.0)
                 expectNoEvents()
@@ -300,15 +300,36 @@ class WeatherRepositoryTest {
                 clock.advance(Duration.ofSeconds(61))
                 sendFix(accuracy = 5.0)
 
-                assertEquals(loaded(fetchedAt = now.minus(Duration.ofMinutes(12)), stale = true), awaitItem())
+                assertEquals(loaded(fetchedAt = now.minus(Duration.ofMinutes(12)), stale = true, offline = true), awaitItem())
                 assertEquals(emptyList<Pair<Double, Double>>(), api.queries)
+            }
+        }
+
+    @Test
+    fun `연결된 뒤 다시 받기가 서버 오류로 실패하면 보관본을 오프라인 표시 없이 stale로 둔다`() =
+        runTest {
+            online = false
+            storeCache(fetchedAgo = Duration.ofMinutes(12))
+
+            repository.forecasts().test {
+                skipItems(2)
+                sendFix(accuracy = 5.0)
+
+                online = true
+                api.status = 503
+                clock.advance(Duration.ofSeconds(61))
+                sendFix(accuracy = 5.0)
+
+                assertEquals(loaded(fetchedAt = now.minus(Duration.ofMinutes(12)), stale = true, offline = false), awaitItem())
+                assertEquals(1, api.queries.size)
             }
         }
 
     private fun loaded(
         fetchedAt: Instant,
         stale: Boolean = false,
-    ) = WindForecast.Loaded(hours, strongWind = true, fetchedAt = fetchedAt, stale = stale)
+        offline: Boolean = false,
+    ) = WindForecast.Loaded(hours, strongWind = true, fetchedAt = fetchedAt, stale = stale, offline = offline)
 
     private suspend fun ReceiveTurbine<WindForecast>.sendFix(
         accuracy: Double,

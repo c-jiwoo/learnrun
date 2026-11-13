@@ -28,12 +28,13 @@ object WeatherFreshnessPolicy {
             Geo.distanceMeters(cache.queryLatitude, cache.queryLongitude, latitude, longitude) <
             PreRunConfig.WEATHER_REFRESH_DISTANCE_M
 
-    /** 위치를 알기 전에 먼저 보여 줄 값. 1시간 안에 받은 값만 쓴다(오프라인 재진입, US4-5). 인터넷이 없으면 [stale]로 넘긴다. */
+    /** 위치를 알기 전에 먼저 보여 줄 값. 1시간 안에 받은 값만 쓴다(오프라인 재진입, US4-5). 인터넷이 없으면([offline]) 보관본 표시를 붙인다. */
     fun cached(
         cache: CachedWind?,
         now: Instant,
-        stale: Boolean = false,
-    ): WindForecast.Loaded? = cache?.takeIf { isFresh(it, now) }?.let { forecast(it.hours, now, it.fetchedAt, stale) }
+        offline: Boolean = false,
+    ): WindForecast.Loaded? =
+        cache?.takeIf { isFresh(it, now) }?.let { forecast(it.hours, now, it.fetchedAt, stale = offline, offline = offline) }
 
     /**
      * 다시 받지 못했을 때. 10km 넘게 떨어진 곳의 예보를 지금 위치 날씨처럼 보여 주지 않는다.
@@ -47,9 +48,17 @@ object WeatherFreshnessPolicy {
         offline: Boolean = false,
     ): WindForecast =
         when {
-            cache != null && canReuse(cache, now, latitude, longitude) -> forecast(cache.hours, now, cache.fetchedAt, stale = true)
-            offline -> WindForecast.Offline
-            else -> WindForecast.Unavailable
+            cache != null && canReuse(cache, now, latitude, longitude) -> {
+                forecast(cache.hours, now, cache.fetchedAt, stale = true, offline = offline)
+            }
+
+            offline -> {
+                WindForecast.Offline
+            }
+
+            else -> {
+                WindForecast.Unavailable
+            }
         }
 
     /** 지금 시각이 속한 정시부터 [PreRunConfig.WEATHER_FORECAST_HOURS]개를 보여 준다. 캐시를 다시 쓰면 지난 정시가 섞일 수 있다. */
@@ -58,6 +67,7 @@ object WeatherFreshnessPolicy {
         now: Instant,
         fetchedAt: Instant,
         stale: Boolean = false,
+        offline: Boolean = false,
     ): WindForecast.Loaded {
         val start = now.truncatedTo(ChronoUnit.HOURS)
         val shown =
@@ -65,7 +75,7 @@ object WeatherFreshnessPolicy {
                 .filter { !it.at.isBefore(start) }
                 .sortedBy { it.at }
                 .take(PreRunConfig.WEATHER_FORECAST_HOURS)
-        return WindForecast.Loaded(shown, WindRules.isStrong(shown), fetchedAt, stale)
+        return WindForecast.Loaded(shown, WindRules.isStrong(shown), fetchedAt, stale, offline)
     }
 
     /** 서버에 보내는 좌표. 약 1km 단위라 10km 재요청 기준과 부딪히지 않는다. */

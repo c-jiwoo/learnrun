@@ -14,7 +14,8 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.remember
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.produceState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -37,6 +38,7 @@ import com.learnrun.core.domain.prerun.model.GpsStatus
 import com.learnrun.core.domain.prerun.model.WindForecast
 import com.learnrun.core.domain.tracking.LocationFix
 import com.learnrun.feature.prerun.R
+import kotlinx.coroutines.delay
 import java.math.BigDecimal
 import java.math.RoundingMode
 import java.time.Duration
@@ -130,14 +132,16 @@ fun PreRunMapCard(
 /**
  * 지도 위 날씨 칩. 지금 정시의 풍향·풍속만 보여 준다(FR-023). 이후 시간 줄은 2026-11-06에 뺐다.
  * 못 받으면 "날씨를 못 가져왔어요"만 보여 주고 시작은 막지 않는다(FR-026). 출처는 지도 오른쪽 아래에 작게 둔다(research 3절).
- * 새로 받지 못한 보관본이면 바람 아래에 "N분 전 기준 · 오프라인"을 붙이고, 인터넷이 없고 보관본도 없으면 연결되면 보여 준다고 알린다(019 FR-024).
- * [now]는 보관본이 몇 분 전 값인지 셀 때만 쓴다. 예보가 바뀔 때 다시 잰다.
+ * 새로 받지 못한 보관본이면 바람 아래에 "N분 전 기준"을 붙이고 인터넷이 없어서였으면 "· 오프라인"도 붙인다.
+ * 인터넷이 없고 보관본도 없으면 연결되면 보여 준다고 알린다(019 FR-024).
+ * [now]는 보관본이 몇 분 전 값인지 셀 때만 쓴다. 넘기지 않으면 보관본을 보이는 동안 1분마다 [clock]으로 다시 잰다(미리보기는 고정값을 넘긴다).
  */
 @Composable
 fun WeatherSection(
     forecast: WindForecast,
     modifier: Modifier = Modifier,
-    now: Instant = remember(forecast) { Instant.now() },
+    now: Instant? = null,
+    clock: () -> Instant = Instant::now,
 ) {
     val colors = LearnRunTheme.colors
     val typography = LearnRunTheme.typography
@@ -200,13 +204,15 @@ fun WeatherSection(
                         color = colors.textPrimary,
                     )
                     if (forecast.stale) {
-                        val minutes = minutesAgo(forecast.fetchedAt, now)
-                        Text(
+                        val minutes = minutesAgo(forecast.fetchedAt, now ?: tickingNow(clock))
+                        val basis =
                             if (minutes < 1) {
-                                stringResource(R.string.start_weather_stale_just_now)
+                                stringResource(R.string.start_weather_basis_just_now)
                             } else {
-                                stringResource(R.string.start_weather_stale, minutes)
-                            },
+                                stringResource(R.string.start_weather_basis_minutes, minutes)
+                            }
+                        Text(
+                            if (forecast.offline) stringResource(R.string.start_weather_basis_offline, basis) else basis,
                             Modifier.testTag(WeatherSectionTags.STALE),
                             style = typography.micro,
                             color = colors.textSecondary,
@@ -251,6 +257,20 @@ private val DIRECTIONS = listOf("북풍", "북동풍", "동풍", "남동풍", "�
 // 8방위 이름을 쓴다. 각 방위는 중심에서 ±22.5도다.
 internal fun directionName(degrees: Double): String = DIRECTIONS[(((degrees % 360) + 360 + 22.5) / 45).toInt() % DIRECTIONS.size]
 
+// 보관본 표시가 떠 있는 동안만 1분마다 지금 시각을 다시 읽는다. 화면을 벗어나면 함께 멈춘다.
+@Composable
+private fun tickingNow(clock: () -> Instant): Instant {
+    val now by produceState(clock()) {
+        while (true) {
+            delay(STALE_TICK_MS)
+            value = clock()
+        }
+    }
+    return now
+}
+
+private const val STALE_TICK_MS = 60_000L
+
 // 시계가 받은 시각보다 앞서 있어도 음수로 보이지 않게 0으로 둔다.
 internal fun minutesAgo(
     fetchedAt: Instant,
@@ -287,6 +307,7 @@ private fun WeatherStalePreview() {
             strongWind = false,
             fetchedAt = now.minus(Duration.ofMinutes(12)),
             stale = true,
+            offline = true,
         )
     LearnRunTheme(darkTheme = false) { WeatherSection(stale, now = now) }
 }

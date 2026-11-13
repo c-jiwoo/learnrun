@@ -27,11 +27,13 @@ class WeatherSectionTest {
     private fun loaded(
         fetchedAgo: Duration,
         stale: Boolean,
+        offline: Boolean = stale,
     ) = WindForecast.Loaded(
         listOf(WeatherHour(Instant.parse("2026-10-23T05:00:00Z"), 3.2, 270.0)),
         strongWind = false,
         fetchedAt = now.minus(fetchedAgo),
         stale = stale,
+        offline = offline,
     )
 
     private fun show(forecast: WindForecast) {
@@ -43,6 +45,26 @@ class WeatherSectionTest {
         show(loaded(Duration.ofMinutes(12), stale = true))
         composeRule.onNodeWithTag(WeatherSectionTags.NOW).assertIsDisplayed()
         composeRule.onNodeWithText("12분 전 기준 · 오프라인").assertIsDisplayed()
+    }
+
+    @Test
+    fun `인터넷은 되는데 서버에서 못 받은 보관본은 오프라인 없이 몇 분 전 값인지만 보여 준다`() {
+        show(loaded(Duration.ofMinutes(12), stale = true, offline = false))
+        composeRule.onNodeWithText("12분 전 기준").assertIsDisplayed()
+        composeRule.onNodeWithText("오프라인", substring = true).assertDoesNotExist()
+    }
+
+    @Test
+    fun `now를 넘기지 않으면 보관본을 보이는 동안 1분마다 다시 잰다`() {
+        var clockNow = now
+        val stale = loaded(Duration.ofSeconds(30), stale = true)
+        composeRule.setContent { LearnRunTheme(darkTheme = false) { WeatherSection(stale, clock = { clockNow }) } }
+        composeRule.onNodeWithText("방금 전 기준 · 오프라인").assertIsDisplayed()
+
+        clockNow = now.plus(Duration.ofMinutes(2))
+        composeRule.mainClock.advanceTimeBy(61_000)
+
+        composeRule.onNodeWithText("2분 전 기준 · 오프라인").assertIsDisplayed()
     }
 
     @Test
