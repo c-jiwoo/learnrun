@@ -133,6 +133,19 @@ class AvatarRepositoryImpl
             }
         }
 
+        /**
+         * 이 기기에 남은 사진 캐시(메모리·`cacheDir/avatars`)를 지운다. 로그아웃 직전과 계정 삭제 확정 뒤 훅([AvatarDataModule])이 부른다.
+         * [userId]를 모르면(삭제 확정 때 토큰도 DB도 없음) 모든 계정의 사진 파일을 지운다.
+         */
+        suspend fun clearCache(userId: Id?) {
+            synchronized(memory) { memory.clear() }
+            withContext(Dispatchers.IO) {
+                directory()
+                    .listFiles { file -> userId == null || file.name.startsWith("$userId-") }
+                    ?.forEach { it.delete() }
+            }
+        }
+
         private fun remember(
             url: String,
             bytes: ByteArray,

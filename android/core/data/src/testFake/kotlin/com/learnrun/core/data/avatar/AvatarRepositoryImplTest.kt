@@ -16,11 +16,13 @@ import org.junit.After
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
+import java.io.File
 import java.time.Instant
 
 /** 019 FR-019: 사진을 올리면 계정 users 행의 사진 주소가 바뀌고, 실패하면 이전 사진을 그대로 둔다. fake flavor 서버를 쓴다. */
@@ -66,6 +68,28 @@ class AvatarRepositoryImplTest {
             // 새로 만든 저장소(앱 재시작)도 기기 캐시에서 읽는다.
             api.failNext(FakeFoundationApi.Endpoint.GET_AVATAR, FakeFoundationApi.Failure.Timeout)
             assertArrayEquals(jpeg, repository().image(url))
+        }
+
+    @Test
+    fun `로그아웃·삭제 훅이 캐시를 비우면 기기에 남은 사진이 없다`() =
+        runTest {
+            val avatars = repository()
+            avatars.upload(jpeg)
+            val url = requireNotNull(storedUrl())
+            val directory = File(context.cacheDir, "avatars")
+            assertTrue(directory.listFiles().orEmpty().any { it.name.startsWith("${account.userId}-") })
+
+            avatars.clearCache(account.userId)
+
+            assertTrue(directory.listFiles().orEmpty().none { it.name.startsWith("${account.userId}-") })
+            // 메모리에도 없어서 서버에서 받지 못하면 사진이 없다.
+            api.failNext(FakeFoundationApi.Endpoint.GET_AVATAR, FakeFoundationApi.Failure.Timeout)
+            assertNull(avatars.image(url))
+
+            // 계정을 모르는 삭제 확정도 남은 파일을 모두 지운다.
+            avatars.upload(jpeg + jpeg)
+            avatars.clearCache(null)
+            assertTrue(directory.listFiles().orEmpty().isEmpty())
         }
 
     @Test
