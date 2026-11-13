@@ -1,6 +1,7 @@
 package com.learnrun.core.designsystem.component
 
 import androidx.annotation.DrawableRes
+import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -11,13 +12,16 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.compositionLocalOf
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -41,6 +45,8 @@ import androidx.compose.ui.unit.dp
 import com.learnrun.core.designsystem.R
 import com.learnrun.core.designsystem.theme.Keycap
 import com.learnrun.core.designsystem.theme.LearnRunTheme
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.emptyFlow
 
 /** 하단 메뉴 항목 하나. [icon]은 lucide drawable이다. [testTag]는 항목, [labelTestTag]는 항목 글자에 붙는다. */
 @Immutable
@@ -56,6 +62,23 @@ data class LearnRunNavItem(
  * 아일랜드 아래까지 그리는 화면은 바탕을 화면 끝까지 칠하고, 스크롤 안쪽 끝이나 아래 카드에서만 이 값만큼 피한다.
  */
 val LocalNavIslandInset = compositionLocalOf { 0.dp }
+
+/** 하단 바에서 지금 탭을 다시 눌렀을 때 오는 신호. 탭 첫 화면이 받아 맨 위로 스크롤한다([ScrollToTopOnTabReselect]). */
+val LocalTabReselect = staticCompositionLocalOf<Flow<Unit>> { emptyFlow() }
+
+/** 지금 탭을 다시 누르면 이 목록을 맨 위로 부드럽게 올린다. */
+@Composable
+fun ScrollToTopOnTabReselect(state: LazyListState) {
+    val reselect = LocalTabReselect.current
+    LaunchedEffect(state, reselect) { reselect.collect { state.animateScrollToItem(0) } }
+}
+
+/** 지금 탭을 다시 누르면 이 화면을 맨 위로 부드럽게 올린다. */
+@Composable
+fun ScrollToTopOnTabReselect(state: ScrollState) {
+    val reselect = LocalTabReselect.current
+    LaunchedEffect(state, reselect) { reselect.collect { state.animateScrollTo(0) } }
+}
 
 /**
  * 화면 위에 떠 있는 하단 메뉴 아일랜드. 반투명 흰 알약 안에 항목을 나란히 두고, 고른 항목은 주요 색 키로 띄운다.
