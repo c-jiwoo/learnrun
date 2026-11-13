@@ -216,8 +216,9 @@ public class AdminPushSender {
             try {
               send.run();
             } catch (RuntimeException e) {
-              // push는 best-effort라 결과와 감사 기록은 그대로 둔다.
-              log.warn("운영자 알림 발송 실패 error={}", e.getClass().getSimpleName());
+              // push는 best-effort라 결과와 감사 기록은 그대로 둔다. 운영자 수동 경로라 자동 재시도는 하지 않고,
+              // 주간 리포트도 notify_state가 이미 SENT라 정기 notifier가 다시 보내지 않는다. 운영자가 다시 누르면 된다.
+              log.warn("운영자 알림 발송 실패, 운영자가 다시 보내야 한다 error={}", e.getClass().getSimpleName());
             }
           }
         });

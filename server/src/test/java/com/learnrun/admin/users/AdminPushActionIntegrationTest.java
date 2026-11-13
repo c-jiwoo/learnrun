@@ -2,6 +2,9 @@ package com.learnrun.admin.users;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.doReturn;
+import static org.mockito.Mockito.doThrow;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 
 import com.fasterxml.jackson.databind.JsonNode;
@@ -25,6 +28,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.test.context.bean.override.mockito.MockitoSpyBean;
 import org.springframework.test.web.servlet.MvcResult;
 
 /**
@@ -37,8 +41,9 @@ class AdminPushActionIntegrationTest extends AdminApiTest {
   @Autowired RunSyncService runSync;
   @Autowired PushDeviceService devices;
   @Autowired WeeklyReportNotifier notifier;
-  @Autowired WeeklyReportPushPublisher weeklyPublisher;
-  @Autowired FriendPushPublisher friendPublisher;
+  // 기본은 로그 publisher 그대로 동작하고, 실제 발송 경로는 테스트마다 delivers()만 true로 바꿔 본다.
+  @MockitoSpyBean WeeklyReportPushPublisher weeklyPublisher;
+  @MockitoSpyBean FriendPushPublisher friendPublisher;
 
   private LoggingWeeklyReportPushPublisher weeklySent;
   private LoggingFriendPushPublisher friendSent;
@@ -131,6 +136,51 @@ class AdminPushActionIntegrationTest extends AdminApiTest {
         jdbc.queryForObject(
             "SELECT count(*) FROM admin_audit_log WHERE kind = 'SEND_WEEKLY_REPORT' AND outcome = 'SUCCEEDED'",
             Integer.class));
+  }
+
+  @Test
+  @DisplayName("push provider가 실제로 보내는 구현이면 주간 리포트 보내기와 테스트 알림 결과는 SENT다")
+  void sentWhenProviderDelivers() {
+    doReturn(true).when(weeklyPublisher).delivers();
+    doReturn(true).when(friendPublisher).delivers();
+    UUID weeklyUser = userWithRuns(true);
+    UUID testUser = userWithDevice();
+    String token = operatorToken();
+
+    assertEquals("SENT", json(sendWeekly(token, weeklyUser, "실제 발송 확인")).get("result").asText());
+    assertEquals(1, weeklySent.sent().size());
+    for (String type :
+        List.of(
+            "WEEKLY_REPORT_READY",
+            "FRIEND_REQUEST_RECEIVED",
+            "FRIEND_REQUEST_ACCEPTED",
+            "FRIEND_RUN_FINISHED")) {
+      assertEquals(
+          "SENT", json(sendTest(token, testUser, type, "실제 발송 확인")).get("result").asText());
+    }
+    assertEquals(2, weeklySent.sent().size());
+    assertEquals(3, friendSent.sent().size());
+  }
+
+  @Test
+  @DisplayName("커밋 뒤 발송이 예외로 실패해도 응답과 감사 기록은 성공으로 남고 리포트는 SENT라 정기 알림이 다시 보내지 않는다")
+  void publishFailureAfterCommit() {
+    doReturn(true).when(weeklyPublisher).delivers();
+    doThrow(new IllegalStateException("fcm down")).when(weeklyPublisher).publish(any());
+    UUID userId = userWithRuns(true);
+
+    MvcResult result = sendWeekly(operatorToken(), userId, "발송 실패 확인");
+
+    assertEquals(200, result.getResponse().getStatus());
+    assertEquals("SENT", json(result).get("result").asText());
+    assertEquals(
+        "SENT",
+        jdbc.queryForObject(
+            "SELECT notify_state FROM weekly_reports WHERE user_id = ?", String.class, userId));
+    assertEquals(
+        "SUCCEEDED",
+        jdbc.queryForObject(
+            "SELECT outcome FROM admin_audit_log WHERE kind = 'SEND_WEEKLY_REPORT'", String.class));
   }
 
   @Test

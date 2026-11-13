@@ -141,6 +141,7 @@ paths:
         보내면 리포트 알림 상태가 SENT가 되어 정기 알림이 다시 보내지 않는다. 보내지 못한 결과도 200이고 result로 이유를 준다.
         NO_RUNS는 run이 아예 없거나 지난주 대상 run이 없을 때, NO_CONSENT는 현재 AI 동의가 없을 때,
         PUSH_DISABLED는 서버 push provider가 log라 기기로 나가지 않았을 때다. 감사 로그에 SEND_WEEKLY_REPORT로 남긴다.
+        발송은 커밋 뒤 best-effort라 SENT는 FCM에 넘겼다는 뜻이다. 그 단계에서 실패해도 자동 재시도하지 않으므로 운영자가 다시 보낸다.
       parameters:
         - {$ref: '#/components/parameters/UserId'}
       requestBody:
