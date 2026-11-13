@@ -124,4 +124,12 @@
     <string name="number_wheel_integer">%1$s 정수 부분</string>
     <string name="number_wheel_fraction">%1$s 소수 부분</string>
     <string name="number_wheel_confirm">확인</string>
+    <!-- 시간 휠·알림 시간 시트(LearnRunTimeInputPanel) -->
+    <string name="time_am">오전</string>
+    <string name="time_pm">오후</string>
+    <string name="time_meridiem_label">오전 오후</string>
+    <string name="time_hour_label">시</string>
+    <string name="time_minute_label">분</string>
+    <string name="time_tab_wheel">휠</string>
+    <string name="time_tab_typing">직접 입력</string>
 </resources>

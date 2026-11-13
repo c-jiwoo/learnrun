@@ -62,7 +62,7 @@
 | `LearnRunChoiceCard` / `LearnRunChoiceRow` / `LearnRunRadioMark` / `LearnRunCheckBox` / `LearnRunChoiceChip` | 하나만 고르는 선택 카드·줄, 라디오·체크 표시, 작은 선택 칩 | 있음 |
 | `LearnRunTextField` | 한 줄 입력 칸: 쉴 때 오목, 초점이면 테두리·lip·바깥 링 | 있음 |
 | `LearnRunWheelPicker` / `LearnRunNumberWheel` / `LearnRunNumberWheelSheet` | 위아래로 굴려 고르는 휠(한 열), 정수·소수 두 열 휠과 단위를 담은 하단 시트(키·몸무게·체중 기록) | 있음 |
-| `LearnRunTimeWheel` / `LearnRunTimeInputSheet` | 오전/오후·시·분 세 열 휠, "휠 / 직접 입력" 탭이 있는 알림 시간 시트 | 만들 것 |
+| `LearnRunTimeWheel` / `LearnRunTimeInputPanel` / `LearnRunTimeInputSheet` / `LearnRunTimeInputModalSheet` | 오전/오후·시·분 세 열 휠, "휠 / 직접 입력" 탭이 있는 알림 시간 시트. 직접 입력 필터는 쓰는 쪽이 `InputFilters.hour12`·`minute`를 넘긴다 | 있음 |
 | `JourneyGoalPicker` | 여정 목표 고르기(003 측정 결과, 004 다음 목표 정하기, 002 설정 목표). 제목·설명·경고 한 줄(있을 때만), `LearnRunChoiceRow` 후보 줄(늘리기·줄이기는 하나, 버티기는 이정표 여러 개), 아래 `LearnRunTextField` 직접 입력 칸(기록·시간 분, 거리 0.1km)과 범위 안내 `caption` | 있음 |
 | `LearnRunSquareKey` | 아이콘만 있는 네모 키캡(주간 빈도 −/+) | 있음 |
 | `LearnRunIconTile` | 그라데이션 아이콘 타일(권한·배터리 안내) | 있음 |
