@@ -30,6 +30,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
@@ -355,7 +356,16 @@ private fun AlbumEntryCard(
                 color = LearnRunTheme.colors.textPrimary,
                 modifier = Modifier.weight(1f),
             )
-            LearnRunTextLink("전체", onOpenAlbum)
+            // "전체"의 최소 터치 영역(48dp)이 머리 줄을 키워 제목이 다른 카드보다 내려가지 않게, 줄 높이에는 넣지 않고
+            // 터치 영역은 카드 여백으로 넘쳐 들어가게 둔다.
+            LearnRunTextLink(
+                "전체",
+                onOpenAlbum,
+                Modifier.layout { measurable, constraints ->
+                    val placeable = measurable.measure(constraints)
+                    layout(placeable.width, 0) { placeable.place(0, -placeable.height / 2) }
+                },
+            )
         }
         Row(horizontalArrangement = Arrangement.spacedBy(spacing.sm)) {
             repeat(ALBUM_PREVIEW) { index ->

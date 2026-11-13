@@ -79,6 +79,31 @@ class AlbumViewModelTest {
             )
         }
 
+    @Test fun `T263 month range is 2026-01 to this month for keys and the month picker`() =
+        runTest(dispatcher) {
+            val model = AlbumViewModel(records, NoAlbumCards, RecordsScenarios.clock(), RecordsScenarios.OWNER, YearMonth.of(2026, 1))
+            store.put("album", model)
+            backgroundScope.launch(dispatcher) { model.state.collect() }
+            runCurrent()
+            assertEquals(YearMonth.of(2026, 1), model.state.value.minMonth)
+            assertEquals(month, model.state.value.maxMonth)
+            assertEquals(false, model.state.value.canGoPrevious)
+            // 2026년 1월 앞으로는 이전 달 키도, 캘린더도 가지 않는다.
+            model.moveMonth(-1)
+            model.selectMonth(YearMonth.of(2025, 12))
+            runCurrent()
+            assertEquals(YearMonth.of(2026, 1), model.state.value.selection.month)
+            // 이번 달 뒤도 고를 수 없다.
+            model.selectMonth(month.plusMonths(1))
+            runCurrent()
+            assertEquals(YearMonth.of(2026, 1), model.state.value.selection.month)
+            // 범위 안 달은 캘린더로 바로 연다.
+            model.selectMonth(YearMonth.of(2026, 3))
+            runCurrent()
+            assertEquals(YearMonth.of(2026, 3), model.state.value.selection.month)
+            assertEquals(true, model.state.value.canGoPrevious)
+        }
+
     @Test fun `leaving selected day clears sheet`() =
         runTest(dispatcher) {
             val id = RecordsScenarios.OWNER
