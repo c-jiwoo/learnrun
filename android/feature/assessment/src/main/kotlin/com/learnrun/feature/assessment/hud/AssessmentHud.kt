@@ -18,7 +18,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
-import com.learnrun.core.designsystem.component.LearnRunConfirmDialog
+import com.learnrun.core.designsystem.component.LearnRunButtonDialog
 import com.learnrun.core.designsystem.component.LearnRunPrimaryButton
 import com.learnrun.core.designsystem.component.LearnRunTag
 import com.learnrun.core.designsystem.component.LearnRunTagTone
@@ -105,7 +105,8 @@ fun AssessmentHud(
         )
         if (confirmStop) {
             val shortByMs = state.movingShortByMs
-            LearnRunConfirmDialog(
+            // 버튼은 "더 이상 못 뛰겠어요"와 같은 감싼 버튼이다. 계속 달리기가 주 버튼이고 뒤로가기·바깥 탭도 계속 달리기다.
+            LearnRunButtonDialog(
                 title = stringResource(R.string.assessment_hud_stop_confirm_title),
                 message =
                     if (shortByMs > 0) {
@@ -113,14 +114,13 @@ fun AssessmentHud(
                     } else {
                         stringResource(R.string.assessment_hud_stop_confirm_distance, AssessmentRules.MIN_DISTANCE_METERS.toInt())
                     },
-                confirmText = stringResource(R.string.assessment_hud_stop_confirm_end),
-                dismissText = stringResource(R.string.assessment_hud_stop_confirm_continue),
-                onConfirm = {
+                primaryText = stringResource(R.string.assessment_hud_stop_confirm_continue),
+                onPrimary = { confirmStop = false },
+                secondaryText = stringResource(R.string.assessment_hud_stop_confirm_end),
+                onSecondary = {
                     confirmStop = false
                     onStop()
                 },
-                onDismiss = { confirmStop = false },
-                destructive = true,
                 modifier = Modifier.testTag(AssessmentHudTestTags.STOP_CONFIRM),
             )
         }

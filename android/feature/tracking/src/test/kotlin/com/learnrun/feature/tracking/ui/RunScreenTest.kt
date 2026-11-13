@@ -526,11 +526,13 @@ class RunScreenTest {
 
     // S15P31E104-575: 이동 3분 미만은 끝내도 저장하지 않으므로(009 FR-006) "미완료·실패로 저장돼요"라고 하지 않는다.
     @Test
-    fun `이동 3분 미만이면 종료 확인은 저장하지 않는다고 말한다`() {
+    fun `이동 3분 미만이면 종료 확인은 기록이 저장되지 않는다고 말한다`() {
         showEndConfirm(timeAxis.copy(kind = RunKind.MAINTENANCE, movingMs = 20_000))
 
-        compose.onNodeWithText("이동 시간이 3분이 안 돼 지금 끝내면 저장하지 않아요.", substring = true).assertExists()
+        compose.onNodeWithText("지금 끝내면 이 기록은 저장되지 않아요").assertExists()
         compose.onNodeWithText("저장돼요", substring = true).assertDoesNotExist()
+        // 규칙 숫자(3분)는 문구에 넣지 않는다.
+        compose.onNodeWithText("3분", substring = true).assertDoesNotExist()
         // 저장하지 않는 기록이라 완료 조건을 붙이지 않는다.
         compose.onNodeWithText("이어 달려야", substring = true).assertDoesNotExist()
     }
@@ -539,7 +541,7 @@ class RunScreenTest {
     fun `이동 3분 미만 기록 도전 종료 확인은 승급 조건을 붙이지 않는다`() {
         showEndConfirm(running.copy(kind = RunKind.CHALLENGE, remaining = Remaining.Distance(2_000.0), movingMs = 20_000))
 
-        compose.onNodeWithText("이동 시간이 3분이 안 돼 지금 끝내면 저장하지 않아요.").assertExists()
+        compose.onNodeWithText("지금 끝내면 이 기록은 저장되지 않아요").assertExists()
         compose.onNodeWithText("승급", substring = true).assertDoesNotExist()
     }
 

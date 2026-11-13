@@ -345,7 +345,7 @@ internal fun EndConfirmCard(
                     // 저장하지 않는 기록이라 승급·완료 규칙([rule])은 붙이지 않는다.
                     buildAnnotatedString {
                         withStyle(SpanStyle(fontWeight = FontWeight.Bold, color = colors.paceSlow.text)) {
-                            append(stringResource(R.string.run_end_body_discard, minutes(ShortRunPolicy.DISCARD_BELOW_MOVING_MS)))
+                            append(stringResource(R.string.run_end_body_discard))
                         }
                     }
                 } else {
