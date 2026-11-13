@@ -104,6 +104,35 @@ class CumulativeDistanceViewModelTest {
         }
 
     @Test
+    fun `등장 연출은 방문마다 한 번이고 거리가 늘면 다시 재생한다`() =
+        runTest(dispatcher) {
+            val repository = CumulativeRepositoryStub()
+            val model = model(repository)
+            model.onEnter()
+            repository.emit(4_000.0)
+            runCurrent()
+            assertFalse(model.state.value.entryPlayed)
+            model.state.value.onEntryStart()
+            assertTrue(model.state.value.entryPlayed)
+            // 문구를 돌려도 이번 방문에는 끝난 모습을 유지한다.
+            model.rotate()
+            assertTrue(model.state.value.entryPlayed)
+            model.state.value.onEntryStart()
+            assertTrue(model.state.value.entryPlayed)
+            // 보는 동안 거리가 늘면 새 거리의 연출을 다시 보여 준다.
+            repository.emit(5_000.0)
+            runCurrent()
+            assertFalse(model.state.value.entryPlayed)
+            model.state.value.onEntryStart()
+            assertTrue(model.state.value.entryPlayed)
+            // 탭을 떠났다 오면 새 방문이라 다시 재생한다.
+            model.onExit()
+            model.onEnter()
+            runCurrent()
+            assertFalse(model.state.value.entryPlayed)
+        }
+
+    @Test
     fun `ZERO delayed first result failure and retry remain distinct`() =
         runTest(dispatcher) {
             val repository = CumulativeRepositoryStub()

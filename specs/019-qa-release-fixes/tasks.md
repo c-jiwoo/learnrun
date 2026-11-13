@@ -90,9 +90,9 @@ Epic: S15P31E104-551
 
 **Independent Test**: quickstart Q4.
 
-- [ ] T026 [P] [US4] 홈 스와이프 `moving`·`shift`를 끝 단계로 자른 위치로 판단, 끝 단계 settle 감쇠 1, `reveal`은 장면이 바뀔 때만 (android/feature/stage/src/main/kotlin/com/learnrun/feature/stage/home/StageHomeScreen.kt, HomeSwipe.kt, android/core/designsystem/src/main/kotlin/com/learnrun/core/designsystem/component/diorama/StageIslands.kt)
-- [ ] T027 [P] [US4] 누적 거리 카드 등장 애니메이션을 방문당 한 번만 (android/feature/records/src/main/kotlin/com/learnrun/feature/records/distance/)
-- [ ] T028 [P] [US4] `enterUp`·`StaggeredColumn` 레이어에 `CompositingStrategy.ModulateAlpha` (android/core/designsystem/src/main/kotlin/com/learnrun/core/designsystem/component/Motion.kt)
+- [x] T026 [P] [US4] 홈 스와이프 `moving`·`shift`를 끝 단계로 자른 위치로 판단, 끝 단계 settle 감쇠 1, `reveal`은 장면이 바뀔 때만 (android/feature/stage/src/main/kotlin/com/learnrun/feature/stage/home/StageHomeScreen.kt, HomeSwipe.kt, android/core/designsystem/src/main/kotlin/com/learnrun/core/designsystem/component/diorama/StageIslands.kt)
+- [x] T027 [P] [US4] 누적 거리 카드 등장 애니메이션을 방문당 한 번만 (android/feature/records/src/main/kotlin/com/learnrun/feature/records/distance/)
+- [x] T028 [P] [US4] `enterUp`·`StaggeredColumn` 레이어에 `CompositingStrategy.ModulateAlpha` (android/core/designsystem/src/main/kotlin/com/learnrun/core/designsystem/component/Motion.kt)
 
 ---
 

@@ -14,12 +14,16 @@ import kotlinx.coroutines.launch
 /**
  * [runFromMeters]는 장면을 지난번에 보여 줬을 때의 누적 거리다. 지금 거리보다 작을 때만 채우고, 카드가 그 위치에서
  * 지금 위치까지 마스코트를 달리게 한다. 처음 보는 계정이거나 늘어나지 않았으면 null이다.
+ * [entryPlayed]는 이번 방문에 이 거리의 등장 연출을 이미 시작했는지다. 목록에서 카드가 스크롤로 나갔다 돌아오면
+ * 끝난 모습으로 보여 주고, 탭을 떠났다 오면(새 방문) 다시 재생한다. 카드가 연출을 시작할 때 [onEntryStart]를 부른다.
  */
 data class CumulativeDistanceState(
     val card: CumulativeDistanceCard? = null,
     val failed: Boolean = false,
     val runFromMeters: Double? = null,
     val onShown: () -> Unit = {},
+    val entryPlayed: Boolean = false,
+    val onEntryStart: () -> Unit = {},
 )
 
 class CumulativeDistanceViewModel(
@@ -32,6 +36,7 @@ class CumulativeDistanceViewModel(
     private var previousFirstKey: String? = null
     private var visit = 0
     private var shownMeters: Double? = null
+    private var playedMeters: Double? = null
 
     /** 앱 내비게이션은 저장소 없이 만들므로 화면이 Hilt에서 꺼낸 저장소를 붙인다. 이미 있으면 그대로 둔다. */
     fun attachLastShownStore(store: LastShownDistanceStore?) {
@@ -42,6 +47,7 @@ class CumulativeDistanceViewModel(
         observation?.cancel()
         val currentVisit = ++visit
         shownMeters = null
+        playedMeters = null
         mutableState.value = CumulativeDistanceState()
         observation =
             viewModelScope.launch {
@@ -65,7 +71,11 @@ class CumulativeDistanceViewModel(
                         if (mutableState.value.card?.totalMeters != incoming.totalMeters) {
                             val from = shownMeters ?: saved
                             show(incoming, from?.takeIf { it >= 0 && it < incoming.totalMeters })
-                            mutableState.value = mutableState.value.copy(onShown = { onShown(currentVisit, incoming.totalMeters) })
+                            mutableState.value =
+                                mutableState.value.copy(
+                                    onShown = { onShown(currentVisit, incoming.totalMeters) },
+                                    onEntryStart = { onEntryStart(currentVisit, incoming.totalMeters) },
+                                )
                         }
                     }
             }
@@ -86,11 +96,20 @@ class CumulativeDistanceViewModel(
         viewModelScope.launch { lastShown?.write(meters) }
     }
 
+    private fun onEntryStart(
+        currentVisit: Int,
+        meters: Double,
+    ) {
+        if (visit != currentVisit || state.value.card?.totalMeters != meters || playedMeters == meters) return
+        playedMeters = meters
+        mutableState.value = mutableState.value.copy(entryPlayed = true)
+    }
+
     fun rotate() {
         val current = state.value
         current.card?.let {
             show(it, current.runFromMeters)
-            mutableState.value = mutableState.value.copy(onShown = current.onShown)
+            mutableState.value = mutableState.value.copy(onShown = current.onShown, onEntryStart = current.onEntryStart)
         }
     }
 
@@ -100,6 +119,11 @@ class CumulativeDistanceViewModel(
     ) {
         val phrases = repository.phrasesFor(card.totalMeters, previousFirstKey)
         previousFirstKey = phrases.firstOrNull()?.targetKey
-        mutableState.value = CumulativeDistanceState(card.copy(phrases = phrases), runFromMeters = runFrom)
+        mutableState.value =
+            CumulativeDistanceState(
+                card.copy(phrases = phrases),
+                runFromMeters = runFrom,
+                entryPlayed = playedMeters == card.totalMeters,
+            )
     }
 }
