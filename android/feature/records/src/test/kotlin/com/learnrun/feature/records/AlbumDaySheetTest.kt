@@ -1,0 +1,198 @@
+package com.learnrun.feature.records
+
+import android.graphics.Bitmap
+import androidx.compose.ui.test.assertCountEquals
+import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onAllNodesWithContentDescription
+import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
+import com.learnrun.core.designsystem.theme.LearnRunTheme
+import com.learnrun.core.domain.model.Id
+import com.learnrun.core.domain.records.RecordDetail
+import com.learnrun.core.domain.report.card.CardContent
+import com.learnrun.core.domain.report.card.CardKind
+import com.learnrun.core.domain.report.card.RecordCard
+import com.learnrun.core.fixtures.records.RecordsScenarios
+import com.learnrun.feature.records.album.AlbumDaySheet
+import com.learnrun.feature.records.album.AlbumDayState
+import com.learnrun.feature.records.album.AlbumRun
+import com.learnrun.feature.records.album.OriginalCardViewer
+import com.learnrun.feature.records.album.runTitle
+import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.RuntimeEnvironment
+import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
+import java.io.File
+import java.time.Instant
+import java.time.LocalDate
+import java.util.UUID
+
+// T260·T261 (DEC-011-16): 하루 시트 A안(가운데 카드·좌우 넘김·러닝 줄)과 어두운 크게 보기.
+@RunWith(RobolectricTestRunner::class)
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
+@Config(sdk = [36], application = android.app.Application::class)
+class AlbumDaySheetTest {
+    @get:Rule val compose = createComposeRule()
+
+    // 2026-11-09는 일요일이다.
+    private val date = LocalDate.of(2026, 11, 9)
+    private val base = detailOf(fixture())
+    private val written = mutableListOf<File>()
+
+    @After fun cleanUp() {
+        written.forEach { it.delete() }
+    }
+
+    private fun detail(
+        stage: Int,
+        meters: Double,
+    ): RecordDetail {
+        val id = Id(UUID.randomUUID())
+        return base.copy(runId = id, startConditions = base.startConditions.copy(selectedStageNumber = stage), distanceMeters = meters)
+    }
+
+    private fun card(
+        runId: Id,
+        kind: CardKind = CardKind.PHOTO,
+    ): RecordCard {
+        val id = Id(UUID.randomUUID())
+        return RecordCard(
+            id,
+            runId,
+            RecordsScenarios.OWNER,
+            kind,
+            CardContent(null, 600_000, null, null),
+            "cards/$id.png",
+            Instant.parse("2026-11-09T12:00:00Z"),
+            null,
+        )
+    }
+
+    private fun savePng(card: RecordCard) {
+        val file = File(RuntimeEnvironment.getApplication().filesDir, card.imagePath)
+        file.parentFile!!.mkdirs()
+        val bitmap = Bitmap.createBitmap(8, 10, Bitmap.Config.ARGB_8888)
+        file.outputStream().use { bitmap.compress(Bitmap.CompressFormat.PNG, 100, it) }
+        bitmap.recycle()
+        written += file
+    }
+
+    private fun run(
+        detail: RecordDetail,
+        cards: List<RecordCard> = emptyList(),
+    ) = AlbumRun(detail.runId, detail, cards)
+
+    @Test fun `single run shows date title, distance subtitle and run row without pager position`() {
+        val only = detail(stage = 3, meters = 3_210.0)
+        compose.setContent { LearnRunTheme { AlbumDaySheet(AlbumDayState(date, listOf(run(only))), {}, {}, {}) } }
+        compose.waitForIdle()
+
+        compose.onNodeWithText("11월 9일 일요일").assertIsDisplayed()
+        compose.onNodeWithText("3.21km").assertIsDisplayed()
+        assertEquals("스테이지 3 · ${kindText(only.kind)}", runTitle(only))
+        compose.onNodeWithText(runTitle(only)).assertIsDisplayed()
+        compose.onAllNodesWithText("러닝 1 / 1").assertCountEquals(0)
+        compose.onAllNodesWithText("다음 러닝").assertCountEquals(0)
+        // 카드가 없는 러닝은 섬을 그리고 누를 수 없다.
+        compose.onNodeWithContentDescription("카드 없음").assertIsDisplayed()
+    }
+
+    @Test fun `two runs page with next and previous keys and run row follows the current card`() {
+        val first = detail(stage = 3, meters = 2_000.0)
+        val second = detail(stage = 4, meters = 5_500.0)
+        val opened = mutableListOf<Id>()
+        compose.setContent {
+            LearnRunTheme { AlbumDaySheet(AlbumDayState(date, listOf(run(first), run(second))), {}, { opened += it }, {}) }
+        }
+        compose.waitForIdle()
+
+        compose.onNodeWithText("2번 달렸어요 · 합계 7.50km").assertIsDisplayed()
+        compose.onNodeWithText("러닝 1 / 2").assertIsDisplayed()
+        compose.onNodeWithText("스테이지 3 · ${kindText(first.kind)}").assertIsDisplayed()
+        compose.onAllNodesWithText("이전 러닝").assertCountEquals(0)
+        compose.onNodeWithTag("album_run_row").performClick()
+        assertEquals(listOf(first.runId), opened)
+
+        compose.onNodeWithContentDescription("다음 러닝").performClick()
+        compose.waitForIdle()
+        compose.onNodeWithText("러닝 2 / 2").assertIsDisplayed()
+        compose.onNodeWithText("스테이지 4 · ${kindText(second.kind)}").assertIsDisplayed()
+        compose.onNodeWithText("5.50km").assertIsDisplayed()
+        compose.onAllNodesWithText("다음 러닝").assertCountEquals(0)
+        compose.onNodeWithTag("album_run_row").performClick()
+        assertEquals(listOf(first.runId, second.runId), opened)
+
+        compose.onNodeWithContentDescription("이전 러닝").performClick()
+        compose.waitForIdle()
+        compose.onNodeWithText("러닝 1 / 2").assertIsDisplayed()
+    }
+
+    @Test fun `card with saved png opens the original viewer`() {
+        val only = detail(stage = 2, meters = 4_000.0)
+        val photo = card(only.runId).also(::savePng)
+        val auto = card(only.runId, CardKind.AUTO)
+        val originals = mutableListOf<RecordCard>()
+        compose.setContent {
+            LearnRunTheme { AlbumDaySheet(AlbumDayState(date, listOf(run(only, listOf(auto, photo)))), {}, {}, { originals += it }) }
+        }
+        compose.waitForIdle()
+
+        // 사진 카드를 자동 카드보다 먼저 보여 준다.
+        compose.onNodeWithContentDescription("사진 카드 크게 보기").performClick()
+        assertEquals(listOf(photo), originals)
+    }
+
+    @Test fun `empty run list does not crash the sheet`() {
+        compose.setContent { LearnRunTheme { AlbumDaySheet(AlbumDayState(date, emptyList()), {}, {}, {}) } }
+        compose.waitForIdle()
+        compose.onNodeWithText("11월 9일 일요일").assertIsDisplayed()
+    }
+
+    @Test fun `viewer shows kind and subtitle, detail key and close`() {
+        val only = detail(stage = 2, meters = 4_000.0)
+        val photo = card(only.runId).also(::savePng)
+        var details = 0
+        var dismissed = 0
+        compose.setContent {
+            LearnRunTheme {
+                OriginalCardViewer(
+                    photo,
+                    onDismiss = { dismissed++ },
+                    subtitle = "11월 9일 일요일 · 러닝 2",
+                    onDetail = { details++ },
+                )
+            }
+        }
+        compose.waitUntil(5_000) { compose.onAllNodesWithText("앨범을 불러오고 있어요").fetchSemanticsNodes().isEmpty() }
+
+        compose.onNodeWithText("사진 카드").assertIsDisplayed()
+        compose.onNodeWithText("11월 9일 일요일 · 러닝 2").assertIsDisplayed()
+        compose.onNodeWithContentDescription("저장된 카드 원본").assertIsDisplayed()
+        compose.onNodeWithContentDescription("사진첩에 저장").assertIsDisplayed()
+        compose.onNodeWithText("이 러닝 기록 상세 보기").performClick()
+        assertEquals(1, details)
+        compose.onNodeWithContentDescription("닫기").performClick()
+        assertEquals(1, dismissed)
+    }
+
+    @Test fun `viewer without a file hides save and detail when there is no run`() {
+        val only = detail(stage = 2, meters = 4_000.0)
+        val missing = card(only.runId, CardKind.AUTO)
+        compose.setContent { LearnRunTheme { OriginalCardViewer(missing, onDismiss = {}) } }
+        compose.waitUntil(5_000) { compose.onAllNodesWithText("앨범을 불러오고 있어요").fetchSemanticsNodes().isEmpty() }
+
+        compose.onNodeWithText("자동 카드").assertIsDisplayed()
+        compose.onNodeWithText("카드 이미지를 열 수 없어요. 파일이 없거나 읽을 수 없어요").assertIsDisplayed()
+        compose.onAllNodesWithText("이 러닝 기록 상세 보기").assertCountEquals(0)
+        compose.onAllNodesWithContentDescription("사진첩에 저장").assertCountEquals(0)
+    }
+}

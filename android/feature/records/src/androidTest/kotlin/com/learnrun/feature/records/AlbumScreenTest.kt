@@ -16,7 +16,6 @@ import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
-import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performScrollToNode
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
@@ -114,6 +113,7 @@ class AlbumScreenTest {
                         {},
                         { displayedMonth = displayedMonth.plusMonths(it) },
                         { open = true },
+                        {},
                     )
                     if (open && original == null) {
                         AlbumDaySheet(
@@ -126,27 +126,32 @@ class AlbumScreenTest {
                             { original = it },
                         )
                     }
-                    original?.let { OriginalCardViewer(it) { original = null } }
+                    original?.let { OriginalCardViewer(it, onDismiss = { original = null }) }
                 }
             }
             compose.onNodeWithContentDescription("10월 23일 금요일, 사진 카드, 2회, 오늘").assertIsDisplayed()
             compose.waitUntil(5_000) {
                 compose.onAllNodesWithTag("album_photo_2026-10-23", useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty()
             }
-            compose.onAllNodesWithText("사진 카드 원본 보기").assertCountEquals(0)
+            compose.onAllNodesWithText("사진 카드 크게 보기").assertCountEquals(0)
             compose.onNodeWithTag("album_day_2026-10-23").performClick()
-            compose.onNodeWithText("러닝 1").assertIsDisplayed()
-            compose.onAllNodesWithText("기록 상세")[0].performClick()
-            compose.onAllNodesWithText("기록 상세")[1].performScrollTo().performClick()
+            // 하루 시트 A안(T260): 가운데 카드 한 장씩 좌우로 넘기고, 아래 러닝 줄이 지금 카드의 기록 상세로 간다.
+            compose.onNodeWithText("러닝 1 / 2").assertIsDisplayed()
+            compose.onNodeWithTag("album_run_row").performClick()
+            compose.onNodeWithContentDescription("다음 러닝").performClick()
+            compose.onNodeWithText("러닝 2 / 2").assertIsDisplayed()
+            compose.onNodeWithTag("album_run_row").performClick()
             assertEquals(listOf(first, second), selected)
-            compose.onNodeWithText("자동 카드 원본 보기").performScrollTo().performClick()
+            // 카드를 누르면 어두운 크게 보기(T261)가 열린다.
+            compose.onNodeWithContentDescription("자동 카드 크게 보기").performClick()
             compose.waitUntil(5_000) { compose.onAllNodesWithContentDescription("저장된 카드 원본").fetchSemanticsNodes().isNotEmpty() }
             compose.onNodeWithContentDescription("저장된 카드 원본").assertIsDisplayed()
-            compose.onNodeWithText("닫기").performClick()
-            compose.onNodeWithText("사진 카드 원본 보기").performScrollTo().performClick()
+            compose.onNodeWithContentDescription("닫기").performClick()
+            compose.onNodeWithText("러닝 1 / 2").assertIsDisplayed()
+            compose.onNodeWithContentDescription("사진 카드 크게 보기").performClick()
             compose.waitUntil(5_000) { compose.onAllNodesWithContentDescription("저장된 카드 원본").fetchSemanticsNodes().isNotEmpty() }
-            compose.onNodeWithText("닫기").performClick()
-            compose.onNodeWithText("닫기").performScrollTo().performClick()
+            compose.onNodeWithContentDescription("닫기").performClick()
+            compose.onNodeWithContentDescription("닫기").performClick()
             // 페이지 없이 스크롤로 그 달 마지막 칸까지 간다(DEC-011-16).
             compose.onNodeWithTag("album_list").performScrollToNode(hasTestTag("album_day_2026-10-07"))
             compose.onNodeWithTag("album_day_2026-10-07").assertIsDisplayed()

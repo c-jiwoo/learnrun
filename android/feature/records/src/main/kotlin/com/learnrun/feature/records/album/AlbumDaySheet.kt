@@ -107,7 +107,13 @@ fun AlbumDaySheet(
                     val total = runs.sumOf { it.detail?.distanceMeters ?: 0.0 } / METERS_PER_KM
                     val km = String.format(Locale.KOREA, "%.2f", total)
                     Text(
-                        if (runs.size > 1) stringResource(R.string.album_day_sub_multi, runs.size, km) else stringResource(R.string.album_day_sub, km),
+                        if (runs.size >
+                            1
+                        ) {
+                            stringResource(R.string.album_day_sub_multi, runs.size, km)
+                        } else {
+                            stringResource(R.string.album_day_sub, km)
+                        },
                         style = LearnRunTheme.typography.caption,
                         color = LearnRunTheme.colors.textSecondary,
                     )
@@ -117,8 +123,11 @@ fun AlbumDaySheet(
         }
         when {
             state.failed -> AlbumMessage(stringResource(R.string.album_error))
+
             runs == null -> AlbumMessage(stringResource(R.string.album_loading))
-            else -> DayPager(runs, onDetail, onOriginal)
+
+            // 러닝이 없으면 coerceIn(0, -1)이 터지므로 페이저를 그리지 않는다.
+            runs.isNotEmpty() -> DayPager(runs, onDetail, onOriginal)
         }
     }
 }
@@ -241,16 +250,26 @@ private fun RunRow(
     LearnRunCard(Modifier.fillMaxWidth().testTag("album_run_row"), onClick = onDetail, contentPadding = PaddingValues(spacing.lg)) {
         Column(verticalArrangement = Arrangement.spacedBy(spacing.md)) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(spacing.xs)) {
+                // 제목·판정은 왼쪽에 붙이고 "상세"는 오른쪽 끝에 둔다.
+                Row(
+                    Modifier.weight(1f),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(spacing.xs),
+                ) {
+                    Text(
+                        runTitle(detail),
+                        style = LearnRunTheme.typography.title,
+                        color = LearnRunTheme.colors.textPrimary,
+                        maxLines = 1,
+                        modifier = Modifier.weight(1f, fill = false),
+                    )
+                    detail?.verdict?.let { LearnRunStatusPill(stringResource(verdictTextRes(it)), tone = verdictTone(it), small = true) }
+                }
                 Text(
-                    runTitle(detail),
-                    style = LearnRunTheme.typography.title,
-                    color = LearnRunTheme.colors.textPrimary,
-                    maxLines = 1,
-                    modifier = Modifier.weight(1f, fill = false),
+                    stringResource(R.string.album_detail_go),
+                    style = LearnRunTheme.typography.label,
+                    color = LearnRunTheme.colors.primaryText,
                 )
-                detail?.verdict?.let { LearnRunStatusPill(stringResource(verdictTextRes(it)), tone = verdictTone(it), small = true) }
-                Box(Modifier.weight(1f))
-                Text(stringResource(R.string.album_detail_go), style = LearnRunTheme.typography.label, color = LearnRunTheme.colors.primaryText)
             }
             Row(horizontalArrangement = Arrangement.spacedBy(spacing.sm)) {
                 val stats =

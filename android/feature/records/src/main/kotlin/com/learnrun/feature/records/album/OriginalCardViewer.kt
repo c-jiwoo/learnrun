@@ -104,8 +104,11 @@ fun OriginalCardViewer(
                             scope.launch {
                                 val saved = withContext(Dispatchers.IO) { saveToGallery(context, card) }
                                 Toast
-                                    .makeText(context, if (saved) R.string.album_saved_to_gallery else R.string.album_save_failed, Toast.LENGTH_SHORT)
-                                    .show()
+                                    .makeText(
+                                        context,
+                                        if (saved) R.string.album_saved_to_gallery else R.string.album_save_failed,
+                                        Toast.LENGTH_SHORT,
+                                    ).show()
                             }
                         },
                     )
