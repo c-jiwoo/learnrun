@@ -26,8 +26,6 @@ class PaceCoachTest {
         goalCompletedAt: Int? = null,
         coach: PaceCoach = PaceCoach(),
         target: PaceRange? = this.target,
-        // 0초의 이동 시간. 기본은 처음 3분이 지난 뒤라 이탈 안내 제한에 걸리지 않는다.
-        movingStartMs: Long = 600_000,
     ): Pair<List<Spoken>, List<Pair<Int, PaceState>>> {
         var distance = startDistance
         val spoken = mutableListOf<Spoken>()
@@ -42,7 +40,6 @@ class PaceCoachTest {
                     distance,
                     cues,
                     goalCompletedAt?.let { second >= it } == true,
-                    movingStartMs + second * 1_000L,
                 )
             out.newlyConfirmed?.let { confirmed += second to it }
             out.requests.forEach {
@@ -106,11 +103,12 @@ class PaceCoachTest {
 
     // T191: 느린 쪽 이탈·복귀(FR-018·FR-020, 2026-11-04). 느린 쪽 경계 450, 여유 5초라 455보다 느리면 이탈, 445 이하면 깊은 범위 안이다.
     @Test
-    fun `처음 3분에는 느려도 이탈 안내가 없다`() {
-        val (spoken, confirmed) = run(List(120) { 500.0 }, movingStartMs = 0)
+    fun `러닝 시작부터 느림이 15초 이어지면 안내하고 첫 3분 안에도 재안내한다`() {
+        val (spoken, confirmed) = run(List(180) { 500.0 }, startDistance = 0.0)
 
         assertEquals(listOf(9 to PaceState.SLOW), confirmed)
-        assertEquals(emptyList<String>(), keys(spoken))
+        assertEquals(List(3) { TrackingPhrases.SLOW_EXIT }, keys(spoken))
+        assertEquals(listOf(14, 74, 134), spoken.map { it.second })
     }
 
     @Test

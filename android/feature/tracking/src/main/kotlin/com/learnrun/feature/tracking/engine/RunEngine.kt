@@ -1122,7 +1122,6 @@ class RunEngine(
                 distanceMeters,
                 decision.paceCues,
                 goalCompletedAt != null,
-                movingMs,
                 allowRequests = !countdownQuiet(),
             )
         out.newlyConfirmed?.let { emitAndDecide(RunEvent.PaceStateConfirmed(it)) }

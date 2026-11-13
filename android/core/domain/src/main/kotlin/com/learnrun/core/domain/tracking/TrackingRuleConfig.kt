@@ -34,8 +34,7 @@ data class TrackingRuleConfig(
     val paceSlowMarginSecPerKm: Double = 5.0,
     val paceExitConfirmMs: Long = 15_000,
     val paceCueMinGapMs: Long = 20_000,
-    // 이탈 안내를 하지 않는 때: 이동 시간 처음 3분(009 판정 출발 구간), 008 안내 뒤 60초.
-    val paceExitStartQuietMs: Long = 180_000,
+    // 러닝 시작부터 이탈 안내를 허용하되 피로·과강도 신호 종료 뒤에는 가속을 재촉하지 않는다.
     val paceExitAfterFatigueQuietMs: Long = 60_000,
     val swayWindowMs: Long = 60_000,
     val swayAverageMs: Long = 10_000,

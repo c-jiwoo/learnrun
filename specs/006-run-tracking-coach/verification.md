@@ -112,3 +112,10 @@
 실행 명령: `:core:domain:test --tests 'com.learnrun.core.domain.tracking.*' --tests 'com.learnrun.core.domain.fatigue.coaching.*'`, `:feature:tracking:testDebugUnitTest`, `:wear:testFakeDebugUnitTest --tests '*WearRunEngineTest*'`, `:app:testFakeDebugUnitTest --tests '*BuiltInScenarioTest'`. 각 모듈의 `ktlintCheck`도 실행했다.
 
 실제 휴대폰·워치에서 달리며 음성과 진동의 빈도·자연스러움을 확인하지는 않았다. 이 작업에서 전체 앱 테스트·전체 Android lint·APK 조립은 실행하지 않았다. Jira 완료 처리는 dev 머지 이후에 한다.
+
+### 초반 느림 안내 제한 제거 (2026-11-13, S15P31E104-544)
+
+- 사용자 요청에 따라 느림 안내의 첫 3분 억제를 제거했다. 유효한 페이스가 느린 경계보다 5초/km 넘게 느린 상태로 15초 이어지면 러닝 시작 직후에도 안내한다. 피로·과강도 억제와 실제 발화 기준 20초 간격·60초 재안내는 유지한다.
+- 코칭에서만 쓰던 이동 시간 인자와 초반 억제 설정을 제거했다. 아직 배포하지 않은 544의 `tracking-4` 변경에 포함한다.
+- `PaceCoachTest` 18개·`PaceCoachDeliveryTest` 16개, `VoiceGuidanceIntegrationTest` 7개·`PaceGuidanceEngineTest` 1개가 통과했다. 시작 후 14·74·134초의 느림 안내 요청과 첫 110초 안의 실제 음성 큐 발화 2회를 검증했다.
+- `core:domain`·`feature:tracking` ktlint와 `wear:compileFakeDebugKotlin`이 통과했다. APK 설치와 실기기 청취는 진행하지 않았다.

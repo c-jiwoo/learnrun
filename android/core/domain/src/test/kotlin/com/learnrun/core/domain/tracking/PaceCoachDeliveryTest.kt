@@ -21,7 +21,7 @@ class PaceCoachDeliveryTest {
         second: Int,
         pace: Double? = 400.0,
         allow: Boolean = true,
-    ): List<GuidanceRequest> = coach.update(second * 1_000L, pace, target, 2_000.0, cues, false, 600_000L + second * 1_000L, allow).requests
+    ): List<GuidanceRequest> = coach.update(second * 1_000L, pace, target, 2_000.0, cues, false, allowRequests = allow).requests
 
     private fun spoken(
         coach: PaceCoach,

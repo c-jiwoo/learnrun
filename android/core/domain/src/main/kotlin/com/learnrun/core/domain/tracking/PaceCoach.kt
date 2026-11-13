@@ -14,7 +14,7 @@ import kotlinx.serialization.json.Json
  * - 범위 밖에서 범위 안으로 확정: "좋아요, 지금 속도를 유지하세요". 느린 쪽에서 들어올 때는 느린 쪽 경계보다 여유(5초/km)만큼 빠른 상태가 10초 이어져야 한다.
  * - 느린 쪽 이탈: 느린 쪽 경계 + 여유보다 느린 상태가 15초 이어지면 "속도를 조금만 올리세요"를 말하고, 지속되면 60초마다 다시 알린다.
  *   그 뒤 범위로 돌아오면 "좋아요, 지금 속도를 유지하세요" 대신 "좋아요, 다시 알맞은 속도로 돌아왔어요"라고 말한다.
- *   처음 3분, 008 안내 뒤 60초, [PaceCue.SLOW]가 없는 정책(측정)에서는 이탈 안내를 하지 않는다.
+ *   러닝 시작부터 안내하되, 피로·과강도 신호 중과 종료 뒤 60초, [PaceCue.SLOW]가 없는 정책(측정)에서는 이탈 안내를 하지 않는다.
  * - 흔들림: 범위 안으로 확정된 상태에서 최근 60초 안 10초 평균이 목표 범위 폭 이상 두 번 오르내리면 안내한다.
  * - 목표를 채운 뒤에는 말하지 않는다(FR-025). 코칭 음소거면 상태만 확정하고 말하지 않는다(FR-041).
  * - 일반 페이스 안내 사이 20초, 빠름·느림·흔들림의 같은 문구 사이 60초를 실제 발화 기준으로 센다.
@@ -152,7 +152,6 @@ class PaceCoach(
 
     /**
      * [nowMs]는 단조 시각(ms). [paceSecPerKm]가 null이면(멈춤·신호 불량·일시정지) 확정 상태는 두고, 다음 확정은 페이스가 돌아온 뒤 10초를 새로 센다.
-     * [movingMs]는 이동 시간이다. 처음 3분에는 이탈 안내를 하지 않는다.
      */
     fun update(
         nowMs: Long,
@@ -161,7 +160,6 @@ class PaceCoach(
         distanceMeters: Double,
         cues: Set<PaceCue>,
         goalCompleted: Boolean,
-        movingMs: Long = Long.MAX_VALUE,
         allowRequests: Boolean = true,
     ): Output {
         this.nowMs = nowMs
@@ -231,7 +229,7 @@ class PaceCoach(
                 }
 
                 else -> {
-                    boundaryCue(nowMs, cues, movingMs)
+                    boundaryCue(nowMs, cues)
                         ?: TrackingPhrases.SWAY.takeIf {
                             confirmed == PaceState.IN_RANGE && PaceCue.SWAY in cues && swaying(target) &&
                                 repeatDue(it, nowMs)
@@ -290,7 +288,6 @@ class PaceCoach(
     private fun boundaryCue(
         nowMs: Long,
         cues: Set<PaceCue>,
-        movingMs: Long,
     ): String? {
         if (arrivalPending && confirmed == PaceState.IN_RANGE) {
             // 빠른 쪽에서 들어오면 바로, 느린 쪽에서 들어오면 경계보다 여유만큼 빠른 상태가 10초 이어져야 한다.
@@ -307,7 +304,6 @@ class PaceCoach(
             PaceCue.SLOW in cues &&
                 activeFatigueIds.isEmpty() &&
                 repeatDue(TrackingPhrases.SLOW_EXIT, nowMs) &&
-                movingMs >= config.paceExitStartQuietMs &&
                 lastFatigueMs?.let { nowMs - it < config.paceExitAfterFatigueQuietMs } != true &&
                 deepSlowSinceMs?.let { nowMs - it + SECOND_MS >= config.paceExitConfirmMs } == true
         if (!exitDue) return null

@@ -151,6 +151,24 @@ class VoiceGuidanceIntegrationTest {
         }
 
     @Test
+    fun `첫 3분 안에도 엔진과 실제 음성 큐가 느림을 안내하고 재안내한다`() =
+        rig(
+            TrackingStarts.stage(
+                Goal(Axis.DURATION, durationMs = 1_500_000),
+                RunKind.MAINTENANCE,
+                TrackReplaySource.DEFAULT_START,
+                TrackingStarts.RUN_ID,
+                com.learnrun.core.domain.model
+                    .PaceRange(300.0, 330.0),
+                RunMode.PHONE,
+                emptyList(),
+            ),
+        ) { rig ->
+            replay(rig, 110)
+            assertEquals(2, rig.output.spoken.count { it == TrackingPhrases.text(TrackingPhrases.SLOW_EXIT) })
+        }
+
+    @Test
     fun `첫 페이스 안내 재생이 실패하면 최초 안내를 소모하지 않고 재시도한다`() =
         rig(
             TrackingStarts.stage(
