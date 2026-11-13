@@ -261,7 +261,7 @@ class WeightRecordRepositoryTest {
                 UserProfile
                     .initial(
                         account.userId,
-                    ).copy(currentWeightKg = 80.0, friendNotificationPublic = true)
+                    ).copy(currentWeightKg = 80.0, weeklyReportNotificationReceive = false)
                     .toEntity(23, clock.now())
             account.db.userProfileDao().upsert(before)
             val saved = repository.addManual(manual(70.2), WeightEntryPoint.RECORDS).getOrNull()!!

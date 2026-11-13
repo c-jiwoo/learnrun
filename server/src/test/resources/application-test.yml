@@ -25,11 +25,9 @@ learnrun:
     weekly:
       enabled: false
   # 014: 테스트는 정리 job을 직접 호출한다.
-  friends:
-    expiry-job:
-      cron: "-"
-    # 친구 러닝 알림을 같은 쓰레드에서 돌려 판정 결과를 바로 본다.
-    push-executor:
+  # push 전송을 같은 쓰레드에서 돌려 결과를 바로 본다.
+  push:
+    executor:
       sync: true
   # 016: 운영자 로그인 테스트용 tailnet login과 공유 비밀값(AdminApiTest.OPERATOR_EMAIL·WEB_SECRET).
   operator:

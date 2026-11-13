@@ -4,12 +4,14 @@ import androidx.annotation.DrawableRes
 import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
@@ -80,6 +82,7 @@ fun ScrollToTopOnTabReselect(state: ScrollState) {
 
 /**
  * 화면 위에 떠 있는 하단 메뉴 아일랜드. 반투명 흰 알약 안에 항목을 나란히 두고, 고른 항목은 주요 색 키로 띄운다.
+ * 알약은 항목 수만큼(`navItemWidth`)만 차지하고 가로 가운데에 놓인다. [modifier]는 알약을 감싸는 가로 전체 영역에 붙는다.
  * 화면 가장자리·아래 여백은 쓰는 쪽에서 정하고, 가리는 높이는 [LocalNavIslandInset]으로 화면에 알린다.
  */
 @Composable
@@ -93,52 +96,53 @@ fun LearnRunNavIsland(
     val shape = LearnRunTheme.shapes.pill
     // 고른 항목은 lip만 두고 퍼지는 그림자는 아일랜드 그림자에 맡긴다.
     val selectedKeycap = LearnRunTheme.elevation.optionPrimary.copy(shadowColor = Color.Transparent)
-    Row(
-        modifier =
-            modifier
-                .fillMaxWidth()
-                .glassKeycap(shape, colors.glassLip, LearnRunTheme.elevation.navIsland)
-                .clip(shape)
-                .background(colors.glass)
-                .padding(LearnRunTheme.sizes.navIslandPadding)
-                .selectableGroup(),
-        horizontalArrangement = Arrangement.spacedBy(LearnRunTheme.spacing.xxs),
-    ) {
-        items.forEachIndexed { index, item ->
-            val selected = index == selectedIndex
-            val content = if (selected) colors.onAccent else colors.textSecondary
-            Column(
-                modifier =
-                    Modifier
-                        .weight(1f)
-                        .then(item.testTag?.let { Modifier.testTag(it) } ?: Modifier)
-                        .heightIn(min = LearnRunTheme.sizes.navItemHeight)
-                        .then(
-                            if (selected) {
-                                Modifier
-                                    .keycap(shape, colors.primaryLip, selectedKeycap)
-                                    .clip(shape)
-                                    .background(colors.primary.brush())
-                            } else {
-                                Modifier.clip(shape)
-                            },
-                        ).selectable(selected = selected, role = Role.Tab) { onSelect(index) },
-                horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.spacedBy(LearnRunTheme.spacing.xxs, Alignment.CenterVertically),
-            ) {
-                Icon(
-                    painter = painterResource(item.icon),
-                    contentDescription = null,
-                    tint = content,
-                    modifier = Modifier.size(LearnRunTheme.sizes.icon),
-                )
-                Text(
-                    text = item.label,
-                    color = content,
-                    style = LearnRunTheme.typography.micro,
-                    maxLines = 1,
-                    modifier = item.labelTestTag?.let { Modifier.testTag(it) } ?: Modifier,
-                )
+    Box(modifier = modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
+        Row(
+            modifier =
+                Modifier
+                    .glassKeycap(shape, colors.glassLip, LearnRunTheme.elevation.navIsland)
+                    .clip(shape)
+                    .background(colors.glass)
+                    .padding(LearnRunTheme.sizes.navIslandPadding)
+                    .selectableGroup(),
+            horizontalArrangement = Arrangement.spacedBy(LearnRunTheme.spacing.xxs),
+        ) {
+            items.forEachIndexed { index, item ->
+                val selected = index == selectedIndex
+                val content = if (selected) colors.onAccent else colors.textSecondary
+                Column(
+                    modifier =
+                        Modifier
+                            .width(LearnRunTheme.sizes.navItemWidth)
+                            .then(item.testTag?.let { Modifier.testTag(it) } ?: Modifier)
+                            .heightIn(min = LearnRunTheme.sizes.navItemHeight)
+                            .then(
+                                if (selected) {
+                                    Modifier
+                                        .keycap(shape, colors.primaryLip, selectedKeycap)
+                                        .clip(shape)
+                                        .background(colors.primary.brush())
+                                } else {
+                                    Modifier.clip(shape)
+                                },
+                            ).selectable(selected = selected, role = Role.Tab) { onSelect(index) },
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(LearnRunTheme.spacing.xxs, Alignment.CenterVertically),
+                ) {
+                    Icon(
+                        painter = painterResource(item.icon),
+                        contentDescription = null,
+                        tint = content,
+                        modifier = Modifier.size(LearnRunTheme.sizes.icon),
+                    )
+                    Text(
+                        text = item.label,
+                        color = content,
+                        style = LearnRunTheme.typography.micro,
+                        maxLines = 1,
+                        modifier = item.labelTestTag?.let { Modifier.testTag(it) } ?: Modifier,
+                    )
+                }
             }
         }
     }

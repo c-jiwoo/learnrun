@@ -86,12 +86,15 @@ class ProfileRepositoryImplTest {
     @Test
     fun `즉시 적용 필드는 바로 바꾸고 profile outbox를 남긴다`() =
         runTest {
-            val result = repository.patch(ProfilePatch(currentWeightKg = Patch.Set(61.5), friendNotificationPublic = Patch.Set(true)))
+            val result =
+                repository.patch(
+                    ProfilePatch(currentWeightKg = Patch.Set(61.5), weeklyReportNotificationReceive = Patch.Set(false)),
+                )
 
             assertEquals(61.5, result.getOrNull()!!.currentWeightKg!!, 0.0)
             val profile = repository.observe().first()
             assertEquals(61.5, profile.currentWeightKg!!, 0.0)
-            assertEquals(true, profile.friendNotificationPublic)
+            assertEquals(false, profile.weeklyReportNotificationReceive)
             val row = account.outbox().single()
             assertEquals(OutboxKind.PROFILE, row.kind)
             assertTrue(row.payload.contains("\"currentWeightKg\":61.5"))

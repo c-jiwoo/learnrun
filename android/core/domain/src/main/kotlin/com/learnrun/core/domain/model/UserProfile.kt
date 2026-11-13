@@ -38,10 +38,6 @@ data class UserProfile(
     val notificationTime: LocalTime?,
     val notificationDays: Set<Int>,
     val watchConnected: Boolean,
-    val friendNotificationPublic: Boolean,
-    // 1.2.0(014). "친구 달리기 알림 받기"와 첫 친구 질문에 답한 시각. 한 번 채운 시각은 null로 되돌리지 않는다.
-    val friendNotificationReceive: Boolean = true,
-    val friendSharePromptedAt: Instant? = null,
     // 1.3.0. 신장(cm, 0.1 단위)과 성별. 둘 다 선택값이다.
     val heightCm: Double? = null,
     val sex: Sex? = null,
@@ -97,9 +93,6 @@ data class UserProfile(
                 notificationTime = null,
                 notificationDays = emptySet(),
                 watchConnected = false,
-                friendNotificationPublic = false,
-                friendNotificationReceive = true,
-                friendSharePromptedAt = null,
                 heightCm = null,
                 sex = null,
             )

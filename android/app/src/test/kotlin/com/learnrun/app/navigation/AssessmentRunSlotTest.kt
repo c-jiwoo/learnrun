@@ -39,7 +39,7 @@ class AssessmentRunSlotTest {
 
     private val hud =
         AssessmentHudState(
-            elapsedMs = 60_000,
+            movingMs = 60_000,
             distanceMeters = 200.0,
             currentPaceSecPerKm = 300.0,
             remaining =

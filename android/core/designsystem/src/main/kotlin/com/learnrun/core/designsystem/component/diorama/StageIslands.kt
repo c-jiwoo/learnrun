@@ -191,7 +191,12 @@ fun StageIslands(
                     layoutIslands(islands, models, width, top, bandBottom, layout, pickRole, currentStage)
                 }
             }
+        // 이름표 등이 떠오르는 진행. 옮기는 장면으로 갈아끼워져도 남도록 분기 앞에서 기억해 두고,
+        // 섬을 실제로 옮겼거나 가운데 단계가 바뀌었을 때만 다시 재생한다.
+        val reveal = remember { Animatable(0f) }
+        val revealed = remember { RevealedScene() }
         if (shift != null) {
+            SideEffect { revealed.stage = null }
             val target =
                 remember(shift.center, shift.previous, shift.next, width, top, bottom, layout, currentStage) {
                     val arrival =
@@ -252,14 +257,15 @@ fun StageIslands(
         }
         val showLabels = focused == null
         // 이름표·깃발·추천 알약은 정지 화면에 들어올 때(끌기를 멈추거나 시트를 닫을 때) 지금 섬부터 차례로 떠오른다.
-        val reveal = remember { Animatable(0f) }
         val revealMillis = motion.enter.durationMillis + REVEAL_ORDER_MAX * motion.staggerMillis
-        LaunchedEffect(showLabels) {
-            if (showLabels) {
+        LaunchedEffect(showLabels, center.stage) {
+            if (!showLabels) {
+                revealed.stage = null
+                reveal.snapTo(0f)
+            } else if (revealed.stage != center.stage) {
+                revealed.stage = center.stage
                 reveal.snapTo(0f)
                 reveal.animateTo(1f, tween(revealMillis, easing = LinearEasing))
-            } else {
-                reveal.snapTo(0f)
             }
         }
         val labelOffset = with(LocalDensity.current) { motion.labelEnterOffset.toPx() }
@@ -490,6 +496,11 @@ private const val SCENE_CACHE_SIZE = 8
 
 // 떠오르는 순서: 지금 섬, 오른쪽 위 섬, 왼쪽 아래 섬. 가장 늦은 순서 번호.
 private const val REVEAL_ORDER_MAX = 2
+
+/** 이름표를 마지막으로 띄운 가운데 단계. 같은 장면에 머무는 동안에는 다시 띄우지 않는다. */
+private class RevealedScene {
+    var stage: Int? = null
+}
 
 private fun revealOrder(role: StageIslandRole) =
     when (role) {

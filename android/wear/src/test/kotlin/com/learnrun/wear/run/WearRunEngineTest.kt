@@ -142,6 +142,32 @@ class WearRunEngineTest {
         assertTrue(tracking.movingMs < tracking.elapsedMs)
     }
 
+    // S15P31E104-569: 멈춘 채 일시정지하고 재개하면 멈춤 구간이 열린 채 남아 재개 뒤 달린 시간이 판정에서 빠졌다. 휴대폰과 같게 닫는다.
+    @Test
+    fun `멈춘 채 일시정지하면 멈춤 구간을 일시정지 시각에 닫고 재개 뒤 달린 시간은 판정에 남는다`() {
+        val track =
+            TrackReplaySource.legs(
+                ReplayStream.SIGNAL_WAIT_30S,
+                listOf(
+                    TrackReplaySource.Leg(60, 2.5, 90.0),
+                    TrackReplaySource.Leg(30, 0.0, 90.0, spm = 0.0),
+                    TrackReplaySource.Leg(300, 2.5, 90.0),
+                ),
+                jitterMeters = 1.0,
+            )
+        val engine = engine()
+        engine.replay(track, toSecond = 80)
+        engine.pause(80 * second)
+        engine.resume(90 * second)
+        engine.replay(track, fromSecond = 91)
+        val tracking = engine.finish(390 * second, FinishReason.USER)
+
+        val pause = tracking.pauses.single()
+        val stopped = tracking.segments.filter { it.kind == TrackSegmentKind.STOPPED_EXCLUDED }
+        assertEquals(1, stopped.size)
+        assertEquals(pause.startedAt, stopped.single().endedAt)
+    }
+
     @Test
     fun `터널처럼 위치가 끊기면 신호 불량 구간을 남기고 거리를 메우지 않는다`() {
         val track = load(ReplayStream.TUNNEL_60S)

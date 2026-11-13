@@ -20,7 +20,6 @@ public record UserDetailView(
     @Nullable Stage stage,
     Runs runs,
     Engagement engagement,
-    int friendCount,
     String logUserHash,
     boolean logUserHashStable,
     List<Collected> collected,

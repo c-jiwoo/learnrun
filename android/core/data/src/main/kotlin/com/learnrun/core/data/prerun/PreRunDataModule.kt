@@ -1,5 +1,7 @@
 package com.learnrun.core.data.prerun
 
+import com.learnrun.core.data.network.AndroidNetworkAvailability
+import com.learnrun.core.data.network.NetworkAvailability
 import com.learnrun.core.data.prerun.location.GpsFixMonitor
 import com.learnrun.core.data.weather.WeatherRepositoryImpl
 import com.learnrun.core.domain.prerun.PreRunDraftRepository
@@ -25,4 +27,7 @@ abstract class PreRunDataModule {
     @Binds
     @Singleton
     abstract fun weather(implementation: WeatherRepositoryImpl): WeatherRepository
+
+    @Binds
+    abstract fun network(implementation: AndroidNetworkAvailability): NetworkAvailability
 }

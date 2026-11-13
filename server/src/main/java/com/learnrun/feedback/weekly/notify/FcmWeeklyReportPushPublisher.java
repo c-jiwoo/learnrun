@@ -1,12 +1,12 @@
 package com.learnrun.feedback.weekly.notify;
 
-import com.learnrun.friends.push.FcmSender;
+import com.learnrun.push.FcmSender;
 import java.util.concurrent.Executor;
 import lombok.extern.slf4j.Slf4j;
 
 /**
- * FCM 주간 리포트 알림(research R12). FCM 재시도 대기로 notifier tick이 늦어지지 않게 014 {@code friendPushExecutor}에서
- * 보낸다. 실패해도 예외를 던지지 않는다.
+ * FCM 주간 리포트 알림(research R12). FCM 재시도 대기로 notifier tick이 늦어지지 않게 {@code pushExecutor}에서 보낸다. 실패해도
+ * 예외를 던지지 않는다.
  */
 @Slf4j
 public class FcmWeeklyReportPushPublisher implements WeeklyReportPushPublisher {

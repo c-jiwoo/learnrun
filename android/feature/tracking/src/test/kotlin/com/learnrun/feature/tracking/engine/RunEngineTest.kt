@@ -57,7 +57,23 @@ class RunEngineTest {
             h.replay(track400, toSecond = 30)
             h.engine.pause()
             h.idle(20)
+            // 일시정지한 시간은 움직인 시간과 따로 보인다(019 FR-007).
+            assertEquals(
+                20_000L,
+                h.holder.snapshot.value!!
+                    .pausedForMs,
+            )
+            assertEquals(
+                30_000L,
+                h.holder.snapshot.value!!
+                    .movingMs,
+            )
             h.engine.resume()
+            assertEquals(
+                0L,
+                h.holder.snapshot.value!!
+                    .pausedForMs,
+            )
             h.replay(track400, fromSecond = 51, toSecond = 60)
 
             val snapshot = h.holder.snapshot.value!!
@@ -174,14 +190,81 @@ class RunEngineTest {
             assertTrue(policy.ticks.maxOf { it.stoppedForMs } >= 25_000)
             assertTrue(h.events.contains(RunEvent.StoppedExcludedStarted) && h.events.contains(RunEvent.StoppedExcludedEnded))
             assertTrue(h.samples.any { it.excludedReason == ExcludedReason.STOPPED_EXCLUDED && it.liveGap == null })
-            // 멈춘 시간도 경과·이동 시간에 남는다. 판정에서는 STOPPED_EXCLUDED 구간으로 뺀다.
+            // 멈춘 시간은 경과 시간에만 남고 움직인 시간에는 넣지 않는다(019 FR-007).
+            val tracking = h.store.finished.single()
+            assertTrue(tracking.elapsedMs - tracking.movingMs in 20_000L..30_000L, "${tracking.elapsedMs - tracking.movingMs}")
+        }
+
+    @Test
+    fun `멈춘 동안 움직인 시간이 늘지 않고 다시 달리면 이어서 센다`() =
+        runTest(UnconfinedTestDispatcher()) {
+            val h = EngineHarness(TrackingStarts.maintenance25Min(), backgroundScope)
+            h.engine.begin()
+            val stoppedMoving = mutableSetOf<Long>()
+            val stoppedFor = mutableListOf<Long>()
+            var previous = 0L
+            h.replay(TrackReplaySource.load(ReplayStream.SIGNAL_WAIT_30S)) {
+                val snapshot = h.holder.snapshot.value ?: return@replay
+                // 화면 타이머가 뒤로 가지 않는다.
+                assertTrue(snapshot.movingMs >= previous)
+                previous = snapshot.movingMs
+                if (snapshot.stopped) {
+                    stoppedMoving += snapshot.movingMs
+                    stoppedFor += snapshot.stoppedForMs
+                } else {
+                    assertEquals(0L, snapshot.stoppedForMs)
+                }
+            }
+
+            assertEquals(1, stoppedMoving.size)
+            assertTrue(stoppedFor.zipWithNext().all { (a, b) -> b > a })
+            val snapshot = h.holder.snapshot.value!!
+            assertEquals(270_000L, snapshot.elapsedMs)
+            assertTrue(snapshot.movingMs in 240_000L..250_000L, "${snapshot.movingMs}")
+        }
+
+    @Test
+    fun `멈춘 채 일시정지하면 멈춤 구간을 닫고 일시정지 동안 멈춤 시간을 세지 않는다`() =
+        runTest(UnconfinedTestDispatcher()) {
+            val policy = RecordingPolicy()
+            val h = EngineHarness(TrackingStarts.firstAssessment(), backgroundScope, policy = policy)
+            h.engine.begin()
+            val track = TrackReplaySource.load(ReplayStream.SIGNAL_WAIT_30S)
+            h.replay(track, toSecond = 135)
+            assertTrue(
+                h.holder.snapshot.value!!
+                    .stopped,
+            )
+            val movingAtPause =
+                h.holder.snapshot.value!!
+                    .movingMs
+
+            h.engine.pause()
+            val ticksBefore = policy.ticks.size
+            // 121초에 멈췄으니 예전에는 141초에 20초 멈춤으로 끝났다.
+            h.idle(15)
+            val paused = h.holder.snapshot.value!!
+            assertEquals(false, paused.stopped)
+            assertEquals(0L, paused.stoppedForMs)
+            assertEquals(movingAtPause, paused.movingMs)
+            assertTrue(policy.ticks.drop(ticksBefore).all { it.stoppedForMs == 0L && it.stoppedSince == null })
+
+            h.engine.resume()
+            h.replay(track, fromSecond = 151, toSecond = 270)
+            h.engine.finish(FinishReason.USER)
+            val stops =
+                h.store.finished
+                    .single()
+                    .segments
+                    .filter { it.kind == TrackSegmentKind.STOPPED_EXCLUDED }
+            assertTrue(stops.all { it.endedAt != null })
             assertEquals(
                 h.store.finished
                     .single()
-                    .elapsedMs,
-                h.store.finished
+                    .pauses
                     .single()
-                    .movingMs,
+                    .startedAt,
+                stops.first().endedAt,
             )
         }
 

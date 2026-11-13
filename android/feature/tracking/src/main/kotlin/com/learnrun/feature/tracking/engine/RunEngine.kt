@@ -285,6 +285,9 @@ class RunEngine(
         paceCoach.shiftClock(nowNanos / NANOS_PER_MS - (session.lastCheckpointElapsedNanos / NANOS_PER_MS + gapMs))
         elapsedMs += gapMs
         session = session.copy(appGapMs = session.appGapMs + gapMs)
+        // 공백 앞에서 열려 있던 멈춤·신호 불량은 공백 시작에서 끝낸다. 판정을 새로 시작하므로 이어 닫을 수 없다(S15P31E104-569).
+        closeSegment(TrackSegmentKind.STOPPED_EXCLUDED, gapStart)
+        closeSegment(TrackSegmentKind.SIGNAL_LOST, gapStart)
         segments += TrackSegment(nextSegmentSeq(), TrackSegmentKind.APP_GAP, gapStart, nowWall, null, null, false)
         tracker.onAppGap(
             gapMs,
@@ -510,7 +513,6 @@ class RunEngine(
             cadence.tick(nowNanos, wallAt(nowNanos), excluded = true, watchPaused = state == RunSessionState.PAUSED)
             return
         }
-        movingMs += dt
         val speed = freshSpeed(nowNanos)
         val result = motion.update(nowNanos / NANOS_PER_MS, speed, latestSteps)
         lastMotion = result
@@ -519,6 +521,8 @@ class RunEngine(
             is MotionDetector.Transition.Resumed -> onMoving(transition.resumedAtMs * NANOS_PER_MS, previousTickNanos)
             null -> Unit
         }
+        // 멈춘 동안은 움직인 시간을 늘리지 않는다. 화면 타이머가 같이 멈춘다(019 FR-007).
+        if (!motion.stopped) movingMs += dt
         confirmContinuousDistance(nowNanos, speed)
         if (!motion.stopped && tracker.add(dt)) reachGoal(nowNanos)
         cadence.tick(nowNanos, wallAt(nowNanos), excluded = motion.stopped || filter.signalLost)
@@ -559,6 +563,18 @@ class RunEngine(
         emitAndDecide(RunEvent.StoppedExcludedStarted)
     }
 
+    /**
+     * 멈춘 채 일시정지하면 멈춤 구간을 일시정지 시각에 닫는다. 일시정지 동안에는 멈춤 시간을 세지 않고(019 FR-008),
+     * 재개 때 판정을 처음부터 다시 하므로 열어 두면 닫힐 기회가 없다. 쉰 시간([restSince])은 그대로 이어 센다.
+     */
+    private fun endStopForPause(at: Instant) {
+        if (!motion.stopped) return
+        closeSegment(TrackSegmentKind.STOPPED_EXCLUDED, at)
+        motion.reset()
+        lastMotion = null
+        emit(RunEvent.StoppedExcludedEnded)
+    }
+
     // 30분 알림을 띄웠으면 지우고 다음 일시정지에서 다시 띄울 수 있게 한다.
     private fun dismissPauseLong() {
         if (!session.warnings.pauseLong) return
@@ -593,6 +609,9 @@ class RunEngine(
         previousTickNanos: Long,
     ) {
         discardDistancesBefore(atNanos)
+        // 재개로 확정되기까지 달린 시간(최대 3초)은 움직인 시간에 넣어 멈춘 시점부터 이어서 센다.
+        // 멈춤 확정 전 느려진 몇 초는 이미 센 값이라 되돌리지 않는다. 화면 타이머가 뒤로 가지 않게 하기 위해서다(019 FR-007).
+        movingMs += ((previousTickNanos - atNanos) / NANOS_PER_MS).coerceAtLeast(0)
         closeSegment(TrackSegmentKind.STOPPED_EXCLUDED, wallAt(atNanos))
         restSince = null
         emitAndDecide(RunEvent.StoppedExcludedEnded)
@@ -698,6 +717,7 @@ class RunEngine(
         pauseKind = PauseKind.MANUAL
         pausedAt = at
         pauses += Pause(at, null, PauseKind.MANUAL)
+        endStopForPause(at)
         // 연속 구간은 이전 시작 조건에서만 끝낸다. 버티기는 쉬는 시간 제한으로 넘긴다(FR-038·FR-044).
         tracker.onRest()
         clearPendingDistances()
@@ -859,14 +879,14 @@ class RunEngine(
         nowNanos: Long,
         sample: RunSample? = null,
     ): EngineTick {
-        val stoppedSinceMs = lastMotion?.stoppedSinceMs?.takeIf { motion.stopped }
+        val stoppedSinceMs = stoppedSinceMs()
         return EngineTick(
             at = wallAt(nowNanos),
             elapsedMs = elapsedMs,
             movingMs = movingMs,
             distanceMeters = distanceMeters,
             paused = state == RunSessionState.PAUSED,
-            stoppedForMs = stoppedSinceMs?.let { nowNanos / NANOS_PER_MS - it } ?: 0,
+            stoppedForMs = stoppedForMs(nowNanos),
             stoppedSince = stoppedSinceMs?.let { wallAt(it * NANOS_PER_MS) },
             currentContinuousMs = tracker.currentMs,
             signalLost = filter.signalLost,
@@ -881,6 +901,11 @@ class RunEngine(
             goalCompleted = goalCompletedAt != null,
         )
     }
+
+    // 달리는 중 멈춤이 시작된 단조 시각(ms). 일시정지 중이거나 움직이고 있으면 null이다.
+    private fun stoppedSinceMs(): Long? = lastMotion?.stoppedSinceMs?.takeIf { motion.stopped && state == RunSessionState.RUNNING }
+
+    private fun stoppedForMs(nowNanos: Long): Long = stoppedSinceMs()?.let { (nowNanos / NANOS_PER_MS - it).coerceAtLeast(0) } ?: 0
 
     private fun apply(next: PolicyDecision) {
         decision = next
@@ -1283,6 +1308,8 @@ class RunEngine(
                 state = state,
                 pauseKind = pauseKind,
                 stopped = motion.stopped,
+                stoppedForMs = stoppedForMs(lastTickNanos),
+                pausedForMs = pausedAt?.let { Duration.between(it, wallAt(lastTickNanos)).toMillis().coerceAtLeast(0) } ?: 0,
                 signalLost = filter.signalLost,
                 elapsedMs = elapsedMs,
                 movingMs = movingMs,
@@ -1404,7 +1431,7 @@ class RunEngine(
         return 1_000 / speed
     }
 
-    private fun averagePace(): Double? = if (distanceMeters > 0 && movingMs > 0) movingMs / distanceMeters else null
+    private fun averagePace(): Double? = averagePaceOf(distanceMeters, movingMs)
 
     private fun targetPace(): PaceRange? = decision.targetPace
 
