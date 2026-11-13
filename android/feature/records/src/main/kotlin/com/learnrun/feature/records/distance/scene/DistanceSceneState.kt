@@ -37,6 +37,7 @@ internal data class SceneBurst(
  * 누적 거리 카드 한 번 보여 주기의 상태와 연출. 숫자·문구 롤링·장면 스크롤·마스코트·표시줄을 한곳에서 움직여
  * 문구와 장면이 늘 같은 대상을 가리키게 한다(시안 tapMode "home", goalFocusMode "focus").
  * [phraseOf]는 (누적 거리, 대상 키) → 비교 문구다. [reduced]면 연출 없이 끝 상태만 보여 준다.
+ * [entered]면 이번 방문에 이미 등장 연출을 본 것이라 등장만 건너뛰고 끝난 모습으로 시작한다(목록에서 스크롤로 나갔다 돌아온 경우).
  */
 @Stable
 @Suppress("TooManyFunctions")
@@ -49,13 +50,17 @@ internal class DistanceSceneState(
     private val density: Float,
     private val phraseOf: (Double, String) -> String,
     private val random: Random = Random.Default,
+    private val entered: Boolean = false,
 ) {
+    /** 등장 연출 없이 끝 상태로 시작하는지. */
+    private val instantEntry: Boolean get() = reduced || entered
+
     val scroll = ScrollState(0)
     var viewportPx by mutableIntStateOf(0)
         private set
 
     /** 큰 숫자에 보이는 누적 거리. */
-    var displayMeters by mutableDoubleStateOf(if (reduced) total else 0.0)
+    var displayMeters by mutableDoubleStateOf(if (instantEntry) total else 0.0)
         private set
 
     var mascotX by mutableFloatStateOf(layout.markerX(total))
@@ -89,7 +94,7 @@ internal class DistanceSceneState(
         private set
 
     // 문구 슬롯: [reelLines]를 위로 굴려 마지막 줄에서 멈춘다. [reelOffset]은 줄 단위 위치다.
-    var reelLines by mutableStateOf(listOf(if (reduced) phraseOf(total, layout.homeKey(total)) else ""))
+    var reelLines by mutableStateOf(listOf(if (instantEntry) phraseOf(total, layout.homeKey(total)) else ""))
         private set
     val reelOffset = Animatable(0f)
     var reelSpinning by mutableStateOf(false)
@@ -125,7 +130,7 @@ internal class DistanceSceneState(
         val first = viewportPx == 0
         viewportPx = px
         if (first) {
-            val x = if (runFrom != null && !reduced) layout.runStartX(runFrom, total) else layout.markerX(total)
+            val x = if (runFrom != null && !instantEntry) layout.runStartX(runFrom, total) else layout.markerX(total)
             scroll.dispatchRawDelta(px(layout.centeredScroll(x, viewport)) - scroll.value.toFloat())
         }
     }
@@ -137,7 +142,7 @@ internal class DistanceSceneState(
         var completed = false
         try {
             when {
-                reduced || total <= 0 -> {
+                instantEntry || total <= 0 -> {
                     scroll.scrollTo(px(layout.homeScroll(total, viewport)))
                     displayMeters = total
                     reelLines = listOf(phraseOf(total, layout.homeKey(total)))

@@ -31,6 +31,7 @@ import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.launch
 import kotlin.math.abs
+import kotlin.math.floor
 import kotlin.math.roundToInt
 
 /**
@@ -95,7 +96,7 @@ internal class StageBrowser(
                     initialValue = position,
                     targetValue = target.toFloat(),
                     initialVelocity = velocity,
-                    animationSpec = spring(motion.stageSnapDamping, motion.stageSnapStiffness),
+                    animationSpec = spring(snapDamping(target, upper, motion), motion.stageSnapStiffness),
                 ) { value, _ -> position = value }
                 position = target.toFloat()
                 onArrive()
@@ -120,6 +121,34 @@ internal fun rememberStageBrowser(
             .collect { haptic.performHapticFeedback(HapticFeedbackType.SegmentTick) }
     }
     return browser
+}
+
+/**
+ * 멈출 때 감쇠비. 1단계·마지막 단계로 돌아갈 때 넘치면 범위 안쪽 다음 단계 쪽으로 잠깐 옮겨 가는 장면이 돼
+ * 이름표가 사라졌다 다시 떠오르므로, 끝 단계는 넘치지 않게 멈춘다.
+ */
+internal fun snapDamping(
+    target: Int,
+    upper: Int,
+    motion: LearnRunMotion,
+): Float = if (target <= 1 || target >= upper) motion.stageEdgeDamping else motion.stageSnapDamping
+
+/** 가운데 둔 단계. 1단계 앞·마지막 단계 뒤로 넘친 위치는 끝 단계로 본다. */
+internal fun browseBase(
+    position: Float,
+    upper: Int,
+): Int = floor(position.coerceIn(1f, upper.toFloat())).toInt()
+
+/**
+ * 단계 사이를 옮겨 가는 중인지. 1단계 앞·마지막 단계 뒤로 넘친 만큼은 고무줄로 장면만 밀 뿐 옮겨 가는 게 아니므로
+ * 끝 단계로 자른 위치로 판단한다. 그래야 끝에서 끌거나 놓을 때 이름표·추천 알약이 사라지지 않는다.
+ */
+internal fun browseMoving(
+    position: Float,
+    upper: Int,
+): Boolean {
+    val clamped = position.coerceIn(1f, upper.toFloat())
+    return clamped != floor(clamped)
 }
 
 /** 고무줄 저항: 1단계 앞·[upper] 뒤로 넘친 만큼은 [resistance] 비율로만 따라온다. */
