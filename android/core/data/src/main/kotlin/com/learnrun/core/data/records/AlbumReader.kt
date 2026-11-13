@@ -96,7 +96,7 @@ class AlbumReader
                                     photoCards = saved.values.sumOf { list -> list.count { it.kind == CardKind.PHOTO } },
                                 )
                             }
-                        }.onStart { emit(empty) }
+                        }
                 }.distinctUntilChanged()
         }
     }

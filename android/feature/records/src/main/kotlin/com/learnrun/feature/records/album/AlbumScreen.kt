@@ -7,25 +7,38 @@ import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.snapping.rememberSnapFlingBehavior
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.BiasAlignment
 import androidx.compose.ui.Modifier
@@ -34,14 +47,19 @@ import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.learnrun.core.designsystem.component.LearnRunCard
 import com.learnrun.core.designsystem.component.LearnRunInsetTile
+import com.learnrun.core.designsystem.component.LearnRunKeycapButton
+import com.learnrun.core.designsystem.component.LearnRunKeycapStyle
 import com.learnrun.core.designsystem.component.LearnRunRoundIconButton
 import com.learnrun.core.designsystem.component.LearnRunSecondaryButton
 import com.learnrun.core.designsystem.component.LearnRunStatusPill
@@ -49,6 +67,7 @@ import com.learnrun.core.designsystem.component.LearnRunStatusPillTone
 import com.learnrun.core.designsystem.component.LearnRunTopBar
 import com.learnrun.core.designsystem.component.diorama.Island
 import com.learnrun.core.designsystem.component.diorama.IslandDetail
+import com.learnrun.core.designsystem.component.diorama.MiniIslandTile
 import com.learnrun.core.designsystem.component.keycap
 import com.learnrun.core.designsystem.theme.LearnRunTheme
 import com.learnrun.core.domain.model.Id
@@ -59,8 +78,10 @@ import com.learnrun.feature.records.R
 import com.learnrun.feature.records.RecordStat
 import com.learnrun.feature.records.recordsSky
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.File
+import java.time.YearMonth
 import java.time.format.TextStyle
 import java.util.Locale
 import com.learnrun.core.designsystem.R as DesignR
@@ -75,7 +96,7 @@ fun AlbumRoute(
     val day by viewModel.day.collectAsStateWithLifecycle()
     var originalId by remember(day.date) { mutableStateOf<Id?>(null) }
     val original = day.runs?.flatMap { it.cards }?.firstOrNull { it.id == originalId }
-    AlbumScreen(state, onBack, viewModel::moveMonth, viewModel::openDay, viewModel::openLatest)
+    AlbumScreen(state, onBack, viewModel::moveMonth, viewModel::openDay, viewModel::openLatest, onSelectMonth = viewModel::selectMonth)
     // 크게 보기를 닫으면 보던 카드로 돌아가게 하루 시트를 내리지 않고 그 위에 띄운다.
     if (day.date != null) {
         AlbumDaySheet(day, viewModel::closeDay, onOpenDetail) { originalId = it.id }
@@ -134,9 +155,17 @@ fun AlbumScreen(
     onDay: (AlbumDayCell) -> Unit,
     onLatest: () -> Unit,
     modifier: Modifier = Modifier,
+    onSelectMonth: (YearMonth) -> Unit = {},
 ) {
     val spacing = LearnRunTheme.spacing
     val album = state.album
+    var picking by remember { mutableStateOf(false) }
+    if (picking) {
+        MonthPickerDialog(state, onSelect = {
+            onSelectMonth(it)
+            picking = false
+        }, onDismiss = { picking = false })
+    }
     LazyColumn(
         modifier =
             modifier
@@ -158,7 +187,7 @@ fun AlbumScreen(
             )
         }
         stickyHeader {
-            MonthCard(state, album, onMonth, Modifier.padding(vertical = spacing.xs))
+            MonthCard(state, album, onMonth, Modifier.padding(vertical = spacing.xs), onPick = { picking = true })
         }
         when {
             state.failed -> {
@@ -170,11 +199,7 @@ fun AlbumScreen(
             }
 
             album.cells.isEmpty() -> {
-                item { AlbumMessage(stringResource(R.string.album_empty)) }
-                // 기록이 있는 달이 하나라도 있을 때만 그 달로 가는 키를 둔다.
-                if (state.latestMonth != null) {
-                    item { LearnRunSecondaryButton(stringResource(R.string.album_latest_month), onLatest) }
-                }
+                item { EmptyMonth(state.latestMonth != null, onLatest) }
             }
 
             else -> {
@@ -201,6 +226,7 @@ private fun MonthCard(
     album: AlbumMonth?,
     onMonth: (Long) -> Unit,
     modifier: Modifier = Modifier,
+    onPick: () -> Unit = {},
 ) {
     val spacing = LearnRunTheme.spacing
     val month = state.selection.month
@@ -214,13 +240,23 @@ private fun MonthCard(
                 DesignR.drawable.ic_lucide_chevron_left,
                 stringResource(R.string.album_previous_month),
                 { onMonth(-1) },
+                enabled = state.canGoPrevious,
             )
+            // 달 이름을 누르면 월 선택 캘린더가 열린다(T263).
+            val pickLabel = stringResource(R.string.album_pick_month)
             Text(
                 stringResource(R.string.album_month, month.year, month.monthValue),
-                style = LearnRunTheme.typography.title,
+                // 화면 제목·달 고르기 모달과 같은 둥근 글꼴
+                style = LearnRunTheme.typography.headlineSmall,
                 color = LearnRunTheme.colors.textPrimary,
                 textAlign = TextAlign.Center,
-                modifier = Modifier.weight(1f),
+                modifier =
+                    Modifier
+                        .weight(1f)
+                        .clip(LearnRunTheme.shapes.pill)
+                        .clickable(onClickLabel = pickLabel, onClick = onPick)
+                        .padding(vertical = spacing.sm)
+                        .testTag("album_month_title"),
             )
             LearnRunRoundIconButton(
                 DesignR.drawable.ic_lucide_chevron_right,
@@ -368,6 +404,207 @@ private fun rememberCellPhoto(path: String?): ImageBitmap? {
     }
     return photo
 }
+
+/**
+ * 달 고르기(T263). 화면 가운데 모달에 연도 휠과 월 휠을 나란히 둔다. 고를 수 있는 범위는 [AlbumState.minMonth](2026년 1월)~
+ * [AlbumState.maxMonth](이번 달)이고, 월 휠은 고른 연도 안의 범위만 보인다. 굴리면 한 칸씩 멈추고 가운데 줄(위아래 선 사이)이
+ * 크고 진하게 보인다. 지금 보고 있는 달은 보라 점을 붙인다. "확인"을 누르면 고른 달로 간다.
+ */
+@Composable
+private fun MonthPickerDialog(
+    state: AlbumState,
+    onSelect: (YearMonth) -> Unit,
+    onDismiss: () -> Unit,
+) {
+    val spacing = LearnRunTheme.spacing
+    val colors = LearnRunTheme.colors
+    val row = LearnRunTheme.sizes.touchTarget
+    val years = (state.minMonth.year..state.maxMonth.year).toList()
+    var year by remember { mutableStateOf(state.selection.month.year) }
+    var month by remember { mutableStateOf(state.selection.month.monthValue) }
+    val first = if (year == state.minMonth.year) state.minMonth.monthValue else 1
+    val last = if (year == state.maxMonth.year) state.maxMonth.monthValue else MONTHS_IN_YEAR
+    val months = (first..last).toList()
+    // 연도를 바꿔 그 해 범위 밖이 된 달은 범위 끝으로 붙인다.
+    val pickedMonth = month.coerceIn(first, last)
+    Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
+        Column(
+            Modifier
+                .fillMaxWidth(DIALOG_WIDTH)
+                .clip(LearnRunTheme.shapes.card)
+                .background(colors.surface)
+                .padding(spacing.xl)
+                .testTag("album_month_picker"),
+            verticalArrangement = Arrangement.spacedBy(spacing.lg),
+        ) {
+            Text(stringResource(R.string.album_pick_title), style = LearnRunTheme.typography.headlineSmall, color = colors.textPrimary)
+            Box(Modifier.fillMaxWidth().height(row * WHEEL_ROWS)) {
+                // 가운데 줄 표시: 두 휠을 가로지르는 위아래 얇은 선
+                Column(Modifier.align(Alignment.Center).fillMaxWidth()) {
+                    Box(Modifier.fillMaxWidth().height(LearnRunTheme.sizes.selectionBorder).background(colors.line))
+                    Box(Modifier.fillMaxWidth().height(row - LearnRunTheme.sizes.selectionBorder * 2))
+                    Box(Modifier.fillMaxWidth().height(LearnRunTheme.sizes.selectionBorder).background(colors.line))
+                }
+                Row(Modifier.fillMaxSize()) {
+                    PickerWheel(
+                        items = years,
+                        selected = year,
+                        onCenter = { year = it },
+                        label = { stringResource(R.string.album_year, it) },
+                        tag = { "album_pick_year_$it" },
+                        modifier = Modifier.weight(1f).testTag("album_year_wheel"),
+                    )
+                    // 연도가 바뀌면 월 목록이 바뀌므로 휠을 새로 만든다.
+                    key(year) {
+                        PickerWheel(
+                            items = months,
+                            selected = pickedMonth,
+                            onCenter = { month = it },
+                            label = { stringResource(R.string.album_month_short, it) },
+                            tag = { "album_pick_${YearMonth.of(year, it)}" },
+                            marked = { YearMonth.of(year, it) == state.selection.month },
+                            modifier = Modifier.weight(1f).testTag("album_month_wheel"),
+                        )
+                    }
+                }
+            }
+            // 취소·확인은 같은 폭으로 모달 가로를 나눠 쓴다.
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(spacing.sm)) {
+                LearnRunKeycapButton(
+                    stringResource(R.string.album_pick_cancel),
+                    onDismiss,
+                    Modifier.weight(1f),
+                    style = LearnRunKeycapStyle.SECONDARY,
+                    compact = true,
+                )
+                LearnRunKeycapButton(
+                    stringResource(R.string.album_pick_confirm),
+                    { onSelect(YearMonth.of(year, pickedMonth)) },
+                    Modifier.weight(1f).testTag("album_pick_confirm"),
+                    compact = true,
+                )
+            }
+        }
+    }
+}
+
+/**
+ * 세로 휠 하나. [items]를 한 줄씩 놓고 굴리면 한 칸씩 멈춘다. 가운데 줄 값이 바뀔 때마다 [onCenter]로 알린다.
+ * 줄을 누르면 그 줄이 가운데로 온다. [marked]인 값은 글자 옆에 보라 점을 붙인다.
+ */
+@Composable
+private fun PickerWheel(
+    items: List<Int>,
+    selected: Int,
+    onCenter: (Int) -> Unit,
+    label: @Composable (Int) -> String,
+    tag: (Int) -> String,
+    modifier: Modifier = Modifier,
+    marked: (Int) -> Boolean = { false },
+) {
+    val spacing = LearnRunTheme.spacing
+    val colors = LearnRunTheme.colors
+    val row = LearnRunTheme.sizes.touchTarget
+    val list = rememberLazyListState(initialFirstVisibleItemIndex = items.indexOf(selected).coerceAtLeast(0))
+    val scope = rememberCoroutineScope()
+    val rowPx = with(LocalDensity.current) { row.toPx() }
+    // 가운데 줄: 첫 줄이 반 넘게 올라갔으면 다음 줄이 가운데다.
+    val center by remember(items) {
+        derivedStateOf {
+            (list.firstVisibleItemIndex + if (list.firstVisibleItemScrollOffset > rowPx / 2) 1 else 0).coerceIn(0, items.lastIndex)
+        }
+    }
+    LaunchedEffect(items) { snapshotFlow { center }.collect { onCenter(items[it]) } }
+    LazyColumn(
+        state = list,
+        flingBehavior = rememberSnapFlingBehavior(list),
+        contentPadding = PaddingValues(vertical = row * (WHEEL_ROWS / 2)),
+        modifier = modifier.fillMaxHeight(),
+    ) {
+        itemsIndexed(items, key = { _, v -> v }) { index, value ->
+            val picked = index == center
+            Row(
+                Modifier
+                    .fillMaxWidth()
+                    .height(row)
+                    .clickable { scope.launch { list.animateScrollToItem(index) } }
+                    .testTag(tag(value)),
+                horizontalArrangement = Arrangement.spacedBy(spacing.xs, Alignment.CenterHorizontally),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(
+                    label(value),
+                    style = if (picked) LearnRunTheme.typography.headlineSmall else LearnRunTheme.typography.title,
+                    color = if (picked) colors.textPrimary else colors.textSecondary,
+                )
+                if (marked(value)) {
+                    Box(
+                        Modifier
+                            .size(
+                                spacing.xs,
+                            ).clip(LearnRunTheme.shapes.circle)
+                            .background(colors.primary.mid)
+                            .testTag("album_pick_mark"),
+                    )
+                }
+            }
+        }
+    }
+}
+
+// 휠에 한 번에 보이는 줄 수(가운데 줄 위아래로 한 줄씩).
+private const val WHEEL_ROWS = 3
+private const val MONTHS_IN_YEAR = 12
+
+// 달 고르기 모달 폭(화면 대비).
+private const val DIALOG_WIDTH = 0.8f
+
+/**
+ * 기록 없는 달. 카드 하나에 섬 그림, 안내 문구, "최근 달린 달로 가기" 키를 가운데 정렬로 둔다.
+ * 기록이 있는 달이 하나도 없으면 키는 빼고 그림과 문구만 둔다.
+ */
+@Composable
+private fun EmptyMonth(
+    hasLatest: Boolean,
+    onLatest: () -> Unit,
+) {
+    val spacing = LearnRunTheme.spacing
+    LearnRunCard(
+        Modifier.fillMaxWidth().testTag("album_empty"),
+        contentPadding = PaddingValues(horizontal = spacing.cardPadding, vertical = spacing.xxl),
+        verticalArrangement = Arrangement.spacedBy(spacing.md),
+    ) {
+        MiniIslandTile(
+            AUTO_ISLAND_ZONE,
+            Modifier
+                .align(Alignment.CenterHorizontally)
+                .fillMaxWidth(EMPTY_ART_WIDTH)
+                .aspectRatio(EMPTY_ART_RATIO)
+                .clip(LearnRunTheme.shapes.iconTile),
+        )
+        Text(
+            stringResource(R.string.album_empty),
+            style = LearnRunTheme.typography.body,
+            color = LearnRunTheme.colors.textStrong,
+            textAlign = TextAlign.Center,
+            modifier = Modifier.fillMaxWidth(),
+        )
+        if (hasLatest) {
+            LearnRunKeycapButton(
+                stringResource(R.string.album_latest_month),
+                onLatest,
+                Modifier.align(Alignment.CenterHorizontally),
+                style = LearnRunKeycapStyle.SECONDARY,
+                compact = true,
+            )
+        }
+    }
+}
+
+// 빈 달 그림: 도시 섬, 카드 폭의 절반쯤, 가로로 조금 긴 타일.
+private const val AUTO_ISLAND_ZONE = 0
+private const val EMPTY_ART_WIDTH = 0.5f
+private const val EMPTY_ART_RATIO = 16f / 11f
 
 @Composable
 internal fun AlbumMessage(message: String) {

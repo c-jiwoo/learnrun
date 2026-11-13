@@ -61,6 +61,8 @@
 | `LearnRunStepProgress` | 첫 실행 진행 막대와 단계 수 알약 | 있음 |
 | `LearnRunChoiceCard` / `LearnRunChoiceRow` / `LearnRunRadioMark` / `LearnRunCheckBox` / `LearnRunChoiceChip` | 하나만 고르는 선택 카드·줄, 라디오·체크 표시, 작은 선택 칩 | 있음 |
 | `LearnRunTextField` | 한 줄 입력 칸: 쉴 때 오목, 초점이면 테두리·lip·바깥 링 | 있음 |
+| `LearnRunWheelPicker` / `LearnRunNumberWheelSheet` | 위아래로 굴려 고르는 휠(한 열), 정수·소수 두 열 휠과 단위를 담은 하단 시트(키·몸무게·체중 기록) | 만들 것 |
+| `LearnRunTimeWheel` / `LearnRunTimeInputSheet` | 오전/오후·시·분 세 열 휠, "휠 / 직접 입력" 탭이 있는 알림 시간 시트 | 만들 것 |
 | `JourneyGoalPicker` | 여정 목표 고르기(003 측정 결과, 004 다음 목표 정하기, 002 설정 목표). 제목·설명·경고 한 줄(있을 때만), `LearnRunChoiceRow` 후보 줄(늘리기·줄이기는 하나, 버티기는 이정표 여러 개), 아래 `LearnRunTextField` 직접 입력 칸(기록·시간 분, 거리 0.1km)과 범위 안내 `caption` | 있음 |
 | `LearnRunSquareKey` | 아이콘만 있는 네모 키캡(주간 빈도 −/+) | 있음 |
 | `LearnRunIconTile` | 그라데이션 아이콘 타일(권한·배터리 안내) | 있음 |
@@ -445,6 +447,7 @@ LearnRunTheme {
 | `recordScene` | 230 |
 | `recordHero` | 300 |
 | `recordBlock` | 56 |
+| `wheelRow` | 44 |
 
 하단 메뉴 아일랜드는 항목(`navItemHeight`) 둘레에 `navIslandPadding`만큼 여백을 둬 66dp 높이가 된다. 아일랜드는 화면 위에 떠 있다. 탭 첫 화면(홈·기록·설정·친구)은 바탕을 화면 끝까지 칠하고, 아일랜드가 가리는 높이 `LocalNavIslandInset`(아래 여백·내비게이션 바 포함)만큼만 피한다. 스크롤 화면은 스크롤 안쪽 끝(`contentPadding.bottom`이나 마지막 여백)에 이 값을 더하고, 스크롤 바깥 틀에는 넣지 않는다. 홈은 섬 띠와 아래 안내만 이 값만큼 올린다. 시트가 덮어 아일랜드가 내려가도 값은 그대로라 화면이 다시 배치되지 않는다. 탭 첫 화면이 아닌 화면은 아일랜드 위에서 끝난다. `roundButton`의 보이는 크기는 44dp지만 터치 영역은 `touchTarget` 이상으로 확보한다. 순서 목록의 번호 칸은 `stepBadge` 크기에 `shapes.badge`를 쓴다.
 
@@ -467,6 +470,10 @@ LearnRunTheme {
 | `FATIGUE` | `paceFast.background` | 피로 시작 이후 |
 
 `avatar`는 설정 프로필 카드·프로필 화면의 이니셜 아바타다. `avatarSmall`은 친구 목록·요청 행처럼 목록 행 앞에 두는 작은 이니셜 아바타다. 설정 하위 화면 머리 소품은 권한 소품까지 모두 높이 `settingsHeader` 칸 가운데에 `settingsObject` 크기로 세우고, 탈퇴 시트의 휴지통은 `settingsObjectLarge`로 그리고 그 칸 높이는 `settingsObjectSmall`에 `spacing.xxs`를 더한다.
+
+휠 피커(`LearnRunWheelPicker`)는 한 줄 높이 `wheelRow`에 보이는 줄 5개(가운데가 선택 줄)라 열 높이가 `wheelRow`의 다섯 배다. 선택 줄은 `surfaceSunken` 바탕·`shapes.inset`으로 열 뒤에 깔고, 위아래 두 줄은 `surface`에서 투명으로 가는 세로 그라데이션으로 흐리게 덮는다. 선택 줄 글자는 `typography.title`·`textPrimary`, 나머지 줄은 `typography.body`·`textSecondary`다. 열 사이 간격은 `spacing.sm`, 단위 글자는 `typography.label`·`textSecondary`로 열 오른쪽에 둔다. 손을 떼면 가장 가까운 줄에 맞춰 멈춘다(snap). 접근성 서비스에는 지금 값과 늘리기·줄이기 동작을 준다.
+
+입력 칸 글자 수 표시: 최대 글자 수가 있는 칸(닉네임 등)은 칸 안 오른쪽 `suffix` 자리에 `지금 / 최대`(예: `2 / 12`)를 `typography.label`·`textSecondary`로 쓴다. 최대에 닿으면 숫자만 `cautionText`로 바꾸고 문구는 따로 띄우지 않는다. 단위 `suffix`가 있는 칸은 글자 수를 표시하지 않는다. 글자 수는 코드 포인트 기준이라 한글 한 글자는 1로 센다.
 
 `recordScene`은 기록 탭 누적 거리 카드의 그림 칸 높이, `recordHero`는 기록 상세 위쪽 섬 칸 높이, `recordBlock`은 기록 탭 이번 주 카드의 달린 날 블록 크기다.
 
