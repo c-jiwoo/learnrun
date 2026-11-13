@@ -5,6 +5,7 @@ import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.node.ObjectNode;
 import com.learnrun.auth.AgePolicy;
+import com.learnrun.auth.NicknameRegistry;
 import com.learnrun.auth.Nicknames;
 import com.learnrun.onboarding.GoalInputPolicy;
 import com.learnrun.onboarding.GoalViolation;
@@ -90,6 +91,7 @@ public class ProfileService {
   private final ChangeLogService changeLog;
   private final Clock clock;
   private final GoalInputPolicy goalInputPolicy;
+  private final NicknameRegistry nicknames;
 
   @Transactional(readOnly = true)
   public ProfileView get(UUID userId) {
@@ -172,7 +174,10 @@ public class ProfileService {
                 now,
                 userId));
     if (changes.containsKey("nickname")) {
-      jdbc.update("UPDATE users SET nickname = ? WHERE id = ?", merged.nickname(), userId);
+      nicknames.requireAvailable(merged.nickname(), userId);
+      nicknames.guard(
+          () ->
+              jdbc.update("UPDATE users SET nickname = ? WHERE id = ?", merged.nickname(), userId));
     }
     changeLog.append(userId, ChangeEntityType.PROFILE, userId, revision, now.toInstant());
     return load(userId);

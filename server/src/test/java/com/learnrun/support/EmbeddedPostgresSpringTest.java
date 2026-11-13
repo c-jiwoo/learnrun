@@ -3,6 +3,7 @@ package com.learnrun.support;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.learnrun.auth.ChallengeRateLimiter;
+import com.learnrun.auth.NicknameRateLimiter;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.util.LinkedHashMap;
@@ -52,6 +53,8 @@ public abstract class EmbeddedPostgresSpringTest {
 
   @Autowired private ChallengeRateLimiter challengeLimiter;
 
+  @Autowired private NicknameRateLimiter nicknameLimiter;
+
   protected final OpenApiContractValidator contract = OpenApiContractValidator.shared();
 
   /** 서울 2026-11-02(월) 12:00. */
@@ -77,6 +80,7 @@ public abstract class EmbeddedPostgresSpringTest {
     clock.setNow(START);
     deletionEvents.getEvents().clear();
     challengeLimiter.clear();
+    nicknameLimiter.clear();
   }
 
   protected MvcResult call(MockHttpServletRequestBuilder builder) {

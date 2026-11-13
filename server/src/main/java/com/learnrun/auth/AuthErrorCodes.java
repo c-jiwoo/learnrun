@@ -13,6 +13,7 @@ public final class AuthErrorCodes {
   public static final String DELETION_CONFIRMATION_INVALID = "DELETION_CONFIRMATION_INVALID";
   public static final String DATA_RESET_CONFIRMATION_INVALID = "DATA_RESET_CONFIRMATION_INVALID";
   public static final String RATE_LIMITED = "RATE_LIMITED";
+  public static final String NICKNAME_TAKEN = "NICKNAME_TAKEN";
 
   private AuthErrorCodes() {}
 }
