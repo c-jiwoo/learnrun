@@ -1,5 +1,6 @@
 package com.learnrun.wear.ui
 
+import android.os.Build
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -60,7 +61,13 @@ internal object WearScreenTokens {
     // 스크롤 내용 아래 여백. 원형 화면은 아래쪽 폭이 좁아 마지막 버튼이 끝까지 올라와도 양끝이 잘렸다(S15P31E104-600).
     val bottom = 48.dp
 
-    val lineBreak = TextStyle(lineBreak = LineBreak(LineBreak.Strategy.Balanced, LineBreak.Strictness.Strict, LineBreak.WordBreak.Phrase))
+    // 어절 단위 줄바꿈(WordBreak.Phrase)은 API 33부터 동작한다. 그보다 낮은 기기에서는 Balanced만 걸리면 낱말 중간에서 더 끊길 수 있어 원래 줄바꿈을 그대로 쓴다.
+    val lineBreak: TextStyle? =
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            TextStyle(lineBreak = LineBreak(LineBreak.Strategy.Balanced, LineBreak.Strictness.Strict, LineBreak.WordBreak.Phrase))
+        } else {
+            null
+        }
     val ringInset = 8.dp
     val ringStroke = 5.dp
     val buttonHeight = 48.dp
@@ -151,7 +158,13 @@ internal fun WearLabel(
     modifier: Modifier = Modifier,
 ) {
     // 원형 화면에서 "보내 / 요"처럼 한두 글자만 다음 줄로 넘어가거나 낱말 중간에서 끊기지 않게, 어절 단위로 줄을 바꾸고 줄 길이를 고르게 한다(S15P31E104-600).
-    Text(text, modifier = modifier, color = color, style = style.merge(WearScreenTokens.lineBreak), textAlign = TextAlign.Center)
+    Text(
+        text,
+        modifier = modifier,
+        color = color,
+        style = WearScreenTokens.lineBreak?.let(style::merge) ?: style,
+        textAlign = TextAlign.Center,
+    )
 }
 
 @Composable
