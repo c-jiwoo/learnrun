@@ -66,7 +66,6 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.NavBackStackEntry
 import androidx.navigation.NavController
 import androidx.navigation.NavDestination.Companion.hierarchy
-import androidx.navigation.NavGraph.Companion.findStartDestination
 import androidx.navigation.NavHostController
 import androidx.navigation.NavType
 import androidx.navigation.compose.DefaultNavTransitions
@@ -1189,7 +1188,7 @@ fun LearnRunNavHost(
                         },
                         onFinished = {
                             navController.navigate(LearnRunRoutes.STAGE) {
-                                popUpTo(navController.graph.findStartDestination().id)
+                                popUpTo(navController.homeRootId())
                                 launchSingleTop = true
                             }
                         },
@@ -1205,7 +1204,7 @@ fun LearnRunNavHost(
                         accountScreen != null && item.group == SettingsGroup.ACCOUNT -> {
                             accountScreen(item, onBack) {
                                 navController.navigate(LearnRunRoutes.ONBOARDING) {
-                                    popUpTo(navController.graph.findStartDestination().id) { inclusive = true }
+                                    popUpTo(navController.homeRootId()) { inclusive = true }
                                 }
                             }
                         }
@@ -1422,7 +1421,7 @@ private fun NavHostController.selectTab(
     if (currentDestination?.route == tab.rootRoute || popBackStack(tab.rootRoute, inclusive = false)) return
     // 첫 화면이 back stack에 없으면(링크로 하위 화면만 연 경우) 첫 화면을 새로 연다.
     navigate(tab.rootRoute) {
-        popUpTo(graph.findStartDestination().id)
+        popUpTo(homeRootId())
         launchSingleTop = true
     }
 }
@@ -1439,13 +1438,25 @@ internal fun NavController.clearSavedAccountStacks() {
 }
 
 /**
+ * 탭·홈 이동이 popUpTo로 비울 기준 화면. 홈(STAGE)이 back stack에 있으면 홈이고, 없으면 그래프 자체다.
+ * 그래프 시작 화면은 처음 그릴 때 로그인 여부로 정해진다. 앱을 켠 뒤 가입하면 시작 화면(가입)이 back stack에서 빠져
+ * popUpTo(시작 화면)가 무시되고, 탭을 오갈 때마다 화면이 쌓였다(S15P31E104-584).
+ */
+internal fun NavController.homeRootId(): Int =
+    try {
+        getBackStackEntry(LearnRunRoutes.STAGE).destination.id
+    } catch (_: IllegalArgumentException) {
+        graph.id
+    }
+
+/**
  * 하단 탭 이동. 다른 탭은 저장해 둔 화면을 되살린다.
  * 홈(STAGE)은 시작 화면이라 pop되지 않고, 그 위에 쌓였던 화면(009 결과 등)이 홈 id로 저장된다.
  * 홈 탭에서 그 상태를 되살리면 결과 화면이 다시 올라와 홈으로 갈 수 없으므로 홈은 되살리지 않는다.
  */
 internal fun NavController.navigateToTab(tab: TopLevelDestination) {
     navigate(tab.route) {
-        popUpTo(graph.findStartDestination().id) { saveState = true }
+        popUpTo(homeRootId()) { saveState = true }
         launchSingleTop = true
         restoreState = tab != TopLevelDestination.STAGE
     }
