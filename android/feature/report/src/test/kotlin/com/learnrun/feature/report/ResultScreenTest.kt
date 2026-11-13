@@ -123,6 +123,54 @@ class ResultScreenTest {
     }
 
     @Test
+    fun `시간 목표 미달과 멈춤·일시정지 시간을 저장값대로 보인다`() {
+        val base = record(axis = Axis.DURATION, report = report(passed = false))
+        val run =
+            base.copy(
+                goalSnapshot =
+                    base.goalSnapshot.copy(
+                        goal =
+                            com.learnrun.core.domain.model
+                                .Goal(Axis.DURATION, durationMs = 1_200_000),
+                    ),
+                tracking =
+                    tracking(movingMs = 600_000, completed = false).copy(
+                        maxContinuousMovingMs = 600_000,
+                        elapsedMs = 900_000,
+                        endedAt = base.startedAt.plusSeconds(900),
+                        pauses =
+                            listOf(
+                                com.learnrun.core.domain.model.run.Pause(
+                                    base.startedAt.plusSeconds(300),
+                                    base.startedAt.plusSeconds(600),
+                                    com.learnrun.core.domain.model.run.PauseKind.MANUAL,
+                                ),
+                            ),
+                    ),
+            )
+        show(ready(run))
+        composeRule.onNodeWithText("목표 시간 20:00 · 미달").assertExists()
+        composeRule.onNodeWithText("목표에 인정된 시간 10:00").assertExists()
+        composeRule.onNodeWithText("총 소요 시간 15:00 · 멈춤·일시정지 포함").assertExists()
+        composeRule.onNodeWithText("멈춤·일시정지 5:00").assertExists()
+    }
+
+    @Test
+    fun `거리 목표는 미달과 정보 없음을 구분하고 멈춤이 없으면 멈춤 줄을 숨긴다`() {
+        val unmet = record(tracking = tracking(distanceMeters = 3_200.0, completed = false))
+        show(ready(unmet))
+        composeRule.onNodeWithText("목표 거리 5.00km · 미달").assertExists()
+        composeRule.onNodeWithText("목표에 인정된 거리 3.20km").assertExists()
+        composeRule.onAllNodes(hasText("멈춤·일시정지 ", substring = true).and(!hasText("포함", substring = true))).assertCountEquals(0)
+    }
+
+    @Test
+    fun `완료 여부가 없는 옛 거리 기록은 정보 없음으로 보인다`() {
+        show(ready(record(tracking = tracking(completed = null))))
+        composeRule.onNodeWithText("목표 거리 5.00km · 정보 없음").assertExists()
+    }
+
+    @Test
     fun `늘리기는 고정 시간 안 거리와 목표를 보인다`() {
         val state = ready() as ResultUiState.Ready
         show(
