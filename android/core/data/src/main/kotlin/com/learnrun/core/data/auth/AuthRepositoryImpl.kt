@@ -277,8 +277,9 @@ class AuthRepositoryImpl(
                 }
             val result = apiCall { api.signInGoogle(GoogleSignInDto(challenge.challengeId, credential.idToken, signupDto)) }
             // 서버는 성공하면 challenge를 소모한다. 신규 계정(409 SIGNUP_REQUIRED)이면 롤백돼 그대로 남으므로 가입 확정 때 다시 쓴다.
-            val signupRequired = (result as? DomainResult.Failure)?.error.let { it is DomainError.Conflict && it.code == SIGNUP_REQUIRED }
-            if (!signupRequired) pending = null
+            // 네트워크 오류·429·5xx도 서버가 challenge를 소모하지 않았다고 보고 남긴다. 재시도에서 계정 선택 창을 다시 띄우지 않는다.
+            // 실제로는 소모됐다면 재시도가 401을 받고, 화면이 그때 credential을 새로 받는다.
+            if (!result.keepsChallenge()) pending = null
             val pair =
                 when (result) {
                     is DomainResult.Failure -> return@withLock DomainResult.Failure(signInError(result.error))
@@ -435,6 +436,13 @@ class AuthRepositoryImpl(
                 logger.warning("계정 기록 정리 뒤 기기 저장값 정리 실패: ${e.javaClass.simpleName}")
             }
         }
+    }
+
+    private fun DomainResult<*>.keepsChallenge(): Boolean {
+        val error = (this as? DomainResult.Failure)?.error ?: return false
+        return (error is DomainError.Conflict && error.code == SIGNUP_REQUIRED) ||
+            error == DomainError.Offline ||
+            error is DomainError.Unavailable
     }
 
     private fun signInError(error: DomainError): DomainError {

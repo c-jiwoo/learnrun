@@ -311,6 +311,20 @@ class AuthRepositoryImplTest {
         }
 
     @Test
+    fun `가입 확정이 네트워크 오류로 실패해도 challenge를 남겨 같은 credential로 다시 보낸다`() =
+        runTest {
+            api.signupRequired = true
+            val credential = auth.requestGoogleCredential().getOrNull()!!
+            auth.signIn(credential, null)
+            api.offline = true
+            assertEquals(DomainError.Offline, auth.signIn(credential, signupInput(aiAgreed = true)).errorOrNull())
+
+            api.offline = false
+            assertEquals(Session(USER_A, HINT_A), auth.signIn(credential, signupInput(aiAgreed = true)).getOrNull())
+            assertEquals(1, api.calls.count { it == "createAuthChallenge" })
+        }
+
+    @Test
     fun `만료된 challenge는 서버에 보내지 않고 credential을 새로 받으라고 알린다`() =
         runTest {
             api.signupRequired = true
