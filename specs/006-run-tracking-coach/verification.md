@@ -92,3 +92,47 @@
 .\gradlew.bat ktlintCheck checkCoachPhrases :core:domain:test :core:fixtures:test testFakeDebugUnitTest testDebugUnitTest --continue
 .\gradlew.bat lintFakeDebug lintDebug :core:domain:lintJvm :core:fixtures:lintJvm :core:simulator:lintJvm :app:assembleFakeDebug :wear:assembleFakeDebug :app:compileServerDebugKotlin --continue
 ```
+
+## 페이스 안내 선택·재안내 개선 (2026-11-13, S15P31E104-544)
+
+- 범위: T232, `tracking-4`. 빠름·느림의 지속 상태 교정과 범위 복귀를 우선하고, 흔들림은 목표 범위 안으로 확정된 상태에서 안내한다. 실제 발화 기준으로 빠름·느림·흔들림은 60초, 일반 페이스 안내 사이와 다른 안내 뒤에는 20초 간격을 둔다. 두 값은 실기기 검증 후 조정할 초안이다.
+- 요청·발화 결과를 runner의 엔진 스레드에서 연결했다. 만료·생략·재생 실패는 실제 발화로 세지 않으며 20초 후 조건을 다시 확인한다. 즉시 생략 결과와 늦게 도착한 실제 발화 결과도 처리한다. 첫 1km 안내와 범위 복귀 안내도 재생하지 못했으면 소모하지 않는다.
+- 멈춤·일시정지·신호 공백 뒤 상태 확인 시간과 흔들림 창을 새로 쌓는다. 피로·과강도 신호가 열려 있는 동안과 닫힌 뒤 60초에는 가속 안내를 억제한다. 이전 버전의 진행 중 러닝은 기존 JSON 상태를 읽고 느림 안내 시각을 보수적으로 이관한다.
+- 워치 단독은 음성 대신 진동 전달 시각을 같은 반복 기준에 반영한다. 새 음성 로그나 DB·API 필드를 만들지 않았다. 시뮬레이터 16종의 baseline 버전을 `tracking-4`로 맞췄고 기대 결과는 바꾸지 않았다.
+
+| 검증 | 결과 |
+| --- | --- |
+| `core:domain` 추적·피로 코칭 테스트 | 133개 통과 |
+| `feature:tracking` 전체 단위 테스트 | 306개 통과. 실제 큐 연동, 빠름 재안내, 재생 실패 후 최초 안내 재시도, 즉시 생략 결과, 구간·목표·카운트다운·TTS 회귀 포함 |
+| `WearRunEngineTest` | 14개 통과 |
+| 앱 `BuiltInScenarioTest` | 8개 테스트에서 내장 시나리오 16종의 기존 기대 결과 검증, 모두 통과 |
+| 위 테스트 합계 | 461개, 실패·오류·생략 0개 |
+| `core:domain`·`feature:tracking`·`wear` ktlint | 통과 |
+
+실행 명령: `:core:domain:test --tests 'com.learnrun.core.domain.tracking.*' --tests 'com.learnrun.core.domain.fatigue.coaching.*'`, `:feature:tracking:testDebugUnitTest`, `:wear:testFakeDebugUnitTest --tests '*WearRunEngineTest*'`, `:app:testFakeDebugUnitTest --tests '*BuiltInScenarioTest'`. 각 모듈의 `ktlintCheck`도 실행했다.
+
+실제 휴대폰·워치에서 달리며 음성과 진동의 빈도·자연스러움을 확인하지는 않았다. 이 작업에서 전체 앱 테스트·전체 Android lint·APK 조립은 실행하지 않았다. Jira 완료 처리는 dev 머지 이후에 한다.
+
+### 초반 느림 안내 제한 제거 (2026-11-13, S15P31E104-544)
+
+- 사용자 요청에 따라 느림 안내의 첫 3분 억제를 제거했다. 유효한 페이스가 느린 경계보다 5초/km 넘게 느린 상태로 15초 이어지면 러닝 시작 직후에도 안내한다. 피로·과강도 억제와 실제 발화 기준 20초 간격·60초 재안내는 유지한다.
+- 코칭에서만 쓰던 이동 시간 인자와 초반 억제 설정을 제거했다. 아직 배포하지 않은 544의 `tracking-4` 변경에 포함한다.
+- `PaceCoachTest` 18개·`PaceCoachDeliveryTest` 16개, `VoiceGuidanceIntegrationTest` 7개·`PaceGuidanceEngineTest` 1개가 통과했다. 시작 후 14·74·134초의 느림 안내 요청과 첫 110초 안의 실제 음성 큐 발화 2회를 검증했다.
+- `core:domain`·`feature:tracking` ktlint와 `wear:compileFakeDebugKotlin`이 통과했다. APK 설치와 실기기 청취는 진행하지 않았다.
+
+### MR !537 리뷰 반영 (2026-11-13, S15P31E104-544)
+
+- 권장 5건을 코드와 대조했다. 큐의 재생 유효성 검사는 엔진이 발행한 불변 스냅샷만 읽게 바꾸고, 멈춤·신호 끊김·수동 일시정지·목표 달성·종료에서는 미재생 요청을 폐기한다. 워치 진동으로 처리하지 못하는 요청도 생략 처리한다.
+- 결과 수신 지연을 `Spoken.at`으로 보정해 실제 발화부터 반복 간격을 센다. 음성 큐 통합 테스트도 엔진과 같은 가상 시계를 쓴다.
+- 자동 일시정지는 기존에 제거된 상태다. 현재 사용하는 멈춤·신호 공백 경로를 보강했다. 결과 순서 관련 지적은 factory의 `limitedParallelism(1)`과 runner의 dispatcher 상속으로 이미 직렬 처리됨을 확인했고, 기존 동기 생략 테스트도 통과했다.
+- 추가 회귀: 결과 없는 요청을 중단 때 폐기한 뒤 재출발 확정 직후 재안내, 별도 큐 스레드에서 음소거·신호 공백 확인, 늦게 받은 발화 결과의 60초 재안내 기준.
+- 최종 검증: domain 추적·피로 코칭 135개, tracking 전체 308개, WearRunEngineTest 14개, BuiltInScenarioTest 8개(시나리오 16종), 합계 465개가 실패·오류·생략 없이 통과했다. domain·tracking·wear ktlint도 통과했다. 명령은 최초 544 검증과 같다.
+- 실기기 테스트는 dev 머지 후 Jenkins APK로 진행한다. 이 검증에서 전체 앱 테스트·전체 Android lint·APK 조립은 실행하지 않았다.
+
+### 추가 리뷰 보완 (2026-11-13, S15P31E104-544)
+
+- spec의 예전 Q&A와 인수 시나리오 8번에 남은 느림 안내 "한 번" 표현을 시작 직후 안내·60초 재안내 기준으로 맞췄다.
+- 엔진은 미처리 페이스 요청을 ticket별로 최근 16개까지 보관하고 결과 수신 때 제거한다. 새 요청 뒤 도착한 이전 발화도 원래 문구에 반영하고, 이전 요청의 생략 결과로 현재 요청을 닫지 않는다. 결과 유실로 보관 목록이 계속 늘어나지 않으며 DB·API 저장 구조는 바꾸지 않았다.
+- 발화 결과 수신 순서가 바뀌어도 문구별·공통 안내 시각과 느림 복귀 상태를 과거로 되돌리지 않는다. 최초 안내 발화도 보존한다.
+- 최신 dev를 병합한 상태에서 `:core:domain:test --tests 'com.learnrun.core.domain.tracking.PaceCoach*'` 38개와 `:feature:tracking:testDebugUnitTest` 311개, 총 349개가 실패·오류·생략 없이 통과했다. 두 모듈의 ktlint도 통과했다.
+- 회귀 테스트 4개를 추가했다: 새 요청 뒤 도착한 이전 발화의 60초 제한·최초 안내 처리, 중단 전 생략 결과가 재출발 요청에 미치는 영향, 역순 발화 결과의 간격 보존, 복귀 뒤 과거 느림 결과 수신. 이번 보완에서는 워치·내장 시나리오 테스트와 APK 조립을 다시 실행하지 않았다.

@@ -45,11 +45,16 @@ class VoiceGuidanceIntegrationTest {
     /** 문장마다 1.5초 말하는 출력. */
     private class TimedOutput : VoiceOutput {
         val spoken = mutableListOf<String>()
+        var failNext = false
 
         override suspend fun speak(
             text: String,
             onStarted: () -> Unit,
         ): SpeakOutcome {
+            if (failNext) {
+                failNext = false
+                return SpeakOutcome.FOCUS_DENIED
+            }
             onStarted()
             spoken += text
             delay(1_500)
@@ -71,15 +76,12 @@ class VoiceGuidanceIntegrationTest {
                 register(TrackingPhrases.FATIGUE_OVERLOAD, "속도를 조금 줄여요", CoachChannel.VOICE)
             }
         lateinit var harness: EngineHarness
+        val clock = ReplayClock()
         val queue =
             VoiceGuidanceQueue(
                 phrases = registry,
                 output = output,
-                clock =
-                    TrackReplaySource.DEFAULT_START.let {
-                        com.learnrun.core.fixtures.tracking
-                            .ReplayClock()
-                    },
+                clock = clock,
                 elapsedMs = { test.testScheduler.currentTime },
                 scope = loop,
                 sessionActive = { true },
@@ -96,7 +98,8 @@ class VoiceGuidanceIntegrationTest {
         init {
             queue.results.onEach { results += it }.launchIn(loop)
             queue.start()
-            harness = EngineHarness(request, loop, guidance = queue, drainLogs = queue::drainVoiceLogs)
+            harness = EngineHarness(request, loop, clock = clock, guidance = queue, drainLogs = queue::drainVoiceLogs)
+            queue.results.onEach { harness.engine.onGuidanceResult(it) }.launchIn(loop)
         }
 
         fun close() = loop.cancel()
@@ -124,6 +127,69 @@ class VoiceGuidanceIntegrationTest {
         rig.harness.replay(stream, toSecond = toSecond) { advanceTimeBy(1_000) }
         advanceTimeBy(5_000)
     }
+
+    @Test
+    fun `엔진은 실제 발화를 받아 빠름을 60초 간격으로 다시 안내한다`() =
+        rig(
+            TrackingStarts.stage(
+                Goal(Axis.DURATION, durationMs = 1_500_000),
+                RunKind.MAINTENANCE,
+                TrackReplaySource.DEFAULT_START,
+                TrackingStarts.RUN_ID,
+                com.learnrun.core.domain.model
+                    .PaceRange(600.0, 630.0),
+                RunMode.PHONE,
+                emptyList(),
+            ),
+        ) { rig ->
+            replay(rig, 140)
+            assertEquals(1, rig.output.spoken.count { it == TrackingPhrases.text(TrackingPhrases.FIRST_KM) })
+            assertEquals(2, rig.output.spoken.count { it == TrackingPhrases.text(TrackingPhrases.FAST) })
+        }
+
+    @Test
+    fun `첫 3분 안에도 엔진과 실제 음성 큐가 느림을 안내하고 재안내한다`() =
+        rig(
+            TrackingStarts.stage(
+                Goal(Axis.DURATION, durationMs = 1_500_000),
+                RunKind.MAINTENANCE,
+                TrackReplaySource.DEFAULT_START,
+                TrackingStarts.RUN_ID,
+                com.learnrun.core.domain.model
+                    .PaceRange(300.0, 330.0),
+                RunMode.PHONE,
+                emptyList(),
+            ),
+        ) { rig ->
+            replay(rig, 110)
+            assertEquals(2, rig.output.spoken.count { it == TrackingPhrases.text(TrackingPhrases.SLOW_EXIT) })
+        }
+
+    @Test
+    fun `첫 페이스 안내 재생이 실패하면 최초 안내를 소모하지 않고 재시도한다`() =
+        rig(
+            TrackingStarts.stage(
+                Goal(Axis.DURATION, durationMs = 1_500_000),
+                RunKind.MAINTENANCE,
+                TrackReplaySource.DEFAULT_START,
+                TrackingStarts.RUN_ID,
+                com.learnrun.core.domain.model
+                    .PaceRange(600.0, 630.0),
+                RunMode.PHONE,
+                emptyList(),
+            ),
+        ) { rig ->
+            rig.output.failNext = true
+            replay(rig, 110)
+            assertTrue(
+                rig.results.any {
+                    it is GuidanceResult.Skipped &&
+                        it.reason == com.learnrun.core.domain.tracking.SkipReason.FOCUS_DENIED
+                },
+            )
+            assertEquals(1, rig.output.spoken.count { it == TrackingPhrases.text(TrackingPhrases.FIRST_KM) })
+            assertEquals(1, rig.output.spoken.count { it == TrackingPhrases.text(TrackingPhrases.FAST) })
+        }
 
     @Test
     fun `1km 경계마다 구간 안내를 한 문장으로 말한다`() =

@@ -26,8 +26,6 @@ class PaceCoachTest {
         goalCompletedAt: Int? = null,
         coach: PaceCoach = PaceCoach(),
         target: PaceRange? = this.target,
-        // 0초의 이동 시간. 기본은 처음 3분이 지난 뒤라 이탈 안내 제한에 걸리지 않는다.
-        movingStartMs: Long = 600_000,
     ): Pair<List<Spoken>, List<Pair<Int, PaceState>>> {
         var distance = startDistance
         val spoken = mutableListOf<Spoken>()
@@ -42,10 +40,16 @@ class PaceCoachTest {
                     distance,
                     cues,
                     goalCompletedAt?.let { second >= it } == true,
-                    movingStartMs + second * 1_000L,
                 )
             out.newlyConfirmed?.let { confirmed += second to it }
-            out.requests.forEach { spoken += Spoken(second, it) }
+            out.requests.forEach {
+                spoken += Spoken(second, it)
+                coach.onGuidanceResult(
+                    it,
+                    GuidanceResult.Spoken(GuidanceTicket(second.toLong()), java.time.Instant.EPOCH, it.phraseKey),
+                    second * 1_000L,
+                )
+            }
         }
         return spoken to confirmed
     }
@@ -78,9 +82,8 @@ class PaceCoachTest {
     }
 
     @Test
-    fun `흔들림 재생 스트림에서 일정한 속도로 달리세요가 나온다`() {
-        val track = TrackReplaySource.load(ReplayStream.SWAY_1MIN)
-        val paces = track.fixes.map { 1_000 / it.speedMps!! }.toList()
+    fun `범위 안에서 범위 폭만큼 두 차례 오르내리면 일정한 속도로 달리세요가 나온다`() {
+        val paces = List(15) { 420.0 } + List(15) { 450.0 } + List(15) { 420.0 } + List(15) { 450.0 }
 
         val (spoken, _) = run(paces)
 
@@ -100,20 +103,21 @@ class PaceCoachTest {
 
     // T191: 느린 쪽 이탈·복귀(FR-018·FR-020, 2026-11-04). 느린 쪽 경계 450, 여유 5초라 455보다 느리면 이탈, 445 이하면 깊은 범위 안이다.
     @Test
-    fun `처음 3분에는 느려도 이탈 안내가 없다`() {
-        val (spoken, confirmed) = run(List(120) { 500.0 }, movingStartMs = 0)
+    fun `러닝 시작부터 느림이 15초 이어지면 안내하고 첫 3분 안에도 재안내한다`() {
+        val (spoken, confirmed) = run(List(180) { 500.0 }, startDistance = 0.0)
 
         assertEquals(listOf(9 to PaceState.SLOW), confirmed)
-        assertEquals(emptyList<String>(), keys(spoken))
+        assertEquals(List(3) { TrackingPhrases.SLOW_EXIT }, keys(spoken))
+        assertEquals(listOf(14, 74, 134), spoken.map { it.second })
     }
 
     @Test
-    fun `느린 쪽 여유 밖이 15초 이어지면 속도를 조금만 올리세요를 한 번 말한다`() {
+    fun `느린 쪽 여유 밖이 15초 이어지면 안내하고 지속되면 60초 뒤 다시 말한다`() {
         val (spoken, confirmed) = run(List(120) { 470.0 })
 
         assertEquals(listOf(9 to PaceState.SLOW), confirmed)
-        assertEquals(listOf(TrackingPhrases.SLOW_EXIT), keys(spoken))
-        assertEquals(14, spoken.single().second)
+        assertEquals(listOf(TrackingPhrases.SLOW_EXIT, TrackingPhrases.SLOW_EXIT), keys(spoken))
+        assertEquals(listOf(14, 74), spoken.map { it.second })
     }
 
     @Test
@@ -181,8 +185,7 @@ class PaceCoachTest {
     @Test
     fun `요청에는 7초 만료와 재생 직전 상태 재확인이 들어 있다`() {
         val coach = PaceCoach()
-        val (spoken, _) = run(List(10) { 400.0 }, coach = coach)
-        val request = spoken.single().request
+        val request = (0 until 10).flatMap { coach.update(it * 1_000L, 400.0, target, 3_000.0, allCues, false).requests }.single()
 
         assertEquals(7_000L, request.expiresAfterMs)
         assertNotNull(request.isStillValid)
