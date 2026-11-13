@@ -59,6 +59,8 @@ data class EngineTick(
     val movingMs: Long,
     val distanceMeters: Double,
     val paused: Boolean,
+    // 직접 일시정지를 누른 시각. 일시정지 중이 아니면 null(003 측정은 일시정지도 20초 멈춤으로 본다).
+    val pausedSince: Instant? = null,
     // MotionDetector 멈춤 지속 시간(003 20초 멈춤 판정 입력).
     val stoppedForMs: Long,
     // 멈춤이 시작된 시각. 멈춘 상태가 아니면 null.

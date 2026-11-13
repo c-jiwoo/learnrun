@@ -80,6 +80,35 @@ class AssessmentRunPolicyTest {
         assertEquals(FinishReason.STOP, AssessmentRunPolicy.onTick(at19.state, tick(25_000, 20_000)).finish)
     }
 
+    // 2026-11-13: 직접 일시정지도 멈춤과 같이 20초에 끝낸다. 결과 계산(MeasurementCalculator)이 일시정지 시작에서 자르는 것과 맞춘다.
+    private fun paused(
+        elapsed: Long,
+        pausedFor: Long,
+        stopped: Long = 0,
+    ) = tick(elapsed, stopped).copy(paused = true, pausedSince = tick(elapsed - pausedFor).at)
+
+    @Test fun `일시정지 20초는 일시정지를 누른 시각에 멈춤으로 끝낸다`() {
+        val at19 = AssessmentRunPolicy.onTick(initial(), paused(5 * 60_000 + 19_000, 19_000))
+        assertNull(at19.finish)
+        val at20 = AssessmentRunPolicy.onTick(at19.state, paused(5 * 60_000 + 20_000, 20_000))
+        assertEquals(FinishReason.STOP, at20.finish)
+        assertEquals(listOf(AssessmentPhrases.STOPPED), at20.voice.map { it.phraseKey })
+    }
+
+    @Test fun `멈춘 뒤 이어 일시정지하면 멈춤이 시작된 시각부터 센다`() {
+        // 6초 멈춘 뒤 일시정지를 눌러 14초가 지났다. 멈춤 시작부터 20초다.
+        val decision = AssessmentRunPolicy.onTick(initial(), paused(5 * 60_000 + 20_000, 14_000, stopped = 20_000))
+        assertEquals(FinishReason.STOP, decision.finish)
+        assertNull(AssessmentRunPolicy.onTick(initial(), paused(5 * 60_000 + 19_000, 13_000, stopped = 19_000)).finish)
+    }
+
+    @Test fun `20초 안에 다시 시작하면 측정을 이어 간다`() {
+        val pausedTick = AssessmentRunPolicy.onTick(initial(), paused(5 * 60_000 + 10_000, 10_000))
+        assertNull(pausedTick.finish)
+        val resumed = AssessmentRunPolicy.onTick(pausedTick.state, tick(5 * 60_000 + 40_000, moving = 5 * 60_000 + 30_000))
+        assertNull(resumed.finish)
+    }
+
     @Test fun `안전 상한에 닿으면 목표가 없어도 종료한다`() {
         val config = AssessmentRunPolicy.Input(AssessmentPlanFactory.fromStart(goal.copy(goal = null), snapshot))
         val state = AssessmentRunPolicy.initialState(config, snapshot)
