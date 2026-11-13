@@ -1,7 +1,7 @@
 package com.learnrun.feature.records.album
 
-import android.graphics.Bitmap
 import android.graphics.BitmapFactory
+import android.util.LruCache
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -30,13 +30,14 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.BiasAlignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.learnrun.core.designsystem.component.LearnRunCard
@@ -50,6 +51,7 @@ import com.learnrun.core.designsystem.component.diorama.IslandDetail
 import com.learnrun.core.designsystem.component.keycap
 import com.learnrun.core.designsystem.theme.LearnRunTheme
 import com.learnrun.core.domain.model.Id
+import com.learnrun.core.domain.records.AlbumCardKind
 import com.learnrun.core.domain.records.AlbumDayCell
 import com.learnrun.core.domain.records.AlbumMonth
 import com.learnrun.feature.records.R
@@ -98,6 +100,10 @@ private const val THUMB_SAMPLE = 4
 
 private const val METERS_PER_KM = 1000.0
 
+// 썸네일 캐시 크기(약 한 달 31칸 + 여유). 칸 하나는 270×337 ARGB라 약 360KB다.
+private const val THUMB_CACHE_BYTES = 16 * 1024 * 1024
+private const val BYTES_PER_PIXEL = 4
+
 /**
  * 러닝 앨범(US5, DEC-011-16). 위에 뒤로 키와 제목, 스크롤해도 위에 붙는 달 카드(달 이동·달린 날·총 거리·사진 카드)를 두고,
  * 그 달 날짜를 최신순 4열로 이어 붙인다. 칸에는 사진 카드의 사진만 담은 이미지나 그날 스테이지 섬과 날짜만 그린다.
@@ -119,6 +125,8 @@ fun AlbumScreen(
             modifier
                 .fillMaxSize()
                 .recordsSky(LearnRunTheme.zones.all[SKY_ZONE])
+                // 위에 붙는 달 카드가 상태바 밑으로 들어가지 않게 목록 전체를 상태바 아래에서 시작한다.
+                .statusBarsPadding()
                 .testTag("album_list"),
         contentPadding = PaddingValues(start = spacing.screenHorizontal, end = spacing.screenHorizontal, bottom = spacing.xxl),
         verticalArrangement = Arrangement.spacedBy(spacing.md),
@@ -129,7 +137,7 @@ fun AlbumScreen(
                 onBack = onBack,
                 backContentDescription = stringResource(R.string.album_back),
                 horizontalPadding = spacing.xxs,
-                modifier = Modifier.statusBarsPadding().padding(top = spacing.xxl * 2),
+                modifier = Modifier.padding(top = spacing.xxl * 2),
             )
         }
         stickyHeader {
@@ -149,7 +157,7 @@ fun AlbumScreen(
             }
 
             else -> {
-                items(album.cells.chunked(COLUMNS)) { row ->
+                items(album.cells.chunked(COLUMNS), key = { row -> row.first().localDate.toString() }) { row ->
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(spacing.sm)) {
                         repeat(COLUMNS) { column ->
                             val cell = row.getOrNull(column)
@@ -203,7 +211,14 @@ private fun MonthCard(
             val stats =
                 listOf(
                     stringResource(R.string.album_stat_days_value, album.runDays) to stringResource(R.string.album_stat_days),
-                    stringResource(R.string.album_stat_distance_value, album.totalDistanceMeters / METERS_PER_KM) to
+                    stringResource(
+                        R.string.album_stat_distance_value,
+                        String.format(
+                            Locale.KOREA,
+                            "%.1f",
+                            album.totalDistanceMeters / METERS_PER_KM,
+                        ),
+                    ) to
                         stringResource(R.string.album_stat_distance),
                     stringResource(R.string.album_stat_photos_value, album.photoCards) to stringResource(R.string.album_photo),
                 )
@@ -238,14 +253,16 @@ private fun AlbumCell(
             cell.localDate.dayOfMonth,
             cell.localDate.dayOfWeek.getDisplayName(TextStyle.SHORT, Locale.KOREAN),
         ) +
+            (if (cell.cardKind == AlbumCardKind.PHOTO) stringResource(R.string.album_cell_photo) else "") +
             (if (cell.runIds.size > 1) stringResource(R.string.album_cell_runs, cell.runIds.size) else "") +
             (if (cell.isToday) stringResource(R.string.album_cell_today) else "")
+    // 칸 하나를 한 번에 읽는다. 안쪽 날짜 알약은 라벨에 이미 있어 다시 읽지 않는다.
     Box(
         Modifier
             .fillMaxWidth()
-            .semantics { contentDescription = label }
+            .testTag("album_day_${cell.localDate}")
             .clickable(onClick = onClick)
-            .testTag("album_day_${cell.localDate}"),
+            .clearAndSetSemantics { contentDescription = label },
     ) {
         if (cell.runIds.size > 1) {
             // 하루 여러 번: 뒤에 한 장 더 겹친 카드.
@@ -271,7 +288,7 @@ private fun AlbumCell(
         ) {
             if (photo != null) {
                 Image(
-                    bitmap = photo.asImageBitmap(),
+                    bitmap = photo,
                     contentDescription = null,
                     contentScale = ContentScale.Crop,
                     modifier = Modifier.fillMaxSize().testTag("album_photo_${cell.localDate}"),
@@ -298,24 +315,32 @@ private fun AlbumCell(
     }
 }
 
+// 읽은 칸 썸네일. 경로가 카드 id라 같은 경로는 같은 사진이다. 스크롤로 칸이 다시 들어와도 섬부터 깜빡이지 않게 둔다.
+private val thumbnails =
+    object : LruCache<String, ImageBitmap>(THUMB_CACHE_BYTES) {
+        override fun sizeOf(
+            key: String,
+            value: ImageBitmap,
+        ): Int = value.width * value.height * BYTES_PER_PIXEL
+    }
+
 /** 칸 사진. 파일이 없거나 읽지 못하면 null이라 섬을 그린다. 원본보다 줄여 읽는다. */
 @Composable
-private fun rememberCellPhoto(path: String?): Bitmap? {
+private fun rememberCellPhoto(path: String?): ImageBitmap? {
     val context = LocalContext.current
-    val photo by produceState<Bitmap?>(null, path) {
+    val photo by produceState(path?.let { thumbnails.get(it) }, path) {
+        if (path == null || value != null) return@produceState
         value =
-            path?.let {
-                withContext(Dispatchers.IO) {
-                    runCatching {
-                        val file = File(context.filesDir, it)
-                        if (file.isFile) {
-                            BitmapFactory.decodeFile(file.path, BitmapFactory.Options().apply { inSampleSize = THUMB_SAMPLE })
-                        } else {
-                            null
-                        }
-                    }.getOrNull()
-                }
-            }
+            withContext(Dispatchers.IO) {
+                runCatching {
+                    val file = File(context.filesDir, path)
+                    if (file.isFile) {
+                        BitmapFactory.decodeFile(file.path, BitmapFactory.Options().apply { inSampleSize = THUMB_SAMPLE })?.asImageBitmap()
+                    } else {
+                        null
+                    }
+                }.getOrNull()
+            }?.also { thumbnails.put(path, it) }
     }
     return photo
 }

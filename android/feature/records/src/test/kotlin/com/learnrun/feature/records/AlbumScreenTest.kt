@@ -88,11 +88,10 @@ class AlbumScreenTest {
 
         // 사진 파일이 없으면 섬, 자동·카드 없음도 섬. 칸에 기록 글자(거리·카드 종류)는 없다.
         listOf(23, 22, 21).forEach { compose.onNodeWithTag("album_island_2026-10-$it", useUnmergedTree = true).assertIsDisplayed() }
-        listOf("10.23", "10.22", "10.21").forEach { compose.onNodeWithText(it).assertIsDisplayed() }
         compose.onAllNodesWithText("자동 카드").assertCountEquals(0)
         compose.onAllNodesWithText("카드 없음").assertCountEquals(0)
         compose.onAllNodesWithText("2회").assertCountEquals(0)
-        compose.onNodeWithContentDescription("10월 23일 금요일, 오늘").assertIsDisplayed()
+        compose.onNodeWithContentDescription("10월 23일 금요일, 사진 카드, 오늘").assertIsDisplayed()
         compose.onNodeWithContentDescription("10월 22일 목요일, 2회").assertIsDisplayed()
         compose.onAllNodesWithTag("album_stack_2026-10-22", useUnmergedTree = true).assertCountEquals(1)
         compose.onAllNodesWithTag("album_stack_2026-10-23", useUnmergedTree = true).assertCountEquals(0)

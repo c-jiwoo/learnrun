@@ -129,7 +129,7 @@ class AlbumScreenTest {
                     original?.let { OriginalCardViewer(it) { original = null } }
                 }
             }
-            compose.onNodeWithContentDescription("10월 23일 금요일, 2회, 오늘").assertIsDisplayed()
+            compose.onNodeWithContentDescription("10월 23일 금요일, 사진 카드, 2회, 오늘").assertIsDisplayed()
             compose.waitUntil(5_000) {
                 compose.onAllNodesWithTag("album_photo_2026-10-23", useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty()
             }
