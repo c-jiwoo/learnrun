@@ -111,6 +111,22 @@ class InvalidAndReassessFlowTest {
         composeRule.onNodeWithTag(InvalidResultTestTags.MOVING_LEFT).assertDoesNotExist()
     }
 
+    // 거리만 모자란 무효는 버틴 시간·거리만 보이고, 10분까지 남은 시간은 보이지 않는다.
+    @Test
+    fun shortDistanceShowsMeasuredValuesWithoutMovingLeft() {
+        setInvalid(
+            AssessmentResultUiState.Invalid(
+                reason = InvalidReason.SHORT_DISTANCE,
+                advice = InvalidAdvice(1, InvalidReason.SHORT_DISTANCE, emphasis = false, tip = InvalidTip.RUN_FARTHER),
+                sustainedMs = 580_000,
+                distanceMeters = 200.0,
+            ),
+        )
+
+        composeRule.onNodeWithTag(InvalidResultTestTags.MEASURED).performScrollTo().assertIsDisplayed()
+        composeRule.onNodeWithTag(InvalidResultTestTags.MOVING_LEFT).assertDoesNotExist()
+    }
+
     @Test
     fun invalidWithoutMeasuredValuesHidesTheLine() {
         setInvalid(

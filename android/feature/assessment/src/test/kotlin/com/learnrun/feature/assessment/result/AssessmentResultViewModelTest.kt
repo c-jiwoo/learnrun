@@ -158,7 +158,11 @@ class AssessmentResultViewModelTest {
                 AssessmentOutcome(runId, MeasurementType.FIRST, computation(false, InvalidReason.SHORT_DISTANCE), null),
             )
         val vm = AssessmentResultViewModel(repository, runId)
-        assertEquals(true, (vm.state.value as AssessmentResultUiState.Invalid).saveFailed)
+        val failed = vm.state.value as AssessmentResultUiState.Invalid
+        assertEquals(true, failed.saveFailed)
+        // S15P31E104-576: 저장에 실패해도 판정에 쓴 버틴 시간·거리를 함께 넘긴다.
+        assertEquals(1_200_000L, failed.sustainedMs)
+        assertEquals(2_857.1, failed.distanceMeters)
         assertNull(vm.proposal.value)
 
         vm.retryInvalidSave()
