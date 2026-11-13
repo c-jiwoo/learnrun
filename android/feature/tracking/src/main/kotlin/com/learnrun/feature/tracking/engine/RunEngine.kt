@@ -1428,7 +1428,7 @@ class RunEngine(
         return 1_000 / speed
     }
 
-    private fun averagePace(): Double? = if (distanceMeters > 0 && movingMs > 0) movingMs / distanceMeters else null
+    private fun averagePace(): Double? = averagePaceOf(distanceMeters, movingMs)
 
     private fun targetPace(): PaceRange? = decision.targetPace
 
