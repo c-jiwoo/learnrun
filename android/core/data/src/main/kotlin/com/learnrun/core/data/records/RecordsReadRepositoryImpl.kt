@@ -12,7 +12,7 @@ import com.learnrun.core.domain.model.Axis
 import com.learnrun.core.domain.model.Id
 import com.learnrun.core.domain.model.RunId
 import com.learnrun.core.domain.port.FeedbackRepository
-import com.learnrun.core.domain.records.AlbumPage
+import com.learnrun.core.domain.records.AlbumMonth
 import com.learnrun.core.domain.records.GrowthView
 import com.learnrun.core.domain.records.RecordAssessment
 import com.learnrun.core.domain.records.RecordDetail
@@ -98,10 +98,7 @@ class RecordsReadRepositoryImpl
 
         override fun observeAlbumMonths(): Flow<List<YearMonth>> = flow { emitAll(checkNotNull(albums).months()) }
 
-        override fun observeAlbumPage(
-            month: YearMonth,
-            page: Int,
-        ): Flow<AlbumPage> = flow { emitAll(checkNotNull(albums).page(month, page)) }
+        override fun observeAlbumMonth(month: YearMonth): Flow<AlbumMonth> = flow { emitAll(checkNotNull(albums).month(month)) }
 
         override fun observeWeightTrend(): Flow<WeightTrend> = flow { emitAll(checkNotNull(weights).observe()) }
 

@@ -20,7 +20,7 @@ import com.learnrun.core.domain.common.DomainResult
 import com.learnrun.core.domain.model.Id
 import com.learnrun.core.domain.records.AlbumCardKind
 import com.learnrun.core.domain.records.AlbumDayCell
-import com.learnrun.core.domain.records.AlbumPage
+import com.learnrun.core.domain.records.AlbumMonth
 import com.learnrun.core.domain.records.RecordsReadRepository
 import com.learnrun.core.domain.records.ResultSeenRepository
 import com.learnrun.core.domain.records.ViewOrigin
@@ -49,7 +49,7 @@ class AlbumNavigationTest {
         val first = Id(UUID.randomUUID())
         val second = Id(UUID.randomUUID())
         var owner by mutableStateOf(Id(UUID.randomUUID()))
-        val cell = AlbumDayCell(month, 0, month.atDay(23), listOf(first, second), AlbumCardKind.NONE, true)
+        val cell = AlbumDayCell(month, month.atDay(23), listOf(first, second), AlbumCardKind.NONE, true)
         val records =
             Proxy.newProxyInstance(
                 RecordsReadRepository::class.java.classLoader,
@@ -59,7 +59,7 @@ class AlbumNavigationTest {
                     "equals" -> proxy === args!![0]
                     "hashCode" -> System.identityHashCode(proxy)
                     "toString" -> "AlbumRecords"
-                    "observeAlbumPage" -> flowOf(AlbumPage(args!![0] as YearMonth, args[1] as Int, listOf(cell), 1, 1))
+                    "observeAlbumMonth" -> flowOf(AlbumMonth(args!![0] as YearMonth, listOf(cell)))
                     "observeDetail" -> flowOf(null)
                     else -> error("Unexpected ${method.name}")
                 }

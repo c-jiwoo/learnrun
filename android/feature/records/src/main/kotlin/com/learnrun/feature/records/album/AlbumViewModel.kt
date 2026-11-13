@@ -5,7 +5,7 @@ import androidx.lifecycle.viewModelScope
 import com.learnrun.core.domain.common.Clock
 import com.learnrun.core.domain.model.Id
 import com.learnrun.core.domain.records.AlbumDayCell
-import com.learnrun.core.domain.records.AlbumPage
+import com.learnrun.core.domain.records.AlbumMonth
 import com.learnrun.core.domain.records.RecordDetail
 import com.learnrun.core.domain.records.RecordsReadRepository
 import com.learnrun.core.domain.report.card.RecordCard
@@ -20,18 +20,16 @@ import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.onStart
 import kotlinx.coroutines.flow.stateIn
-import kotlinx.coroutines.flow.transform
 import java.time.LocalDate
 import java.time.YearMonth
 
 data class AlbumSelection(
     val month: YearMonth,
-    val page: Int = 0,
 )
 
 data class AlbumState(
     val selection: AlbumSelection,
-    val album: AlbumPage? = null,
+    val album: AlbumMonth? = null,
     val failed: Boolean = false,
 )
 
@@ -61,15 +59,9 @@ class AlbumViewModel(
         selection
             .flatMapLatest { selected ->
                 records
-                    .observeAlbumPage(selected.month, selected.page)
-                    .transform { album ->
-                        val lastPage = (album.totalPages - 1).coerceAtLeast(0)
-                        if (selected.page > lastPage && album.totalDays > 0) {
-                            selection.value = selected.copy(page = lastPage)
-                        } else {
-                            emit(AlbumState(selected, album))
-                        }
-                    }.onStart { emit(AlbumState(selected)) }
+                    .observeAlbumMonth(selected.month)
+                    .map { album -> AlbumState(selected, album) }
+                    .onStart { emit(AlbumState(selected)) }
                     .catch { emit(AlbumState(selected, failed = true)) }
             }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), AlbumState(selection.value))
 
@@ -95,15 +87,6 @@ class AlbumViewModel(
     fun moveMonth(delta: Long) {
         selectedDate.value = null
         selection.value = AlbumSelection(selection.value.month.plusMonths(delta))
-    }
-
-    fun movePage(delta: Int) {
-        val current = state.value
-        val target = current.selection.page + delta
-        if (current.selection == selection.value && target >= 0 && target < (current.album?.totalPages ?: 0)) {
-            selectedDate.value = null
-            selection.value = current.selection.copy(page = target)
-        }
     }
 
     fun openDay(cell: AlbumDayCell) {
