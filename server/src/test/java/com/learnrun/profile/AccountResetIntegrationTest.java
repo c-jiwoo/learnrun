@@ -52,6 +52,8 @@ class AccountResetIntegrationTest extends EmbeddedPostgresSpringTest {
           "public.auth_sessions",
           "public.deletion_challenges",
           "public.admin_audit_log",
+          // 019 FR-021: 프로필 사진은 닉네임처럼 남긴다.
+          "public.user_avatars",
           "public.user_profiles");
 
   private static final Instant AT = START.minus(Duration.ofHours(2));
@@ -130,6 +132,7 @@ class AccountResetIntegrationTest extends EmbeddedPostgresSpringTest {
                         owner)))
             .toInstant());
     assertEquals(consentsBefore, count("consent_records", owner));
+    assertEquals(1, count("user_avatars", owner));
     assertEquals(
         1,
         jdbc.queryForObject(
@@ -442,6 +445,11 @@ class AccountResetIntegrationTest extends EmbeddedPostgresSpringTest {
         "INSERT INTO onboarding_progress (user_id, last_saved_step, started_at, updated_at) VALUES (?, 'GOAL', ?, ?)",
         owner,
         at,
+        at);
+    jdbc.update(
+        "INSERT INTO user_avatars (user_id, content_type, bytes, etag, updated_at) VALUES (?, 'image/jpeg', ?, '0123456789abcdef', ?)",
+        owner,
+        new byte[] {(byte) 0xFF, (byte) 0xD8, (byte) 0xFF},
         at);
     jdbc.update(
         "UPDATE user_profiles SET experience = 'NEW', axis = 'DURATION', weekly_frequency = 3, current_weight_kg = 60, birth_year = 1990, weekly_report_notification_receive = false, revision = 4 WHERE user_id = ?",

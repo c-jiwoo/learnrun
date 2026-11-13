@@ -317,6 +317,7 @@ Key Entities의 `달리기 기록 식별·시작 조건`과 `달리기 기록`�
 | `auth_sessions` | 001 | 일부 | 요청한 session의 family는 남기고 나머지는 `revoked_at`을 채운다 |
 | `deletion_challenges` | 001 | 남김 | 쓴 token은 `consumed_at`이 채워지고 만료 뒤 `AccountPurgeJob`이 지운다 |
 | `admin_audit_log` | 016 | 남김 | 운영자 감사 기록. FK 없이 `target_user_id`만 가진다 |
+| `user_avatars` | 019 | 남김 | 프로필 사진(V53, 2026-11-13). 닉네임처럼 남기고 계정을 실제로 지울 때 cascade로 지운다 |
 | `user_profiles` | 001·002·014·018 | 기본값 | 행을 지우고 가입 때와 같은 기본 행(`user_id`, `updated_at`)을 다시 넣는다. revision은 0부터. 018 주간 리포트 알림(`weekly_report_notification_receive`)도 기본값(켜짐)이 된다 |
 | `onboarding_progress` | 002 | 지움 | 행이 없으면 온보딩 처음부터 |
 | `runs` (+ `check_ins`, `run_calorie_estimates`, `run_target_distance_measurements`, `run_fixed_time_distance_measurements`(1.6.0) cascade) | 001 | 지움 | |
