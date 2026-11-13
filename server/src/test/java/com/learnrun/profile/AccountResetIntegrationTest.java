@@ -46,8 +46,8 @@ class AccountResetIntegrationTest extends EmbeddedPostgresSpringTest {
           "target_user_id");
 
   /**
-   * 초기화 뒤에도 남는 표(spec FR-031 "남김"). user_profiles는 기본값 행 하나로 다시 만든다.
-   * nickname_migration_v51_backup은 닉네임(계정 정보)을 V51에서 바꾼 기록이라 초기화 대상이 아니고, 탈퇴하면 FK로 지워진다.
+   * 초기화 뒤에도 남는 표(spec FR-031 "남김"). user_profiles는 기본값 행 하나로 다시 만든다. nickname_migration_v51_backup은
+   * 닉네임(계정 정보)을 V51에서 바꾼 기록이라 초기화 대상이 아니고, 탈퇴하면 FK로 지워진다.
    */
   private static final Set<String> KEPT =
       Set.of(

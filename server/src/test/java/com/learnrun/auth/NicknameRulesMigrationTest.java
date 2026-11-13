@@ -62,7 +62,8 @@ class NicknameRulesMigrationTest {
 
     // 바뀐 닉네임만 이전 값과 함께 백업 표에 남는다.
     assertEquals(
-        7, jdbc.queryForObject("SELECT count(*) FROM nickname_migration_v51_backup", Integer.class));
+        7,
+        jdbc.queryForObject("SELECT count(*) FROM nickname_migration_v51_backup", Integer.class));
     assertEquals(
         "달리는 러너!",
         jdbc.queryForObject(
