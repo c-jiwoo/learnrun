@@ -48,6 +48,21 @@ class AdminMigrationEmbeddedPostgresTest {
   }
 
   @Test
+  void 푸시_조작도_감사_종류이고_사유가_있어야_한다() {
+    JdbcTemplate jdbc = new JdbcTemplate(EmbeddedPostgresSupport.migratedDatabase());
+    UUID target = UUID.randomUUID();
+
+    assertThrows(
+        DataAccessException.class,
+        () -> insertAudit(jdbc, "SEND_WEEKLY_REPORT", target, null, "SUCCEEDED", null));
+    assertThrows(
+        DataAccessException.class,
+        () -> insertAudit(jdbc, "SEND_TEST_PUSH", target, null, "SUCCEEDED", null));
+    insertAudit(jdbc, "SEND_WEEKLY_REPORT", target, "QA 확인", "SUCCEEDED", null);
+    insertAudit(jdbc, "SEND_TEST_PUSH", target, "QA 확인", "SUCCEEDED", null);
+  }
+
+  @Test
   void 검색에는_대상이_없고_실패에는_오류_code가_있다() {
     JdbcTemplate jdbc = new JdbcTemplate(EmbeddedPostgresSupport.migratedDatabase());
 
