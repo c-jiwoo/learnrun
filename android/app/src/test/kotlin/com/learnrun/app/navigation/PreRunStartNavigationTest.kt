@@ -279,7 +279,7 @@ class PreRunStartNavigationTest {
     fun `위치 서비스 카드는 시스템 위치 설정을 열고 시작 요청을 보내지 않는다`() {
         gps.value = GpsStatus.LOCATION_OFF
         show()
-        composeRule.onNodeWithText("위치 설정 열기").performScrollTo().performClick()
+        composeRule.onNodeWithText("켜기").performScrollTo().performClick()
         composeRule.runOnIdle {
             assertEquals(
                 Settings.ACTION_LOCATION_SOURCE_SETTINGS,

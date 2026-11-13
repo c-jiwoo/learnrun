@@ -285,6 +285,9 @@ class RunEngine(
         paceCoach.shiftClock(nowNanos / NANOS_PER_MS - (session.lastCheckpointElapsedNanos / NANOS_PER_MS + gapMs))
         elapsedMs += gapMs
         session = session.copy(appGapMs = session.appGapMs + gapMs)
+        // 공백 앞에서 열려 있던 멈춤·신호 불량은 공백 시작에서 끝낸다. 판정을 새로 시작하므로 이어 닫을 수 없다(S15P31E104-569).
+        closeSegment(TrackSegmentKind.STOPPED_EXCLUDED, gapStart)
+        closeSegment(TrackSegmentKind.SIGNAL_LOST, gapStart)
         segments += TrackSegment(nextSegmentSeq(), TrackSegmentKind.APP_GAP, gapStart, nowWall, null, null, false)
         tracker.onAppGap(
             gapMs,
