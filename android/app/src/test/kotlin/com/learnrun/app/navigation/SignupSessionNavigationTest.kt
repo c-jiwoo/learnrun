@@ -81,4 +81,40 @@ class SignupSessionNavigationTest {
 
         assertEquals(listOf(null, LearnRunRoutes.STAGE, LearnRunRoutes.RECORDS, RecordsDestinations.LIST), stack())
     }
+
+    @Test
+    fun `가입한 실행에서 측정 확인으로 홈에 가도 홈이 하나만 남는다`() {
+        signUpInThisLaunch()
+        tab(TopLevelDestination.RECORDS)
+        navigate(RecordsDestinations.GROWTH)
+
+        // 측정 수준 안내의 '확인'(AssessmentNavigation.onFinished)과 같은 이동이다.
+        compose.runOnIdle {
+            nav.navigate(LearnRunRoutes.STAGE) {
+                popUpTo(nav.homeRootId())
+                launchSingleTop = true
+            }
+        }
+        compose.waitForIdle()
+
+        assertEquals(listOf(null, LearnRunRoutes.STAGE), stack())
+    }
+
+    @Test
+    fun `홈이 back stack에 없으면 그래프를 기준으로 삼는다`() {
+        val signedIn = mutableStateOf(false)
+        compose.setContent {
+            nav = rememberNavController()
+            LearnRunTheme(darkTheme = false) { LearnRunNavHost(navController = nav, signedIn = signedIn.value) }
+        }
+
+        compose.runOnIdle { assertEquals(nav.graph.id, nav.homeRootId()) }
+
+        compose.runOnIdle { signedIn.value = true }
+        compose.runOnIdle {
+            nav.navigate(LearnRunRoutes.STAGE) { popUpTo(LearnRunRoutes.SIGNUP) { inclusive = true } }
+        }
+        compose.waitForIdle()
+        compose.runOnIdle { assertEquals(nav.getBackStackEntry(LearnRunRoutes.STAGE).destination.id, nav.homeRootId()) }
+    }
 }

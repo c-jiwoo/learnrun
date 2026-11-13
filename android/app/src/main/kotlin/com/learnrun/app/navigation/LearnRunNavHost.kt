@@ -1443,11 +1443,10 @@ internal fun NavController.clearSavedAccountStacks() {
  * popUpTo(시작 화면)가 무시되고, 탭을 오갈 때마다 화면이 쌓였다(S15P31E104-584).
  */
 internal fun NavController.homeRootId(): Int =
-    try {
-        getBackStackEntry(LearnRunRoutes.STAGE).destination.id
-    } catch (_: IllegalArgumentException) {
-        graph.id
-    }
+    currentBackStack.value
+        .lastOrNull { it.destination.route == LearnRunRoutes.STAGE }
+        ?.destination
+        ?.id ?: graph.id
 
 /**
  * 하단 탭 이동. 다른 탭은 저장해 둔 화면을 되살린다.
