@@ -10,6 +10,8 @@ import com.learnrun.core.domain.tracking.Geo
  *
  * - 처음 위치는 정확도와 상관없이 그 자리로 간다. 카메라를 한 번도 두지 않으면 엉뚱한 곳을 보여 주기 때문이다.
  * - 그 뒤로는 정확도가 [MAX_ACCURACY_METERS]보다 나쁜 위치와, 지금 카메라 목표에서 그 위치의 정확도 반경 안으로만 움직인 위치는 무시한다.
+ * - 다만 정확도가 나쁜 위치가 이어져도 카메라 목표에서 [FAR_DRIFT_METERS]와 정확도 반경보다 멀어지면 옮긴다. 빌딩 숲처럼 정확도가 몇 분씩
+ *   나쁘면 지금 위치 표시가 화면 밖으로 나갔다가 좋아지는 순간 크게 튀기 때문이다.
  * - 경로 선과 지금 위치 표시는 이 규칙과 상관없이 모든 위치로 그린다.
  */
 internal class FollowCameraTarget {
@@ -26,14 +28,17 @@ internal class FollowCameraTarget {
         // 이보다 정확도가 나쁜 위치로는 카메라를 옮기지 않는다(초안 값).
         const val MAX_ACCURACY_METERS = 20.0
 
+        // 정확도가 나빠도 카메라 목표에서 이보다 멀어지면 옮긴다(초안 값).
+        const val FAR_DRIFT_METERS = 50.0
+
         fun shouldMove(
             previous: RouteCoordinate?,
             current: LiveRouteCurrentMark,
         ): Boolean {
             if (previous == null) return true
-            if (current.accuracyMeters > MAX_ACCURACY_METERS) return false
             val moved = Geo.distanceMeters(previous.latitude, previous.longitude, current.at.latitude, current.at.longitude)
-            return moved > current.accuracyMeters
+            if (moved <= current.accuracyMeters) return false
+            return current.accuracyMeters <= MAX_ACCURACY_METERS || moved > FAR_DRIFT_METERS
         }
     }
 }

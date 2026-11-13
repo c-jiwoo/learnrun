@@ -36,12 +36,24 @@ class FollowCameraTargetTest {
     }
 
     @Test
-    fun `정확도가 20m보다 나쁘면 멀리 가도 옮기지 않는다`() {
+    fun `정확도가 20m보다 나쁘면 50m 안에서는 옮기지 않는다`() {
         val follow = FollowCameraTarget()
         follow.next(LiveRouteCurrentMark(start, 5.0, null))
 
-        assertEquals(start, follow.next(north(50.0, 25.0)))
-        val good = north(50.0, FollowCameraTarget.MAX_ACCURACY_METERS)
+        assertEquals(start, follow.next(north(45.0, 25.0)))
+        val good = north(45.0, FollowCameraTarget.MAX_ACCURACY_METERS)
         assertEquals(good.at, follow.next(good))
+    }
+
+    // MR 리뷰: 정확도 나쁜 위치가 몇 분 이어져도 카메라가 첫 자리에 묶여 있다가 크게 튀지 않게 한다.
+    @Test
+    fun `정확도가 계속 나빠도 50m보다 멀어지면 따라간다`() {
+        val follow = FollowCameraTarget()
+        follow.next(LiveRouteCurrentMark(start, 5.0, null))
+
+        val far = north(60.0, 35.0)
+        assertEquals(far.at, follow.next(far))
+        // 반경(70m) 안이면 50m를 넘어도 흔들림으로 본다.
+        assertEquals(far.at, follow.next(LiveRouteCurrentMark(north(120.0, 70.0).at, 70.0, null)))
     }
 }
