@@ -66,6 +66,13 @@ internal fun markerNames(): Map<ChartMarker, String> =
 
 internal fun axisTicks(range: ChartRange): List<Double> = listOf(range.min, range.min + (range.max - range.min) / 2, range.max)
 
+/**
+ * 값 차이가 표시 단위(초·날짜)보다 작으면 눈금 여럿이 같은 글자가 된다(성장세 "10:00" 세 번, 같은 날짜 세 번).
+ * 바로 앞 눈금과 글자가 같으면 빼서 한 번만 보이게 한다(S15P31E104-585).
+ */
+internal fun <T> List<Pair<T, String>>.withoutRepeatedText(): List<Pair<T, String>> =
+    filterIndexed { index, (_, text) -> index == 0 || this[index - 1].second != text }
+
 @Composable
 internal fun ChartFrame(
     modifier: Modifier,
@@ -84,9 +91,10 @@ internal fun ChartFrame(
     val sizes = LearnRunTheme.sizes
     val style = LearnRunTheme.typography.caption
     val measurer = rememberTextMeasurer()
-    val yTexts = axisTicks(yRange).map { it to yAxis.formatter(it) }
+    val yTexts = axisTicks(yRange).map { it to yAxis.formatter(it) }.withoutRepeatedText()
     val yLabels = yTexts.map { it.first to measurer.measure(it.second, style) }
-    val measuredX = xLabels.map { it.first to measurer.measure(it.second, style) }
+    val xTexts = xLabels.withoutRepeatedText()
+    val measuredX = xTexts.map { it.first to measurer.measure(it.second, style) }
     val padding = with(LocalDensity.current) { LearnRunTheme.spacing.lg.toPx() }
     val gap = with(LocalDensity.current) { LearnRunTheme.spacing.sm.toPx() }
     val axisWidth = with(LocalDensity.current) { sizes.chartStroke.toPx() / 2 }
@@ -136,6 +144,7 @@ internal fun ChartFrame(
                     this[ChartSemantics.PlotBounds] = plot.bounds
                     this[ChartSemantics.YReversed] = plot.yReversed
                     this[ChartSemantics.YAxisLabels] = yTexts.map { it.second }
+                    this[ChartSemantics.XAxisLabels] = xTexts.map { it.second }
                     chartSemantics(plot)
                 },
     ) {
