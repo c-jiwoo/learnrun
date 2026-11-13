@@ -92,16 +92,29 @@ class FoundationDependencies
                     .orNullOnStart(),
                 profiles.observe().orNullOnStart(),
             ) { nickname, stage, profile ->
-                AccountSnapshot(nickname = nickname, stage = stage, heightCm = profile?.heightCm, sex = profile?.sex)
+                AccountSnapshot(
+                    nickname = nickname,
+                    stage = stage,
+                    heightCm = profile?.heightCm,
+                    sex = profile?.sex,
+                    weightKg = profile?.currentWeightKg,
+                )
             }
 
-        /** 프로필 개인 정보 저장. 키·성별만 프로필에 넣는다. 체중은 011 기록 > 칼로리·체중에서만 받는다(2026-11-06). */
+        /**
+         * 프로필 개인 정보 저장. 키·성별은 프로필에 넣고, 체중은 011 체중 기록(진입 지점 PROFILE)으로 남겨 프로필 현재 체중도 같이 바뀌게 한다
+         * (019 FR-018). 체중을 먼저 쓰고 실패하면 키·성별은 저장하지 않는다.
+         */
         val profileBody =
             ProfileBodyWriter { change ->
-                if (change.isEmpty) {
-                    DomainResult.Success(Unit)
-                } else {
-                    profiles.patch(ProfilePatch(heightCm = change.heightCm, sex = change.sex)).map { }
+                val weight =
+                    change.weightKg?.let { kg ->
+                        weights.addManual(ManualWeightInput(clock.now(), clock.zoneId(), kg), WeightEntryPoint.PROFILE).map { }
+                    } ?: DomainResult.Success(Unit)
+                when {
+                    weight is DomainResult.Failure -> weight
+                    change.heightCm == Patch.Keep && change.sex == Patch.Keep -> DomainResult.Success(Unit)
+                    else -> profiles.patch(ProfilePatch(heightCm = change.heightCm, sex = change.sex)).map { }
                 }
             }
 

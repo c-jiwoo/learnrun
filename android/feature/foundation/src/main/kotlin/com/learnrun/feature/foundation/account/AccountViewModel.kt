@@ -61,13 +61,14 @@ enum class AccountProblem {
 /**
  * 프로필 화면이 보여 주는 지금 계정 값. app이 계정 DB·스테이지·프로필에서 만들어 넘긴다.
  * 아직 읽지 못했거나 기록이 없으면 null이고, 화면은 그 자리를 비워 둔다. 로그인 이메일은 앱에 저장하지 않아 보여 주지 않는다.
- * 체중은 기록 > 칼로리·체중에서만 다뤄 프로필에는 두지 않는다(2026-11-06).
+ * [weightKg]는 프로필 현재 체중(011 체중 기록의 최신 일별 대표값)이다. 2026-11-06에 뺐다가 019 FR-018로 다시 둔다.
  */
 data class AccountSnapshot(
     val nickname: String? = null,
     val stage: Int? = null,
     val heightCm: Double? = null,
     val sex: Sex? = null,
+    val weightKg: Double? = null,
 )
 
 data class AccountUiState(
@@ -80,7 +81,7 @@ data class AccountUiState(
     val nicknameCheck: NicknameCheck? = null,
     val nicknameCharsetHint: Boolean = false,
     val nicknameSaved: Boolean = false,
-    // 개인 정보(키·성별) 입력 칸. 저장 전에는 화면 안 상태다.
+    // 개인 정보(체중·키·성별) 입력 칸. 저장 전에는 화면 안 상태다.
     val body: ProfileBodyForm = ProfileBodyForm(),
     val bodyErrors: Set<BodyError> = emptySet(),
     val bodySaved: Boolean = false,
@@ -216,6 +217,8 @@ class AccountViewModel(
     }
 
     fun onHeightChange(value: String) = editBody(BodyError.HEIGHT) { it.copy(heightCm = bodyNumberText(value)) }
+
+    fun onWeightChange(value: String) = editBody(BodyError.WEIGHT) { it.copy(weightKg = bodyNumberText(value)) }
 
     /** 고른 성별을 다시 누르면 선택을 지운다. 가입 화면과 같다. */
     fun onSexChange(value: Sex) = editBody(null) { it.copy(sex = value.takeIf { sex -> sex != it.sex }) }

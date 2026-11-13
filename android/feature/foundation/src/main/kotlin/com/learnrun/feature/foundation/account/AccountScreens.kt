@@ -93,6 +93,7 @@ object AccountTestTags {
     const val NICKNAME_SAVED = "account_nickname_saved"
     const val NICKNAME_STATUS = "account_nickname_status"
     const val HEIGHT_FIELD = "account_height_field"
+    const val WEIGHT_FIELD = "account_weight_field"
     const val BODY_SAVE = "account_body_save"
     const val BODY_SAVED = "account_body_saved"
 
@@ -123,6 +124,7 @@ private val deletionFacts =
  * 닉네임은 키보드 완료나 "저장"으로 저장한다. 로그아웃·기록 초기화·계정 삭제 확인은 이 화면 위 시트로 올린다.
  * 기록 초기화를 마치면 [onDataReset]을 한 번 부른다. app이 온보딩 첫 화면으로 보낸다.
  * 닉네임·단계·체중은 [AccountViewModel]이 받은 계정 값이다. 값이 없으면(측정 전 단계, 체중 기록 없음) 그 자리를 비운다.
+ * 체중은 2026-11-06에 기록 탭으로 옮겼다가 019 FR-018로 다시 둔다. 저장하면 011 체중 기록에 한 건이 남는다.
  * 개인 정보는 카드 아래 "저장"을 눌러야 저장한다.
  */
 @Composable
@@ -293,7 +295,7 @@ private fun NicknameCard(
 
 /**
  * 개인 정보(체중·키·성별, 001 FR-005a와 같은 칸). 저장된 값과 다른 칸이 있을 때만 "저장"이 켜지고, 바뀐 칸만 저장한다.
- * 체중은 최근 체중 기록을 보여 주고 출처(직접 입력·Health Connect)를 알약으로 붙인다. 체중 기록은 지울 수 없어 비워도 바꾸지 않는다.
+ * 체중은 프로필 현재 체중을 보여 주고, 바꿔 저장하면 011 체중 기록에 한 건을 남긴다(019 FR-018). 체중 기록은 지울 수 없어 비우는 칸은 없다.
  */
 @Composable
 private fun BodyCard(
@@ -303,22 +305,35 @@ private fun BodyCard(
     val colors = LearnRunTheme.colors
     val spacing = LearnRunTheme.spacing
     val dirty = state.body != state.account.bodyForm()
-    // 키는 직접 치지 않고 휠로만 고른다(019 FR-004). 가입과 같은 시트다.
+    // 체중·키는 직접 치지 않고 휠로만 고른다(019 FR-004). 가입과 같은 시트다.
     var picking by rememberSaveable { mutableStateOf<BodyWheel?>(null) }
     picking?.let { wheel ->
         BodyWheelSheet(
             wheel = wheel,
-            current = state.body.heightCm,
+            current = if (wheel == BodyWheel.WEIGHT) state.body.weightKg else state.body.heightCm,
             onConfirm = { value ->
-                viewModel.onHeightChange(formatBodyNumber(value))
+                if (wheel == BodyWheel.WEIGHT) {
+                    viewModel.onWeightChange(formatBodyNumber(value))
+                } else {
+                    viewModel.onHeightChange(formatBodyNumber(value))
+                }
                 picking = null
             },
             onDismiss = { picking = null },
         )
     }
-    // 체중 칸과 출처 알약은 기록 > 칼로리·체중으로 옮겼다(2026-11-06).
     ProfileFieldCard(label = stringResource(R.string.profile_body_title), trailing = null) {
         Column(verticalArrangement = Arrangement.spacedBy(spacing.md)) {
+            BodyPickerField(
+                label = R.string.profile_weight,
+                value = state.body.weightKg,
+                onClick = { picking = BodyWheel.WEIGHT },
+                suffix = R.string.profile_weight_unit,
+                isError = BodyError.WEIGHT in state.bodyErrors,
+                tag = AccountTestTags.WEIGHT_FIELD,
+                modifier = Modifier.fillMaxWidth(),
+            )
+            if (BodyError.WEIGHT in state.bodyErrors) BodyMessage(R.string.signup_body_weight_error, colors.cautionText)
             BodyPickerField(
                 label = R.string.profile_height,
                 value = state.body.heightCm,

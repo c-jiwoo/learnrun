@@ -126,11 +126,13 @@
     <string name="profile_back">설정으로 돌아가기</string>
     <string name="profile_place">%1$s · 스테이지 %2$d</string>
     <string name="profile_body_title">개인 정보</string>
+    <string name="profile_weight">체중</string>
+    <string name="profile_weight_unit">kg</string>
     <string name="profile_height">키</string>
     <string name="profile_height_unit">cm</string>
     <string name="profile_body_save">저장</string>
     <string name="profile_body_saved">개인 정보를 저장했어요.</string>
-    <string name="profile_body_help">맞춤 스테이지 구성에 참고해요. 체중은 기록 탭의 칼로리·체중에서 기록해요.</string>
+    <string name="profile_body_help">맞춤 스테이지와 칼로리 계산에 참고해요. 체중을 바꾸면 기록 탭 칼로리·체중에도 남아요.</string>
     <string name="profile_login_account">로그인 계정</string>
     <string name="profile_login_provider_google">Google</string>
     <string name="account_nickname_save">저장</string>

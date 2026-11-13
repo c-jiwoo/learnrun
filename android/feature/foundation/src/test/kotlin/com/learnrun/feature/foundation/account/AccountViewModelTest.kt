@@ -190,6 +190,44 @@ class AccountViewModelTest {
     }
 
     @Test
+    fun `체중을 휠로 바꿔 저장하면 새 체중 기록 한 건만 남긴다`() {
+        account.value = savedBody.copy(weightKg = 70.0)
+        val vm = bodyViewModel()
+        assertEquals("70.0", vm.state.value.body.weightKg)
+
+        vm.onWeightChange("72.5")
+        vm.saveBody()
+
+        assertEquals(listOf(ProfileBodyChange(weightKg = 72.5)), bodySaves)
+        assertTrue(vm.state.value.bodySaved)
+    }
+
+    @Test
+    fun `Health Connect 체중은 0_1kg로 보이고 그대로 두면 다시 기록하지 않는다`() {
+        account.value = savedBody.copy(weightKg = 70.1234)
+        val vm = bodyViewModel()
+        assertEquals("70.1", vm.state.value.body.weightKg)
+
+        vm.onWeightChange("70.1")
+        vm.onSexChange(Sex.MALE)
+        vm.saveBody()
+
+        assertEquals(listOf(ProfileBodyChange(sex = Patch.Set(Sex.MALE))), bodySaves)
+    }
+
+    @Test
+    fun `범위 밖 체중은 저장하지 않고 오류를 보인다`() {
+        account.value = savedBody
+        val vm = bodyViewModel()
+
+        vm.onWeightChange("201")
+        vm.saveBody()
+
+        assertEquals(setOf(BodyError.WEIGHT), vm.state.value.bodyErrors)
+        assertTrue(bodySaves.isEmpty())
+    }
+
+    @Test
     fun `바꾼 칸이 없으면 저장하지 않는다`() {
         account.value = savedBody
         val vm = bodyViewModel()
