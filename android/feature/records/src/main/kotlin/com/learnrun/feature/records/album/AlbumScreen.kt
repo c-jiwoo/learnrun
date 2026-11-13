@@ -22,6 +22,7 @@ import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
@@ -52,6 +53,7 @@ import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.learnrun.core.designsystem.component.LearnRunCard
 import com.learnrun.core.designsystem.component.LearnRunChoiceChip
@@ -432,10 +434,10 @@ private fun MonthPickerDialog(
             (list.firstVisibleItemIndex + if (list.firstVisibleItemScrollOffset > rowPx / 2) 1 else 0).coerceIn(0, months.lastIndex)
         }
     }
-    Dialog(onDismissRequest = onDismiss) {
+    Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
         Column(
             Modifier
-                .fillMaxWidth()
+                .fillMaxWidth(DIALOG_WIDTH)
                 .clip(LearnRunTheme.shapes.card)
                 .background(colors.surface)
                 .padding(spacing.xl)
@@ -489,7 +491,7 @@ private fun MonthPickerDialog(
                 LearnRunKeycapButton(
                     stringResource(R.string.album_pick_confirm),
                     { onSelect(months[center]) },
-                    Modifier.testTag("album_pick_confirm"),
+                    Modifier.width(LearnRunTheme.sizes.touchTarget * CONFIRM_WIDTH).testTag("album_pick_confirm"),
                     compact = true,
                 )
             }
@@ -497,8 +499,12 @@ private fun MonthPickerDialog(
     }
 }
 
-// 휠에 한 번에 보이는 줄 수(가운데 줄 위아래로 두 줄씩).
-private const val WHEEL_ROWS = 5
+// 휠에 한 번에 보이는 줄 수(가운데 줄 위아래로 한 줄씩).
+private const val WHEEL_ROWS = 3
+
+// 달 고르기 모달 폭(화면 대비)과 확인 키 폭(터치 영역 배수, 약 120dp).
+private const val DIALOG_WIDTH = 0.8f
+private const val CONFIRM_WIDTH = 2.5f
 
 /**
  * 기록 없는 달. 카드 하나에 섬 그림, 안내 문구, "최근 달린 달로 가기" 키를 가운데 정렬로 둔다.
