@@ -17,12 +17,16 @@ import androidx.navigation.compose.composable
 import androidx.navigation.compose.navigation
 import androidx.navigation.compose.rememberNavController
 import com.learnrun.core.designsystem.theme.LearnRunTheme
+import com.learnrun.core.domain.stage.TodayRunPlanReader
+import com.learnrun.core.domain.stage.model.StageReadiness
+import com.learnrun.core.domain.stage.model.TodayRunPlan
 import com.learnrun.feature.onboarding.OnboardingRoutes
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -56,6 +60,7 @@ class OnboardingGateNavigationTest {
         graph: OnboardingGraph? = fakeGraph,
         signedInState: State<Boolean>? = null,
         source: Flow<Boolean> = completed,
+        reader: TodayRunPlanReader? = null,
     ) {
         composeRule.setContent {
             navController = rememberNavController()
@@ -69,6 +74,7 @@ class OnboardingGateNavigationTest {
                     },
                     onboardingCompleted = source,
                     onboardingGraph = graph,
+                    todayRunPlanReader = reader,
                     // 이 테스트는 gate만 검증한다. 실제 012 연결은 OnboardingExternalIntegrationTest에서 검증한다.
                     onboardingReminder = { _, onSkip -> ReminderPlaceholder(onSkip = onSkip) },
                 )
@@ -108,6 +114,46 @@ class OnboardingGateNavigationTest {
 
         composeRule.onNodeWithTag(NavigationTestTags.STAGE_LOCKED).assertIsDisplayed()
         composeRule.onNodeWithText("온보딩을 마쳐요").assertDoesNotExist()
+    }
+
+    // S15P31E104-549: 다시 로그인해 받은 계정 DB에는 온보딩 진행 상태 행이 없어 미완료로 온다. 스테이지가 있으면 홈에 둔다.
+    @Test
+    fun `스테이지가 있는 계정은 온보딩 진행 상태가 미완료로 와도 홈에 그대로 둔다`() {
+        show(reader = FakeTodayRunPlanReader(readyStagePlan()))
+
+        composeRule.onNodeWithTag(NavigationTestTags.STAGE_HOME).assertIsDisplayed()
+        composeRule.runOnIdle { assertEquals(LearnRunRoutes.STAGE, route()) }
+        composeRule.onNodeWithText("온보딩을 마쳐요").assertDoesNotExist()
+    }
+
+    @Test
+    fun `홈 계획을 읽는 중에는 돌리지 않고 스테이지가 없다고 확인되면 온보딩으로 보낸다`() {
+        val reader = FakeTodayRunPlanReader()
+        show(reader = reader)
+        composeRule.runOnIdle { assertEquals(LearnRunRoutes.STAGE, route()) }
+
+        composeRule.runOnIdle { reader.publish(TodayRunPlan(1L, StageReadiness.NEEDS_ONBOARDING)) }
+
+        composeRule.onNodeWithTag(COMPLETE).assertIsDisplayed()
+        composeRule.runOnIdle { assertEquals(OnboardingRoutes.RESUME, route()) }
+    }
+
+    @Test
+    fun `스테이지 준비 상태에 따라 온보딩으로 돌릴지 정한다`() {
+        val stage = LearnRunRoutes.STAGE
+        assertTrue(needsOnboarding(stage, completed = false, stageReady = false))
+        assertFalse(needsOnboarding(stage, completed = false, stageReady = true))
+        assertFalse(needsOnboarding(stage, completed = false, stageReady = null))
+        assertFalse(needsOnboarding(stage, completed = true, stageReady = false))
+        assertFalse(needsOnboarding(stage, completed = null, stageReady = false))
+        assertFalse(needsOnboarding(LearnRunRoutes.SETTINGS, completed = false, stageReady = false))
+    }
+
+    @Test
+    fun `첫 실행 흐름이 끝나면 스테이지가 있을 때만 첫 측정 대신 홈으로 간다`() {
+        assertEquals(LearnRunRoutes.STAGE, firstRunFlowExit(stageReady = true))
+        assertEquals(LearnRunRoutes.FIRST_ASSESSMENT_START, firstRunFlowExit(stageReady = false))
+        assertEquals(LearnRunRoutes.FIRST_ASSESSMENT_START, firstRunFlowExit(stageReady = null))
     }
 
     @Test
