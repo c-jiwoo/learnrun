@@ -112,7 +112,18 @@ class NotificationSettingsViewModel
                     val result = repository.save(change.enabled, change.time, change.days)
                     if (requested === change) {
                         requested = null
-                        if (result is DomainResult.Failure) lastObserved?.let(::applyObserved)
+                        val observed = lastObserved
+                        if (result is DomainResult.Failure) {
+                            if (observed != null) {
+                                applyObserved(observed)
+                            } else {
+                                retainedDays = emptySet()
+                                _state.value = NotificationSettingsUiState.initial()
+                            }
+                        } else if (observed != null && change == SettingsChange(observed.enabled, observed.time, observed.days)) {
+                            // 같은 값은 재방출되지 않으므로 요청과 일치하는 관찰값에서 안내를 복원한다.
+                            applyObserved(observed)
+                        }
                         _state.update { it.copy(saveFailed = result is DomainResult.Failure) }
                     }
                 }

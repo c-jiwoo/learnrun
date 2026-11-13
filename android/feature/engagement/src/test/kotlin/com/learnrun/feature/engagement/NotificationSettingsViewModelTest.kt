@@ -5,14 +5,18 @@ import com.learnrun.core.domain.common.DomainResult
 import com.learnrun.core.domain.engagement.NotificationSettingsRepository
 import com.learnrun.core.domain.engagement.NotificationSettingsView
 import com.learnrun.core.domain.engagement.ReminderBlockedReason
+import com.learnrun.core.domain.engagement.ReminderPreview
 import com.learnrun.core.domain.engagement.ReminderScheduler
 import com.learnrun.core.domain.engagement.RescheduleReason
 import com.learnrun.feature.engagement.settings.ALL_DAYS
+import com.learnrun.feature.engagement.settings.NotificationSettingsUiState
 import com.learnrun.feature.engagement.settings.NotificationSettingsViewModel
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.emitAll
+import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.resetMain
@@ -26,6 +30,7 @@ import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
 import java.time.LocalTime
+import java.time.ZonedDateTime
 
 /** 설정의 선택 상태·권한 요청 신호와 저장 요청을 함께 검증한다. */
 @OptIn(ExperimentalCoroutinesApi::class)
@@ -186,6 +191,43 @@ class NotificationSettingsViewModelTest {
         }
 
     @Test
+    fun `같은 시간을 다시 저장해 관찰값이 방출되지 않아도 다음 알림과 미리보기를 복원한다`() =
+        runTest(dispatcher) {
+            val nextAt = ZonedDateTime.parse("2026-11-16T19:00:00+09:00[Asia/Seoul]")
+            val preview = ReminderPreview(nextAt.toLocalDate(), nextAt.toLocalTime(), "달리러 가요", null)
+            repository.view.value =
+                view(enabled = true, days = setOf(1), time = nextAt.toLocalTime()).copy(nextAt = nextAt, preview = preview)
+            val model = NotificationSettingsViewModel(repository, scheduler)
+            runCurrent()
+            model.setTime(nextAt.toLocalTime())
+            advanceUntilIdle()
+            assertEquals(1, repository.saves.size)
+            assertEquals(nextAt, model.state.value.nextAt)
+            assertEquals(preview, model.state.value.preview)
+            assertFalse(model.state.value.saveFailed)
+        }
+
+    @Test
+    fun `첫 관찰 전에 저장이 실패하면 초기 상태로 복구하고 실패를 알린다`() =
+        runTest(dispatcher) {
+            val gate = CompletableDeferred<Unit>()
+            repository.firstObservationGate = gate
+            repository.fail = true
+            val model = NotificationSettingsViewModel(repository, scheduler)
+            runCurrent()
+            model.toggleDay(2)
+            runCurrent()
+            assertEquals(NotificationSettingsUiState.initial().copy(saveFailed = true), model.state.value)
+            gate.complete(Unit)
+            advanceUntilIdle()
+            assertFalse(model.state.value.enabled)
+            assertTrue(
+                model.state.value.days
+                    .isEmpty(),
+            )
+        }
+
+    @Test
     fun `저장 관찰값이 합쳐져도 완료 뒤 외부 설정 변경을 막지 않는다`() =
         runTest(dispatcher) {
             repository.publishAfterSave = false
@@ -193,6 +235,8 @@ class NotificationSettingsViewModelTest {
             runCurrent()
             model.toggleDay(2)
             advanceUntilIdle()
+            assertTrue(model.state.value.enabled)
+            assertEquals(setOf(2), model.state.value.days)
             repository.view.value = view(enabled = true, days = setOf(6), time = LocalTime.of(20, 0))
             advanceUntilIdle()
             assertEquals(setOf(6), model.state.value.days)
@@ -209,10 +253,15 @@ class NotificationSettingsViewModelTest {
         val view = MutableStateFlow(view())
         val saves = mutableListOf<Saved>()
         var firstSaveGate: CompletableDeferred<Unit>? = null
+        var firstObservationGate: CompletableDeferred<Unit>? = null
         var fail = false
         var publishAfterSave = true
 
-        override fun observe() = view
+        override fun observe() =
+            flow {
+                firstObservationGate?.await()
+                emitAll(view)
+            }
 
         override suspend fun save(
             enabled: Boolean,
