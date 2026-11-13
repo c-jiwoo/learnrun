@@ -172,7 +172,6 @@ class InitialDataSeeder
                 defaultPhonePosition = Patch.Set(defaultPhonePosition),
                 notificationTime = Patch.Set(notificationTime),
                 notificationDays = Patch.Set(notificationDays),
-                friendNotificationPublic = Patch.Set(friendNotificationPublic),
             )
     }
 

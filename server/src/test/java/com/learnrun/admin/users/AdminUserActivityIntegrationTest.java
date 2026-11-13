@@ -53,7 +53,6 @@ class AdminUserActivityIntegrationTest extends AdminApiTest {
             "MEASUREMENT",
             "WEIGHT_RECORD",
             "FEEDBACK_REQUEST",
-            "FRIEND_REQUEST",
             "GOAL_CHANGE",
             "XP_AWARD"),
         List.copyOf(counts.keySet()));

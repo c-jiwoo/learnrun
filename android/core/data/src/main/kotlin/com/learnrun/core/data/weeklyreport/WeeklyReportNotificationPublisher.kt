@@ -78,7 +78,6 @@ class WeeklyReportNotificationPublisher
         companion object {
             const val CHANNEL_ID = "weekly_report"
 
-            // 014 FriendNotificationPublisher.EXTRA_DESTINATION과 같은 key다.
             const val EXTRA_DESTINATION = "destination"
             const val DESTINATION_WEEKLY_REPORT = "weekly_report"
             const val EXTRA_WEEK_START = "weekStart"

@@ -1,6 +1,6 @@
 # Android 계약 (018)
 
-010 [android-interfaces.md](../../010-ai-feedback/contracts/android-interfaces.md)와 014 [fcm-messages.md](../../014-friends/contracts/fcm-messages.md)에 더하는 부분이다. 아래 시그니처는 공개 계약이고 구현이 아니다.
+010 [android-interfaces.md](../../010-ai-feedback/contracts/android-interfaces.md)에 더하는 부분이다. 푸시는 아래 공용 기반과 주간 리포트 계약을 따른다. 아래 시그니처는 공개 계약이고 구현이 아니다.
 
 ## 러닝 리포트 표시
 
@@ -89,6 +89,15 @@ data class WeeklyReport(
 - 목록 위 동의 안내는 기존 010 `AiFeedbackConsentNotice`를 쓴다(FR-029). 동의 상태는 로컬 동의 저장소에서 읽는다.
 - route: `records/weekly`(목록), `records/weekly/{weekStart}`(상세). 카드 누름 → 기존 `RecordsDestinations.detail(runId)`.
 
+## 공용 푸시 기반
+
+2026-11-13(S15P31E104-550)에 014를 제거하면서 서버 `com.learnrun.push`와 앱 `core/data/push`로 기기 등록·발송 기반을 옮겼다. `push_devices`, `FcmSender`, `PUT/DELETE /me/push-devices/{deviceId}`는 유지한다. 앱 `LearnRunMessagingService`·`PushTokenRegistrar`도 주간 리포트용으로 남긴다. 친구 메시지·친구 알림 채널·친구 탭 이동은 제공하지 않는다.
+
+- Firebase Admin SDK HTTP v1으로 계정의 `push_devices`마다 data-only 메시지를 보낸다.
+- `UNREGISTERED`·token 형식의 `INVALID_ARGUMENT`이면 해당 기기를 삭제한다. `UNAVAILABLE`·`INTERNAL`은 지수 backoff로 최대 3회 재시도한다. 그 밖의 실패는 재시도 없이 로그에 남긴다. 발송 실패가 리포트 생성을 실패시키지는 않는다.
+- token·닉네임·accountHint 원문은 로그에 남기지 않는다.
+- `onNewToken`은 `PushTokenRegistrar`로 기기 등록을 시도하고, 실패하면 다음 앱 시작 때 다시 보낸다. 로그아웃 시 기기 등록을 해제한다.
+
 ## 푸시 `WEEKLY_REPORT_READY`
 
 | key | 값 |
@@ -96,7 +105,7 @@ data class WeeklyReport(
 | schema | `"1"` |
 | type | `WEEKLY_REPORT_READY` |
 | sentAt | ISO instant |
-| accountHint | 받는 계정 대조 값(014와 같음) |
+| accountHint | 로그인 응답의 accountHint(계정별 무작위 값의 SHA-256 앞 16자 hex) |
 | phraseKey | `weekly_report.ready` |
 | weekStart | ISO 날짜(소속 주 월요일) |
 
