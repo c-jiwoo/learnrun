@@ -78,7 +78,21 @@ fun AlbumRoute(
     if (day.date != null && original == null) {
         AlbumDaySheet(day, viewModel::closeDay, onOpenDetail) { originalId = it.id }
     }
-    original?.let { OriginalCardViewer(it) { originalId = null } }
+    original?.let { card ->
+        val index = day.runs?.indexOfFirst { run -> run.cards.any { it.id == card.id } } ?: -1
+        val runId = day.runs?.getOrNull(index)?.id
+        val date = day.date
+        OriginalCardViewer(
+            card,
+            onDismiss = { originalId = null },
+            subtitle =
+                date?.let {
+                    val title = dayTitle(it)
+                    if ((day.runs?.size ?: 0) > 1) stringResource(R.string.album_viewer_sub, title, index + 1) else title
+                },
+            onDetail = runId?.let { id -> { onOpenDetail(id) } },
+        )
+    }
 }
 
 // 바탕 하늘 지형. 칸 그림과 겹치지 않게 앨범 화면 전체는 강변 하늘로 둔다.
