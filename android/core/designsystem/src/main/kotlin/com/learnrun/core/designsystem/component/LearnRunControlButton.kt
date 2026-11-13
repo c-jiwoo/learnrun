@@ -22,6 +22,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -43,9 +44,11 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.disabled
+import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.tooling.preview.Preview
@@ -259,42 +262,54 @@ fun LearnRunHoldButton(
     enabled: Boolean = true,
     releaseHint: String? = null,
 ) {
+    // 일찍 뗄 때마다 늘려 안내 시간을 처음부터 다시 센다. 0이면 안내가 없다.
+    var hintTaps by remember { mutableIntStateOf(0) }
     var hintShown by remember { mutableStateOf(false) }
-    val hint by rememberUpdatedState(releaseHint)
-    LaunchedEffect(hintShown) {
-        if (hintShown) {
-            delay(HOLD_HINT_MILLIS)
-            hintShown = false
-        }
+    LaunchedEffect(hintTaps) {
+        if (hintTaps == 0) return@LaunchedEffect
+        hintShown = true
+        delay(HOLD_HINT_MILLIS)
+        hintShown = false
     }
     Box {
         HoldKeycap(icon, contentDescription, holdMillis, onHoldComplete, modifier, enabled, onReleasedEarly = {
-            if (hint != null) hintShown = true
+            if (releaseHint != null) hintTaps++
         })
-        val text = releaseHint
-        if (hintShown && text != null) HoldHint(text)
+        if (hintShown && releaseHint != null) {
+            Popup(popupPositionProvider = rememberAboveAnchor()) { HoldHintBubble(releaseHint) }
+        }
     }
 }
 
-/** 키 바로 위에 뜨는 짧은 안내. 달리기 독 위로 그려야 해서 Popup으로 띄운다. */
 @Composable
-private fun HoldHint(text: String) {
+private fun rememberAboveAnchor(): PopupPositionProvider {
+    val gap = with(LocalDensity.current) { LearnRunTheme.spacing.sm.roundToPx() }
+    return remember(gap) { AboveAnchor(gap) }
+}
+
+/** 종료 키 위에 잠깐 뜨는 안내 말풍선. 화면 읽기 프로그램도 읽도록 바뀐 내용을 알린다. */
+@Composable
+internal fun HoldHintBubble(text: String) {
     val colors = LearnRunTheme.colors
     val spacing = LearnRunTheme.spacing
-    val gap = with(LocalDensity.current) { spacing.sm.roundToPx() }
-    Popup(popupPositionProvider = remember(gap) { AboveAnchor(gap) }) {
-        Text(
-            text = text,
-            color = colors.onAccent,
-            style = LearnRunTheme.typography.label,
-            modifier =
-                Modifier
-                    .clip(LearnRunTheme.shapes.pill)
-                    .background(colors.inverseSurface)
-                    .padding(horizontal = spacing.lg, vertical = spacing.sm)
-                    .testTag(LearnRunHoldButtonTags.HINT),
-        )
-    }
+    Text(
+        text = text,
+        color = colors.onAccent,
+        style = LearnRunTheme.typography.label,
+        modifier =
+            Modifier
+                .clip(LearnRunTheme.shapes.pill)
+                .background(colors.inverseSurface)
+                .padding(horizontal = spacing.lg, vertical = spacing.sm)
+                .semantics { liveRegion = LiveRegionMode.Polite }
+                .testTag(LearnRunHoldButtonTags.HINT),
+    )
+}
+
+@Preview(name = "종료 키 길게 누르기 안내")
+@Composable
+private fun HoldHintBubblePreview() {
+    LearnRunTheme(darkTheme = false) { HoldHintBubble("길게 눌러 끝내요") }
 }
 
 /** 기준 키의 가운데 위에 [gap]만큼 띄워 놓는다. 화면 밖으로 나가지 않게 가로는 창 안으로 붙인다. */
@@ -356,11 +371,12 @@ private fun HoldKeycap(
                                     progress.animateTo(1f, tween(holdMillis, easing = LinearEasing))
                                     onComplete()
                                 }
-                            tryAwaitRelease()
+                            // 손을 뗐으면 true, 다른 창이 터치를 가져가는 등으로 취소되면 false다. 취소는 일찍 뗀 것으로 보지 않는다.
+                            val released = tryAwaitRelease()
                             pressed = false
                             if (hold.isActive) {
                                 hold.cancel()
-                                onEarly()
+                                if (released) onEarly()
                             }
                             scope.launch { progress.snapTo(0f) }
                         },

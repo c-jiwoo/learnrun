@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -92,18 +93,26 @@ fun AssessmentHud(
                 },
             style = MaterialTheme.typography.titleMedium,
         )
-        // 이동 10분 전에 끝내면 무효라(FR-009), 바로 끝내지 않고 한 번 묻는다. 10분이 지나면 지금처럼 바로 끝낸다(S15P31E104-575).
+        // 지금 끝내면 무효(이동 10분·거리 300m 미만, FR-009)라면 바로 끝내지 않고 한 번 묻는다. 기준을 채웠으면 지금처럼 바로 끝낸다(S15P31E104-575).
         var confirmStop by rememberSaveable { mutableStateOf(false) }
-        val shortBy = AssessmentRules.MIN_MOVING_MS - state.movingMs
+        val invalidNow = state.wouldBeInvalid
+        // 묻는 동안 기준을 채우면 "무효예요"가 틀린 말이 되므로 창을 닫는다. 다시 누르면 바로 끝난다.
+        LaunchedEffect(invalidNow) { if (!invalidNow) confirmStop = false }
         LearnRunPrimaryButton(
             text = stringResource(R.string.assessment_hud_stop),
-            onClick = { if (shortBy > 0) confirmStop = true else onStop() },
+            onClick = { if (invalidNow) confirmStop = true else onStop() },
             modifier = Modifier.heightIn(min = AssessmentDimens.primaryButtonHeight).testTag(AssessmentHudTestTags.STOP),
         )
         if (confirmStop) {
+            val shortByMs = state.movingShortByMs
             LearnRunConfirmDialog(
                 title = stringResource(R.string.assessment_hud_stop_confirm_title),
-                message = stringResource(R.string.assessment_hud_stop_confirm_body, durationText(shortBy.coerceAtLeast(0))),
+                message =
+                    if (shortByMs > 0) {
+                        stringResource(R.string.assessment_hud_stop_confirm_body, durationText(shortByMs))
+                    } else {
+                        stringResource(R.string.assessment_hud_stop_confirm_distance, AssessmentRules.MIN_DISTANCE_METERS.toInt())
+                    },
                 confirmText = stringResource(R.string.assessment_hud_stop_confirm_end),
                 dismissText = stringResource(R.string.assessment_hud_stop_confirm_continue),
                 onConfirm = {

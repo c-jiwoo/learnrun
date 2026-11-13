@@ -1,5 +1,8 @@
 package com.learnrun.feature.assessment
 
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
@@ -131,6 +134,34 @@ class AssessmentEntryUiTest {
         composeRule.onNodeWithText("더 이상 못 뛰겠어요").performClick()
         composeRule.onNodeWithText("끝내기").performClick()
         assertEquals(1, stopped)
+    }
+
+    // S15P31E104-575: 화면 타이머는 10분이어도 판정 이동 시간이 모자라거나, 거리가 300m 미만이면 묻는다.
+    @Test
+    fun hudConfirmsWhenJudgedMovingOrDistanceIsShort() {
+        var state by mutableStateOf(
+            AssessmentHudState(
+                movingMs = 600_000,
+                distanceMeters = 1_600.0,
+                currentPaceSecPerKm = 415.0,
+                remaining = Remaining.GoalDistance(3_400.0),
+                judgedMovingMs = 595_000,
+            ),
+        )
+        var stopped = 0
+        composeRule.setContent { LearnRunTheme(darkTheme = false) { AssessmentHud(state = state, onStop = { stopped++ }) } }
+
+        composeRule.onNodeWithText("더 이상 못 뛰겠어요").performClick()
+        composeRule.onNodeWithText("5초만 더 달리면", substring = true).assertIsDisplayed()
+
+        // 묻는 동안 기준을 채우면 창을 닫는다.
+        composeRule.runOnIdle { state = state.copy(judgedMovingMs = 601_000) }
+        composeRule.onNodeWithTag(AssessmentHudTestTags.STOP_CONFIRM).assertDoesNotExist()
+
+        composeRule.runOnIdle { state = state.copy(judgedMovingMs = 660_000, distanceMeters = 250.0) }
+        composeRule.onNodeWithText("더 이상 못 뛰겠어요").performClick()
+        composeRule.onNodeWithText("300m는 달려야", substring = true).assertIsDisplayed()
+        assertEquals(0, stopped)
     }
 
     // S15P31E104-575: 이동 10분을 넘긴 뒤에는 묻지 않고 바로 끝낸다.
