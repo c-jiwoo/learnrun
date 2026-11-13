@@ -10,6 +10,7 @@ import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assert
+import androidx.compose.ui.test.click
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
@@ -71,10 +72,50 @@ class LearnRunWheelPickerTest {
         compose.runOnIdle { actions.first { it.label == "다음 값" }.action() }
         compose.runOnIdle { assertEquals(6, selected) }
         compose.runOnIdle { actions.first { it.label == "이전 값" }.action() }
-        compose.runOnIdle { assertEquals(4, selected) }
+        compose.runOnIdle { assertEquals(5, selected) }
         wheel.performSemanticsAction(SemanticsActions.SetProgress) { it(11f) }
         compose.runOnIdle { assertEquals(11, selected) }
         wheel.assert(stateIs("12"))
+    }
+
+    @Test
+    fun `접근성 다음 값을 연달아 불러도 한 칸씩 쌓이고 되돌아가지 않는다`() {
+        var selected by mutableIntStateOf(2)
+        compose.setContent {
+            LearnRunTheme(darkTheme = false) {
+                LearnRunWheelPicker(
+                    items = hours,
+                    selectedIndex = selected,
+                    onSelect = { selected = it },
+                    modifier = Modifier.testTag("wheel"),
+                )
+            }
+        }
+        val actions = compose.onNodeWithTag("wheel").fetchSemanticsNode().config[SemanticsActions.CustomActions]
+        compose.runOnIdle {
+            repeat(3) { actions.first { it.label == "다음 값" }.action() }
+        }
+        compose.waitForIdle()
+        compose.runOnIdle { assertEquals(5, selected) }
+        compose.onNodeWithTag("wheel").assert(stateIs("6"))
+    }
+
+    @Test
+    fun `줄을 누르면 그 값을 고른다`() {
+        var selected by mutableIntStateOf(5)
+        compose.setContent {
+            LearnRunTheme(darkTheme = false) {
+                LearnRunWheelPicker(
+                    items = hours,
+                    selectedIndex = selected,
+                    onSelect = { selected = it },
+                    modifier = Modifier.testTag("wheel"),
+                )
+            }
+        }
+        compose.onNodeWithTag("wheel").performTouchInput { click(center.copy(y = centerY - height / 5f)) }
+        compose.waitForIdle()
+        compose.runOnIdle { assertEquals(4, selected) }
     }
 
     @Test
@@ -127,6 +168,33 @@ class LearnRunWheelPickerTest {
         assertEquals(2000, range.clamp(99_999))
         assertEquals(1700, 170.0.toTenths())
         assertEquals(65.4, 654.fromTenths(), 0.0)
+        assertEquals(305, range.clamp(Double.NaN.toTenths()))
+        assertEquals(305, range.clamp(Double.POSITIVE_INFINITY.toTenths()))
+    }
+
+    @Test
+    fun `숫자 휠 시트가 열린 채로 값이 바뀌면 새 값에서 시작한다`() {
+        var loaded by mutableDoubleStateOf(170.0)
+        var confirmed: Double? = null
+        compose.setContent {
+            LearnRunTheme(darkTheme = false) {
+                LearnRunNumberWheelSheet(
+                    visible = true,
+                    title = "키",
+                    value = loaded,
+                    min = 100.0,
+                    max = 250.0,
+                    unit = "cm",
+                    onConfirm = { confirmed = it },
+                    onDismissRequest = {},
+                )
+            }
+        }
+        compose.waitForIdle()
+        compose.runOnIdle { loaded = 182.4 }
+        compose.waitForIdle()
+        compose.onNodeWithTag(LearnRunNumberWheelTestTags.CONFIRM).performClick()
+        compose.runOnIdle { assertEquals(182.4, confirmed!!, 0.0) }
     }
 
     @Test

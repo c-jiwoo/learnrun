@@ -4,6 +4,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.snapping.SnapPosition
 import androidx.compose.foundation.gestures.snapping.rememberSnapFlingBehavior
+import androidx.compose.foundation.interaction.DragInteraction
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -20,10 +21,10 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
@@ -45,7 +46,6 @@ import com.learnrun.core.designsystem.R
 import com.learnrun.core.designsystem.theme.LearnRunTheme
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.filter
-import kotlinx.coroutines.launch
 import kotlin.math.abs
 import kotlin.math.roundToInt
 
@@ -55,7 +55,7 @@ private const val WHEEL_SIDE_ROWS = WHEEL_VISIBLE_ROWS / 2
 
 /**
  * 위아래로 굴려 하나를 고르는 휠 한 열(019 research R2). 줄 높이는 `sizes.wheelRow`, 보이는 줄은 5개이고 가운데가 선택 줄이다.
- * 손을 떼면 가까운 줄에 맞춰 멈추고(snap), 멈춘 줄을 [onSelect]로 알린다. 위아래 줄을 누르면 그 줄로 굴러간다.
+ * 손을 떼면 가까운 줄에 맞춰 멈추고(snap), 멈춘 줄을 [onSelect]로 알린다. 위아래 줄을 누르면 그 값을 알리고 그 줄로 굴러간다.
  * [selectedIndex]를 밖에서 바꾸면(범위 끝 고정 등) 그 줄로 옮긴다. [items]가 바뀌어도 같다.
  *
  * 접근성 서비스에는 열 하나를 조절 가능한 값으로 보여 준다. [label]과 지금 값을 읽고, 늘리기·줄이기와 값 바로 정하기 동작을 준다.
@@ -75,34 +75,49 @@ fun LearnRunWheelPicker(
     val typography = LearnRunTheme.typography
     val target = selectedIndex.coerceIn(items.indices)
     val state = rememberLazyListState(initialFirstVisibleItemIndex = target)
-    val scope = rememberCoroutineScope()
     val select by rememberUpdatedState(onSelect)
     val centered by remember(state) { derivedStateOf { state.centeredIndex() } }
     val lastIndex by rememberUpdatedState(items.lastIndex)
-    val current by rememberUpdatedState(target)
+    // 마지막으로 알린 값. 접근성 동작을 연달아 부르면 다시 그리기 전이라도 여기서 이어 센다.
+    val latest = remember { IntArray(1) { target } }
+    SideEffect { latest[0] = target }
+    // 손으로 끌었는지. 프로그램이 옮긴 스크롤(값 맞추기·접근성 동작)이 멈출 때는 값을 알리지 않는다.
+    val userDragged = remember { BooleanArray(1) }
+    val request = { index: Int ->
+        val next = index.coerceIn(0, lastIndex)
+        if (next != latest[0]) {
+            latest[0] = next
+            select(next)
+        }
+    }
 
-    // 손을 떼고 snap까지 끝나 멈춘 줄을 알린다.
+    LaunchedEffect(state) {
+        state.interactionSource.interactions.collect { if (it is DragInteraction.Start) userDragged[0] = true }
+    }
+    // 손으로 굴리고 snap까지 끝나 멈춘 줄을 알린다.
     LaunchedEffect(state) {
         snapshotFlow { state.isScrollInProgress }
             .distinctUntilChanged()
             .filter { !it }
             .collect {
-                val index = state.centeredIndex().coerceIn(0, lastIndex)
-                if (index != current) select(index)
+                if (userDragged[0]) {
+                    userDragged[0] = false
+                    request(state.centeredIndex())
+                }
             }
     }
-    // 밖에서 고른 값이 바뀌었거나 값 목록이 바뀌면 그 줄로 옮긴다. 굴리는 중에는 손을 따른다.
+    // 고른 값이 바뀌었거나 값 목록이 바뀌면 그 줄로 굴린다. 손으로 굴리는 중에는 손을 따른다.
+    // 값을 알리는 쪽(접근성 동작·줄 누르기)은 select만 부르고 스크롤은 여기서 한 번만 한다.
     LaunchedEffect(target, items.size) {
-        if (!state.isScrollInProgress && state.centeredIndex() != target) state.scrollToItem(target)
+        val dragging = state.isScrollInProgress && userDragged[0]
+        if (!dragging && state.centeredIndex() != target) state.animateScrollToItem(target)
     }
 
     val step = { delta: Int ->
-        val next = (target + delta).coerceIn(items.indices)
-        if (next != target) {
-            select(next)
-            scope.launch { state.animateScrollToItem(next) }
-        }
-        next != target
+        val next = (latest[0] + delta).coerceIn(items.indices)
+        val moved = next != latest[0]
+        request(next)
+        moved
     }
     val increase = stringResource(R.string.wheel_increase)
     val decrease = stringResource(R.string.wheel_decrease)
@@ -121,11 +136,7 @@ fun LearnRunWheelPicker(
                             steps = (lastIndex - 1).coerceAtLeast(0),
                         )
                     setProgress { value ->
-                        val next = value.roundToInt().coerceIn(items.indices)
-                        if (next != target) {
-                            select(next)
-                            scope.launch { state.animateScrollToItem(next) }
-                        }
+                        request(value.roundToInt())
                         true
                     }
                     customActions =
@@ -159,7 +170,7 @@ fun LearnRunWheelPicker(
                             .fillMaxWidth()
                             .height(sizes.wheelRow)
                             .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) {
-                                scope.launch { state.animateScrollToItem(index) }
+                                request(index)
                             },
                     contentAlignment = Alignment.Center,
                 ) {
