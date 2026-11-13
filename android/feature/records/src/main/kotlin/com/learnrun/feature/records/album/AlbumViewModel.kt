@@ -82,8 +82,9 @@ class AlbumViewModel(
             selection.flatMapLatest { selected ->
                 records
                     .observeAlbumMonth(selected.month)
+                    // 달을 바꿀 때 "불러오는 중"을 끼우지 않는다. 새 달이 올 때까지 지금 화면을 두고 바로 바꿔 깜빡이지 않게 한다.
+                    // 처음 열 때의 불러오는 중은 stateIn 초기값이 맡는다.
                     .map { album -> AlbumState(selected, album) }
-                    .onStart { emit(AlbumState(selected)) }
                     .catch { emit(AlbumState(selected, failed = true)) }
             },
             runMonths,
