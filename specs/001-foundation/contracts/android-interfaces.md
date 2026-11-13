@@ -70,7 +70,7 @@ Health Connect·watch 연결 권한은 013 adapter가 확장 제공한다. 001�
 | `OFFLINE_PENDING`, `DUPLICATE_MUTATION`, `SAME_TIME_DIFFERENT_IDS` | 001·011 멱등·충돌·유실 0 |
 | `CONSENT_WITHDRAWN`, `CONSENT_VERSION_CHANGED`, `RECONSENTED` | 010·011 전송 차단과 과거 기록 비소급 |
 
-002~014는 feature별 추가 fixture를 조합할 수 있지만 RunRecord 자체를 재정의하지 않는다. 014는 MVP2 fixture 소비자로만 남긴다. debug/test 빌드에만 포함하며 서버 sample endpoint는 만들지 않는다.
+002~013은 feature별 추가 fixture를 조합할 수 있지만 RunRecord 자체를 재정의하지 않는다. debug/test 빌드에만 포함하며 서버 sample endpoint는 만들지 않는다.
 
 ## CoachPhraseRuleChecker
 
@@ -98,4 +98,4 @@ Hilt `fakeDebug`는 Room repository + FakeFoundationApi를, `serverDebug`는 같
 | fake AI·알림·동의 분기, 코치 checker | 동의 이력의 최종 집행·LLM payload 제한·GMS·FCM |
 | watch Data Layer id 유지와 Health Connect adapter | 서버 ack까지 포함한 watch→phone→server 종단 검증 |
 
-홈은 stage이고 최초 유효 측정 전 잠금 상태다. MVP1 탭은 stage·records·settings, friends는 MVP2다. 설정 그룹은 계정→목표·러닝→알림→연결→권한·기록 안정성→개인정보·동의→친구(MVP2) 순서로 두고 각 항목은 담당 feature destination으로 연결한다. 화면 이동은 `android/app/src/main/kotlin/com/learnrun/app/navigation/LearnRunNavHost.kt`의 route로 하고, 설정 화면은 `android/app/src/main/kotlin/com/learnrun/app/settings/SettingsScreen.kt`에 둔다. feature 모듈끼리는 서로 참조하지 않고 화면 전환이 필요하면 app 모듈이 넘겨 주는 route 콜백을 쓴다.
+홈은 stage이고 최초 유효 측정 전 잠금 상태다. 하단 탭은 홈(stage)·기록(records)·설정(settings) 세 개로 고정한다. 메뉴 아일랜드는 탭 하나 80dp, 전체 262dp로 가운데 정렬한다(2026-11-13, S15P31E104-550). 설정 그룹은 계정→목표·러닝→알림→연결→권한·기록 안정성→개인정보·동의 순서로 두고 각 항목은 담당 feature destination으로 연결한다. 화면 이동은 `android/app/src/main/kotlin/com/learnrun/app/navigation/LearnRunNavHost.kt`의 route로 하고, 설정 화면은 `android/app/src/main/kotlin/com/learnrun/app/settings/SettingsScreen.kt`에 둔다. feature 모듈끼리는 서로 참조하지 않고 화면 전환이 필요하면 app 모듈이 넘겨 주는 route 콜백을 쓴다.

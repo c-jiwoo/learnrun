@@ -56,6 +56,7 @@ import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
+import org.junit.jupiter.api.Assertions.assertNotNull
 import org.junit.jupiter.api.Assertions.assertNull
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
@@ -465,36 +466,17 @@ class DtoSerializationTest {
     }
 
     @Test
-    fun `프로필 1_2_0 친구 필드가 없으면 받기 켜짐·질문 시각 null로 읽는다`() {
-        val restored = json.decodeFromString<ProfileViewDto>(profileView(defaultPhonePosition = "null")).toDomain(null).getOrNull()!!
-
-        assertEquals(true, restored.profile.friendNotificationReceive)
-        assertNull(restored.profile.friendSharePromptedAt)
-    }
-
-    @Test
-    fun `프로필 1_2_0 친구 필드를 읽고 patch로 보낸다`() {
+    fun `서버가 구버전 호환용 친구 필드를 보내도 무시하고 읽는다`() {
         val withFriends =
             profileView(defaultPhonePosition = "null").replace(
                 "\"friendNotificationPublic\":false}",
                 "\"friendNotificationPublic\":true,\"friendNotificationReceive\":false," +
                     "\"friendSharePromptedAt\":\"2026-10-26T01:00:00+09:00\"}",
             )
-        val restored = json.decodeFromString<ProfileViewDto>(withFriends).toDomain(null).getOrNull()!!
 
-        assertEquals(false, restored.profile.friendNotificationReceive)
-        assertEquals(Instant.parse("2026-10-25T16:00:00Z"), restored.profile.friendSharePromptedAt)
+        val restored = json.decodeFromString<ProfileViewDto>(withFriends).toDomain(null).getOrNull()
 
-        val dto =
-            ProfilePatch(
-                friendNotificationReceive = Patch.Set(false),
-                friendSharePromptedAt = Patch.Set(Instant.parse("2026-10-26T01:02:03Z")),
-            ).toPatchDto(UUID.fromString("bbbbbbbb-bbbb-4bbb-8bbb-000000000014"))
-        val fields = json.encodeToJsonElement(dto).jsonObject["fields"]!!.jsonObject
-
-        assertEquals(setOf("friendNotificationReceive", "friendSharePromptedAt"), fields.keys)
-        assertEquals(JsonPrimitive(false), fields["friendNotificationReceive"])
-        assertEquals(JsonPrimitive("2026-10-26T01:02:03Z"), fields["friendSharePromptedAt"])
+        assertNotNull(restored)
     }
 
     @Test

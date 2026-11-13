@@ -3,7 +3,7 @@ package com.learnrun.feedback.weekly.notify;
 import com.learnrun.feedback.weekly.WeeklyClockConfig;
 import com.learnrun.feedback.weekly.WeeklyReportProperties;
 import com.learnrun.feedback.weekly.application.WeeklyNotifyState;
-import com.learnrun.friends.push.PushDeviceService;
+import com.learnrun.push.PushDeviceService;
 import java.time.Clock;
 import java.time.Instant;
 import java.time.LocalDate;

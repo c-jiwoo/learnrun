@@ -253,16 +253,16 @@ class AuthContractTest extends EmbeddedPostgresSpringTest {
   @DisplayName("PATCH me profile watchConnected는 다른 필드를 유지한 채 Profile.watchConnected를 바꾼다")
   void patchWatchConnected() {
     String access = signedUp().get("accessToken").asText();
-    patchProfile(access, Map.of("friendNotificationPublic", true));
+    patchProfile(access, Map.of("weeklyReportNotificationReceive", false));
 
     JsonNode connected = json(patchProfile(access, Map.of("watchConnected", true))).get("profile");
     JsonNode other =
-        json(patchProfile(access, Map.of("friendNotificationPublic", false))).get("profile");
+        json(patchProfile(access, Map.of("weeklyReportNotificationReceive", true))).get("profile");
     JsonNode disconnected =
         json(patchProfile(access, Map.of("watchConnected", false))).get("profile");
 
     assertTrue(connected.get("watchConnected").asBoolean());
-    assertTrue(connected.get("fields").get("friendNotificationPublic").asBoolean());
+    assertFalse(connected.get("fields").get("weeklyReportNotificationReceive").asBoolean());
     assertFalse(connected.get("fields").has("watchConnected"));
     assertTrue(other.get("watchConnected").asBoolean());
     assertFalse(disconnected.get("watchConnected").asBoolean());
@@ -285,10 +285,14 @@ class AuthContractTest extends EmbeddedPostgresSpringTest {
     String access = signedUp().get("accessToken").asText();
     UUID mutationId = UUID.randomUUID();
     JsonNode first =
-        json(patchProfile(access, Map.of("friendNotificationPublic", true), mutationId, true));
+        json(
+            patchProfile(
+                access, Map.of("weeklyReportNotificationReceive", false), mutationId, true));
 
     JsonNode again =
-        json(patchProfile(access, Map.of("friendNotificationPublic", true), mutationId, true));
+        json(
+            patchProfile(
+                access, Map.of("weeklyReportNotificationReceive", false), mutationId, true));
 
     assertEquals(
         first.get("profile").get("revision").asLong(),
@@ -405,7 +409,8 @@ class AuthContractTest extends EmbeddedPostgresSpringTest {
     String access = signedUp().get("accessToken").asText();
 
     MvcResult result =
-        patchProfile(access, mapOf("friendNotificationPublic", null), UUID.randomUUID(), false);
+        patchProfile(
+            access, mapOf("weeklyReportNotificationReceive", null), UUID.randomUUID(), false);
 
     assertEquals(400, result.getResponse().getStatus());
     assertEquals("VALIDATION_FAILED", errorCode(result));

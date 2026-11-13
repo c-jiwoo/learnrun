@@ -1,10 +1,12 @@
+> 2026-11-13(S15P31E104-550): 014 친구 기능을 제거했다. 아래 친구 관련 결정·완료 작업은 당시 기록이다. 친구 탭·설정·MVP2 플래그·집계는 없어졌고, FCM 기기 등록·발송은 018 주간 리포트용 공용 push 패키지에 남긴다.
+
 Epic: S15P31E104-446
 
 # Tasks: AI 러닝 리포트 — 러닝 리포트와 주간 리포트
 
 **Input**: `specs/018-ai-report/`의 spec.md, plan.md, research.md, data-model.md, contracts/, quickstart.md
 
-**Prerequisites**: 010 전 phase 완료(피드백 요청·결과 표, worker, 검사기, `ConsentGate`, GMS adapter, 운영자 API), 014 FCM 발송(`FcmSender`·`push_devices`), 001 프로필 patch·outbox·기록 초기화, 011 기록 상세·요약.
+**Prerequisites**: 010 전 phase 완료(피드백 요청·결과 표, worker, 검사기, `ConsentGate`, GMS adapter, 운영자 API), 공용 FCM 발송(`FcmSender`·`push_devices`), 001 프로필 patch·outbox·기록 초기화, 011 기록 상세·요약.
 
 **Tests**: 010과 같이 계약 테스트(입력 허용 목록·금지 패턴 0건), 검사기 표본 테스트, embedded PostgreSQL 통합 테스트(fake provider), 시계 고정 scheduler·notifier 테스트, 앱 JVM·Robolectric Compose 테스트를 넣는다. 테스트 task는 같은 phase 구현 task보다 앞에 둔다.
 
@@ -342,7 +344,7 @@ Epic: S15P31E104-446
 - **009 결과 화면**: `FixedAiFeedbackContent` 고정 높이 기준을 세 칸으로 바꾼다(T028). 009 스크린샷 테스트 기준이 바뀐다.
 - **010**: `ProviderOutput`이 sealed interface가 되고 `RenderedPrompt`에 필드가 생긴다(T006). `validator-v2`, 활성 템플릿 `report-v1`(T031).
 - **011**: 기록 메인에 진입 줄, 상세 AI 카드 세 칸, 주간 리포트 목록·상세(T029·T056·T057). 서버·앱 거리 합계 공용 사례(T051).
-- **014**: `FcmSender`를 `PushMessage`로 일반화한다(T071). `LearnRunMessagingService`에 새 type 분기(T074). 014 fcm-messages.md "앱 수신 처리" 1단계의 "그 밖의 type은 무시"에 018 type을 더하는 메모를 014 담당과 맞춘다.
+- **공용 push**: 2026-11-13 014 제거 뒤 `FcmSender`·`PushMessage`·기기 등록은 공용 패키지에서 유지한다. `LearnRunMessagingService`는 주간 리포트 수신을 맡으며 현재 계약은 [android-interfaces.md](contracts/android-interfaces.md)에 둔다.
 - **004·012**: `weekly_run_guides` 완료 수·빈도·`slot_kinds`를 읽기만 한다.
 - **Room version**: 21을 쓴다. 다른 spec이 먼저 21을 쓰면 나중에 합치는 쪽이 다음 번호로 올리고 version 숫자 검사 테스트를 함께 고친다.
 - **Flyway 번호**: V42. 먼저 머지된 migration이 있으면 다음 번호로 바꾼다.

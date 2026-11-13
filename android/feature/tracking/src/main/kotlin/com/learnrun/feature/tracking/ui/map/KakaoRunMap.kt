@@ -30,6 +30,7 @@ import com.kakao.vectormap.LatLng
 import com.kakao.vectormap.MapGravity
 import com.kakao.vectormap.MapLifeCycleCallback
 import com.kakao.vectormap.MapView
+import com.kakao.vectormap.camera.CameraAnimation
 import com.kakao.vectormap.camera.CameraUpdateFactory
 import com.kakao.vectormap.route.RouteLine
 import com.kakao.vectormap.route.RouteLineOptions
@@ -137,11 +138,14 @@ internal fun KakaoRunMap(
         val bounds = args.route.bounds
         // 위 카드·흐린 띠와 아래 카드·시트에 가리지 않는 영역의 가운데(px)
         val view = KakaoView(widthPx, heightPx, padPx)
-        LaunchedEffect(ready, args.mode, current, bounds, view) {
+        // 따라가기를 새로 시작하면(모드·지도 크기 변경) 첫 위치로 바로 간다. 그 뒤로는 흔들림을 걸러 목표가 바뀔 때만 옮긴다(019 FR-009).
+        val follow = remember(ready, args.mode, view) { FollowCameraTarget() }
+        val followTarget = if (args.mode == LiveRouteCameraMode.FOLLOW) follow.next(args.route.current) else null
+        LaunchedEffect(ready, args.mode, followTarget, bounds, view) {
             ready ?: return@LaunchedEffect
             when (args.mode) {
                 LiveRouteCameraMode.FOLLOW -> {
-                    current?.let { ready.centerInView(it.latLng(), FOLLOW_ZOOM, view, shift) }
+                    followTarget?.let { ready.follow(it.latLng(), view, shift) }
                 }
 
                 LiveRouteCameraMode.FIT_ALL -> {
@@ -183,11 +187,17 @@ internal fun KakaoRunMap(
                     }
                 }
             val me =
-                remember(ready, cameraMoves, current, args.mode, args.dot, view) {
+                remember(ready, cameraMoves, current, followTarget, args.mode, args.dot, view) {
                     when {
                         // 첫 위치 전 GPS 찾는 중이면 가운데에 찾는 중 원만 그린다. 지도 위치는 내 위치가 아니다.
                         current == null -> {
                             Offset(view.centerX / scale, view.centerY / scale).takeIf { args.dot == RunMapDot.SEARCH }
+                        }
+
+                        // 따라가는 위치면 카메라가 그 자리를 가운데에 두므로 가운데에 그린다. 카메라가 미끄러지듯 옮겨 가는 동안에도
+                        // 지금 위치 표시가 앞서 갔다 돌아오지 않는다(019 FR-009).
+                        current == followTarget -> {
+                            Offset(view.centerX / scale, view.centerY / scale)
                         }
 
                         else -> {
@@ -253,6 +263,38 @@ private class CameraShift {
         val dy = view.centerY - view.height / 2
         map.fromScreenPoint(view.width / 2 - dx, view.height / 2 - dy)?.let { map.moveCamera(CameraUpdateFactory.newCenterPosition(it)) }
     }
+}
+
+/**
+ * 따라가기(019 FR-009). 이미 따라가기 확대 수준이면 가운데 맞춤 보정을 미리 계산한 좌표로 한 번, 애니메이션으로 옮긴다.
+ * 확대 수준이 다르면(처음 한 번) 화면 좌표 비율을 아직 모르므로 [centerInView]로 맞춘다.
+ */
+private fun KakaoMap.follow(
+    target: LatLng,
+    view: KakaoView,
+    shift: CameraShift,
+) {
+    if (cameraPosition?.zoomLevel != FOLLOW_ZOOM) {
+        centerInView(target, FOLLOW_ZOOM, view, shift)
+        return
+    }
+    moveCamera(CameraUpdateFactory.newCenterPosition(shiftedCenter(target, view) ?: target), CameraAnimation.from(FOLLOW_ANIMATION_MS))
+}
+
+/**
+ * [target]이 가려지지 않는 영역 가운데에 오도록 하는 카메라 중심. 같은 확대 수준에서는 화면 거리와 위경도 차이의 비율이 거의 같아
+ * 지금 카메라로 잰 차이를 그대로 더한다. 위아래 여백이 같으면 [target] 그대로다.
+ */
+private fun KakaoMap.shiftedCenter(
+    target: LatLng,
+    view: KakaoView,
+): LatLng? {
+    val dx = view.centerX - view.width / 2
+    val dy = view.centerY - view.height / 2
+    if (dx == 0 && dy == 0) return target
+    val middle = fromScreenPoint(view.width / 2, view.height / 2) ?: return null
+    val wanted = fromScreenPoint(view.width / 2 - dx, view.height / 2 - dy) ?: return null
+    return LatLng.from(target.latitude + wanted.latitude - middle.latitude, target.longitude + wanted.longitude - middle.longitude)
 }
 
 /** [target]을 가려지지 않는 영역 가운데에 둔다(T072). [zoom]이 null이면 지금 확대 수준을 그대로 둔다. */
@@ -368,6 +410,9 @@ private fun RouteCoordinate.latLng(): LatLng = LatLng.from(latitude, longitude)
 
 // 따라가기 확대 수준. 골목까지 보이는 정도다.
 private const val FOLLOW_ZOOM = 16
+
+// 따라가기 카메라 이동 시간(ms). 1초마다 오는 위치 사이에 끝나도록 짧게 둔다(초안 값).
+private const val FOLLOW_ANIMATION_MS = 600
 
 // 전체 맞춤을 하는 최소 경로 폭(도). 위도 0.0015도는 약 170m다.
 private const val MIN_FIT_SPAN_DEGREES = 0.0015

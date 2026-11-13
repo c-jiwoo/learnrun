@@ -19,7 +19,8 @@
     <string name="assessment_guide_first">첫 측정을 해야 스테이지가 만들어져요</string>
 
     <!-- 006 추적 화면 측정 HUD(FR-004·005) -->
-    <string name="assessment_hud_elapsed">경과 시간</string>
+    <string name="assessment_hud_moving">움직인 시간</string>
+    <string name="assessment_hud_stopped">멈췄어요 · %1$d초 뒤 측정이 끝나요</string>
     <string name="assessment_hud_distance">거리</string>
     <string name="assessment_hud_pace">현재 페이스</string>
     <string name="assessment_hud_remaining_goal">목표까지 %1$s 남았어요</string>
