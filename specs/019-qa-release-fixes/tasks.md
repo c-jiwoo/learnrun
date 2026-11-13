@@ -77,7 +77,7 @@ Epic: S15P31E104-551
 **Independent Test**: quickstart Q3.
 
 - [x] T021 [US3] 첫 측정 결과(유효·무효)·재측정 단계 화면에 `onClose`/뒤로가기와 `BackHandler`, 홈으로 이동 (android/feature/assessment/src/main/kotlin/com/learnrun/feature/assessment/result/AssessmentResultScreen.kt, level/ReassessmentLevelScreen.kt, navigation/AssessmentNavGraph.kt)
-- [ ] T022 [US3] 권한 안내·배터리 안내(첫 흐름·설정)·온보딩 EXPERIENCE에 뒤로가기 연결 (android/app/src/main/kotlin/com/learnrun/app/navigation/LearnRunNavHost.kt, android/feature/onboarding/src/main/kotlin/com/learnrun/feature/onboarding/)
+- [x] T022 [US3] 권한 안내·배터리 안내(첫 흐름·설정)·온보딩 EXPERIENCE에 뒤로가기 연결. P1 화면 목록에서 더 찾은 온보딩 REMINDER(012 `RunReminderPrompt`에 뒤로 키 없음) 뒤로 키, 가입 NICKNAME·BIRTH_DATE·CONSENT 단계 `BackHandler`(화면 안 뒤로 키와 같은 앞 단계)도 같이 단다 (android/app/src/main/kotlin/com/learnrun/app/navigation/LearnRunNavHost.kt, android/feature/onboarding/src/main/kotlin/com/learnrun/feature/onboarding/, android/feature/foundation/src/main/kotlin/com/learnrun/feature/foundation/signup/SignupScreen.kt)
 - [ ] T023 [US3] 설정 > 개인정보 처리방침 화면(`LearnRunSettingsPage(onBack)`, 초안 본문 문자열) 추가 (android/app/src/main/kotlin/com/learnrun/app/settings/PrivacyPolicyScreen.kt, android/app/src/main/res/values/strings.xml)
 - [ ] T024 [US3] 첫 측정·재측정 run 종료 때 RUN에서 바로 첫 측정 결과로 이동, Scaffold `containerColor` 지정으로 검은 깜빡임 제거 (android/app/src/main/kotlin/com/learnrun/app/navigation/LearnRunNavHost.kt, android/feature/report/src/main/kotlin/com/learnrun/feature/report/navigation/ReportNavigation.kt)
 - [ ] T025 [US3] 가입 409 `SIGNUP_REQUIRED` 때 credential·challenge 보관, 동의 단계에서 재사용(10분 지나면만 새로 받기), 테스트 (android/core/data/src/main/kotlin/com/learnrun/core/data/auth/AuthRepositoryImpl.kt, android/feature/foundation/src/main/kotlin/com/learnrun/feature/foundation/signup/SignupViewModel.kt)

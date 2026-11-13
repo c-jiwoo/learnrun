@@ -1,5 +1,6 @@
 package com.learnrun.feature.foundation.signup
 
+import androidx.activity.compose.BackHandler
 import androidx.annotation.StringRes
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -149,6 +150,8 @@ fun SignupContent(
     actions: SignupActions,
     modifier: Modifier = Modifier,
 ) {
+    // 로그인 다음 단계는 시스템 뒤로가기도 화면 안 뒤로 키처럼 앞 단계로 간다(019 FR-010). 로그인 단계는 앱 첫 화면이라 그대로 앱을 닫는다.
+    BackHandler(enabled = state.step != SignupStep.LOGIN) { if (!state.busy) actions.back() }
     when (state.step) {
         SignupStep.LOGIN -> LoginStep(state, actions, modifier)
         SignupStep.NICKNAME -> NicknameStep(state, actions, modifier)

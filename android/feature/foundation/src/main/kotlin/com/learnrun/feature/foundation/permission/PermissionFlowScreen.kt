@@ -1,5 +1,6 @@
 package com.learnrun.feature.foundation.permission
 
+import androidx.activity.compose.BackHandler
 import androidx.annotation.DrawableRes
 import androidx.annotation.StringRes
 import androidx.compose.foundation.background
@@ -118,6 +119,8 @@ fun PermissionFlowScreen(
     onBack: (() -> Unit)? = null,
 ) {
     val colors = LearnRunTheme.colors
+    // 화면 안 뒤로 키와 시스템 뒤로가기는 같은 곳으로 간다(019 FR-010).
+    if (onBack != null) BackHandler(onBack = onBack)
     val topBar = onBack?.let { readyTopBar(onBack = it) }
     when (step) {
         PermissionFlowStep.EXPLAIN -> {

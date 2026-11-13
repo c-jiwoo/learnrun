@@ -973,6 +973,7 @@ fun LearnRunNavHost(
             }
             composable(LearnRunRoutes.PERMISSION) {
                 if (permissionStateProvider != null) {
+                    // 온보딩을 지우고 들어오므로 뒤에 화면이 없다. 뒤로 가면 홈으로 간다(019 FR-010).
                     PermissionFlowRoute(
                         provider = permissionStateProvider,
                         onFinished = {
@@ -980,6 +981,7 @@ fun LearnRunNavHost(
                                 popUpTo(LearnRunRoutes.PERMISSION) { inclusive = true }
                             }
                         },
+                        onBack = { navController.popBackOrStageHome() },
                     )
                 } else {
                     DestinationPlaceholder(
@@ -997,6 +999,7 @@ fun LearnRunNavHost(
                                 popUpTo(LearnRunRoutes.BATTERY_GUIDE) { inclusive = true }
                             }
                         },
+                        onBack = { navController.popBackOrStageHome() },
                     )
                 } else {
                     DestinationPlaceholder(
@@ -1344,7 +1347,7 @@ fun LearnRunNavHost(
 
                         // 설정에서 다시 연 배터리 안내는 끝나면 이전 화면으로 돌아간다(FR-011).
                         item == SettingsItem.BATTERY -> {
-                            BatteryGuideRoute(provider = permissionStateProvider, onFinished = { navController.popBackStack() })
+                            BatteryGuideRoute(provider = permissionStateProvider, onFinished = onBack, onBack = onBack)
                         }
 
                         else -> {

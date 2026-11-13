@@ -1,6 +1,7 @@
 package com.learnrun.feature.foundation.battery
 
 import android.os.Build
+import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -135,6 +136,8 @@ fun BatteryGuideScreen(
     val spacing = LearnRunTheme.spacing
     val stagger = LearnRunTheme.motion.staggerMillis
     var opened by rememberSaveable { mutableStateOf(false) }
+    // 화면 안 뒤로 키와 시스템 뒤로가기는 같은 곳으로 간다(019 FR-010).
+    if (onBack != null) BackHandler(onBack = onBack)
     FirstRunScaffold(
         scene = FirstRunScene.BATTERY,
         modifier = modifier,
