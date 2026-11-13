@@ -58,9 +58,11 @@ import com.learnrun.core.designsystem.component.diorama.SettingsKey
 import com.learnrun.core.designsystem.theme.LearnRunTheme
 import com.learnrun.core.domain.model.Id
 import com.learnrun.core.domain.model.run.RunKind
+import com.learnrun.core.domain.records.AlbumDayCell
 import com.learnrun.core.domain.records.RecordListItem
 import com.learnrun.core.domain.stage.model.StageReadiness
 import com.learnrun.feature.records.R
+import com.learnrun.feature.records.album.AlbumThumbnail
 import com.learnrun.feature.records.assessmentText
 import com.learnrun.feature.records.distance.CumulativeDistanceCard
 import com.learnrun.feature.records.distance.CumulativeDistanceLifecycle
@@ -193,7 +195,7 @@ fun RecordsListScreen(
             spaced { RecordsShortcuts(onOpenGrowth, onOpenWeight, onOpenWeeklyReport) }
         }
         if (onOpenAlbum != null && records.itemCount > 0) {
-            spaced { AlbumEntryCard(records, entry?.currentStageNumber, onOpenAlbum) }
+            spaced { AlbumEntryCard(records, entry?.currentStageNumber, onOpenAlbum, state.album) }
         }
         when {
             state.failed -> spaced { RecordsMessage("기록 안내를 불러오지 못했어요. 화면을 다시 열어 주세요") }
@@ -334,12 +336,16 @@ fun RecordBadge(
     LearnRunStatusPill(text, tone = tone, small = true)
 }
 
-/** 앨범으로 가는 카드. 최근 기록 날짜 네 개를 지형 섬 타일로 미리 보인다. */
+/**
+ * 앨범으로 가는 카드. [album](가장 최근 달의 최신 칸)이 있으면 러닝 앨범 칸과 같은 그림(사진 카드의 사진, 없으면 스테이지 섬)으로
+ * 미리 보이고, 아직 못 읽었으면 최근 기록 날짜를 지형 섬 타일로 보인다.
+ */
 @Composable
 private fun AlbumEntryCard(
     records: LazyPagingItems<RecordListItem>,
     stage: Int?,
     onOpenAlbum: () -> Unit,
+    album: List<AlbumDayCell> = emptyList(),
 ) {
     val spacing = LearnRunTheme.spacing
     val recent =
@@ -351,7 +357,7 @@ private fun AlbumEntryCard(
     LearnRunCard(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(spacing.md)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text(
-                recent.firstOrNull()?.let { "앨범 · ${it.monthValue}월" } ?: "앨범",
+                (album.firstOrNull()?.localDate ?: recent.firstOrNull())?.let { "앨범 · ${it.monthValue}월" } ?: "앨범",
                 style = LearnRunTheme.typography.title,
                 color = LearnRunTheme.colors.textPrimary,
                 modifier = Modifier.weight(1f),
@@ -369,9 +375,18 @@ private fun AlbumEntryCard(
         }
         Row(horizontalArrangement = Arrangement.spacedBy(spacing.sm)) {
             repeat(ALBUM_PREVIEW) { index ->
-                val date = recent.getOrNull(index)
+                val cell = album.getOrNull(index)
+                val date = if (album.isEmpty()) recent.getOrNull(index) else cell?.localDate
                 Box(Modifier.weight(1f).aspectRatio(1f)) {
-                    if (date != null) {
+                    if (cell != null) {
+                        AlbumThumbnail(cell, Modifier.fillMaxSize().clip(LearnRunTheme.shapes.inset).clickable(onClick = onOpenAlbum))
+                        LearnRunStatusPill(
+                            cell.localDate.dayOfMonth.toString(),
+                            Modifier.padding(spacing.xs),
+                            tone = LearnRunStatusPillTone.WHITE,
+                            small = true,
+                        )
+                    } else if (date != null) {
                         MiniIslandTile(zoneIndex, Modifier.fillMaxSize().clip(LearnRunTheme.shapes.inset).clickable(onClick = onOpenAlbum))
                         Text(
                             date.dayOfMonth.toString(),
