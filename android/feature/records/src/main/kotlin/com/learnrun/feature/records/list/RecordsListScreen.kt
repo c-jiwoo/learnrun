@@ -380,11 +380,12 @@ private fun AlbumEntryCard(
                 Box(Modifier.weight(1f).aspectRatio(1f)) {
                     if (cell != null) {
                         AlbumThumbnail(cell, Modifier.fillMaxSize().clip(LearnRunTheme.shapes.inset).clickable(onClick = onOpenAlbum))
-                        LearnRunStatusPill(
+                        // 날짜 표시는 원래 섬 타일과 같은 모양(숫자만)을 그대로 쓴다.
+                        Text(
                             cell.localDate.dayOfMonth.toString(),
-                            Modifier.padding(spacing.xs),
-                            tone = LearnRunStatusPillTone.WHITE,
-                            small = true,
+                            style = LearnRunTheme.typography.numberSmall,
+                            color = LearnRunTheme.colors.textPrimary,
+                            modifier = Modifier.padding(spacing.xs),
                         )
                     } else if (date != null) {
                         MiniIslandTile(zoneIndex, Modifier.fillMaxSize().clip(LearnRunTheme.shapes.inset).clickable(onClick = onOpenAlbum))
