@@ -10,6 +10,8 @@ import com.learnrun.core.domain.port.AuthRepository
 import com.learnrun.core.domain.port.DeletionChallenge
 import com.learnrun.core.domain.port.DeletionReceipt
 import com.learnrun.core.domain.port.GoogleCredential
+import com.learnrun.core.domain.port.NicknameAvailability
+import com.learnrun.core.domain.port.NicknameChecker
 import com.learnrun.core.domain.port.Session
 import com.learnrun.core.domain.port.SignupConsent
 import com.learnrun.core.domain.port.SignupInput
@@ -87,12 +89,50 @@ class SignupViewModelTest {
         vm.submitNickname()
         assertEquals(NicknameError.LENGTH, vm.state.value.nicknameError)
 
-        // 고치기 시작하면 오류를 지운다.
+        // 고치기 시작하면 오류를 지운다. 가운데 공백은 허용하지 않는 글자다(019 FR-002).
         vm.onNicknameChange("  러너   01 ")
         assertNull(vm.state.value.nicknameError)
         vm.submitNickname()
+        assertEquals(NicknameError.CHARSET, vm.state.value.nicknameError)
+
+        // 입력 중에 통과시킨 홑자모는 저장 전에 막는다.
+        vm.onNicknameChange("러ㄴ")
+        vm.submitNickname()
+        assertEquals(NicknameError.CHARSET, vm.state.value.nicknameError)
+
+        vm.onNicknameChange("  러너01 ")
+        vm.submitNickname()
         assertEquals(SignupStep.BIRTH_DATE, vm.state.value.step)
-        assertEquals("러너 01", vm.state.value.nickname)
+        assertEquals("러너01", vm.state.value.nickname)
+    }
+
+    @Test
+    fun `다른 사람이 쓰는 닉네임이면 넘어가지 않고, 확인하지 못하면 넘어간다`() {
+        var answer: DomainResult<NicknameAvailability> = DomainResult.Success(NicknameAvailability.TAKEN)
+        val vm = SignupViewModel(auth, credentials, documents, FIXED_CLOCK, nicknames = NicknameChecker { answer })
+        vm.signInWithGoogle()
+
+        vm.onNicknameChange("러너01")
+        vm.submitNickname()
+        assertEquals(NicknameError.TAKEN, vm.state.value.nicknameError)
+        assertEquals(SignupStep.NICKNAME, vm.state.value.step)
+
+        answer = DomainResult.Failure(DomainError.Offline)
+        vm.submitNickname()
+        assertEquals(SignupStep.BIRTH_DATE, vm.state.value.step)
+    }
+
+    @Test
+    fun `가입 요청이 409 NICKNAME_TAKEN이면 닉네임 단계로 돌아간다`() {
+        val vm = viewModel()
+        vm.toConsentStep()
+        vm.setAiFeedbackAgreed(true)
+        auth.nextFailure = DomainError.Conflict("NICKNAME_TAKEN")
+
+        vm.submitConsent()
+
+        assertEquals(SignupStep.NICKNAME, vm.state.value.step)
+        assertEquals(NicknameError.TAKEN, vm.state.value.nicknameError)
     }
 
     @Test

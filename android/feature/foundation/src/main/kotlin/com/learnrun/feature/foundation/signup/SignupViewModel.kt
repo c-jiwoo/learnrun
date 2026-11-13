@@ -11,8 +11,12 @@ import com.learnrun.core.domain.model.User
 import com.learnrun.core.domain.model.consent.ConsentKind
 import com.learnrun.core.domain.port.AuthRepository
 import com.learnrun.core.domain.port.GoogleCredential
+import com.learnrun.core.domain.port.NicknameAvailability
+import com.learnrun.core.domain.port.NicknameChecker
 import com.learnrun.core.domain.port.SignupConsent
 import com.learnrun.core.domain.port.SignupInput
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -32,6 +36,12 @@ enum class SignupStep {
 
 enum class NicknameError {
     LENGTH,
+
+    /** 한글(완성형)·영문·숫자 밖의 글자가 남아 있다. 입력 중에 통과시킨 홑자모(ㄱ, ㅏ)가 여기에 걸린다. */
+    CHARSET,
+
+    /** 다른 사용자가 쓰고 있다(019 FR-002). */
+    TAKEN,
 }
 
 enum class BirthDateError {
@@ -58,6 +68,10 @@ data class SignupUiState(
     val busy: Boolean = false,
     val nickname: String = "",
     val nicknameError: NicknameError? = null,
+    // 입력을 멈춘 뒤 받은 중복 확인 결과(019 FR-003).
+    val nicknameCheck: NicknameCheck? = null,
+    // 허용하지 않는 글자를 쳐서 버렸을 때 잠깐 보이는 "한글·영문·숫자만" 안내.
+    val nicknameCharsetHint: Boolean = false,
     val birthDate: String = "",
     val birthDateError: BirthDateError? = null,
     // 생년월일 단계에서 같이 받는 신체 정보(FR-005a). 모두 비워 둘 수 있다.
@@ -84,10 +98,16 @@ class SignupViewModel(
     private val credentials: GoogleCredentialRequester,
     private val consentDocuments: ConsentDocumentSource,
     private val clock: Clock = SystemClock,
+    // 끝 인자는 신체 정보 저장이라 뒤따르는 람다로 넘길 수 있게 중복 확인을 앞에 둔다.
+    nicknames: NicknameChecker = NicknameChecker { DomainResult.Success(NicknameAvailability.AVAILABLE) },
     private val bodyWriter: SignupBodyWriter = SignupBodyWriter { DomainResult.Success(Unit) },
 ) : ViewModel() {
     private val mutableState = MutableStateFlow(SignupUiState())
     val state: StateFlow<SignupUiState> = mutableState.asStateFlow()
+
+    private val nicknameTracker =
+        NicknameAvailabilityTracker(viewModelScope, nicknames) { check -> mutableState.update { it.copy(nicknameCheck = check) } }
+    private var charsetHintJob: Job? = null
 
     // 문제가 난 동작. 재시도 버튼이 다시 부른다.
     private var lastAction: (() -> Unit)? = null
@@ -113,16 +133,47 @@ class SignupViewModel(
         }
     }
 
-    fun onNicknameChange(value: String) = mutableState.update { it.copy(nickname = value, nicknameError = null) }
+    fun onNicknameChange(value: String) {
+        mutableState.update { it.copy(nickname = value, nicknameError = null) }
+        nicknameTracker.onChange(value)
+    }
 
-    /** FR-002: 앞뒤·연속 공백을 정리하고 NFC로 맞춘 뒤 2~12자인지 본다. 서버도 같은 규칙으로 다시 검사한다. */
+    /** 닉네임 칸 필터가 허용하지 않는 글자를 버렸다. 안내를 잠깐 보여 준다(019 spec US1 시나리오 2). */
+    fun onNicknameCharsRejected() {
+        charsetHintJob?.cancel()
+        mutableState.update { it.copy(nicknameCharsetHint = true) }
+        charsetHintJob =
+            viewModelScope.launch {
+                delay(NicknameAvailabilityTracker.CHARSET_HINT_MS)
+                mutableState.update { it.copy(nicknameCharsetHint = false) }
+            }
+    }
+
+    /**
+     * FR-002: 앞뒤 공백을 정리하고 NFC로 맞춘 뒤 2~12자, 한글·영문·숫자인지 본다. 그다음 서버에 중복을 물어 겹치면 넘어가지 않는다.
+     * 확인하지 못하면(오프라인 등) 넘어가고, 마지막 가입 요청에서 서버가 다시 확인한다(409 NICKNAME_TAKEN).
+     */
     fun submitNickname() {
         val normalized = User.normalizeNickname(state.value.nickname)
-        if (normalized.codePointCount(0, normalized.length) !in User.NICKNAME_LENGTH) {
-            mutableState.update { it.copy(nicknameError = NicknameError.LENGTH) }
+        User.nicknameViolation(normalized)?.toNicknameError()?.let { error ->
+            mutableState.update { it.copy(nicknameError = error) }
             return
         }
-        mutableState.update { it.copy(nickname = normalized, step = SignupStep.BIRTH_DATE) }
+        launchAction(::submitNickname) {
+            when (nicknameTracker.confirm(normalized)) {
+                NicknameAvailability.TAKEN -> {
+                    mutableState.update { it.copy(nicknameError = NicknameError.TAKEN, nicknameCheck = NicknameCheck.TAKEN) }
+                }
+
+                NicknameAvailability.INVALID -> {
+                    mutableState.update { it.copy(nicknameError = NicknameError.CHARSET) }
+                }
+
+                NicknameAvailability.AVAILABLE, null -> {
+                    mutableState.update { it.copy(nickname = normalized, step = SignupStep.BIRTH_DATE) }
+                }
+            }
+        }
     }
 
     /** 숫자 8자리(YYYYMMDD)만 받는다. 구분 기호는 지운다. */
@@ -262,6 +313,13 @@ class SignupViewModel(
                 mutableState.update { it.copy(step = SignupStep.NICKNAME, nicknameError = NicknameError.LENGTH) }
             }
 
+            // 닉네임 단계를 지난 뒤 다른 사람이 먼저 가입했다(019 FR-002).
+            error is DomainError.Conflict && error.code == NICKNAME_TAKEN -> {
+                mutableState.update {
+                    it.copy(step = SignupStep.NICKNAME, nicknameError = NicknameError.TAKEN, nicknameCheck = NicknameCheck.TAKEN)
+                }
+            }
+
             // 가입 중에 동의 문구가 바뀌었으면 새 문구를 다시 보여 준다(FR-015).
             error is DomainError.Conflict && error.code == CONSENT_VERSION_CHANGED -> {
                 mutableState.update { it.copy(aiFeedbackAgreed = false, trainingAgreed = false) }
@@ -348,6 +406,7 @@ class SignupViewModel(
     private companion object {
         const val SIGNUP_REQUIRED = "SIGNUP_REQUIRED"
         const val CONSENT_VERSION_CHANGED = "CONSENT_VERSION_CHANGED"
+        const val NICKNAME_TAKEN = "NICKNAME_TAKEN"
         const val ACCOUNT_BLOCKED = "ACCOUNT_BLOCKED"
         const val BIRTH_DATE_DIGITS = 8
         const val MIN_AGE = 14

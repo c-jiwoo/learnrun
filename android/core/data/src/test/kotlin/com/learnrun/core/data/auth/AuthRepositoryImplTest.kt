@@ -27,6 +27,7 @@ import com.learnrun.core.data.network.dto.ErrorDto
 import com.learnrun.core.data.network.dto.FoundationMutationDto
 import com.learnrun.core.data.network.dto.FoundationStateDto
 import com.learnrun.core.data.network.dto.GoogleSignInDto
+import com.learnrun.core.data.network.dto.NicknameAvailabilityDto
 import com.learnrun.core.data.network.dto.ProfileDto
 import com.learnrun.core.data.network.dto.ProfileFieldsDto
 import com.learnrun.core.data.network.dto.ProfilePatchDto
@@ -990,6 +991,9 @@ class AuthRepositoryImplTest {
             call("getConsentDocuments") {
                 Response.success(listOf(ConsentDocumentDto("AI_FEEDBACK", "v1", RunFixtures.START, true, "AI 피드백 동의")))
             }
+
+        override suspend fun getNicknameAvailability(nickname: String): Response<NicknameAvailabilityDto> =
+            call("getNicknameAvailability") { Response.success(NicknameAvailabilityDto(available = true)) }
 
         override suspend fun getConsents(): Response<ConsentViewDto> =
             call("getConsents") {

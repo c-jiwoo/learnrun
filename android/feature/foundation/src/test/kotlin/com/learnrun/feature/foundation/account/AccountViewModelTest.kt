@@ -12,6 +12,7 @@ import com.learnrun.core.domain.port.DeletionChallenge
 import com.learnrun.core.domain.port.DeletionReceipt
 import com.learnrun.core.domain.port.GoalChangeInput
 import com.learnrun.core.domain.port.GoogleCredential
+import com.learnrun.core.domain.port.NicknameAvailability
 import com.learnrun.core.domain.port.Patch
 import com.learnrun.core.domain.port.ProfilePatch
 import com.learnrun.core.domain.port.ProfileRepository
@@ -96,8 +97,35 @@ class AccountViewModelTest {
 
         vm.onNicknameChange("  새   이름 ")
         vm.saveNickname()
-        assertEquals(listOf(ProfilePatch(nickname = Patch.Set("새 이름"))), profiles.patches)
+        assertEquals(NicknameError.CHARSET, vm.state.value.nicknameError)
+        assertTrue(profiles.patches.isEmpty())
+
+        vm.onNicknameChange("  새이름 ")
+        vm.saveNickname()
+        assertEquals(listOf(ProfilePatch(nickname = Patch.Set("새이름"))), profiles.patches)
         assertTrue(vm.state.value.nicknameSaved)
+    }
+
+    @Test
+    fun `다른 사람이 쓰는 닉네임은 저장하지 않고, 지금 내 닉네임은 묻지 않는다`() {
+        account.value = AccountSnapshot(nickname = "Runner01")
+        val asked = mutableListOf<String>()
+        val vm =
+            AccountViewModel(auth, profiles, sync, account, nicknames = { nickname ->
+                asked += nickname
+                DomainResult.Success(NicknameAvailability.TAKEN)
+            })
+
+        vm.onNicknameChange("러너02")
+        vm.saveNickname()
+        assertEquals(NicknameError.TAKEN, vm.state.value.nicknameError)
+        assertTrue(profiles.patches.isEmpty())
+
+        // 대소문자만 바꾼 내 닉네임은 서버에 묻지 않고 저장한다.
+        vm.onNicknameChange("RUNNER01")
+        vm.saveNickname()
+        assertEquals(listOf("러너02"), asked)
+        assertEquals(listOf(ProfilePatch(nickname = Patch.Set("RUNNER01"))), profiles.patches)
     }
 
     private val bodySaves = mutableListOf<ProfileBodyChange>()

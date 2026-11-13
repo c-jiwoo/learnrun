@@ -13,6 +13,7 @@ import com.learnrun.core.data.network.dto.DeletionReceiptDto
 import com.learnrun.core.data.network.dto.FoundationMutationDto
 import com.learnrun.core.data.network.dto.FoundationStateDto
 import com.learnrun.core.data.network.dto.GoogleSignInDto
+import com.learnrun.core.data.network.dto.NicknameAvailabilityDto
 import com.learnrun.core.data.network.dto.ProfilePatchDto
 import com.learnrun.core.data.network.dto.ProfileViewDto
 import com.learnrun.core.data.network.dto.RefreshRequestDto
@@ -88,6 +89,13 @@ interface FoundationApi {
     @Headers(NO_AUTH)
     @GET("consent-documents")
     suspend fun getConsentDocuments(): Response<List<ConsentDocumentDto>>
+
+    // 1.8.0. 가입 전에도 부르므로 토큰을 붙이지 않는다. 주소별 분당 30회다.
+    @Headers(NO_AUTH)
+    @GET("nicknames/availability")
+    suspend fun getNicknameAvailability(
+        @Query("nickname") nickname: String,
+    ): Response<NicknameAvailabilityDto>
 
     @GET("me/consents")
     suspend fun getConsents(): Response<ConsentViewDto>

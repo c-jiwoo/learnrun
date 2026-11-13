@@ -45,6 +45,13 @@ import java.util.UUID
 
 // openapi.yaml 1.1.0 인증·계정·프로필·동의 DTO. 토큰이 든 DTO는 toString에 값을 남기지 않는다.
 
+/** 001 계약 1.8.0 `GET /nicknames/availability`. reason은 TAKEN·INVALID이고 쓸 수 있으면 null이다. */
+@Serializable
+data class NicknameAvailabilityDto(
+    val available: Boolean,
+    val reason: String? = null,
+)
+
 @Serializable
 data class AuthChallengeDto(
     val challengeId: UUID,

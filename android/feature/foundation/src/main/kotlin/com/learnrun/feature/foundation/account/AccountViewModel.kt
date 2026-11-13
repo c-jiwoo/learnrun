@@ -8,14 +8,21 @@ import com.learnrun.core.domain.model.Sex
 import com.learnrun.core.domain.model.User
 import com.learnrun.core.domain.port.AuthRepository
 import com.learnrun.core.domain.port.DeletionChallenge
+import com.learnrun.core.domain.port.NicknameAvailability
+import com.learnrun.core.domain.port.NicknameChecker
 import com.learnrun.core.domain.port.Patch
 import com.learnrun.core.domain.port.ProfilePatch
 import com.learnrun.core.domain.port.ProfileRepository
 import com.learnrun.core.domain.port.SyncCoordinator
 import com.learnrun.core.domain.port.UnsyncedPolicy
 import com.learnrun.feature.foundation.signup.BodyError
+import com.learnrun.feature.foundation.signup.NicknameAvailabilityTracker
+import com.learnrun.feature.foundation.signup.NicknameCheck
 import com.learnrun.feature.foundation.signup.NicknameError
 import com.learnrun.feature.foundation.signup.bodyNumberText
+import com.learnrun.feature.foundation.signup.toNicknameError
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -69,6 +76,9 @@ data class AccountUiState(
     val busy: Boolean = false,
     val nickname: String = "",
     val nicknameError: NicknameError? = null,
+    // 입력을 멈춘 뒤 받은 중복 확인 결과와 "한글·영문·숫자만" 안내(019 FR-002·003). 가입 화면과 같다.
+    val nicknameCheck: NicknameCheck? = null,
+    val nicknameCharsetHint: Boolean = false,
     val nicknameSaved: Boolean = false,
     // 개인 정보(키·성별) 입력 칸. 저장 전에는 화면 안 상태다.
     val body: ProfileBodyForm = ProfileBodyForm(),
@@ -96,10 +106,16 @@ class AccountViewModel(
     private val profiles: ProfileRepository,
     sync: SyncCoordinator,
     account: Flow<AccountSnapshot>,
+    // 끝 인자는 개인 정보 저장이라 뒤따르는 람다로 넘길 수 있게 중복 확인을 앞에 둔다.
+    nicknames: NicknameChecker = NicknameChecker { DomainResult.Success(NicknameAvailability.AVAILABLE) },
     private val bodyWriter: ProfileBodyWriter = ProfileBodyWriter { DomainResult.Success(Unit) },
 ) : ViewModel() {
     private val mutableState = MutableStateFlow(AccountUiState())
     val state: StateFlow<AccountUiState> = mutableState.asStateFlow()
+
+    private val nicknameTracker =
+        NicknameAvailabilityTracker(viewModelScope, nicknames) { check -> mutableState.update { it.copy(nicknameCheck = check) } }
+    private var charsetHintJob: Job? = null
 
     // 첫 확인 뒤 서버가 준 일회성 확인 토큰. 두 번째 확인에서만 쓴다.
     private var deletionChallenge: DeletionChallenge? = null
@@ -132,19 +148,64 @@ class AccountViewModel(
     fun onNicknameChange(value: String) {
         nicknameEdited = true
         mutableState.update { it.copy(nickname = value, nicknameError = null, nicknameSaved = false) }
+        // 지금 쓰는 닉네임은 내 것이라 묻지 않는다. 토큰 없이 묻기 때문에 서버는 내 닉네임도 TAKEN으로 답한다.
+        nicknameTracker.onChange(value) {
+            it.equals(
+                state.value.account.nickname
+                    .orEmpty(),
+                ignoreCase = true,
+            )
+        }
     }
 
+    /** 닉네임 칸 필터가 허용하지 않는 글자를 버렸다. 안내를 잠깐 보여 준다. */
+    fun onNicknameCharsRejected() {
+        charsetHintJob?.cancel()
+        mutableState.update { it.copy(nicknameCharsetHint = true) }
+        charsetHintJob =
+            viewModelScope.launch {
+                delay(NicknameAvailabilityTracker.CHARSET_HINT_MS)
+                mutableState.update { it.copy(nicknameCharsetHint = false) }
+            }
+    }
+
+    /**
+     * 글자 규칙을 보고 서버에 중복을 물은 뒤 저장한다. 프로필 변경은 outbox로 나중에 보내므로 겹침은 저장 전에 막는다(019 FR-002·003).
+     * 확인하지 못하면(오프라인 등) 그대로 저장한다.
+     */
     fun saveNickname() {
         val normalized = User.normalizeNickname(state.value.nickname)
-        if (normalized.codePointCount(0, normalized.length) !in User.NICKNAME_LENGTH) {
-            mutableState.update { it.copy(nicknameError = NicknameError.LENGTH) }
+        User.nicknameViolation(normalized)?.let { violation ->
+            mutableState.update { it.copy(nicknameError = violation.toNicknameError()) }
             return
         }
+        val mine =
+            normalized.equals(
+                state.value.account.nickname
+                    .orEmpty(),
+                ignoreCase = true,
+            )
         launchAction {
+            val availability = if (mine) NicknameAvailability.AVAILABLE else nicknameTracker.confirm(normalized)
+            when (availability) {
+                NicknameAvailability.TAKEN -> {
+                    mutableState.update { it.copy(nicknameError = NicknameError.TAKEN, nicknameCheck = NicknameCheck.TAKEN) }
+                    return@launchAction
+                }
+
+                NicknameAvailability.INVALID -> {
+                    mutableState.update { it.copy(nicknameError = NicknameError.CHARSET) }
+                    return@launchAction
+                }
+
+                NicknameAvailability.AVAILABLE, null -> {
+                    Unit
+                }
+            }
             when (val result = profiles.patch(ProfilePatch(nickname = Patch.Set(normalized)))) {
                 is DomainResult.Success -> {
                     nicknameEdited = false
-                    mutableState.update { it.copy(nickname = normalized, nicknameSaved = true) }
+                    mutableState.update { it.copy(nickname = normalized, nicknameSaved = true, nicknameCheck = null) }
                 }
 
                 is DomainResult.Failure -> {
@@ -313,7 +374,8 @@ class AccountViewModel(
 
     private fun onNicknameFailed(error: DomainError) {
         if (error is DomainError.Validation) {
-            mutableState.update { it.copy(nicknameError = NicknameError.LENGTH) }
+            val violation = User.nicknameViolation(state.value.nickname)
+            mutableState.update { it.copy(nicknameError = violation?.toNicknameError() ?: NicknameError.LENGTH) }
         } else {
             mutableState.update { it.copy(problem = problemOf(error)) }
         }

@@ -12,6 +12,7 @@ import com.learnrun.core.domain.common.DomainResult
 import com.learnrun.core.domain.common.map
 import com.learnrun.core.domain.model.Id
 import com.learnrun.core.domain.model.consent.ConsentKind
+import com.learnrun.core.domain.port.NicknameChecker
 import com.learnrun.core.domain.port.Patch
 import com.learnrun.core.domain.port.ProfilePatch
 import com.learnrun.core.domain.port.ProfileRepository
@@ -57,6 +58,7 @@ class FoundationDependencies
         private val weights: WeightRecordRepository,
         private val todayPlan: TodayRunPlanReader,
         private val clock: Clock,
+        val nicknames: NicknameChecker,
     ) {
         /**
          * 가입 때 받은 신체 정보(001 FR-005a)를 저장한다. 체중은 011 체중 기록 경로(ONBOARDING)로 넣어 프로필 현재 체중도 같이 바뀌게 하고,
@@ -172,6 +174,7 @@ fun SignupDestination(
                 dependencies.credentialRequester,
                 dependencies.consentDocuments,
                 bodyWriter = dependencies.signupBody,
+                nicknames = dependencies.nicknames,
             )
         }
     SignupRoute(viewModel = viewModel, onFinished = { onFinished(it == SignupResult.SIGNED_UP) })
@@ -195,7 +198,8 @@ fun AccountDestination(
                 dependencies.profiles,
                 dependencies.sync,
                 dependencies.account,
-                dependencies.profileBody,
+                nicknames = dependencies.nicknames,
+                bodyWriter = dependencies.profileBody,
             )
         }
     if (item == SettingsItem.PROFILE) ProfileScreen(viewModel, onBack = onBack, onDataReset = onDataReset)

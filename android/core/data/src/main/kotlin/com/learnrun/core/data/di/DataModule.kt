@@ -8,6 +8,7 @@ import com.learnrun.core.data.auth.DataResetMarkers
 import com.learnrun.core.data.auth.ForegroundActivityTracker
 import com.learnrun.core.data.auth.GoogleCredentialAdapter
 import com.learnrun.core.data.auth.LogoutHook
+import com.learnrun.core.data.auth.NicknameCheckerImpl
 import com.learnrun.core.data.auth.SharedPrefsDataResetMarkers
 import com.learnrun.core.data.auth.StoredAccountOpener
 import com.learnrun.core.data.auth.TokenStore
@@ -44,6 +45,7 @@ import com.learnrun.core.domain.common.RandomIdGenerator
 import com.learnrun.core.domain.fatigue.FatigueEvaluationRepository
 import com.learnrun.core.domain.port.AuthRepository
 import com.learnrun.core.domain.port.ConsentRepository
+import com.learnrun.core.domain.port.NicknameChecker
 import com.learnrun.core.domain.port.PermissionStateProvider
 import com.learnrun.core.domain.port.ProfileRepository
 import com.learnrun.core.domain.port.RunRepository
@@ -284,6 +286,9 @@ abstract class DataBindings {
 
     @Binds
     abstract fun authRepository(impl: AuthRepositoryImpl): AuthRepository
+
+    @Binds
+    abstract fun nicknameChecker(impl: NicknameCheckerImpl): NicknameChecker
 
     @Binds
     abstract fun fatigueEvaluationRepository(impl: FatigueEvaluationRepositoryImpl): FatigueEvaluationRepository

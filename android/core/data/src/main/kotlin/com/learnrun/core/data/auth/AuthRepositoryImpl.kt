@@ -18,6 +18,7 @@ import com.learnrun.core.domain.common.DomainResult
 import com.learnrun.core.domain.common.ValidationCodes
 import com.learnrun.core.domain.common.validationFailure
 import com.learnrun.core.domain.model.Id
+import com.learnrun.core.domain.model.NicknameViolation
 import com.learnrun.core.domain.model.User
 import com.learnrun.core.domain.model.consent.ConsentKind
 import com.learnrun.core.domain.port.AuthRepository
@@ -258,8 +259,10 @@ class AuthRepositoryImpl(
                         return@withLock DomainResult.Failure(DomainError.ConsentRequired(ConsentKind.AI_FEEDBACK))
                     }
                     val nickname = User.normalizeNickname(input.nickname)
-                    if (nickname.codePointCount(0, nickname.length) !in User.NICKNAME_LENGTH) {
-                        return@withLock validationFailure(ValidationCodes.OUT_OF_RANGE, "nickname")
+                    when (User.nicknameViolation(nickname)) {
+                        NicknameViolation.LENGTH -> return@withLock validationFailure(ValidationCodes.OUT_OF_RANGE, "nickname")
+                        NicknameViolation.CHARSET -> return@withLock validationFailure(ValidationCodes.INVALID_FORMAT, "nickname")
+                        null -> Unit
                     }
                     input.copy(nickname = nickname).toDto()
                 }
