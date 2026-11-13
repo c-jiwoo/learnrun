@@ -57,7 +57,7 @@
 
 ## 011이 읽는 값
 
-- 상세: 001 report 영역(`splitPaceCv`, `improvement`, `gapSource`, 1.6.0 `fixedTimeDistanceMeasurement` 포함) 그대로. 늘리기 여정 성장 추이는 저장된 고정 시간 안 거리를 읽고 다시 계산하지 않는다. `ReportDetail`은 그 기기에만 있는 보조값이라 없을 수 있고, 화면은 이 값 없이도 그린다. 화면 문구는 "목표 페이스를 지킨 시간 N%"(내림 정수)로 결과 화면과 같다.
+- 상세: 001 report 영역(`splitPaceCv`, `improvement`, `gapSource`, 1.6.0 `fixedTimeDistanceMeasurement` 포함) 그대로. 늘리기 여정 성장 추이는 저장된 고정 시간 안 거리를 읽고 다시 계산하지 않는다. `ReportDetail`은 그 기기에만 있는 보조값이라 없을 수 있고, 화면은 이 값 없이도 그린다. 화면 문구는 "목표보다 느려지지 않은 시간 N%"(내림 정수)로 결과 화면과 같다.
 - 그래프: `ChartSeriesBuilder.build(run, elevationProfile, fatigue)`와 `SyncedMetricCharts`(core/designsystem, 011 `LineChart` 기본형 확장)를 그대로 쓴다. `elevationProfile`은 001 1.1.0 `Report.elevationProfile`이다.
 - 칼로리: 저장된 `CalorieEstimate`만 쓰고 `MetCalorieEstimator`를 다시 부르지 않는다. 새 기록의 칼로리 계산은 009 종료 처리 한 곳에서만 한다.
 - 체감 강도 수정: `RunRepository.supplementReport`로 `perceivedExertion`만 바꾼다. 추천은 다시 계산하지 않는다.

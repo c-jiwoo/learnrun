@@ -159,13 +159,13 @@ class RecordCardScreenTest {
     }
 
     @Test
-    fun `자동 카드에는 스테이지·달린 시간·목표 페이스를 지킨 시간만 있고 위치·경로·닉네임은 없다`() {
+    fun `자동 카드에는 스테이지·달린 시간·목표보다 느려지지 않은 시간만 있고 위치·경로·닉네임은 없다`() {
         var auto: CardImage? = null
         host(viewModel(), pickAnswer = null, onAuto = { auto = it })
 
         composeRule.onNodeWithText("스테이지 3").assertExists()
         composeRule.onNodeWithText("30:00").assertExists()
-        composeRule.onNodeWithText("목표 페이스를 지킨 시간 88%").assertExists()
+        composeRule.onNodeWithText("목표보다 느려지지 않은 시간 88%").assertExists()
         listOf("37.5", "127.0", "러너", "경로", "출발", "도착").forEach {
             composeRule.onAllNodesWithText(it, substring = true).assertCountEquals(0)
         }
@@ -182,7 +182,7 @@ class RecordCardScreenTest {
 
         composeRule.onNodeWithTag(RecordCardTestTags.PICK).performScrollTo().performClick()
         composeRule.onNodeWithTag(RecordCardTestTags.PHOTO).assertExists()
-        composeRule.onNodeWithText("목표 페이스를 지킨 시간 88%").assertExists()
+        composeRule.onNodeWithText("목표보다 느려지지 않은 시간 88%").assertExists()
         drawFrame()
         composeRule.onNodeWithTag(RecordCardTestTags.SHARE).performScrollTo().performClick()
         composeRule.waitUntil(timeoutMillis = 5_000) {

@@ -13,7 +13,7 @@
     <string name="report_verdict_passed">통과</string>
     <string name="report_verdict_failed">실패</string>
     <string name="report_verdict_pending">판정 중</string>
-    <string name="report_ratio_line">목표 페이스를 지킨 시간 %1$d%% · 기준 %2$d%%</string>
+    <string name="report_ratio_line">목표보다 느려지지 않은 시간 %1$d%% · 기준 %2$d%%</string>
     <string name="report_split_evenness_label">구간 페이스 고르기</string>
     <string name="report_split_evenness_value">구간 페이스 차이 %1$d%%</string>
     <string name="report_split_evenness_even">고름</string>
@@ -47,7 +47,7 @@
     <string name="report_subtitle_failed">오늘 달린 기록은 모두 남아요. 다음에 다시 도전해요.</string>
     <string name="report_subtitle_pending">끊긴 GPS 구간을 정리하는 중이에요. 보통 몇 초면 끝나고, 화면을 닫아도 판정은 이어져요.</string>
     <string name="report_subtitle_none">오늘 달린 기록을 정리했어요</string>
-    <string name="report_ratio_label">목표 페이스를 지킨 시간</string>
+    <string name="report_ratio_label">목표보다 느려지지 않은 시간</string>
     <string name="report_threshold">기준 %1$d%%</string>
     <string name="report_percent">%1$d%%</string>
     <string name="report_pace_range">범위 %1$s~%2$s</string>
@@ -130,7 +130,7 @@
     <string name="report_card_auto_notice">사진을 찍거나 고르지 않으면 이 카드가 앨범에 들어가요.</string>
     <string name="report_card_stage">스테이지 %1$d</string>
     <string name="report_card_elapsed">총 소요 시간</string>
-    <string name="report_card_ratio">목표 페이스를 지킨 시간 %1$d%%</string>
+    <string name="report_card_ratio">목표보다 느려지지 않은 시간 %1$d%%</string>
     <string name="report_card_comparison">비교 문구</string>
     <string name="report_card_comparison_detail">지난 기록과 비교한 한 줄을 넣어요</string>
     <string name="report_card_share">공유하기</string>

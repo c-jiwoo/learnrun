@@ -427,7 +427,7 @@ class RecordsListDetailTest {
         showDetail(detail)
         visible("케이던스")
         visible("측정 안 됨")
-        visible("목표 페이스를 지킨 시간 82%")
+        visible("목표보다 느려지지 않은 시간 82%")
         visible("판정 통과")
     }
 
@@ -451,8 +451,8 @@ class RecordsListDetailTest {
             )
         showDetail(detailOf(fixture, savedRun))
 
-        visible("목표 페이스를 지킨 시간 ${sample.expected.displayPercent}%")
-        compose.onNodeWithText("목표 페이스를 지킨 시간 70%").assertDoesNotExist()
+        visible("목표보다 느려지지 않은 시간 ${sample.expected.displayPercent}%")
+        compose.onNodeWithText("목표보다 느려지지 않은 시간 70%").assertDoesNotExist()
         visible("판정 실패")
         visible(if (sample.kind == RunKind.CHALLENGE) "승급 안 함" else "승급 대상 아님")
     }

@@ -61,7 +61,7 @@ class PaceJudgementScreenTest {
     fun `완만하게_처진_러닝은_통과이고_후반_페이스_줄이_없다`() {
         show(judged { m -> 438.0 + 28.0 * m / 30 })
 
-        composeRule.onNodeWithText("목표 페이스를 지킨 시간 100% · 기준 70%").assertExists()
+        composeRule.onNodeWithText("목표보다 느려지지 않은 시간 100% · 기준 70%").assertExists()
         composeRule.onNodeWithText("통과").assertExists()
         composeRule.onNodeWithText("후반 페이스").assertDoesNotExist()
     }

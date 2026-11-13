@@ -31,7 +31,7 @@
 | `REASSESS_ENTRY` | 기록 저장소가 있는 화면과 없는 대체 화면 | 제목 옆·대체 화면 모두 "실력 측정" 버튼 없음. 재측정은 스테이지 탭의 달리기 선택 패널과 설정 > 운동 목표의 "실력 측정" 카드에서 진입 |
 | `RECORD_SHORTCUTS` | 기록 탭 | 맨 위 글자 버튼 대신 최근 7일 요약 바로 아래 바로가기 카드 두 장이 나란히 보임. 각 카드에 아이콘 타일·제목과 "처음과 지금 비교하기"·"소모 칼로리와 체중" 설명이 있고 성장세·칼로리·체중 화면으로 이동 |
 | `DETAIL_EQUALS` | 거리 5,000m·이동 30:00·split 5개·걸음 5,400·케이던스 sample·칼로리 320kcal | 상세 값이 001 run과 100% 일치(SC-002), 칼로리에 "추정" |
-| `NO_CADENCE` | cadence sample 없음, inRangeTimeRatio 0.82·passed=true | 케이던스 "측정 안 됨", "목표 페이스를 지킨 시간 82%"·통과 유지 |
+| `NO_CADENCE` | cadence sample 없음, inRangeTimeRatio 0.82·passed=true | 케이던스 "측정 안 됨", "목표보다 느려지지 않은 시간 82%"·통과 유지 |
 | `EMPTY_BEFORE_ASSESSMENT` | run 없음, stage 없음 | 일반 기록 화면, 출발선·이어 하기 안내 없음, "아직 러닝 기록이 없어요" |
 | `NOT_UPLOADED` | syncState=PENDING인 run 1개 | "아직 올라가지 않음" 배지, 집계에는 1회 포함 |
 | `NEW_RESULT` | 워치에서 넘어온 run 1개, 열람 기록 없음 | "새 결과" 표시. 상세 1회 진입 후 사라짐. 전체 복원 run에는 표시 없음 |

@@ -446,8 +446,8 @@ private fun subtitle(state: ResultUiState.Ready): String? =
     }
 
 /**
- * 판정 카드. 목표 페이스를 지킨 시간과 기준, 비율 막대, 판정에 쓴 줄들.
- * 큰 숫자 묶음은 "목표 페이스를 지킨 시간 N% · 기준 70%" 한 문장으로 읽힌다.
+ * 판정 카드. 목표보다 느려지지 않은 시간과 기준, 비율 막대, 판정에 쓴 줄들.
+ * 큰 숫자 묶음은 "목표보다 느려지지 않은 시간 N% · 기준 70%" 한 문장으로 읽힌다.
  */
 @Composable
 private fun VerdictCard(

@@ -25,7 +25,7 @@ data class InRangeRatio(
     val slowestPaceSecPerKm: Double? = null,
     val collapsed: Boolean = false,
 ) {
-    /** 화면 "목표 페이스를 지킨 시간 N%"의 N. 내림 정수다. */
+    /** 화면 "목표보다 느려지지 않은 시간 N%"의 N. 내림 정수다. */
     val displayPercent: Int? get() = ratio?.let(InRangeRatioCalculator::displayPercent)
 }
 

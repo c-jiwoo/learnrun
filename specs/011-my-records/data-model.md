@@ -117,7 +117,7 @@
 - `durationAxis?`: 시간 고정(늘리기·버티기 여정, 1.6.0 전 `DURATION` 축)이면 `{movingMs, maxContinuousMovingMs?, durationGoalAchieved?}`. 과거 null은 "정보 없음".
 - `fixedTimeDistance?`: (1.6.0) 늘리기 여정이면 `CALCULATING`(report 없음) / `MEASURED(distanceMeters, targetDistanceMeters)` / `INCOMPLETE`(report 있고 행 없음 = 고정 시간 미달). 001 `FixedTimeDistanceMeasurement`를 읽기만 한다.
 - `holdDistance?`: (1.6.0) 버티기 여정 거리 고정이면 `maxContinuousDistanceMeters`.
-- `inRangeTimeRatio?`("목표 페이스를 지킨 시간"), `passed?`, `judgementStatus`, `promotionApplied`, `perceivedExertion?`.
+- `inRangeTimeRatio?`("목표보다 느려지지 않은 시간"), `passed?`, `judgementStatus`, `promotionApplied`, `perceivedExertion?`.
 - `verdict?`: 7.1과 같은 규칙으로 고른 판정. 상세 머리 배지와 판정 카드의 "판정" 줄에 쓴다.
 - 승급 줄: 004 판정과 섞지 않고 `promotionApplied`를 따로 보인다. 기록 도전은 "승급함"·"승급 안 함"(004 판정 `PENDING`이면 줄 없음), 그 밖의 run은 "승급 대상 아님"이다.
 - `targetDistance?`: `CALCULATING`(report 없음) / `MEASURED(movingMs)` / `INCOMPLETE`(report 있고 실측 행 없음).

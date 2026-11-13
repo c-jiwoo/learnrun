@@ -46,7 +46,7 @@ import kotlin.math.max
 /**
  * 기록 카드 렌더러(T072, research 10절). 미리보기 composable을 [recordInto]로 [GraphicsLayer]에 기록하고,
  * [toCardImage]로 1080×1350 PNG를 만든다. 사진은 [CardPhotoDecoder]가 Bitmap으로 다시 그리므로 EXIF(위치 포함)가 결과 파일에 남지 않는다.
- * 카드에는 스테이지·달린 시간·"목표 페이스를 지킨 시간 N%"·선택한 비교 문구만 얹고 경로·위치·닉네임은 넣지 않는다(FR-031).
+ * 카드에는 스테이지·달린 시간·"목표보다 느려지지 않은 시간 N%"·선택한 비교 문구만 얹고 경로·위치·닉네임은 넣지 않는다(FR-031).
  */
 object CardRenderer {
     /** 결과 PNG 크기(4:5). 화면 크기와 상관없이 이 크기로 다시 그린다. */

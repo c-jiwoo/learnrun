@@ -151,7 +151,7 @@ class ResultScreenTest {
         show(ready(record(report = report(ratio = 0.88, passed = true))))
 
         composeRule.onNodeWithText("통과").assertExists()
-        composeRule.onNodeWithText("목표 페이스를 지킨 시간 88% · 기준 70%").assertExists()
+        composeRule.onNodeWithText("목표보다 느려지지 않은 시간 88% · 기준 70%").assertExists()
         composeRule.onAllNodes(hasText("점수", substring = true)).assertCountEquals(0)
         composeRule.onAllNodes(hasText("★", substring = true)).assertCountEquals(0)
         composeRule.onAllNodes(hasText("별", substring = true)).assertCountEquals(0)

@@ -27,7 +27,7 @@
 | 009 결과 화면 | `intervals`, `intervalSummary` | 아래 "009 인터벌 섹션". `report.passed`에 `intervalSummary.passed`를 복사한다. `report.inRangeTimeRatio`는 null. |
 | 009 그래프 띠 | `intervals[kind=FAST/RECOVERY].startedAt·endedAt` | 시작·끝이 null이 아닌 구간만 띠로 그린다(FR-023, 009 SC-007). |
 | 012 XP·연속 | `tracking.completed`(001 계약 1.1.0, 006 FR-039) | 012가 직접 읽는다. 007은 완료 여부를 정확히 남기는 데까지 책임지고 따로 넘기지 않는다. |
-| 011 기록 상세 | `intervalSummary.fastAverageRatio`, `passed` | 문구는 "달성률"로 쓴다. 009의 "목표 페이스를 지킨 시간"과 섞지 않는다. |
+| 011 기록 상세 | `intervalSummary.fastAverageRatio`, `passed` | 문구는 "달성률"로 쓴다. 009의 "목표보다 느려지지 않은 시간"과 섞지 않는다. |
 
 ### 009 인터벌 섹션 (FR-020~022)
 

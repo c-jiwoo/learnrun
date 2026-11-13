@@ -36,7 +36,7 @@ data class ReportGoldenExpectation(
     val inRangeTimeRatio: Double?,
     val splitPaceCv: Double?,
     val passed: Boolean?,
-    // 화면 "목표 페이스를 지킨 시간 N%"의 N(내림).
+    // 화면 "목표보다 느려지지 않은 시간 N%"의 N(내림).
     val displayPercent: Int?,
     val targetDistanceMovingMs: Long? = null,
     // 고칠 점 선택기(T057) 결과. 008 힌트가 없는 표본이라 변동계수 → 범위 밖 시간(10%) 순으로 손계산했다.

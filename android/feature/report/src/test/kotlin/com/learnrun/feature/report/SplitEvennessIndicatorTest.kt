@@ -40,7 +40,7 @@ class SplitEvennessIndicatorTest {
         show(ready(record(report = report(ratio = expected.inRangeTimeRatio, cv = expected.splitPaceCv, passed = expected.passed))))
 
         composeRule.onNodeWithText("통과").assertExists()
-        composeRule.onNodeWithText("목표 페이스를 지킨 시간 96% · 기준 70%").assertExists()
+        composeRule.onNodeWithText("목표보다 느려지지 않은 시간 96% · 기준 70%").assertExists()
         composeRule.onNodeWithText("구간 페이스 고르기").assertExists()
         composeRule.onNodeWithText("구간 페이스 차이 8% · 들쭉날쭉").assertExists()
     }

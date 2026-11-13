@@ -81,7 +81,7 @@
 
 ## 10. 기록 카드와 공유
 
-- **Decision**: 사진은 AndroidX `PickVisualMedia(ImageOnly)`로 고른다(API 28~29는 라이브러리가 문서 선택기로 대체). 카드는 미리보기 composable을 `rememberGraphicsLayer()`로 기록해 `toImageBitmap()`으로 1080×1350 PNG를 만들고 보관용 파일은 앱 내부 저장소 `filesDir/cards/{id}.png`에 두고(011 앨범이 계속 열어야 해서 OS가 지울 수 있는 cacheDir는 쓰지 않는다), 공유할 때만 `cacheDir/cards/`에 복사본을 만들어 그 경로만 `FileProvider` URI로 내보내 `ACTION_SEND` + `Intent.createChooser`를 연다. 사진은 Bitmap으로 다시 그리므로 EXIF(위치 포함)가 결과 파일에 남지 않는다. 카드에는 스테이지·달린 시간·"목표 페이스를 지킨 시간 N%"·선택한 비교 문구만 얹고 경로·위치·닉네임을 넣지 않는다. 탭 수는 "오늘의 한 장" → 사진 선택 → 공유 3번이다.
+- **Decision**: 사진은 AndroidX `PickVisualMedia(ImageOnly)`로 고른다(API 28~29는 라이브러리가 문서 선택기로 대체). 카드는 미리보기 composable을 `rememberGraphicsLayer()`로 기록해 `toImageBitmap()`으로 1080×1350 PNG를 만들고 보관용 파일은 앱 내부 저장소 `filesDir/cards/{id}.png`에 두고(011 앨범이 계속 열어야 해서 OS가 지울 수 있는 cacheDir는 쓰지 않는다), 공유할 때만 `cacheDir/cards/`에 복사본을 만들어 그 경로만 `FileProvider` URI로 내보내 `ACTION_SEND` + `Intent.createChooser`를 연다. 사진은 Bitmap으로 다시 그리므로 EXIF(위치 포함)가 결과 파일에 남지 않는다. 카드에는 스테이지·달린 시간·"목표보다 느려지지 않은 시간 N%"·선택한 비교 문구만 얹고 경로·위치·닉네임을 넣지 않는다. 탭 수는 "오늘의 한 장" → 사진 선택 → 공유 3번이다.
   - 사진 없이 결과 화면을 나가면 자동 카드(디자인 시스템 배경)를 만든다. 카드 메타데이터는 Room `record_cards`에만 두고 서버로 보내지 않는다. 사진 카드 이미지는 그 기기에만 있고, 다른 기기의 앨범은 기록 값으로 자동 카드를 다시 만든다.
 - **Rationale**: Photo Picker는 저장소 권한이 필요 없어 권한 거절 흐름(US5-5)이 거의 생기지 않는다. 선택기를 쓸 수 없거나 취소하면 자동 카드만 만든다. 사진을 서버에 올리지 않으면 동의·보관 문제가 생기지 않는다.
 - **Alternatives considered**: `READ_MEDIA_IMAGES` 권한 요청은 Play 정책상 전체 사진 접근 사유가 필요하다. View `drawToBitmap`은 Compose 화면 밖 렌더링에 불편하다. 서버 카드 이미지 저장은 MVP1 범위를 넘는다.

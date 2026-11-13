@@ -295,7 +295,7 @@ private fun DetailContent(
     LearnRunCard(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(spacing.xs)) {
         RecordsCardTitle("판정", Modifier.padding(bottom = spacing.xs))
         RecordsMessage(
-            "목표 페이스를 지킨 시간 ${report?.inRangeTimeRatio?.let { "${InRangeRatioCalculator.displayPercent(it)}%" } ?: "측정 안 됨"}",
+            "목표보다 느려지지 않은 시간 ${report?.inRangeTimeRatio?.let { "${InRangeRatioCalculator.displayPercent(it)}%" } ?: "측정 안 됨"}",
         )
         detail.verdict?.let { RecordsMessage(stringResource(R.string.record_verdict_line, stringResource(verdictTextRes(it)))) }
         // 결과 화면의 "후반 페이스" 줄과 같다. 비율은 기준을 넘었는데 깊이 가드로 실패한 기록이다(009 FR-003).

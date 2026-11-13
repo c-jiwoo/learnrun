@@ -182,7 +182,7 @@ enum class ShortRunNotice {
 
 data class ResultHeader(
     val verdict: Verdict,
-    // "목표 페이스를 지킨 시간 N% · 기준 70%"의 N
+    // "목표보다 느려지지 않은 시간 N% · 기준 70%"의 N
     val ratioPercent: Int?,
     val thresholdPercent: Int,
     val splitEvenness: SplitEvennessLine?,
