@@ -7,6 +7,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -112,17 +113,19 @@ class AlbumNavigationTest {
         }
         compose.runOnIdle { nav.navigate(RecordsDestinations.album(month)) }
         compose.onNodeWithTag("album_day_2026-10-23").performClick()
-        compose.onAllNodesWithText("기록 상세")[0].performClick()
+        // 하루 시트 A안: 러닝 줄을 누르면 그 러닝 상세로 가고, 다음 키로 다음 러닝 줄로 바꾼다.
+        compose.onNodeWithTag("album_run_row").performClick()
         compose.runOnIdle { assertEquals(first.toString(), nav.currentBackStackEntry?.arguments?.getString("runId")) }
         compose.runOnIdle { nav.popBackStack() }
-        compose.onAllNodesWithText("기록 상세")[1].performScrollTo().performClick()
+        compose.onNodeWithContentDescription("다음 러닝").performClick()
+        compose.onNodeWithTag("album_run_row").performClick()
         compose.runOnIdle { assertEquals(second.toString(), nav.currentBackStackEntry?.arguments?.getString("runId")) }
         compose.runOnIdle {
             nav.popBackStack()
             owner = Id(UUID.randomUUID())
         }
         compose.onNodeWithText("러닝 앨범").assertIsDisplayed()
-        compose.onNodeWithText("러닝 1").assertDoesNotExist()
+        compose.onNodeWithTag("album_run_row").assertDoesNotExist()
         compose.runOnIdle { assertEquals(listOf(first, second), seenIds) }
     }
 }

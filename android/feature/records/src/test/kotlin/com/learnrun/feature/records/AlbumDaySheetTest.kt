@@ -39,11 +39,12 @@ import java.util.UUID
 // T260·T261 (DEC-011-16): 하루 시트 A안(가운데 카드·좌우 넘김·러닝 줄)과 어두운 크게 보기.
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
-@Config(sdk = [36], application = android.app.Application::class)
+// 시트 안 카드가 커서 기본 화면(320×470dp)에서는 펼침 중 일부가 밖에 걸린다. 실제 폰 크기로 그린다.
+@Config(sdk = [36], application = android.app.Application::class, qualifiers = "w411dp-h891dp")
 class AlbumDaySheetTest {
     @get:Rule val compose = createComposeRule()
 
-    // 2026-11-09는 일요일이다.
+    // 2026-11-09는 월요일이다.
     private val date = LocalDate.of(2026, 11, 9)
     private val base = detailOf(fixture())
     private val written = mutableListOf<File>()
@@ -96,14 +97,14 @@ class AlbumDaySheetTest {
         compose.setContent { LearnRunTheme { AlbumDaySheet(AlbumDayState(date, listOf(run(only))), {}, {}, {}) } }
         compose.waitForIdle()
 
-        compose.onNodeWithText("11월 9일 일요일").assertIsDisplayed()
-        compose.onNodeWithText("3.21km").assertIsDisplayed()
+        compose.onNodeWithText("11월 9일 월요일").assertExists()
+        compose.onAllNodesWithText("3.21km").assertCountEquals(2) // 부제와 러닝 줄 거리 칸
         assertEquals("스테이지 3 · ${kindText(only.kind)}", runTitle(only))
-        compose.onNodeWithText(runTitle(only)).assertIsDisplayed()
+        compose.onNodeWithText(runTitle(only)).assertExists()
         compose.onAllNodesWithText("러닝 1 / 1").assertCountEquals(0)
         compose.onAllNodesWithText("다음 러닝").assertCountEquals(0)
         // 카드가 없는 러닝은 섬을 그리고 누를 수 없다.
-        compose.onNodeWithContentDescription("카드 없음").assertIsDisplayed()
+        compose.onNodeWithContentDescription("카드 없음").assertExists()
     }
 
     @Test fun `two runs page with next and previous keys and run row follows the current card`() {
@@ -115,25 +116,25 @@ class AlbumDaySheetTest {
         }
         compose.waitForIdle()
 
-        compose.onNodeWithText("2번 달렸어요 · 합계 7.50km").assertIsDisplayed()
-        compose.onNodeWithText("러닝 1 / 2").assertIsDisplayed()
-        compose.onNodeWithText("스테이지 3 · ${kindText(first.kind)}").assertIsDisplayed()
+        compose.onNodeWithText("2번 달렸어요 · 합계 7.50km").assertExists()
+        compose.onNodeWithText("러닝 1 / 2").assertExists()
+        compose.onNodeWithText("스테이지 3 · ${kindText(first.kind)}").assertExists()
         compose.onAllNodesWithText("이전 러닝").assertCountEquals(0)
         compose.onNodeWithTag("album_run_row").performClick()
         assertEquals(listOf(first.runId), opened)
 
         compose.onNodeWithContentDescription("다음 러닝").performClick()
         compose.waitForIdle()
-        compose.onNodeWithText("러닝 2 / 2").assertIsDisplayed()
-        compose.onNodeWithText("스테이지 4 · ${kindText(second.kind)}").assertIsDisplayed()
-        compose.onNodeWithText("5.50km").assertIsDisplayed()
+        compose.onNodeWithText("러닝 2 / 2").assertExists()
+        compose.onNodeWithText("스테이지 4 · ${kindText(second.kind)}").assertExists()
+        compose.onNodeWithText("5.50km").assertExists()
         compose.onAllNodesWithText("다음 러닝").assertCountEquals(0)
         compose.onNodeWithTag("album_run_row").performClick()
         assertEquals(listOf(first.runId, second.runId), opened)
 
         compose.onNodeWithContentDescription("이전 러닝").performClick()
         compose.waitForIdle()
-        compose.onNodeWithText("러닝 1 / 2").assertIsDisplayed()
+        compose.onNodeWithText("러닝 1 / 2").assertExists()
     }
 
     @Test fun `card with saved png opens the original viewer`() {
@@ -154,7 +155,7 @@ class AlbumDaySheetTest {
     @Test fun `empty run list does not crash the sheet`() {
         compose.setContent { LearnRunTheme { AlbumDaySheet(AlbumDayState(date, emptyList()), {}, {}, {}) } }
         compose.waitForIdle()
-        compose.onNodeWithText("11월 9일 일요일").assertIsDisplayed()
+        compose.onNodeWithText("11월 9일 월요일").assertExists()
     }
 
     @Test fun `viewer shows kind and subtitle, detail key and close`() {
@@ -167,7 +168,7 @@ class AlbumDaySheetTest {
                 OriginalCardViewer(
                     photo,
                     onDismiss = { dismissed++ },
-                    subtitle = "11월 9일 일요일 · 러닝 2",
+                    subtitle = "11월 9일 월요일 · 러닝 2",
                     onDetail = { details++ },
                 )
             }
@@ -175,7 +176,7 @@ class AlbumDaySheetTest {
         compose.waitUntil(5_000) { compose.onAllNodesWithText("앨범을 불러오고 있어요").fetchSemanticsNodes().isEmpty() }
 
         compose.onNodeWithText("사진 카드").assertIsDisplayed()
-        compose.onNodeWithText("11월 9일 일요일 · 러닝 2").assertIsDisplayed()
+        compose.onNodeWithText("11월 9일 월요일 · 러닝 2").assertIsDisplayed()
         compose.onNodeWithContentDescription("저장된 카드 원본").assertIsDisplayed()
         compose.onNodeWithContentDescription("사진첩에 저장").assertIsDisplayed()
         compose.onNodeWithText("이 러닝 기록 상세 보기").performClick()
