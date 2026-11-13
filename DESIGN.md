@@ -553,6 +553,7 @@ tailnet 전용 어드민 웹(`web/app/(console)/admin`)은 Figma 시안 없이 �
 | `stageFlingMax` | 3 | 한 번 튕겨 넘어갈 수 있는 최대 스테이지 수 |
 | `stageEdgeResistance` | 0.3 | 스테이지 1 앞·마지막 스테이지 뒤로 끌 때 따라오는 비율 |
 | `stageSnapDamping` / `stageSnapStiffness` | 0.82 / 300 | 스테이지에 맞춰 멈추는 스프링(감쇠비·강성) |
+| `stageEdgeDamping` | 1 | 스테이지 1·마지막 스테이지에 멈출 때 감쇠비(넘치지 않음) |
 | `labelEnterOffset` / `labelEnterScale` | 8dp / 0.9 | 섬 이름표·깃발·추천 알약이 떠오를 때 올라오는 거리와 시작 배율 |
 | `mascotFps` | 24 | 홈 섬 위 마스코트 스프라이트를 넘기는 속도(초당 프레임) |
 
@@ -560,7 +561,7 @@ tailnet 전용 어드민 웹(`web/app/(console)/admin`)은 Figma 시안 없이 �
 - 키캡은 lip 변화와 면 이동으로 눌림을 표현하고, 주요·보조 버튼(`LearnRunKeycapButton`)은 `pressScale`(0.97배) 축소를 함께 쓴다.
 - 섬처럼 떠 있는 그림은 `Modifier.floating()`, 현재 스테이지 노드는 `Modifier.pulseRing()`, 진행 값은 `animatedProgress()`를 쓴다(`component/Motion.kt`).
 - 로그인 첫 화면의 러너 무리(`RunnerCrowd`)는 그림 안 움직임이라 위 토큰 대신 컴포넌트 안 상수와 그림 파일(`runner_crowd.webp`, 640×320·24fps·13초 애니메이션 WebP. 원본 띠에서 휴대폰에 보이는 가운데 절반만 남겼다)을 쓴다. 그림 높이를 내용 위 남는 높이의 46%에 맞추고 가운데를 보여 주므로 양옆은 잘리고, 그림보다 넓은 화면에서는 너비에 맞춰 키운다. 화면에 보이지 않는 동안은 재생을 멈춘다. 홀수 번째 재생은 왼쪽에서 오른쪽으로, 짝수 번째는 좌우를 뒤집어 오른쪽에서 왼쪽으로 달린다. 미리보기와 시스템 애니메이션을 끈 기기에서는 정지 그림(`runner_crowd_still.webp`)을 보여 준다.
-- 홈 섬은 왼쪽·아래로 끌면 다음 스테이지, 오른쪽·위로 끌면 지난 스테이지로 옮겨 간다. 처음 움직인 축 하나만 따르고, `stageSwipeDistance`마다 한 스테이지를 넘긴다. 손을 떼면 `stageSnapDamping`·`stageSnapStiffness` 스프링으로 가까운 스테이지에 멈추고, 스테이지를 넘을 때마다 짧은 진동을 준다. 멈추거나 시트를 닫으면 이름표·깃발·추천 알약이 지금 섬, 오른쪽 위 섬, 왼쪽 아래 섬 순서로 `staggerMillis`씩 늦게 `enter` 동안 떠오른다.
+- 홈 섬은 왼쪽·아래로 끌면 다음 스테이지, 오른쪽·위로 끌면 지난 스테이지로 옮겨 간다. 처음 움직인 축 하나만 따르고, `stageSwipeDistance`마다 한 스테이지를 넘긴다. 손을 떼면 `stageSnapDamping`·`stageSnapStiffness` 스프링으로 가까운 스테이지에 멈추고(스테이지 1·마지막 스테이지는 `stageEdgeDamping`으로 넘치지 않게), 스테이지를 넘을 때마다 짧은 진동을 준다. 멈추거나 시트를 닫으면 이름표·깃발·추천 알약이 지금 섬, 오른쪽 위 섬, 왼쪽 아래 섬 순서로 `staggerMillis`씩 늦게 `enter` 동안 떠오른다.
 - 시트는 어둠막이 페이드하고 시트가 아래에서 올라온다(`LearnRunSheet`의 `visible`). 스위치·세그먼트·선택 카드·단계 진행 막대는 컴포넌트 안에서 전환 애니메이션을 한다.
 - 모션 값은 화면별로 하드코딩하지 않고 위 토큰을 쓴다. 없는 값은 이 표와 `LearnRunMotion.kt`에 먼저 추가한다.
 - 과한 애니메이션은 쓰지 않는다. 달리는 중 숫자와 상태를 읽는 데 방해가 되지 않게 한다.
