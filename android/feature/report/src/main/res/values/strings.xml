@@ -129,7 +129,7 @@
     <string name="report_card_retake">다시 찍기</string>
     <string name="report_card_auto_notice">사진을 찍거나 고르지 않으면 이 카드가 앨범에 들어가요.</string>
     <string name="report_card_stage">스테이지 %1$d</string>
-    <string name="report_card_elapsed">달린 시간</string>
+    <string name="report_card_elapsed">총 소요 시간</string>
     <string name="report_card_ratio">목표 페이스를 지킨 시간 %1$d%%</string>
     <string name="report_card_comparison">비교 문구</string>
     <string name="report_card_comparison_detail">지난 기록과 비교한 한 줄을 넣어요</string>

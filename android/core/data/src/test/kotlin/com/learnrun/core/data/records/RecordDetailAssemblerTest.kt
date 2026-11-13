@@ -153,6 +153,11 @@ class RecordDetailAssemblerTest {
             assertEquals(run.tracking.distanceMeters, detail.distanceMeters)
             assertEquals(run.tracking.elapsedMs, detail.elapsedMs)
             assertEquals(run.tracking.movingMs, detail.movingMs)
+            assertEquals(
+                com.learnrun.core.domain.report.RunResultSummary
+                    .from(run),
+                detail.resultSummary,
+            )
             assertEquals(run.tracking.averagePaceSecPerKm, detail.averagePaceSecPerKm)
             assertEquals(run.tracking.splits, detail.splits)
             assertEquals(run.tracking.stepCount, detail.stepCount)

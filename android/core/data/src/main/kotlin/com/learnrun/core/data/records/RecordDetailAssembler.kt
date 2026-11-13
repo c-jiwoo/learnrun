@@ -16,6 +16,7 @@ import com.learnrun.core.domain.records.RecordVerdictRule
 import com.learnrun.core.domain.records.RecordXpEntry
 import com.learnrun.core.domain.records.RunCadenceSummary
 import com.learnrun.core.domain.records.TargetDistanceState
+import com.learnrun.core.domain.report.RunResultSummary
 import com.learnrun.core.domain.report.judge.PaceJudgementChartBuilder
 import com.learnrun.core.domain.watch.HeartRatePolicy
 
@@ -46,6 +47,7 @@ class RecordDetailAssembler {
                 null
             }
         return RecordDetail(
+            resultSummary = RunResultSummary.from(run),
             runId = run.id,
             startedAt = run.startedAt,
             kind = run.kind,

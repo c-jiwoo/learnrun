@@ -96,4 +96,24 @@
     <string name="pace_flow_summary_even">추세 %1$s → %2$s · 처음부터 끝까지 고르게 달렸어요</string>
     <string name="pace_flow_summary_slower">추세 %1$s → %2$s · 후반으로 갈수록 %3$d%% 느려졌어요</string>
     <string name="pace_flow_summary_faster">추세 %1$s → %2$s · 후반으로 갈수록 %3$d%% 빨라졌어요</string>
+    <string name="run_time_total">총 소요 시간</string>
+    <string name="run_time_moving">이동 시간</string>
+    <string name="run_time_moving_explanation">이동 시간은 멈춤·일시정지를 제외하고, 총 소요 시간은 포함해요</string>
+    <string name="run_time_total_value">총 소요 시간 %1$s · 멈춤·일시정지 포함</string>
+    <string name="run_time_rest_value">멈춤·일시정지 %1$s</string>
+    <string name="run_goal_achieved">달성</string>
+    <string name="run_goal_not_achieved">미달</string>
+    <string name="run_goal_unknown">정보 없음</string>
+    <string name="run_goal_time_value">목표 시간 %1$s · %2$s</string>
+    <string name="run_goal_distance_value">목표 거리 %1$s · %2$s</string>
+    <string name="run_goal_time_actual">목표에 인정된 시간 %1$s</string>
+    <string name="run_goal_distance_actual">목표에 인정된 거리 %1$s</string>
+    <string name="run_end_goal">목표를 달성해 러닝을 마쳤어요</string>
+    <string name="run_end_user">직접 러닝을 마쳤어요</string>
+    <string name="run_end_stop">멈춤이 길어져 러닝을 마쳤어요</string>
+    <string name="run_end_pause">일시정지가 길어져 러닝을 마쳤어요</string>
+    <string name="run_end_app_exit">앱이 종료되어 러닝을 마쳤어요</string>
+    <string name="run_end_location">위치를 기록할 수 없어 러닝을 마쳤어요</string>
+    <string name="run_end_safety">안전 상한에 도달해 러닝을 마쳤어요</string>
+    <string name="run_end_start_failed">러닝을 시작하지 못했어요</string>
 </resources>

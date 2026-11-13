@@ -96,6 +96,33 @@ class ResultScreenTest {
         )
 
     @Test
+    fun `목표 달성과 스테이지 실패를 구분하고 이동 시간과 총 시간을 함께 보인다`() {
+        val base = record(axis = Axis.DURATION, report = report(passed = false))
+        val run =
+            base.copy(
+                goalSnapshot =
+                    base.goalSnapshot.copy(
+                        goal =
+                            com.learnrun.core.domain.model
+                                .Goal(Axis.DURATION, durationMs = 600_000),
+                    ),
+                tracking =
+                    base.tracking.copy(
+                        movingMs = 600_000,
+                        maxContinuousMovingMs = 600_000,
+                        elapsedMs = 620_000,
+                        endedAt = base.startedAt.plusSeconds(620),
+                        trackingEndReason = com.learnrun.core.domain.model.run.TrackingEndReason.GOAL,
+                    ),
+            )
+        show(ready(run))
+        composeRule.onNodeWithText("목표 시간 10:00 · 달성").assertExists()
+        composeRule.onNodeWithText("목표에 인정된 시간 10:00").assertExists()
+        composeRule.onNodeWithText("총 소요 시간 10:20 · 멈춤·일시정지 포함").assertExists()
+        composeRule.onNodeWithText("목표를 달성해 러닝을 마쳤어요").assertExists()
+    }
+
+    @Test
     fun `늘리기는 고정 시간 안 거리와 목표를 보인다`() {
         val state = ready() as ResultUiState.Ready
         show(

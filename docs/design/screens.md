@@ -1,5 +1,7 @@
 # 화면과 Figma 노드 대응표
 
+S15P31E104-543(2026-11-13): 승인한 결과 리포트 비교안을 반영해 결과(233:2)·기록 상세(243:2)에 총 소요 시간, 시간 기준 설명, 목표·인정량·종료 사유를 추가한다. 기존 이동 시간과 통과 판정은 유지한다. Figma MCP 조회는 접근 권한 오류로 실패했으며 기존 카드·LearnRunTheme 토큰을 재사용했다. 원본 시안 대조와 실기기 확인은 별도다.
+
 디오라마 시안의 화면별 진입점이다. 구현 전에 해당 노드를 Figma MCP의 `get_design_context`와 `get_screenshot`으로 연다.
 
 - 파일: `ElCV7Hu86s9x1dpVbhCpQv`, 페이지: [하이파이 · 디오라마(175:1341)](https://www.figma.com/design/ElCV7Hu86s9x1dpVbhCpQv?node-id=175-1341).

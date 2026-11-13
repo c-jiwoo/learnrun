@@ -31,6 +31,7 @@ import com.learnrun.core.designsystem.component.LearnRunAiReportSections
 import com.learnrun.core.designsystem.component.LearnRunAiSection
 import com.learnrun.core.designsystem.component.LearnRunAiSectionTone
 import com.learnrun.core.designsystem.component.LearnRunCard
+import com.learnrun.core.designsystem.component.LearnRunGoalProgress
 import com.learnrun.core.designsystem.component.LearnRunKeycapButton
 import com.learnrun.core.designsystem.component.LearnRunKeycapStyle
 import com.learnrun.core.designsystem.component.LearnRunRoundIconButton
@@ -39,12 +40,14 @@ import com.learnrun.core.designsystem.component.LearnRunStatusPillTone
 import com.learnrun.core.designsystem.component.LearnRunTag
 import com.learnrun.core.designsystem.component.LearnRunTagTone
 import com.learnrun.core.designsystem.component.LearnRunTextButton
+import com.learnrun.core.designsystem.component.LearnRunTimeSummary
 import com.learnrun.core.designsystem.component.diorama.Island
 import com.learnrun.core.designsystem.component.floating
 import com.learnrun.core.designsystem.theme.LearnRunTheme
 import com.learnrun.core.domain.model.Id
 import com.learnrun.core.domain.model.run.RunKind
 import com.learnrun.core.domain.model.run.Split
+import com.learnrun.core.domain.model.run.TrackingEndReason
 import com.learnrun.core.domain.model.run.WeightSource
 import com.learnrun.core.domain.port.FeedbackEmptyReason
 import com.learnrun.core.domain.port.FeedbackView
@@ -245,13 +248,23 @@ private fun DetailContent(
         )
     }
     LearnRunCard(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(spacing.md)) {
-        MetricRow("거리" to distanceText(detail.distanceMeters), "총 시간" to durationText(detail.elapsedMs))
+        MetricRow(
+            "거리" to distanceText(detail.distanceMeters),
+            stringResource(DesignR.string.run_time_total) to durationText(detail.elapsedMs),
+        )
         MetricRow("평균 페이스" to paceText(detail.averagePaceSecPerKm), "이동 시간" to durationText(detail.movingMs), accentFirst = true)
         MetricRow(
             "케이던스" to (detail.cadence?.avgSpm?.let { "${it.roundToInt()} SPM" } ?: "측정 안 됨"),
             "걸음 수" to (detail.stepCount?.let { "${it}걸음" } ?: "측정 안 됨"),
         )
         MetricRow("칼로리 추정" to (detail.calories.kcal?.let { String.format(Locale.KOREA, "%.1f kcal", it) } ?: "측정 안 됨"), null)
+        LearnRunTimeSummary(
+            null,
+            detail.resultSummary
+                ?.restMs
+                ?.takeIf { it > 0 }
+                ?.let(::durationText),
+        )
         Text(
             if (detail.calories.weightSource == WeightSource.DEFAULT) "시작 당시 기본 체중 사용" else "시작 당시 프로필 체중 사용",
             style = LearnRunTheme.typography.caption,
@@ -299,19 +312,17 @@ private fun DetailContent(
                 }
             RecordsMessage("목표 거리 실측 기록 $value")
         }
-        detail.durationAxis?.let { duration ->
-            RecordsMessage("전체 이동 ${durationText(duration.movingMs)}")
-            RecordsMessage("최대 연속 ${duration.maxContinuousMovingMs?.let(::durationText) ?: "정보 없음"}")
-            RecordsMessage("연속 시간 ${duration.durationGoalAchieved?.let { if (it) "통과" else "실패" } ?: "정보 없음"}")
+        detail.resultSummary?.goal?.let { goal ->
+            LearnRunGoalProgress(
+                goal.isDuration,
+                if (goal.isDuration) durationText(goal.target.toLong()) else distanceText(goal.target),
+                goal.actual?.let { if (goal.isDuration) durationText(it.toLong()) else distanceText(it) },
+                goal.achieved,
+            )
         }
         detail.fixedTimeDistance?.let { RecordsMessage(fixedTimeDistanceText(it, detail.goalSnapshot.goal?.durationMs)) }
-        detail.holdDistance?.let { hold ->
-            RecordsMessage(
-                stringResource(
-                    R.string.record_hold_distance,
-                    hold.maxContinuousDistanceMeters?.let(::distanceText) ?: stringResource(R.string.record_value_missing),
-                ),
-            )
+        detail.resultSummary?.endReason?.let { reason ->
+            RecordsMessage(stringResource(endReasonText(reason)))
         }
     }
     detail.paceChart?.let { chart ->
@@ -596,3 +607,15 @@ private fun PaceJudgementChart.toFlowModel(): PaceFlowChartModel =
         trend = trend?.let { PaceFlowChartModel.Trend(it.startMinute, it.startPaceSecPerKm, it.endMinute, it.endPaceSecPerKm) },
         smoothingMinutes = smoothingMinutes,
     )
+
+private fun endReasonText(reason: TrackingEndReason): Int =
+    when (reason) {
+        TrackingEndReason.USER -> DesignR.string.run_end_user
+        TrackingEndReason.GOAL -> DesignR.string.run_end_goal
+        TrackingEndReason.STOP -> DesignR.string.run_end_stop
+        TrackingEndReason.PAUSE_TIMEOUT -> DesignR.string.run_end_pause
+        TrackingEndReason.APP_EXIT -> DesignR.string.run_end_app_exit
+        TrackingEndReason.PERMISSION_REVOKED, TrackingEndReason.LOCATION_OFF -> DesignR.string.run_end_location
+        TrackingEndReason.SAFETY_LIMIT -> DesignR.string.run_end_safety
+        TrackingEndReason.START_FAILED -> DesignR.string.run_end_start_failed
+    }
