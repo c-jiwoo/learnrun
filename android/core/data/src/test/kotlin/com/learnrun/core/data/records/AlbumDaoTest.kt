@@ -37,11 +37,11 @@ class AlbumDaoTest {
             assertEquals((23 downTo 16).map { from.withDayOfMonth(it) }, dates())
         }
 
-    @Test fun `ALBUM_17 pages dates without dropping second run or September`() =
+    @Test fun `ALBUM_17 reads the whole month without dropping second run or September`() =
         runTest {
             account.db.seedRecords(RecordsScenarios.generate(RecordsScenario.ALBUM_17))
-            assertEquals(16, dates().size)
-            assertEquals(listOf(from.withDayOfMonth(7)), dates(1))
+            assertEquals(17, dates().size)
+            assertEquals(from.withDayOfMonth(7), dates().last())
             assertEquals(
                 listOf("2026-10", "2026-09"),
                 account.db
@@ -52,7 +52,7 @@ class AlbumDaoTest {
             val rows =
                 account.db
                     .recordsDao()
-                    .observeAlbumRuns(owner, from, until, 0)
+                    .observeAlbumRuns(owner, from, until)
                     .first()
             assertEquals(2, rows.count { it.localDate == from.withDayOfMonth(21) })
             assertEquals(rows.sortedWith(compareBy({ it.localDate.unaryMinusForTest() }, { it.startedAt }, { it.id })), rows)
@@ -85,28 +85,22 @@ class AlbumDaoTest {
             account.db.runDao().upsertRun(base.copy(id = "active", tracking = base.tracking.copy(endedAt = null)))
             fixture.otherUser.runs.forEach { account.db.runDao().upsertAggregate(it.toAggregate()) }
             assertEquals(listOf(from.withDayOfMonth(21)), dates())
-            assertEquals(1, account.db.recordsDao().countAlbumDays(owner, from.minusMonths(1), from))
+            assertEquals(listOf(from.minusDays(1)), dates(from.minusMonths(1), from))
             assertEquals(
                 2,
                 account.db
                     .recordsDao()
-                    .observeAlbumRuns(owner, from, until, 0)
+                    .observeAlbumRuns(owner, from, until)
                     .first()
                     .size,
             )
-            assertEquals(
-                emptyList<LocalDate>(),
-                account.db
-                    .recordsDao()
-                    .observeAlbumDates(owner, until, until.plusMonths(1), 0)
-                    .first(),
-            )
+            assertEquals(emptyList<LocalDate>(), dates(until, until.plusMonths(1)))
             fixture.foundation.runs.forEach { account.db.runDao().upsertAggregate(it.toAggregate()) }
             assertEquals(
                 2,
                 account.db
                     .recordsDao()
-                    .observeAlbumRuns(owner, from, until, 0)
+                    .observeAlbumRuns(owner, from, until)
                     .first()
                     .size,
             )
@@ -116,14 +110,17 @@ class AlbumDaoTest {
         runTest {
             account.db.seedRecords(RecordsScenarios.generate(RecordsScenario.ALBUM_EMPTY_MONTH))
             assertEquals(emptyList<LocalDate>(), dates())
-            assertEquals(0, account.db.recordsDao().countAlbumDays(owner, from, until))
         }
 
-    private suspend fun dates(page: Int = 0) =
-        account.db
-            .recordsDao()
-            .observeAlbumDates(owner, from, until, page * 16)
-            .first()
+    private suspend fun dates(
+        start: LocalDate = from,
+        end: LocalDate = until,
+    ) = account.db
+        .recordsDao()
+        .observeAlbumRuns(owner, start, end)
+        .first()
+        .map { it.localDate }
+        .distinct()
 
     private fun LocalDate.unaryMinusForTest() = -toEpochDay()
 }

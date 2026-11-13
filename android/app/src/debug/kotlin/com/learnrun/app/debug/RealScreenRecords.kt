@@ -11,7 +11,7 @@ import com.learnrun.core.domain.model.run.Split
 import com.learnrun.core.domain.port.FeedbackView
 import com.learnrun.core.domain.records.AlbumCardKind
 import com.learnrun.core.domain.records.AlbumDayCell
-import com.learnrun.core.domain.records.AlbumPage
+import com.learnrun.core.domain.records.AlbumMonth
 import com.learnrun.core.domain.records.ComparisonPhraseFormatter
 import com.learnrun.core.domain.records.ComparisonTargetCatalog
 import com.learnrun.core.domain.records.CumulativeDistanceCard
@@ -193,7 +193,12 @@ internal fun recordsGroup() =
                             screenState("기록 없는 달") { modifier ->
                                 val month = YearMonth.of(2026, 11)
                                 AlbumScreen(
-                                    AlbumState(AlbumSelection(month), AlbumPage(month, 0, emptyList(), 0, 0)),
+                                    AlbumState(
+                                        AlbumSelection(month),
+                                        AlbumMonth(month, emptyList()),
+                                        canGoNext = false,
+                                        latestMonth = month.minusMonths(1),
+                                    ),
                                     {},
                                     {},
                                     {},
@@ -313,12 +318,13 @@ private fun sampleAlbum(): AlbumState {
         days.mapIndexed { index, day ->
             AlbumDayCell(
                 month = month,
-                page = 0,
                 localDate = month.atDay(day),
                 runIds = if (day == 3) listOf(id(100 + index), id(200 + index)) else listOf(id(100 + index)),
                 cardKind = if (day >= 10) AlbumCardKind.PHOTO else AlbumCardKind.AUTO,
                 isToday = day == 20,
+                stageNumber = 1 + index % 9,
+                distanceMeters = 1_800.0 + index * 120,
             )
         }
-    return AlbumState(AlbumSelection(month), AlbumPage(month, 0, cells, cells.size, 1))
+    return AlbumState(AlbumSelection(month), AlbumMonth(month, cells, photoCards = days.count { it >= 10 }))
 }

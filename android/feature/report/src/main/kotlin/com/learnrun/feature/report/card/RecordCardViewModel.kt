@@ -120,15 +120,18 @@ class RecordCardViewModel
         /** 카드 화면을 닫고 결과 화면으로 돌아간다. 사진 카드를 만들지 않았으면 자동 카드만 남는다. */
         fun closeEditor() = closeWith(null)
 
-        /** 미리보기를 사진 카드로 저장하고 공유 시트를 열게 한다. 저장 중에 다시 누르면 무시한다. */
-        fun share(image: CardImage) {
+        /** 미리보기를 사진 카드로 저장하고 공유 시트를 열게 한다. [photo]는 앨범 칸에 쓸 사진만 담은 이미지다. 저장 중에 다시 누르면 무시한다. */
+        fun share(
+            image: CardImage,
+            photo: CardPhoto? = null,
+        ) {
             val id = runId ?: return
             val current = state.value
             if (current.sharing || !current.editing) return
             state.update { it.copy(sharing = true, message = null) }
             viewModelScope.launch {
                 val text = current.comparison?.displayValue?.takeIf { current.comparisonOn }
-                when (val saved = maker.savePhoto(id, text, image)) {
+                when (val saved = maker.savePhoto(id, text, image, photo)) {
                     is DomainResult.Success -> shareChannel.send(ShareRequest(saved.value.id, saved.value.imagePath))
                     is DomainResult.Failure -> state.update { it.copy(sharing = false, message = CardMessage.SHARE_FAILED) }
                 }
