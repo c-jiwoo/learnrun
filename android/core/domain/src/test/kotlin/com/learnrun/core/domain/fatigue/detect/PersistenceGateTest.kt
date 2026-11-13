@@ -110,4 +110,26 @@ class PersistenceGateTest {
         val noGap = run(untilSeconds = 830, requiredMs = 240_000L) { it >= 600 }
         assertTrue(noGap.isEmpty())
     }
+
+    // 019 R5: 006 이동 시간은 멈춘 동안 늘지 않는다. 멈춰 선 시간은 피로 조건의 지속 시간에 들어가지 않는다.
+    @Test
+    fun `멈춘 동안은 이동 시간이 그대로라 지속 시간을 채우지 않는다`() {
+        val gate = PersistenceGate(rules)
+        // 605~660초 달리며 참, 665~720초 멈춤(이동 시간 660초에 고정), 725초부터 다시 달리며 참.
+        val events =
+            (605L..900L step 5).mapNotNull { s ->
+                val moving =
+                    if (s <= 660) {
+                        s
+                    } else if (s <= 720) {
+                        660
+                    } else {
+                        s - 60
+                    }
+                gate.update(at(s), moving * 1_000, true, rules.persistMs)?.let { s to it }
+            }
+
+        // 이동 시간으로 2분(605→725)을 채운 785초에 연다. 멈춘 시간까지 셌다면 725초에 열었다.
+        assertEquals(listOf(785L to PersistenceGate.Event.Opened(at(605))), events)
+    }
 }

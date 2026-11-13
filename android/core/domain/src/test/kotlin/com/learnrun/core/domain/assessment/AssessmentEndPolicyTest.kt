@@ -195,7 +195,9 @@ class AssessmentEndPolicyTest {
         assertEquals(Remaining.GoalDuration(720_000), d.hud.remaining)
         assertEquals(Remaining.GoalDistance(3_800.0), m.hud.remaining)
         assertEquals(Remaining.SafetyLimit(4_900_000), n.hud.remaining)
-        assertEquals(500_000, n.hud.elapsedMs)
+        assertEquals(500_000, n.hud.movingMs)
+        assertEquals(480_000, d.hud.movingMs)
+        assertEquals(null, n.hud.stopEndsInMs)
         assertEquals(420.0, n.hud.currentPaceSecPerKm)
     }
 
