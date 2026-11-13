@@ -17,8 +17,8 @@ class InvalidReasonTextTest {
     }
 
     @Test
-    fun `모르는 코드는 일반 문구로, 값이 없으면 사유 정보 없음으로 보인다`() {
-        assertEquals("측정값 부족", invalidReasonText("APP_EXIT"))
+    fun `모르는 코드는 원인을 단정하지 않는 문구로, 값이 없으면 사유 정보 없음으로 보인다`() {
+        assertEquals("기타 사유", invalidReasonText("APP_EXIT"))
         assertEquals("사유 정보 없음", invalidReasonText(null))
     }
 

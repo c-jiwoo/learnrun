@@ -609,6 +609,15 @@ class RecordsListDetailTest {
         visible("당시 현재 스테이지 3 · 선택 정보 없음")
     }
 
+    @Test
+    fun `측정이 아닌 기록은 스테이지 번호가 없어도 여정 종류가 붙은 스테이지 줄을 남긴다`() {
+        val base = journeyDetail(JourneyKind.EXTEND)
+        val detail =
+            base.copy(startConditions = base.startConditions.copy(currentStageNumber = null, selectedStageNumber = null))
+        showDetail(detail)
+        compose.onNodeWithText("당시 현재 정보 없음 · 선택 정보 없음", substring = true).performScrollTo().assertIsDisplayed()
+    }
+
     // 018 T020: 세 칸 결과는 칸 이름과 함께, 문장형 결과는 칸 이름 없이 문장만, 감춤은 카드 없음. 상세는 화면 상태만 그리고 요청을 보내지 않는다.
     @Test
     fun `세 칸 결과는 칸 이름과 함께 잘한 점 아쉬운 점 다음엔 순서로 보인다`() {

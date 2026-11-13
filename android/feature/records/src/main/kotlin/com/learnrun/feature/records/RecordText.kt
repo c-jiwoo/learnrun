@@ -151,18 +151,21 @@ internal fun assessmentText(assessment: RecordAssessment): String {
 
 /**
  * 003 무효 사유 코드(001 MeasurementResult.invalidReason)를 사용자 말로 바꾼다. 코드를 그대로 보이지 않는다.
- * 003 코드가 아닌 값(001 샘플의 `APP_EXIT` 등)은 일반 문구로, 값이 없으면 "사유 정보 없음"으로 보인다.
+ * 003 코드가 아닌 값(001 샘플의 `APP_EXIT` 등)은 원인을 잘못 말하지 않게 "기타 사유"로, 값이 없으면 "사유 정보 없음"으로 보인다.
  */
 internal fun invalidReasonText(code: String?): String {
     if (code == null) return "사유 정보 없음"
     return when (InvalidReason.parse(code)) {
         InvalidReason.PERMISSION_REVOKED -> "위치 권한 꺼짐"
         InvalidReason.POOR_GPS -> "GPS 신호 약함"
-        InvalidReason.SHORT_MOVING_TIME -> "달린 시간 ${AssessmentRules.MIN_MOVING_MS / 60_000}분 미만"
+        InvalidReason.SHORT_MOVING_TIME -> "달린 시간 ${thresholdText(AssessmentRules.MIN_MOVING_MS)} 미만"
         InvalidReason.SHORT_DISTANCE -> "달린 거리 ${AssessmentRules.MIN_DISTANCE_METERS.roundToLong()}m 미만"
-        null -> "측정값 부족"
+        null -> "기타 사유"
     }
 }
+
+/** 기준 시간이 분으로 나누어떨어지면 "10분", 아니면 버림 없이 "90초"로 보인다. */
+private fun thresholdText(ms: Long): String = if (ms % 60_000 == 0L) "${ms / 60_000}분" else "${ms / 1_000}초"
 
 @StringRes
 internal fun journeyKindTextRes(kind: JourneyKind): Int =
