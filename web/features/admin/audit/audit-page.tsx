@@ -17,7 +17,14 @@ import { AdminApiError, adminFetch } from "../api/admin-fetch";
 import { formatDateTime } from "../format";
 
 // contracts/openapi.yaml AuditEntry·AuditPage.
-type AuditKind = "SEARCH" | "VIEW_USER" | "VIEW_ACTIVITY" | "REVOKE_SESSIONS" | "REQUEST_DELETION";
+type AuditKind =
+  | "SEARCH"
+  | "VIEW_USER"
+  | "VIEW_ACTIVITY"
+  | "REVOKE_SESSIONS"
+  | "REQUEST_DELETION"
+  | "SEND_WEEKLY_REPORT"
+  | "SEND_TEST_PUSH";
 type Entry = {
   id: string;
   occurredAt: string;
@@ -37,6 +44,8 @@ const KINDS: Record<AuditKind, { label: string; tone: BadgeTone }> = {
   VIEW_ACTIVITY: { label: "활동 조회", tone: "neutral" },
   REVOKE_SESSIONS: { label: "세션 만료", tone: "warning" },
   REQUEST_DELETION: { label: "탈퇴 처리", tone: "danger" },
+  SEND_WEEKLY_REPORT: { label: "주간 리포트 보내기", tone: "neutral" },
+  SEND_TEST_PUSH: { label: "테스트 알림", tone: "neutral" },
 };
 
 type Query = {

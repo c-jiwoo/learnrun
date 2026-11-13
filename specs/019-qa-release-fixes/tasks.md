@@ -142,7 +142,7 @@ Epic: S15P31E104-551
 
 - [x] T040 [US8] 서버 V53 감사 종류, `:send-weekly-report`(지난주 createIfAbsent + 시간대 건너뛴 즉시 발송), `:send-test-push`(종류 4개), 결과 enum, 통합 테스트 (server/src/main/java/com/learnrun/admin/users/, server/src/main/java/com/learnrun/admin/audit/AuditKind.java, server/src/main/java/com/learnrun/feedback/weekly/notify/, server/src/main/resources/db/migration/)
 - [x] T041 [US8] 016 계약 1.2.0, 016 spec FR 추가 표시 (specs/016-admin-console/contracts/openapi.yaml, specs/016-admin-console/spec.md)
-- [ ] T042 [US8] 어드민 웹 사용자 상세에 "주간 리포트 보내기"·"테스트 알림 보내기"(종류 선택) Dialog와 결과 표시 (web/features/admin/users/actions.ts, web/features/admin/users/user-actions.tsx)
+- [x] T042 [US8] 어드민 웹 사용자 상세에 "주간 리포트 보내기"·"테스트 알림 보내기"(종류 선택) Dialog와 결과 표시 (web/features/admin/users/actions.ts, web/features/admin/users/user-actions.tsx)
 
 ---
 
