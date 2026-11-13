@@ -69,6 +69,18 @@ class LearnRunHoldButtonTest {
         assertEquals(0, completed)
     }
 
+    @Test
+    fun `끝까지 누르면 끝내고 안내를 띄우지 않는다`() {
+        show("길게 눌러 끝내요")
+
+        compose.onNodeWithTag(BUTTON).performTouchInput { down(center) }
+        compose.mainClock.advanceTimeBy(1_700)
+        compose.onNodeWithTag(BUTTON).performTouchInput { up() }
+
+        assertEquals(1, completed)
+        compose.onNodeWithTag(LearnRunHoldButtonTags.HINT).assertDoesNotExist()
+    }
+
     private companion object {
         const val BUTTON = "hold_button"
     }
