@@ -52,6 +52,7 @@
     <string name="album_latest_month">최근 달린 달로 가기</string>
     <string name="album_pick_month">월 고르기</string>
     <string name="album_month_short">%1$d월</string>
+    <string name="album_year">%1$d년</string>
     <string name="album_pick_title">달 고르기</string>
     <string name="album_pick_cancel">취소</string>
     <string name="album_pick_confirm">확인</string>
