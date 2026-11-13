@@ -79,6 +79,35 @@ class InvalidAndReassessFlowTest {
         composeRule.onNodeWithText("다시 재기").assertDoesNotExist()
     }
 
+    // S15P31E104-576: 무효 결과에 판정에 쓴 이동 시간·거리와 10분까지 남은 시간을 보인다. 값이 없는 예전 기록은 줄을 그리지 않는다.
+    @Test
+    fun invalidShowsMeasuredValuesAndMovingLeft() {
+        setInvalid(
+            AssessmentResultUiState.Invalid(
+                reason = InvalidReason.SHORT_MOVING_TIME,
+                advice = InvalidAdvice(1, InvalidReason.SHORT_MOVING_TIME, emphasis = false, tip = InvalidTip.RUN_LONGER),
+                movingMs = 583_000,
+                distanceMeters = 1_370.0,
+            ),
+        )
+
+        composeRule.onNodeWithText("움직인 시간 9분 43초 · 거리 1.37km").performScrollTo().assertIsDisplayed()
+        composeRule.onNodeWithText("10분까지 17초 남았어요").performScrollTo().assertIsDisplayed()
+    }
+
+    @Test
+    fun invalidWithoutMeasuredValuesHidesTheLine() {
+        setInvalid(
+            AssessmentResultUiState.Invalid(
+                reason = InvalidReason.SHORT_DISTANCE,
+                advice = InvalidAdvice(1, InvalidReason.SHORT_DISTANCE, emphasis = false, tip = InvalidTip.RUN_FARTHER),
+            ),
+        )
+
+        composeRule.onNodeWithTag(InvalidResultTestTags.MEASURED).assertDoesNotExist()
+        composeRule.onNodeWithTag(InvalidResultTestTags.MOVING_LEFT).assertDoesNotExist()
+    }
+
     @Test
     fun invalidShowsReasonSolutionAndOnlyRetry() {
         var retried = 0

@@ -129,6 +129,8 @@ class AssessmentResultViewModel(
                         advice = InvalidStreakAdvisor.single(computation.invalidReason),
                         firstMeasurement = outcome.type == MeasurementType.FIRST,
                         saveFailed = true,
+                        movingMs = computation.sustainedMs,
+                        distanceMeters = computation.distanceMeters,
                     )
                 return
             }
@@ -139,6 +141,8 @@ class AssessmentResultViewModel(
                     reason = computation.invalidReason,
                     advice = advice,
                     firstMeasurement = outcome.type == MeasurementType.FIRST,
+                    movingMs = computation.sustainedMs,
+                    distanceMeters = computation.distanceMeters,
                 )
             return
         }

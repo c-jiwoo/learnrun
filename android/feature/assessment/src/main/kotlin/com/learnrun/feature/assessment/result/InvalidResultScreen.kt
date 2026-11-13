@@ -36,12 +36,15 @@ import com.learnrun.core.designsystem.component.RunMapDot
 import com.learnrun.core.designsystem.component.RunMapJumpTrack
 import com.learnrun.core.designsystem.component.enterUp
 import com.learnrun.core.designsystem.theme.LearnRunTheme
+import com.learnrun.core.domain.assessment.AssessmentRules
 import com.learnrun.core.domain.assessment.model.InvalidReason
 import com.learnrun.core.domain.assessment.model.InvalidTip
 import com.learnrun.feature.assessment.AssessmentDemo
 import com.learnrun.feature.assessment.AssessmentDioramaFrame
+import com.learnrun.feature.assessment.AssessmentFormat
 import com.learnrun.feature.assessment.R
 import com.learnrun.feature.assessment.assessmentTopBarGap
+import com.learnrun.feature.assessment.durationText
 import com.learnrun.core.designsystem.R as DesignR
 
 object InvalidResultTestTags {
@@ -49,6 +52,8 @@ object InvalidResultTestTags {
     const val EMPHASIS = "assessment_invalid_emphasis"
     const val CLOSE = "assessment_invalid_close"
     const val ROUTE_MAP = "assessment_invalid_route_map"
+    const val MEASURED = "assessment_invalid_measured"
+    const val MOVING_LEFT = "assessment_invalid_moving_left"
 }
 
 // 원본 지도는 390×300이다. 첫 화면에 "다시 재기"까지 보이도록 높이를 줄였다.
@@ -131,6 +136,34 @@ fun InvalidResultScreen(
                 style = LearnRunTheme.typography.bodySmall,
                 color = colors.textSecondary,
             )
+            // 판정에 쓴 값과 10분까지 남은 시간을 보여 왜 무효인지 알 수 있게 한다(S15P31E104-576).
+            val moving = state.movingMs
+            val distance = state.distanceMeters
+            if (moving != null && distance != null) {
+                Spacer(Modifier.height(spacing.sm))
+                val km = AssessmentFormat.kilometers(distance)
+                val measured = stringResource(R.string.assessment_invalid_measured, durationText(moving), km)
+                Text(
+                    text = measured,
+                    style = LearnRunTheme.typography.label,
+                    color = colors.textPrimary,
+                    modifier = Modifier.testTag(InvalidResultTestTags.MEASURED),
+                )
+                val shortBy = AssessmentRules.MIN_MOVING_MS - moving
+                if (shortBy > 0) {
+                    Text(
+                        text =
+                            stringResource(
+                                R.string.assessment_invalid_moving_left,
+                                (AssessmentRules.MIN_MOVING_MS / 60_000).toInt(),
+                                durationText(shortBy),
+                            ),
+                        style = LearnRunTheme.typography.label,
+                        color = colors.cautionText,
+                        modifier = Modifier.testTag(InvalidResultTestTags.MOVING_LEFT),
+                    )
+                }
+            }
             if (state.saveFailed) {
                 Spacer(Modifier.height(spacing.sm))
                 Text(
