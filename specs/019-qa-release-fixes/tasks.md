@@ -35,7 +35,7 @@ Epic: S15P31E104-551
 - [x] T004 `LearnRunTextField`에 `maxLength`·`inputFilter`·글자 수 표시 파라미터 추가(필터가 거부하면 이전 값 유지), 상태별 `@Preview`와 Compose 테스트 (android/core/designsystem/src/main/kotlin/com/learnrun/core/designsystem/component/LearnRunTextField.kt, android/core/designsystem/src/test/)
 - [x] T005 [P] `LearnRunWheelPicker`(snap fling, 5줄, 접근성 늘리기·줄이기 동작)와 `LearnRunNumberWheelSheet`(정수·소수 두 열, 단위, 범위 끝 고정) 추가, `@Preview`·테스트 (android/core/designsystem/src/main/kotlin/com/learnrun/core/designsystem/component/LearnRunWheelPicker.kt, LearnRunNumberWheelSheet.kt)
 - [x] T006 [P] `LearnRunTimeWheel`(오전/오후·시·분)과 `LearnRunTimeInputSheet`("휠 / 직접 입력" 탭, 직접 입력은 T003 필터) 추가, `@Preview`·테스트 (android/core/designsystem/src/main/kotlin/com/learnrun/core/designsystem/component/LearnRunTimeInputSheet.kt)
-- [ ] T007 `DestinationPlaceholder`에 `LearnRunTopBar` 뒤로가기 추가, 뒤에 쌓인 화면이 없으면 홈으로 가는 `popBackOrStageHome()` 공용 함수 추가 (android/app/src/main/kotlin/com/learnrun/app/navigation/LearnRunNavHost.kt)
+- [x] T007 `DestinationPlaceholder`에 `LearnRunTopBar` 뒤로가기 추가, 뒤에 쌓인 화면이 없으면 홈으로 가는 `popBackOrStageHome()` 공용 함수 추가 (android/app/src/main/kotlin/com/learnrun/app/navigation/LearnRunNavHost.kt)
 
 ---
 

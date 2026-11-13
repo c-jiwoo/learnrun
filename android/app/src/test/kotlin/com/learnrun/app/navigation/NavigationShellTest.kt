@@ -202,4 +202,15 @@ class NavigationShellTest {
 
         composeRule.onNodeWithTag(NavigationTestTags.tab(TopLevelDestination.SETTINGS)).assertIsSelected()
     }
+
+    @Test
+    fun `자리 표시 화면의 뒤로 키는 이전 화면으로 돌아간다`() {
+        setShell()
+
+        composeRule.onNodeWithTag(NavigationTestTags.tab(TopLevelDestination.SETTINGS)).performClick()
+        composeRule.scrollAboveNavIsland(SettingsTestTags.item(SettingsItem.PRIVACY_POLICY)).performClick()
+        composeRule.onNodeWithTag(NavigationTestTags.PLACEHOLDER_BACK).performClick()
+
+        composeRule.onNodeWithTag(NavigationTestTags.tab(TopLevelDestination.SETTINGS)).assertIsSelected()
+    }
 }

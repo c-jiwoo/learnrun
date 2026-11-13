@@ -64,7 +64,7 @@
 | 설정 > 배터리 안내(`settings/battery`) | 없음(`onBack`을 안 넘김) | 설정 | U3에서 추가(T022) |
 | 설정 > 동의 관리(`settings/consent`) | `LearnRunSettingsPage` 뒤로 | 설정 | 있음 |
 | 설정 > 개인정보 처리방침(`settings/privacy-policy`) | 없음(`DestinationPlaceholder`로 떨어짐) | 설정 | U3에서 추가(T023) |
-| 자리 표시 화면(`DestinationPlaceholder`, 저장소가 없을 때) | `LearnRunTopBar` 뒤로 | 이전 화면, 없으면 홈 | P2에서 추가(T007) |
+| 자리 표시 화면(`DestinationPlaceholder`, 저장소가 없을 때) | `LearnRunTopBar` 뒤로 | 이전 화면, 없으면 홈 | 있음 |
 
 - research R7 목록에 없던 두 곳을 더 찾았다. 온보딩 REMINDER는 앱이 012 화면을 넣으면서 뒤로 키가 빠졌고, 가입 뒤쪽 단계는 화면 안 버튼은 있지만 시스템 뒤로가기가 앞 단계로 가지 않는다. 둘 다 T022에서 같이 고친다.
 
