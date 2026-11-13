@@ -40,6 +40,7 @@ import com.learnrun.core.designsystem.theme.LearnRunTheme
 import com.learnrun.core.domain.report.card.CardKind
 import com.learnrun.core.domain.report.card.RecordCard
 import com.learnrun.feature.records.R
+import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -58,6 +59,8 @@ private const val CARD_RATIO = 4f / 5f
  * 카드 크게 보기(DEC-011-16). 어두운 전체 화면에 009가 저장한 카드 PNG를 크게 띄운다.
  * 위에는 닫기·카드 종류·[subtitle], 사진첩 저장 키(Android 10 이상), 아래에는 [onDetail]이 있으면 이 러닝 기록 상세 키를 둔다.
  * 카드 내용과 공유 상태는 바꾸지 않는다.
+ * [readDispatcher]는 PNG를 읽는 스레드다. Robolectric 테스트에서 IO 스레드로 읽고 돌아오는 재개가 가끔 멈춰
+ * 테스트가 깨져서(2026-11-13 Jenkins #977·#980·#991) 테스트는 바로 읽는 디스패처를 넘긴다.
  */
 @Composable
 fun OriginalCardViewer(
@@ -65,6 +68,7 @@ fun OriginalCardViewer(
     onDismiss: () -> Unit,
     subtitle: String? = null,
     onDetail: (() -> Unit)? = null,
+    readDispatcher: CoroutineDispatcher = Dispatchers.IO,
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
@@ -72,7 +76,7 @@ fun OriginalCardViewer(
     val spacing = LearnRunTheme.spacing
     val image by produceState(OriginalImage(), card.id, card.imagePath) {
         value = OriginalImage()
-        val bitmap = withContext(Dispatchers.IO) { readOriginalCard(context.filesDir, card) }
+        val bitmap = withContext(readDispatcher) { readOriginalCard(context.filesDir, card) }
         value = OriginalImage(bitmap, false)
     }
     Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)) {

@@ -286,6 +286,11 @@ object LearnRunRoutes {
 
     // 하단 메뉴 아일랜드 아래까지 그리는 탭 첫 화면. 바탕을 화면 끝까지 칠하고 LocalNavIslandInset만큼만 피한다.
     val UNDER_NAV_ISLAND = setOf(STAGE, RecordsDestinations.LIST, SETTINGS)
+
+    // 탭 첫 화면처럼 아일랜드 아래까지 그리는 하위 화면. 아일랜드가 본문 위에 떠 있고 뒤로 본문이 이어서 보인다.
+    val SUB_UNDER_NAV_ISLAND = setOf(RecordsDestinations.DETAIL, ReportRoutes.METRICS)
+
+    fun drawsUnderNavIsland(route: String?): Boolean = route in UNDER_NAV_ISLAND || route in SUB_UNDER_NAV_ISLAND
 }
 
 // FR-026 하단 탭. 선언 순서가 탭 순서다.
@@ -522,7 +527,7 @@ fun LearnRunNavHost(
     )
     // 아일랜드가 가리는 높이(내비게이션 바 포함). 홈 시트가 덮어 아일랜드가 내려가도 마지막 값을 둬서 홈이 다시 배치되지 않는다.
     var islandInset by remember { mutableStateOf(0.dp) }
-    val underIsland = !hideBottomBar && currentRoute in LearnRunRoutes.UNDER_NAV_ISLAND
+    val underIsland = !hideBottomBar && LearnRunRoutes.drawsUnderNavIsland(currentRoute)
     // 탭에서 하위 화면으로 넘어가는 동안 나가는 탭 화면은 아일랜드 위에서 끝나므로 피할 높이가 없다.
     val tabInset = if (underIsland) islandInset else 0.dp
     val layoutDirection = LocalLayoutDirection.current
@@ -697,55 +702,58 @@ fun LearnRunNavHost(
                     }
                 },
                 detailScreen = { rawId ->
-                    val id = Id.parse(rawId).getOrNull()
-                    if (signedIn && stageAccountId != null && id != null && records != null && resultSeen != null) {
-                        // 003 측정 체감 강도는 report가 아니라 MeasurementResult에 저장된다.
-                        val assessmentExertion =
-                            key(stageAccountId, id) {
-                                val historyFlow = remember(assessment) { assessment?.observeHistory() ?: flowOf(emptyList()) }
-                                val history by historyFlow.collectAsStateWithLifecycle(initialValue = emptyList())
-                                history.firstOrNull { it.runId == id }?.perceivedExertion
-                            }
-                        val model =
-                            viewModel<RecordDetailViewModel>(recordsOwner, key = "record-detail-$id") {
-                                RecordDetailViewModel(id, records, resultSeen) { runId, level -> updateRecordRpe(runId, level) }
-                            }
-                        val detail: @Composable (RecordDetailSlots) -> Unit = { slots ->
-                            RecordDetailRoute(
-                                model,
-                                onBack = { navController.popBackStack() },
-                                onOpenGraph = { runId ->
-                                    when {
-                                        onOpenRecordGraph != null -> onOpenRecordGraph(runId)
+                    // 아일랜드 아래까지 그리므로 본문 끝을 아일랜드 높이만큼 띄운다.
+                    CompositionLocalProvider(LocalNavIslandInset provides tabInset) {
+                        val id = Id.parse(rawId).getOrNull()
+                        if (signedIn && stageAccountId != null && id != null && records != null && resultSeen != null) {
+                            // 003 측정 체감 강도는 report가 아니라 MeasurementResult에 저장된다.
+                            val assessmentExertion =
+                                key(stageAccountId, id) {
+                                    val historyFlow = remember(assessment) { assessment?.observeHistory() ?: flowOf(emptyList()) }
+                                    val history by historyFlow.collectAsStateWithLifecycle(initialValue = emptyList())
+                                    history.firstOrNull { it.runId == id }?.perceivedExertion
+                                }
+                            val model =
+                                viewModel<RecordDetailViewModel>(recordsOwner, key = "record-detail-$id") {
+                                    RecordDetailViewModel(id, records, resultSeen) { runId, level -> updateRecordRpe(runId, level) }
+                                }
+                            val detail: @Composable (RecordDetailSlots) -> Unit = { slots ->
+                                RecordDetailRoute(
+                                    model,
+                                    onBack = { navController.popBackStack() },
+                                    onOpenGraph = { runId ->
+                                        when {
+                                            onOpenRecordGraph != null -> onOpenRecordGraph(runId)
 
-                                        // 011 상세에서 지난 기록의 009 지표 그래프를 연다(009 FR-028).
-                                        metricsScreen != null -> navController.navigate(ReportRoutes.metrics(runId.toString()))
+                                            // 011 상세에서 지난 기록의 009 지표 그래프를 연다(009 FR-028).
+                                            metricsScreen != null -> navController.navigate(ReportRoutes.metrics(runId.toString()))
 
-                                        else -> graphUnavailable = true
-                                    }
-                                },
-                                onContinueAssessment = { runId -> navController.navigate(AssessmentRoutes.result(runId)) },
-                                assessmentExertion = assessmentExertion,
-                                slots = slots,
-                            )
-                        }
-                        // 오늘의 한 장은 사진을 고르면 상세 대신 카드 화면을 그리므로 상세 본문을 감싼다.
-                        if (detailRecordCard != null) {
-                            detailRecordCard(id) { section, onShareCard ->
-                                detail(
-                                    RecordDetailSlots(
-                                        routeMap = detailRouteMap,
-                                        fatigue = detailFatigue,
-                                        recordCard = section,
-                                        onShareCard = onShareCard,
-                                    ),
+                                            else -> graphUnavailable = true
+                                        }
+                                    },
+                                    onContinueAssessment = { runId -> navController.navigate(AssessmentRoutes.result(runId)) },
+                                    assessmentExertion = assessmentExertion,
+                                    slots = slots,
                                 )
                             }
+                            // 오늘의 한 장은 사진을 고르면 상세 대신 카드 화면을 그리므로 상세 본문을 감싼다.
+                            if (detailRecordCard != null) {
+                                detailRecordCard(id) { section, onShareCard ->
+                                    detail(
+                                        RecordDetailSlots(
+                                            routeMap = detailRouteMap,
+                                            fatigue = detailFatigue,
+                                            recordCard = section,
+                                            onShareCard = onShareCard,
+                                        ),
+                                    )
+                                }
+                            } else {
+                                detail(RecordDetailSlots(routeMap = detailRouteMap, fatigue = detailFatigue))
+                            }
                         } else {
-                            detail(RecordDetailSlots(routeMap = detailRouteMap, fatigue = detailFatigue))
+                            DestinationPlaceholder(title = stringResource(R.string.records_home_title))
                         }
-                    } else {
-                        DestinationPlaceholder(title = stringResource(R.string.records_home_title))
                     }
                 },
                 growthScreen = {
@@ -1135,7 +1143,11 @@ fun LearnRunNavHost(
                     },
                 metricsScreen =
                     metricsScreen?.let { screen ->
-                        { runId -> screen(runId) { navController.popBackStack() } }
+                        { runId ->
+                            CompositionLocalProvider(LocalNavIslandInset provides tabInset) {
+                                screen(runId) { navController.popBackStack() }
+                            }
+                        }
                     },
             )
             // 003 측정 결과·사다리 제안·실력 측정.

@@ -9,6 +9,7 @@ import com.learnrun.core.domain.assessment.model.AssessmentHudState
 import com.learnrun.core.domain.model.Axis
 import com.learnrun.core.domain.model.Goal
 import com.learnrun.core.domain.model.Id
+import com.learnrun.core.domain.model.run.TrackSegmentKind
 import com.learnrun.core.domain.model.run.TrackingEndReason
 import com.learnrun.core.domain.model.stage.AssessmentConfiguration
 import com.learnrun.core.domain.model.stage.MeasurementEndReason
@@ -28,6 +29,7 @@ import org.junit.jupiter.api.Assertions.assertNotNull
 import org.junit.jupiter.api.Assertions.assertNull
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
+import java.time.Duration
 import java.time.ZoneOffset
 import java.util.UUID
 
@@ -50,6 +52,42 @@ class AssessmentTrackingIntegrationTest {
                     .trackingEndReason,
             )
             assertEquals(1, h.voice.requests.count { it.phraseKey == AssessmentPhrases.SAFETY_LIMIT })
+        }
+
+    // S15P31E104-569: 멈춘 채 일시정지하고 재개하면 멈춤 구간이 열린 채 남아 이동 시간이 늘지 않고 측정이 잘렸다.
+    @Test
+    fun `멈춘 채 일시정지했다 20초 안에 재개하면 측정을 이어 가 이동 10분에 끝낸다`() =
+        runTest(UnconfinedTestDispatcher()) {
+            val base = TrackingStarts.firstAssessment()
+            val request = base.copy(goalSnapshot = base.goalSnapshot!!.copy(goal = Goal(Axis.DURATION, durationMs = 120_000)))
+            val h = EngineHarness(request, backgroundScope, policy = AssessmentRunPolicy)
+            val track =
+                TrackReplaySource.legs(
+                    ReplayStream.SIGNAL_WAIT_30S,
+                    listOf(
+                        TrackReplaySource.Leg(300, 2.5, 90.0),
+                        TrackReplaySource.Leg(15, 0.0, 90.0, spm = 0.0),
+                        TrackReplaySource.Leg(400, 2.5, 90.0),
+                    ),
+                    jitterMeters = 1.0,
+                )
+            h.engine.begin()
+            h.replay(track, toSecond = 310)
+            assertTrue(h.events.contains(RunEvent.StoppedExcludedStarted))
+            h.engine.pause()
+            h.idle(10)
+            h.engine.resume()
+            h.replay(track, fromSecond = 321)
+
+            assertTrue(h.engine.finished)
+            val saved = h.store.finished.single()
+            assertEquals(TrackingEndReason.GOAL, saved.trackingEndReason)
+            val longest =
+                saved.segments
+                    .filter { it.kind == TrackSegmentKind.STOPPED_EXCLUDED }
+                    .maxOfOrNull { Duration.between(it.startedAt, it.endedAt).seconds } ?: 0
+            // 20초 이상 멈춤 구간이 남으면 결과 계산(MeasurementCalculator)이 측정을 자른다.
+            assertTrue(longest < 20, "가장 긴 멈춤 ${longest}초")
         }
 
     @Test
