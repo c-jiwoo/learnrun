@@ -4,6 +4,9 @@ import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertTextEquals
+import androidx.compose.ui.test.hasAnyAncestor
+import androidx.compose.ui.test.hasTestTag
+import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
@@ -138,9 +141,26 @@ class WatchSettingsScreenTest {
         composeRule.onNodeWithTag(WatchSettingsTestTags.CONNECT).assertDoesNotExist()
         composeRule.onNodeWithTag(WatchSettingsTestTags.HEALTH_CONNECT_GUIDE).assertDoesNotExist()
 
+        // S15P31E104-593: 해제는 확인을 거친다. 키를 눌러도 바로 해제하지 않는다.
         composeRule.onNodeWithTag(WatchSettingsTestTags.DISCONNECT).performScrollTo().performClick()
+        assertEquals(emptyList<WatchSettingsAction>(), actions)
+        composeRule.onNodeWithText("워치 연결을 끊을까요?").assertIsDisplayed()
+
+        composeRule.onNode(hasText("연결 해제") and hasAnyAncestor(hasTestTag(WatchSettingsTestTags.DISCONNECT_CONFIRM))).performClick()
 
         assertEquals(listOf(WatchSettingsAction.Disconnect), actions)
+    }
+
+    @Test
+    fun disconnectConfirmCancelKeepsConnectionAndRepeatedTapsDoNotToggle() {
+        show(state(issue = null))
+
+        // QA F61: 같은 자리를 빠르게 여러 번 눌러도 확인 창만 뜨고 해제되지 않는다.
+        repeat(3) { composeRule.onNodeWithTag(WatchSettingsTestTags.DISCONNECT).performScrollTo().performClick() }
+        composeRule.onNodeWithText("취소").performClick()
+
+        assertEquals(emptyList<WatchSettingsAction>(), actions)
+        composeRule.onNodeWithText("워치 연결을 끊을까요?").assertDoesNotExist()
     }
 
     @Test

@@ -276,6 +276,9 @@
     <string name="health_connect_guide_unavailable">Health Connect를 설치하면 켤 수 있어요</string>
     <string name="watch_action_connect">갤럭시 워치 연결</string>
     <string name="watch_action_disconnect">연결 해제</string>
+    <string name="watch_disconnect_confirm_title">워치 연결을 끊을까요?</string>
+    <string name="watch_disconnect_confirm_body">끊으면 휴대폰만으로 달려요.</string>
+    <string name="watch_disconnect_confirm_cancel">취소</string>
     <string name="watch_action_install">워치에 앱 설치</string>
     <string name="watch_action_permission">워치에서 권한 허용</string>
     <string name="watch_action_reconnect">연결 다시 확인</string>

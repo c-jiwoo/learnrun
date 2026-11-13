@@ -15,6 +15,9 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -24,6 +27,7 @@ import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.learnrun.core.designsystem.component.LearnRunCard
+import com.learnrun.core.designsystem.component.LearnRunConfirmDialog
 import com.learnrun.core.designsystem.component.LearnRunKeycapButton
 import com.learnrun.core.designsystem.component.LearnRunKeycapStyle
 import com.learnrun.core.designsystem.component.LearnRunSettingsCard
@@ -44,6 +48,7 @@ object WatchSettingsTestTags {
     const val STATUS = "watch_settings_status"
     const val CONNECT = "watch_settings_connect"
     const val DISCONNECT = "watch_settings_disconnect"
+    const val DISCONNECT_CONFIRM = "watch_settings_disconnect_confirm"
     const val INSTALL_APP = "watch_settings_install_app"
     const val WATCH_PERMISSION = "watch_settings_watch_permission"
     const val RECONNECT = "watch_settings_reconnect"
@@ -358,7 +363,8 @@ private fun HealthConnectGuide(
         Text(
             text = stringResource(guide),
             style = LearnRunTheme.typography.bodySmall,
-            color = LearnRunTheme.colors.cautionText,
+            // 워치 연결과 별개인 보충 권한 안내다. 경고색이면 연결이 실패한 것처럼 보여 보조 글 색을 쓴다(S15P31E104-593).
+            color = LearnRunTheme.colors.textSecondary,
             modifier = Modifier.testTag(WatchSettingsTestTags.HEALTH_CONNECT_GUIDE),
         )
         if (guide != R.string.health_connect_guide_unavailable) {
@@ -378,12 +384,28 @@ private fun BottomAction(
     onAction: (WatchSettingsAction) -> Unit,
 ) {
     if (state.linked) {
+        // 연결·해제 키가 같은 자리라, 확인 없이 해제하면 연타 한 번에 연결이 풀렸다가 다시 붙는다. 해제는 한 번 묻는다(S15P31E104-593, QA F61).
+        var confirmDisconnect by rememberSaveable { mutableStateOf(false) }
         LearnRunKeycapButton(
             text = stringResource(R.string.watch_action_disconnect),
-            onClick = { onAction(WatchSettingsAction.Disconnect) },
+            onClick = { confirmDisconnect = true },
             style = LearnRunKeycapStyle.SECONDARY,
             modifier = Modifier.testTag(WatchSettingsTestTags.DISCONNECT),
         )
+        if (confirmDisconnect) {
+            LearnRunConfirmDialog(
+                title = stringResource(R.string.watch_disconnect_confirm_title),
+                message = stringResource(R.string.watch_disconnect_confirm_body),
+                confirmText = stringResource(R.string.watch_action_disconnect),
+                dismissText = stringResource(R.string.watch_disconnect_confirm_cancel),
+                onConfirm = {
+                    confirmDisconnect = false
+                    onAction(WatchSettingsAction.Disconnect)
+                },
+                onDismiss = { confirmDisconnect = false },
+                modifier = Modifier.testTag(WatchSettingsTestTags.DISCONNECT_CONFIRM),
+            )
+        }
     } else {
         // 워치가 없거나 지원하지 않는 모델이면 잠근다(US1-4·5).
         LearnRunKeycapButton(
