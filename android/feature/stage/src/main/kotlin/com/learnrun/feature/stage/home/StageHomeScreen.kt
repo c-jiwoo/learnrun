@@ -170,7 +170,8 @@ fun StageHomeScreen(
     val current = plan.current()
     val flags = weekFlags ?: HomeDemo.weekFlags
     val shownProgress = progress ?: HomeDemo.progress
-    var sheetStage by rememberSaveable(current) { mutableStateOf<Int?>(null) }
+    // 준비 화면에서 뒤로 돌아오면 고른 단계 시트를 그대로 보인다. 러닝을 마쳐 계획이 바뀌면(version 증가) 지난 시트를 다시 열지 않는다(S15P31E104-573).
+    var sheetStage by rememberSaveable(current, plan.version) { mutableStateOf<Int?>(null) }
     var mapOpen by rememberSaveable { mutableStateOf(false) }
     var offlineDismissed by rememberSaveable { mutableStateOf(false) }
     val card = homeCardKind(plan)
@@ -223,19 +224,9 @@ fun StageHomeScreen(
             onCloseSheet = { sheetStage = null },
             onCardMinimizedChange = { cardMinimized = it },
             onDismissOffline = { offlineDismissed = true },
-            // 시트에서 달리기·도전·다음 목표 정하기로 넘어가면 시트를 닫아 둔다. 열린 상태가 저장돼 돌아왔을 때 저절로 다시 열리지 않게 한다(S15P31E104-573).
-            onStartRun = { lowerStage ->
-                sheetStage = null
-                onStartRun(lowerStage)
-            },
-            onStartChallenge = { stage ->
-                sheetStage = null
-                onStartChallenge(stage)
-            },
-            onSetNextGoal = {
-                sheetStage = null
-                onSetNextGoal()
-            },
+            onStartRun = onStartRun,
+            onStartChallenge = onStartChallenge,
+            onSetNextGoal = onSetNextGoal,
             onLowerStageSuggestionShown = onLowerStageSuggestionShown,
             topBarContent = topBarContent,
             stageSheetContent = stageSheetContent,

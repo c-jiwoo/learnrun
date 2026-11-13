@@ -117,19 +117,6 @@ class StageHomeScreenTest {
         composeRule.runOnIdle { assertTrue(opened.isNotEmpty() && opened.all { it == 5 }) }
     }
 
-    // S15P31E104-573: 시트에서 달리기를 시작하면 시트를 닫는다. 열린 채 저장돼 달리고 돌아왔을 때 저절로 다시 열리지 않게 한다.
-    @Test
-    fun startingRunFromSheetClosesTheSheet() {
-        var started = 0
-        composeRule.setContent { StageHomeScreen(readyPlan(completedRuns = 0), lockedContent = {}, onStartRun = { started++ }) }
-        openSheet("stage_node_current")
-        composeRule.onNodeWithTag("stage_start_run").performClick()
-        composeRule.waitForIdle()
-
-        composeRule.runOnIdle { assertEquals(1, started) }
-        composeRule.onNodeWithTag("stage_start_run").assertDoesNotExist()
-    }
-
     // 004 T174·T176: 단계 시트에는 시작 화면과 같은 목표 줄이 알약 줄 아래, 출발 버튼 위에 있고 큰 목표 숫자는 없다.
     @Test
     fun stageSheetShowsGoalRowsAboveStartButtonWithoutBigGoal() {
