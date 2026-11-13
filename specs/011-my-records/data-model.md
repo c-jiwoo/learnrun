@@ -174,11 +174,15 @@
 | 필드 | 타입 | 규칙 |
 | --- | --- | --- |
 | month | YearMonth | `localDate`의 연월 |
-| page | Int | 0부터, 16일 단위 |
-| localDate | LocalDate | 하루 한 칸, DESC |
+| localDate | LocalDate | 하루 한 칸, DESC. 그 달 전체를 한 목록으로 읽는다(DEC-011-16, 페이지 없음) |
 | runIds | List<Id> | 그날 완료 run(시작 시각순) |
 | cardKind | `PHOTO` / `AUTO` / `NONE` | 009 기록 카드. 사진 카드가 하나라도 있으면 PHOTO |
+| imagePath? | String | PHOTO 칸 그림. 대표 사진 카드의 `photoPath`, 없으면 그 카드의 `imagePath`. PHOTO가 아니면 null |
+| stageNumber | Int | AUTO·NONE 칸에 그릴 섬. 그날 첫 run의 선택 스테이지, 측정만 있으면 1 |
+| distanceMeters | Double | 그날 완료 run 거리 합. 월 통계의 총 거리에 쓴다 |
 | isToday | Boolean | 현재 시간대 오늘과 같은 날 |
+
+앨범 달(`AlbumMonth`)은 `month`, `cells`(그 달 전체), 월 통계 `runDays`·`totalDistanceMeters`·`photoCards`(그 달 전체 기준)를 담는다.
 
 ### 7.7 체중 추이 — WeightTrend
 

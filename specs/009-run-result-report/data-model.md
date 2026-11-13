@@ -96,10 +96,11 @@ DEM 조회가 실패하면 행이 없고 고도 그래프는 "없음"이다.
 | `elapsedMs` | Long | 달린 시간 표시값. |
 | `inRangeRatioPercent?` | Int | 비율 내림 정수. 비율이 null이면 카드에서 그 줄을 뺀다. |
 | `comparisonText?` | String | 011 RC-07 문구. 사용자가 켰을 때만. |
-| `imagePath` | String | 앱 내부 경로. |
+| `imagePath` | String | 앱 내부 경로. 기록을 합성한 카드 이미지. 공유·원본 보기에 쓴다. |
+| `photoPath?` | String | `PHOTO`만. 기록 글자 없이 사진만 카드 비율로 다시 그린 이미지(`files/cards/{id}-photo.webp`). 011 앨범 칸에 쓴다(011 DEC-011-16). `AUTO`는 null, 이 열이 생기기 전 카드도 null. |
 | `createdAt`, `sharedAt?` | Instant, Instant? | `sharedAt`은 공유 시트를 연 마지막 시각. |
 
-검증: 카드 데이터에는 좌표·경로·닉네임·사진 EXIF가 없다(FR-031). `imagePath`는 앱 내부 저장소만.
+검증: 카드 데이터에는 좌표·경로·닉네임·사진 EXIF가 없다(FR-031). `imagePath`·`photoPath`는 앱 내부 저장소만. `photoPath`도 Bitmap으로 다시 그려 EXIF를 남기지 않는다.
 
 상태 전이: `PREVIEW(메모리) → SAVED → SHARED`. 사진을 고르지 않고 결과 화면을 나가면 `AUTO`를 바로 `SAVED`로 만든다.
 

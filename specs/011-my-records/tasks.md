@@ -265,6 +265,12 @@ Epic: S15P31E104-217
 - [x] T067 [US5] 앨범 화면·ViewModel을 만든다. 이번 달 기본, 이전·다음 달 이동, 4×4 페이지 넘기기, "오늘"·여러 번 표시, 빈 달 안내 (android/feature/records/src/main/kotlin/com/learnrun/feature/records/album/AlbumScreen.kt, AlbumViewModel.kt)
 - [x] T068 [US5] 칸을 누르면 여는 하루 시트를 만든다. 그날 기록 전부, 009 카드 원본 보기, 스토리 1 상세 이동 (android/feature/records/src/main/kotlin/com/learnrun/feature/records/album/AlbumDaySheet.kt)
 
+### 간단한 앨범 (DEC-011-16)
+
+- [ ] T257 [US5] 009 `record_cards`에 `photo_path`를 더한다. 사진 카드를 저장할 때 기록 글자 없이 사진만 1080×1350으로 다시 그린 이미지(EXIF 없음)를 `files/cards/{id}-photo.webp`로 함께 쓰고, Room 27→28 마이그레이션(`ADD COLUMN photo_path TEXT`)과 테스트를 넣는다. `imagePaths()`가 두 경로를 모두 돌려줘 시작 정리가 사진 파일을 지우지 않게 한다 (009 data-model 3절) (android/core/domain/src/main/kotlin/com/learnrun/core/domain/report/card/RecordCard.kt, android/core/data/src/main/kotlin/com/learnrun/core/data/report/, android/core/data/src/main/kotlin/com/learnrun/core/data/db/, android/feature/report/src/main/kotlin/com/learnrun/feature/report/card/) (S15P31E104-548)
+- [ ] T258 [US5] 앨범 query·reader를 달 전체로 바꾼다. 페이지(`LIMIT 16 OFFSET`)를 빼고 칸마다 대표 그림(`photoPath` > 사진 카드 `imagePath`), 섬 스테이지, 거리 합을 담고 월 통계(달린 날·총 거리·사진 카드)를 그 달 전체로 센다. Room 테스트 `ALBUM_8`·`ALBUM_17`·`ALBUM_TWO_RUNS`·`ALBUM_EMPTY_MONTH`·`ALBUM_PHOTO_ONLY` (T063·T065·T066 변경) (android/core/data/src/main/kotlin/com/learnrun/core/data/records/RecordsDao.kt, AlbumReader.kt, android/core/domain/src/main/kotlin/com/learnrun/core/domain/records/RecordsModels.kt, android/core/data/src/test/kotlin/com/learnrun/core/data/records/AlbumDaoTest.kt) (S15P31E104-548)
+- [ ] T259 [US5] 앨범 화면을 간단한 앨범으로 바꾼다. 4열 세로 스크롤, 달 이동과 월 통계를 한 카드로 합쳐 위에 붙이고 범례·페이지 이동·빈 칸·"N회" 배지·칸 아래 글자를 뺀다. 칸은 사진 또는 고정 자리·크기의 스테이지 섬과 왼쪽 위 날짜 칩, 오늘 테두리, 여러 번 달린 날 겹친 카드. 하루 시트는 그대로 둔다. Compose UI 테스트 `ALBUM_KIND`·`ALBUM_TODAY`·하루 2회 (T064·T067 변경) (android/feature/records/src/main/kotlin/com/learnrun/feature/records/album/AlbumScreen.kt, AlbumViewModel.kt, android/feature/records/src/androidTest/kotlin/com/learnrun/feature/records/AlbumScreenTest.kt) (S15P31E104-548)
+
 **Checkpoint**: 앨범이 독립적으로 동작한다.
 
 ---
