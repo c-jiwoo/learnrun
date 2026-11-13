@@ -51,6 +51,7 @@ import com.learnrun.core.designsystem.component.LearnRunSettingsRow
 import com.learnrun.core.designsystem.component.LearnRunTag
 import com.learnrun.core.designsystem.component.LearnRunTagTone
 import com.learnrun.core.designsystem.component.LocalNavIslandInset
+import com.learnrun.core.designsystem.component.ScrollToTopOnTabReselect
 import com.learnrun.core.designsystem.component.diorama.SettingsKey
 import com.learnrun.core.designsystem.component.diorama.SettingsKeyTone
 import com.learnrun.core.designsystem.component.settingsBackdrop
@@ -140,11 +141,13 @@ fun FriendsHomeScreen(
         modifier = modifier.fillMaxSize().settingsBackdrop().testTag(FriendsHomeTestTags.SCREEN),
     ) {
         // 친구는 상한(50명)이 있어 설정 탭처럼 LazyColumn 대신 모두 그린다.
+        val scroll = rememberScrollState()
+        ScrollToTopOnTabReselect(scroll)
         Column(
             modifier =
                 Modifier
                     .fillMaxSize()
-                    .verticalScroll(rememberScrollState())
+                    .verticalScroll(scroll)
                     .padding(horizontal = spacing.screenHorizontal)
                     .padding(top = spacing.xxl + spacing.xl + spacing.sm, bottom = spacing.xxl + LocalNavIslandInset.current),
             // 설정 탭과 같은 그룹 사이 간격이다.
