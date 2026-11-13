@@ -16,7 +16,8 @@ import org.springframework.web.bind.annotation.RestController;
 
 /**
  * contracts/openapi.yaml
- * searchUsers·getUserDetail·listUserActivity·revokeUserSessions·requestUserDeletion.
+ * searchUsers·getUserDetail·listUserActivity·revokeUserSessions·requestUserDeletion·
+ * sendUserWeeklyReport·sendUserTestPush.
  */
 @RestController
 @RequestMapping(AdminSecurityConfig.ADMIN_API + "/users")
@@ -62,6 +63,22 @@ public class AdminUserController {
       @PathVariable UUID userId,
       @RequestBody ActionRequests.RequestDeletion request) {
     return actions.requestDeletion(operator, userId, request.reason(), request.confirmNickname());
+  }
+
+  @PostMapping("/{userId}:send-weekly-report")
+  public ActionRequests.WeeklyReportResult sendWeeklyReport(
+      @AuthenticationPrincipal AuthenticatedOperator operator,
+      @PathVariable UUID userId,
+      @RequestBody ActionRequests.SendWeeklyReport request) {
+    return actions.sendWeeklyReport(operator, userId, request.reason());
+  }
+
+  @PostMapping("/{userId}:send-test-push")
+  public ActionRequests.TestPushResult sendTestPush(
+      @AuthenticationPrincipal AuthenticatedOperator operator,
+      @PathVariable UUID userId,
+      @RequestBody ActionRequests.SendTestPush request) {
+    return actions.sendTestPush(operator, userId, request.type(), request.reason());
   }
 
   /** contracts/openapi.yaml AccountStatus. 다른 값은 400이다. */

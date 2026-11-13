@@ -8,4 +8,9 @@ package com.learnrun.friends.notify;
  */
 public interface FriendPushPublisher {
   void publish(FriendPushMessage message);
+
+  /** 실제로 기기에 보내는 구현이면 true. 로그로만 남기는 구현은 false라 운영자 화면이 "서버 푸시 꺼짐"을 알린다(019 FR-026·FR-027). */
+  default boolean delivers() {
+    return true;
+  }
 }

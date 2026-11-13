@@ -244,6 +244,68 @@ public class WeeklyReportNotifier {
         new WeeklyReportPushMessage(report.userId(), row.accountHint(), report.weekStart()));
   }
 
+  /** 운영자 즉시 발송({@link #sendNow}) 판정. {@link #READY}만 메시지가 있다. */
+  public enum ImmediateResult {
+    READY,
+    NO_REPORT,
+    NOT_ACTIVE,
+    RECEIVE_OFF,
+    NO_DEVICE
+  }
+
+  /** 즉시 발송 판정과 보낼 메시지. */
+  public record Immediate(ImmediateResult result, @Nullable WeeklyReportPushMessage message) {}
+
+  /**
+   * 운영자가 이 리포트 알림을 바로 보낸다(019 FR-026, research R17). notify-at·notify-until 시간대 검사는 건너뛰지만 수신 토글·계정
+   * 상태·기기는 {@link #decide}와 똑같이 본다. 호출한 쪽 트랜잭션 안에서 행을 잠그고, 보낼 수 있으면 지금 상태와 관계없이 {@code SENT}로 바꿔
+   * notifier가 같은 주를 다시 보내지 않게 한다. 보낼 수 없으면 상태를 건드리지 않아 원래 흐름(09:00 발송)은 그대로다.
+   *
+   * <p>publisher는 부르지 않는다. 호출한 쪽이 트랜잭션이 커밋된 뒤 {@link Immediate#message()}를 보낸다.
+   */
+  public Immediate sendNow(UUID userId, LocalDate weekStart, Instant now) {
+    List<Target> rows =
+        jdbc.query(
+            """
+            SELECT u.account_hint, u.status, p.weekly_report_notification_receive AS receive
+            FROM weekly_reports r
+            JOIN users u ON u.id = r.user_id
+            LEFT JOIN user_profiles p ON p.user_id = r.user_id
+            WHERE r.user_id = ? AND r.week_start = ?
+            FOR UPDATE OF r""",
+            (rs, rowNum) ->
+                new Target(
+                    rs.getString("account_hint"),
+                    "ACTIVE".equals(rs.getString("status")),
+                    rs.getObject("receive") == null || rs.getBoolean("receive")),
+            userId,
+            weekStart);
+    if (rows.isEmpty()) {
+      return new Immediate(ImmediateResult.NO_REPORT, null);
+    }
+    Target row = rows.get(0);
+    if (!row.active()) {
+      return new Immediate(ImmediateResult.NOT_ACTIVE, null);
+    }
+    if (!row.receive()) {
+      return new Immediate(ImmediateResult.RECEIVE_OFF, null);
+    }
+    if (row.accountHint() == null || devices.devicesOf(userId).isEmpty()) {
+      return new Immediate(ImmediateResult.NO_DEVICE, null);
+    }
+    jdbc.update(
+        """
+        UPDATE weekly_reports SET notify_state = ?, notified_at = ?
+        WHERE user_id = ? AND week_start = ?""",
+        WeeklyNotifyState.SENT.name(),
+        now.atOffset(ZoneOffset.UTC),
+        userId,
+        weekStart);
+    log.info("주간 리포트 알림 SENT(운영자) weekStart={}", weekStart);
+    return new Immediate(
+        ImmediateResult.READY, new WeeklyReportPushMessage(userId, row.accountHint(), weekStart));
+  }
+
   // 알림 상태는 앱에 내려가지 않는 값이라 revision·change_seq를 올리지 않는다.
   private void mark(
       Waiting report, WeeklyNotifyState state, @Nullable Instant notifiedAt, String reason) {
@@ -262,6 +324,8 @@ public class WeeklyReportNotifier {
   private record Waiting(UUID userId, LocalDate weekStart, Instant firstGeneratedAt) {}
 
   private record Cursor(Instant firstGeneratedAt, UUID userId, LocalDate weekStart) {}
+
+  private record Target(@Nullable String accountHint, boolean active, boolean receive) {}
 
   private record Candidate(
       ZoneId zone, Instant firstGeneratedAt, String accountHint, boolean active, boolean receive) {}

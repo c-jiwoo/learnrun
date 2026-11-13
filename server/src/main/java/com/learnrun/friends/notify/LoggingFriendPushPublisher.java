@@ -38,6 +38,11 @@ public class LoggingFriendPushPublisher implements FriendPushPublisher {
     log.info("friend push(log only) {}", message);
   }
 
+  @Override
+  public boolean delivers() {
+    return false;
+  }
+
   public List<Sent> sent() {
     synchronized (sent) {
       return List.copyOf(sent);
