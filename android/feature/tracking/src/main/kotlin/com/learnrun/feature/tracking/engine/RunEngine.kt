@@ -285,6 +285,9 @@ class RunEngine(
         paceCoach.shiftClock(nowNanos / NANOS_PER_MS - (session.lastCheckpointElapsedNanos / NANOS_PER_MS + gapMs))
         elapsedMs += gapMs
         session = session.copy(appGapMs = session.appGapMs + gapMs)
+        // 공백 앞에서 열려 있던 멈춤·신호 불량은 공백 시작에서 끝낸다. 판정을 새로 시작하므로 이어 닫을 수 없다(S15P31E104-569).
+        closeSegment(TrackSegmentKind.STOPPED_EXCLUDED, gapStart)
+        closeSegment(TrackSegmentKind.SIGNAL_LOST, gapStart)
         segments += TrackSegment(nextSegmentSeq(), TrackSegmentKind.APP_GAP, gapStart, nowWall, null, null, false)
         tracker.onAppGap(
             gapMs,
@@ -698,6 +701,9 @@ class RunEngine(
         pauseKind = PauseKind.MANUAL
         pausedAt = at
         pauses += Pause(at, null, PauseKind.MANUAL)
+        // 멈춘 채 일시정지하면 멈춤 구간은 여기서 끝낸다. 재개는 멈춤 판정을 지우기만 해서 재개 판정으로는 닫히지 않는다.
+        // 멈춤 판정 자체는 일시정지 중에도 남겨 버티기 쉬는 시간·측정 20초를 멈춤 시작부터 센다(S15P31E104-569).
+        closeSegment(TrackSegmentKind.STOPPED_EXCLUDED, at)
         // 연속 구간은 이전 시작 조건에서만 끝낸다. 버티기는 쉬는 시간 제한으로 넘긴다(FR-038·FR-044).
         tracker.onRest()
         clearPendingDistances()
