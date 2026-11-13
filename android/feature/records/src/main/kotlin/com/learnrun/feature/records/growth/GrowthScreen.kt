@@ -42,6 +42,7 @@ import com.learnrun.core.domain.records.GrowthValueState
 import com.learnrun.core.domain.records.GrowthView
 import com.learnrun.core.domain.records.SeriesKey
 import com.learnrun.feature.records.R
+import com.learnrun.feature.records.SINGLE_DATE_PADDING_DAYS
 import com.learnrun.feature.records.distanceText
 import com.learnrun.feature.records.durationText
 import com.learnrun.feature.records.fixedDurationText
@@ -50,6 +51,8 @@ import com.learnrun.feature.records.journeyStageText
 import com.learnrun.feature.records.judgementTextRes
 import com.learnrun.feature.records.list.RecordsMessage
 import com.learnrun.feature.records.promotionTextRes
+import com.learnrun.feature.records.singleDateRange
+import java.time.Duration
 import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
@@ -313,11 +316,18 @@ private fun GrowthSeriesCard(series: GrowthSeries) {
             contentDescription = label,
             modifier = Modifier.testTag("growth_chart_${series.key.metric}_${series.key.configuration}"),
             xAxis =
-                ChartAxis(formatter = {
-                    // 눈금도 실제 기록의 저장 날짜를 쓴다. 중간 시각의 날짜를 추정하지 않는다.
-                    points.minByOrNull { point -> abs(point.at.toEpochMilli().toDouble() - it) }?.let(::savedDateText)
-                        ?: "날짜 정보 없음"
-                }),
+                ChartAxis(
+                    range =
+                        singleDateRange(
+                            points.map { it.at.toEpochMilli().toDouble() },
+                            Duration.ofDays(SINGLE_DATE_PADDING_DAYS).toMillis().toDouble(),
+                        ),
+                    formatter = {
+                        // 눈금도 실제 기록의 저장 날짜를 쓴다. 중간 시각의 날짜를 추정하지 않는다.
+                        points.minByOrNull { point -> abs(point.at.toEpochMilli().toDouble() - it) }?.let(::savedDateText)
+                            ?: "날짜 정보 없음"
+                    },
+                ),
             yAxis =
                 ChartAxis(formatter = {
                     if (series.key.metric.isDistance()) {

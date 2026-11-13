@@ -35,6 +35,8 @@ import com.learnrun.core.designsystem.theme.LearnRunTheme
 import com.learnrun.core.domain.records.WeightComparisonState
 import com.learnrun.core.domain.records.WeightRecordSource
 import com.learnrun.feature.records.R
+import com.learnrun.feature.records.SINGLE_DATE_PADDING_DAYS
+import com.learnrun.feature.records.singleDateRange
 import kotlinx.coroutines.awaitCancellation
 import java.time.LocalDate
 import java.util.Locale
@@ -162,7 +164,15 @@ fun WeightScreen(
                                 ),
                             contentDescription = stringResource(R.string.weight_trend),
                             modifier = Modifier.testTag("weight_chart"),
-                            xAxis = ChartAxis(formatter = { LocalDate.ofEpochDay(it.toLong()).toString() }),
+                            xAxis =
+                                ChartAxis(
+                                    range =
+                                        singleDateRange(
+                                            trend.points.map { it.localDate.toEpochDay().toDouble() },
+                                            SINGLE_DATE_PADDING_DAYS.toDouble(),
+                                        ),
+                                    formatter = { LocalDate.ofEpochDay(it.toLong()).toString() },
+                                ),
                             yAxis = ChartAxis(formatter = { "${number(it)} kg" }),
                         )
                     }
