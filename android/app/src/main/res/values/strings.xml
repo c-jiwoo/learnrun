@@ -6,14 +6,12 @@
     <string name="tab_stage">홈</string>
     <string name="tab_records">기록</string>
     <string name="tab_settings">설정</string>
-    <string name="tab_friends">친구</string>
 
     <!-- 스테이지 홈 (004). 첫 유효 측정 전에는 잠긴 화면을 보여 준다(003 FR-016). -->
     <string name="stage_locked_title">스테이지가 아직 잠겨 있어요</string>
     <string name="stage_home_title">스테이지</string>
 
     <string name="records_home_title">나의 기록</string>
-    <string name="friends_home_title">친구</string>
     <string name="run_title">러닝</string>
     <!-- 워밍업 3분을 못 채운 기록은 저장하지 않는다(009 FR-006, 2026-11-06) -->
     <string name="run_discarded_short">3분 미만 러닝은 저장하지 않아요</string>

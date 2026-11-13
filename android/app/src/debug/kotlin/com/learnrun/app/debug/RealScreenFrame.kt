@@ -21,7 +21,6 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelStore
 import androidx.lifecycle.ViewModelStoreOwner
 import androidx.lifecycle.viewmodel.compose.viewModel
-import com.learnrun.app.AppFeatureFlags
 import com.learnrun.app.navigation.TopLevelDestination
 import com.learnrun.app.navigation.visibleTopLevelDestinations
 import com.learnrun.core.designsystem.component.LearnRunNavIsland
@@ -56,7 +55,7 @@ internal fun screenState(
 
 @Composable
 private fun DebugNavIsland(selected: TopLevelDestination) {
-    val tabs = visibleTopLevelDestinations(AppFeatureFlags())
+    val tabs = visibleTopLevelDestinations()
     LearnRunNavIsland(
         items = tabs.map { LearnRunNavItem(label = stringResource(it.label), icon = it.navIcon()) },
         selectedIndex = tabs.indexOf(selected),
@@ -77,7 +76,6 @@ private fun TopLevelDestination.navIcon(): Int =
         TopLevelDestination.STAGE -> DesignR.drawable.ic_lucide_house
         TopLevelDestination.RECORDS -> DesignR.drawable.ic_lucide_chart_column
         TopLevelDestination.SETTINGS -> DesignR.drawable.ic_lucide_settings
-        TopLevelDestination.FRIENDS -> DesignR.drawable.ic_lucide_users
     }
 
 /**

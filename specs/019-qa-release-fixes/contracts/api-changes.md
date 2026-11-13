@@ -33,7 +33,7 @@
 | 변경 | 내용 |
 | --- | --- |
 | `POST /admin/users/{userId}:send-weekly-report` | body `{reason}`(1~200자). `200 {result: SENT\|NO_DEVICE\|RECEIVE_OFF\|NO_RUNS\|NO_CONSENT\|NOT_ACTIVE\|PUSH_DISABLED, weekStart}` |
-| `POST /admin/users/{userId}:send-test-push` | body `{type: WEEKLY_REPORT_READY\|FRIEND_REQUEST_RECEIVED\|FRIEND_REQUEST_ACCEPTED\|FRIEND_RUN_FINISHED, reason}`. `200 {result: SENT\|NO_DEVICE\|RECEIVE_OFF\|NOT_ACTIVE\|PUSH_DISABLED}` |
+| `POST /admin/users/{userId}:send-test-push` | body `{type: WEEKLY_REPORT_READY, reason}`(친구 알림 종류는 014 친구 기능을 지우면서 뺐다). `200 {result: SENT\|NO_DEVICE\|RECEIVE_OFF\|NOT_ACTIVE\|PUSH_DISABLED}` |
 | `AuditKind` | `SEND_WEEKLY_REPORT`, `SEND_TEST_PUSH` |
 
 `PUSH_DISABLED`는 서버 푸시 provider가 `log`일 때다. 운영자가 "서버에서 푸시가 꺼져 있어요"를 바로 알 수 있게 한다.

@@ -56,7 +56,8 @@ object AssessmentRunPolicy : RunPolicy {
         val run = state as State
         if (run.broken) return decide(run, finish = FinishReason.APP_EXIT)
         val prior = run.progress
-        val rawStop = tick.stoppedForMs.coerceAtMost(tick.elapsedMs)
+        // 일시정지 중에는 멈춤 시간을 세지 않는다. 멈춘 채 일시정지해도 20초 멈춤으로 끝내지 않는다(019 FR-008).
+        val rawStop = if (tick.paused) 0L else tick.stoppedForMs.coerceAtMost(tick.elapsedMs)
         val moving = requireNotNull(tick.assessmentMovingMs) { "006이 측정 제외 구간을 반영한 이동 시간을 제공해야 한다" }
         val live =
             AssessmentLiveState(
@@ -67,6 +68,7 @@ object AssessmentRunPolicy : RunPolicy {
                 stoppedSinceMs = if (rawStop > 0) tick.elapsedMs - rawStop else null,
                 permissionRevoked = false,
                 resumedGapMs = null,
+                timerMs = tick.movingMs,
             )
         val updated =
             run.copy(

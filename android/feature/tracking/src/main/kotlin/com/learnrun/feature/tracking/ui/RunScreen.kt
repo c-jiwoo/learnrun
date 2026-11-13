@@ -486,7 +486,7 @@ private fun LiveCards(
 ) {
     val paused = snapshot.state == RunSessionState.PAUSED
     if (paused) {
-        PausedCard(snapshot, streak, values)
+        PausedCard(snapshot, streak)
         PausedNotice(snapshot, streak, values)
         StatsCard(pausedStats(snapshot))
         return
@@ -509,7 +509,8 @@ private fun RunMapHeader(
 ) {
     val current = state.routeCurrent
     val dot = runMapDot(snapshot, current, locationLost = view == RunView.LOST)
-    val moving = clock(streak?.currentMs ?: snapshot.movingMs)
+    // 지도 말풍선도 큰 숫자·아래 지표와 같은 움직인 시간을 보인다(019 FR-007).
+    val moving = clock(snapshot.movingMs)
     val tag =
         when {
             dot == RunMapDot.PAUSE -> {
@@ -586,7 +587,7 @@ private fun RemainingCard(
         when (val remaining = snapshot.remaining) {
             is Remaining.Time -> stringResource(R.string.run_remaining_time) to clock(remaining.ms)
             is Remaining.Distance -> stringResource(R.string.run_remaining_distance) to "${km(remaining.meters)} $unit"
-            null -> stringResource(R.string.run_elapsed) to clock(snapshot.elapsedMs)
+            null -> stringResource(R.string.run_moving_time) to clock(snapshot.movingMs)
         }
     LearnRunCard(modifier = Modifier.fillMaxWidth(), contentPadding = runCardPadding(bottom = spacing.section)) {
         Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
@@ -803,7 +804,7 @@ private fun liveStats(
                 alert = cadenceLow,
             ),
         )
-        add(Stat(stringResource(R.string.run_elapsed), clock(snapshot.elapsedMs), null))
+        add(Stat(stringResource(R.string.run_moving_time), clock(snapshot.movingMs), null))
         if (streak != null) add(Stat(stringResource(R.string.run_best_streak), clock(streak.bestMs), null))
         add(heartRate(snapshot))
     }
@@ -830,14 +831,14 @@ private fun heartRate(snapshot: RunSessionSnapshot): Stat {
     }
 }
 
-/** 멈춘 동안 보조 지표: 거리·평균 페이스·경과 시간. */
+/** 멈춘 동안 보조 지표: 거리·평균 페이스·움직인 시간. 일시정지·멈춤 동안 늘지 않는다. */
 @Composable
 private fun pausedStats(snapshot: RunSessionSnapshot): List<Stat> {
     val unit = stringResource(R.string.run_distance_unit)
     return listOf(
         Stat(stringResource(R.string.run_distance), "${km(snapshot.distanceMeters)} $unit", RunScreenTags.DISTANCE, unit),
         Stat(stringResource(R.string.run_average_pace), paceText(snapshot.averagePaceSecPerKm), RunScreenTags.AVERAGE_PACE),
-        Stat(stringResource(R.string.run_elapsed), clock(snapshot.elapsedMs), null),
+        Stat(stringResource(R.string.run_moving_time), clock(snapshot.movingMs), null),
     )
 }
 
