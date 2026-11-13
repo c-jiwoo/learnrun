@@ -3,6 +3,7 @@ package com.learnrun.feature.foundation.signup
 import com.learnrun.core.domain.common.DomainResult
 import com.learnrun.core.domain.model.Sex
 import java.math.BigDecimal
+import java.math.RoundingMode
 
 /** 생년월일 단계에서 같이 받는 신체 정보(FR-005a). 모두 선택이고, 개인화 스테이지 설계에 쓴다. */
 data class SignupBody(
@@ -40,6 +41,9 @@ internal fun bodyNumberText(text: String): String {
 }
 
 private const val MAX_INT_DIGITS = 3
+
+/** 휠에서 고른 값을 칸에 넣을 글자로. 0.1 단위라 소수 한 자리로 쓴다(65.0, 172.5). */
+internal fun formatBodyNumber(value: Double): String = BigDecimal.valueOf(value).setScale(BODY_SCALE, RoundingMode.HALF_UP).toPlainString()
 
 /** 빈 칸은 null(비워 둠), 범위 밖이거나 숫자가 아니면 [BodyNumber.Invalid]다. */
 internal fun parseBodyNumber(

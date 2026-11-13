@@ -21,7 +21,10 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
@@ -42,6 +45,8 @@ import com.learnrun.core.designsystem.component.LearnRunChoiceChip
 import com.learnrun.core.designsystem.component.LearnRunIconTile
 import com.learnrun.core.designsystem.component.LearnRunKeycapButton
 import com.learnrun.core.designsystem.component.LearnRunKeycapStyle
+import com.learnrun.core.designsystem.component.LearnRunNumberWheelModalSheet
+import com.learnrun.core.designsystem.component.LearnRunPickerField
 import com.learnrun.core.designsystem.component.LearnRunRoundIconButton
 import com.learnrun.core.designsystem.component.LearnRunStepProgress
 import com.learnrun.core.designsystem.component.LearnRunTextField
@@ -52,8 +57,8 @@ import com.learnrun.core.designsystem.component.diorama.FirstRunScene
 import com.learnrun.core.designsystem.component.enterUp
 import com.learnrun.core.designsystem.theme.IconTileColors
 import com.learnrun.core.designsystem.theme.LearnRunTheme
+import com.learnrun.core.domain.input.InputFilters
 import com.learnrun.core.domain.model.Sex
-import com.learnrun.core.domain.model.User
 import com.learnrun.core.domain.model.consent.ConsentKind
 import com.learnrun.feature.foundation.R
 import com.learnrun.core.designsystem.R as DesignR
@@ -64,6 +69,7 @@ object SignupTestTags {
     const val NICKNAME = "signup_nickname"
     const val NICKNAME_FIELD = "signup_nickname_field"
     const val NICKNAME_ERROR = "signup_nickname_error"
+    const val NICKNAME_STATUS = "signup_nickname_status"
     const val BIRTH_DATE = "signup_birth_date"
     const val BIRTH_DATE_FIELD = "signup_birth_date_field"
     const val BIRTH_DATE_ERROR = "signup_birth_date_error"
@@ -109,6 +115,7 @@ fun SignupScreen(
 class SignupActions(
     val signInWithGoogle: () -> Unit = {},
     val onNicknameChange: (String) -> Unit = {},
+    val onNicknameCharsRejected: () -> Unit = {},
     val submitNickname: () -> Unit = {},
     val onBirthDateChange: (String) -> Unit = {},
     val submitBirthDate: () -> Unit = {},
@@ -128,6 +135,7 @@ private fun SignupViewModel.actions() =
     SignupActions(
         signInWithGoogle = ::signInWithGoogle,
         onNicknameChange = ::onNicknameChange,
+        onNicknameCharsRejected = ::onNicknameCharsRejected,
         submitNickname = ::submitNickname,
         onBirthDateChange = ::onBirthDateChange,
         submitBirthDate = ::submitBirthDate,
@@ -211,12 +219,10 @@ private fun NicknameStep(
     actions: SignupActions,
     modifier: Modifier,
 ) {
-    val colors = LearnRunTheme.colors
     val spacing = LearnRunTheme.spacing
     val focus = remember { FocusRequester() }
     // 입력 하나뿐인 단계라 들어오면 바로 입력 칸에 초점을 둔다.
     LaunchedEffect(Unit) { runCatching { focus.requestFocus() } }
-    val length = User.normalizeNickname(state.nickname).let { it.codePointCount(0, it.length) }
     FirstRunScaffold(
         scene = FirstRunScene.NICKNAME,
         modifier = modifier,
@@ -235,25 +241,29 @@ private fun NicknameStep(
                 eyebrow = R.string.signup_nickname_eyebrow,
             )
             Spacer(Modifier.height(spacing.xl))
+            val filter = remember(actions) { nicknameFilter(actions.onNicknameCharsRejected) }
             LearnRunTextField(
                 value = state.nickname,
                 onValueChange = actions.onNicknameChange,
                 label = stringResource(R.string.signup_nickname_label),
-                suffix = stringResource(R.string.signup_nickname_count, length, User.NICKNAME_LENGTH.last),
-                isError = state.nicknameError != null,
+                isError = state.nicknameError != null || state.nicknameCheck == NicknameCheck.TAKEN,
+                maxLength = InputFilters.NICKNAME_MAX_LENGTH,
+                inputFilter = filter,
+                showCounter = true,
                 modifier = Modifier.fillMaxWidth().focusRequester(focus).testTag(SignupTestTags.NICKNAME_FIELD),
             )
             Spacer(Modifier.height(spacing.sm))
-            if (state.nicknameError != null) {
-                FieldError(R.string.signup_nickname_error_length, tag = SignupTestTags.NICKNAME_ERROR)
-            } else {
-                Text(
-                    text = stringResource(R.string.signup_nickname_help),
-                    style = LearnRunTheme.typography.caption,
-                    color = colors.textSecondary,
-                    modifier = Modifier.padding(horizontal = spacing.xxs),
-                )
-            }
+            NicknameLineText(
+                nicknameLine(
+                    error = state.nicknameError,
+                    check = state.nicknameCheck,
+                    charsetHint = state.nicknameCharsetHint,
+                    help = R.string.signup_nickname_help,
+                    errorTag = SignupTestTags.NICKNAME_ERROR,
+                    statusTag = SignupTestTags.NICKNAME_STATUS,
+                ),
+                modifier = Modifier.padding(horizontal = spacing.xxs),
+            )
         }
         SignupStatus(state, onRetry = actions.retry)
     }
@@ -282,6 +292,7 @@ private fun BirthDateStep(
                         onValueChange = actions.onBirthDateChange,
                         label = stringResource(R.string.signup_birth_label),
                         isError = state.birthDateError != null,
+                        inputFilter = BIRTH_DATE_FILTER,
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                         modifier = Modifier.fillMaxWidth().testTag(SignupTestTags.BIRTH_DATE_FIELD),
                     )
@@ -308,6 +319,20 @@ private fun BodyCard(
     actions: SignupActions,
 ) {
     val spacing = LearnRunTheme.spacing
+    // 키·몸무게는 직접 치지 않고 휠로만 고른다(019 FR-004). 스크롤 화면 안이라 창 위에 띄우는 시트를 쓴다.
+    var picking by rememberSaveable { mutableStateOf<BodyWheel?>(null) }
+    picking?.let { wheel ->
+        BodyWheelSheet(
+            wheel = wheel,
+            current = if (wheel == BodyWheel.WEIGHT) state.weightKg else state.heightCm,
+            onConfirm = { value ->
+                val text = formatBodyNumber(value)
+                if (wheel == BodyWheel.WEIGHT) actions.onWeightChange(text) else actions.onHeightChange(text)
+                picking = null
+            },
+            onDismiss = { picking = null },
+        )
+    }
     LearnRunCard(Modifier.fillMaxWidth()) {
         Column(verticalArrangement = Arrangement.spacedBy(spacing.lg)) {
             Column(verticalArrangement = Arrangement.spacedBy(spacing.xxs)) {
@@ -326,18 +351,16 @@ private fun BodyCard(
             Row(horizontalArrangement = Arrangement.spacedBy(spacing.sm)) {
                 BodyField(
                     value = state.weightKg,
-                    onChange = actions.onWeightChange,
+                    onClick = { picking = BodyWheel.WEIGHT },
                     label = R.string.signup_body_weight,
-                    placeholder = R.string.signup_body_weight_placeholder,
                     isError = BodyError.WEIGHT in state.bodyErrors,
                     tag = SignupTestTags.WEIGHT_FIELD,
                     modifier = Modifier.weight(1f),
                 )
                 BodyField(
                     value = state.heightCm,
-                    onChange = actions.onHeightChange,
+                    onClick = { picking = BodyWheel.HEIGHT },
                     label = R.string.signup_body_height,
-                    placeholder = R.string.signup_body_height_placeholder,
                     isError = BodyError.HEIGHT in state.bodyErrors,
                     tag = SignupTestTags.HEIGHT_FIELD,
                     modifier = Modifier.weight(1f),
@@ -366,24 +389,54 @@ private fun BodyCard(
     }
 }
 
+/** 휠로 고르는 신체 정보 칸. 고른 값이 없으면 "선택 안 함"을 흐리게 보인다. */
 @Composable
 private fun BodyField(
     value: String,
-    onChange: (String) -> Unit,
+    onClick: () -> Unit,
     @StringRes label: Int,
-    @StringRes placeholder: Int,
     isError: Boolean,
     tag: String,
     modifier: Modifier = Modifier,
 ) {
-    LearnRunTextField(
+    LearnRunPickerField(
         value = value,
-        onValueChange = onChange,
+        onClick = onClick,
         label = stringResource(label),
-        placeholder = stringResource(placeholder),
+        placeholder = stringResource(R.string.signup_body_unset),
         isError = isError,
-        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
         modifier = modifier.testTag(tag),
+    )
+}
+
+/** 휠로 고르는 신체 정보. 범위는 001 FR-005a와 같고, 값이 없을 때 휠이 서는 자리는 019 spec 가정(키 170.0, 몸무게 65.0)이다. */
+internal enum class BodyWheel(
+    @StringRes val title: Int,
+    @StringRes val unit: Int,
+    val min: Double,
+    val max: Double,
+    val start: Double,
+) {
+    WEIGHT(R.string.signup_body_weight_title, R.string.signup_body_weight_unit, 30.0, 200.0, 65.0),
+    HEIGHT(R.string.signup_body_height_title, R.string.signup_body_height_unit, 100.0, 250.0, 170.0),
+}
+
+/** 가입·프로필이 같이 쓰는 키·몸무게 휠 시트. [current]가 비었거나 숫자가 아니면 [BodyWheel.start]에서 시작한다. */
+@Composable
+internal fun BodyWheelSheet(
+    wheel: BodyWheel,
+    current: String,
+    onConfirm: (Double) -> Unit,
+    onDismiss: () -> Unit,
+) {
+    LearnRunNumberWheelModalSheet(
+        title = stringResource(wheel.title),
+        value = current.toDoubleOrNull() ?: wheel.start,
+        min = wheel.min,
+        max = wheel.max,
+        unit = stringResource(wheel.unit),
+        onConfirm = onConfirm,
+        onDismissRequest = onDismiss,
     )
 }
 
@@ -558,3 +611,5 @@ private fun SignupConsentPreview() {
         )
     }
 }
+
+private val BIRTH_DATE_FILTER = InputFilters.digits(8)

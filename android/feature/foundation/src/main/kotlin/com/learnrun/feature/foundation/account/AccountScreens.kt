@@ -31,6 +31,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -69,17 +70,28 @@ import com.learnrun.core.designsystem.component.diorama.SettingsObject
 import com.learnrun.core.designsystem.component.diorama.SettingsObjectKind
 import com.learnrun.core.designsystem.component.floating
 import com.learnrun.core.designsystem.theme.LearnRunTheme
+import com.learnrun.core.domain.input.TextInputFilter
 import com.learnrun.core.domain.model.Sex
 import com.learnrun.core.domain.model.User
 import com.learnrun.core.domain.port.UnsyncedPolicy
 import com.learnrun.feature.foundation.R
 import com.learnrun.feature.foundation.signup.BodyError
+import com.learnrun.feature.foundation.signup.BodyWheel
+import com.learnrun.feature.foundation.signup.BodyWheelSheet
+import com.learnrun.feature.foundation.signup.NicknameCheck
+import com.learnrun.feature.foundation.signup.NicknameLine
+import com.learnrun.feature.foundation.signup.NicknameLineText
+import com.learnrun.feature.foundation.signup.formatBodyNumber
+import com.learnrun.feature.foundation.signup.nicknameErrorText
+import com.learnrun.feature.foundation.signup.nicknameFilter
+import com.learnrun.feature.foundation.signup.nicknameLine
 import com.learnrun.core.designsystem.R as DesignR
 
 object AccountTestTags {
     const val NICKNAME_FIELD = "account_nickname_field"
     const val NICKNAME_SAVE = "account_nickname_save"
     const val NICKNAME_SAVED = "account_nickname_saved"
+    const val NICKNAME_STATUS = "account_nickname_status"
     const val HEIGHT_FIELD = "account_height_field"
     const val BODY_SAVE = "account_body_save"
     const val BODY_SAVED = "account_body_saved"
@@ -244,7 +256,8 @@ private fun NicknameCard(
                 null
             },
     ) {
-        val errorText = stringResource(R.string.signup_nickname_error_length)
+        val errorText = state.nicknameError?.let { stringResource(nicknameErrorText(it)) }
+        val filter = remember(viewModel) { nicknameFilter(viewModel::onNicknameCharsRejected) }
         InsetField(
             value = state.nickname,
             onValueChange = viewModel::onNicknameChange,
@@ -254,25 +267,27 @@ private fun NicknameCard(
                     state.nickname.codePointCount(0, state.nickname.length),
                     User.NICKNAME_LENGTH.last,
                 ),
-            isError = state.nicknameError != null,
+            isError = state.nicknameError != null || state.nicknameCheck == NicknameCheck.TAKEN,
+            inputFilter = filter,
             onDone = viewModel::saveNickname,
             modifier =
                 Modifier
                     .testTag(AccountTestTags.NICKNAME_FIELD)
-                    .semantics { if (state.nicknameError != null) error(errorText) },
+                    .semantics { if (errorText != null) error(errorText) },
         )
-        val (help, color, tag) =
-            when {
-                state.nicknameError != null -> Triple(R.string.signup_nickname_error_length, colors.cautionText, null)
-                state.nicknameSaved -> Triple(R.string.account_nickname_saved, colors.successText, AccountTestTags.NICKNAME_SAVED)
-                else -> Triple(R.string.account_nickname_help, colors.textSecondary, null)
+        val line =
+            if (state.nicknameError == null && state.nicknameSaved) {
+                NicknameLine(R.string.account_nickname_saved, colors.successText, AccountTestTags.NICKNAME_SAVED)
+            } else {
+                nicknameLine(
+                    error = state.nicknameError,
+                    check = state.nicknameCheck,
+                    charsetHint = state.nicknameCharsetHint,
+                    help = R.string.account_nickname_help,
+                    statusTag = AccountTestTags.NICKNAME_STATUS,
+                )
             }
-        Text(
-            text = stringResource(help),
-            style = LearnRunTheme.typography.caption,
-            color = color,
-            modifier = Modifier.padding(top = spacing.sm).then(if (tag != null) Modifier.testTag(tag) else Modifier),
-        )
+        NicknameLineText(line, Modifier.padding(top = spacing.sm))
     }
 }
 
@@ -288,13 +303,26 @@ private fun BodyCard(
     val colors = LearnRunTheme.colors
     val spacing = LearnRunTheme.spacing
     val dirty = state.body != state.account.bodyForm()
+    // 키는 직접 치지 않고 휠로만 고른다(019 FR-004). 가입과 같은 시트다.
+    var picking by rememberSaveable { mutableStateOf<BodyWheel?>(null) }
+    picking?.let { wheel ->
+        BodyWheelSheet(
+            wheel = wheel,
+            current = state.body.heightCm,
+            onConfirm = { value ->
+                viewModel.onHeightChange(formatBodyNumber(value))
+                picking = null
+            },
+            onDismiss = { picking = null },
+        )
+    }
     // 체중 칸과 출처 알약은 기록 > 칼로리·체중으로 옮겼다(2026-11-06).
     ProfileFieldCard(label = stringResource(R.string.profile_body_title), trailing = null) {
         Column(verticalArrangement = Arrangement.spacedBy(spacing.md)) {
-            BodyNumberField(
+            BodyPickerField(
                 label = R.string.profile_height,
                 value = state.body.heightCm,
-                onValueChange = viewModel::onHeightChange,
+                onClick = { picking = BodyWheel.HEIGHT },
                 suffix = R.string.profile_height_unit,
                 isError = BodyError.HEIGHT in state.bodyErrors,
                 tag = AccountTestTags.HEIGHT_FIELD,
@@ -333,32 +361,48 @@ private fun BodyCard(
     }
 }
 
-/** 개인 정보 숫자 칸. 위에 칸 이름, 오목한 칸 오른쪽에 단위를 보인다. */
+/** 개인 정보 숫자 칸. 위에 칸 이름, 오목한 칸 오른쪽에 단위를 보인다. 누르면 휠 시트가 열린다. 값이 없으면 "선택 안 함"이다. */
 @Composable
-private fun BodyNumberField(
+private fun BodyPickerField(
     @StringRes label: Int,
     value: String,
-    onValueChange: (String) -> Unit,
+    onClick: () -> Unit,
     @StringRes suffix: Int,
     isError: Boolean,
     tag: String,
     modifier: Modifier = Modifier,
 ) {
+    val colors = LearnRunTheme.colors
+    val spacing = LearnRunTheme.spacing
     val labelText = stringResource(label)
-    Column(modifier, verticalArrangement = Arrangement.spacedBy(LearnRunTheme.spacing.xs)) {
+    Column(modifier, verticalArrangement = Arrangement.spacedBy(spacing.xs)) {
         Text(
             text = labelText,
             style = LearnRunTheme.typography.label,
-            color = LearnRunTheme.colors.textSecondary,
+            color = colors.textSecondary,
         )
-        InsetField(
-            value = value,
-            onValueChange = onValueChange,
-            suffix = stringResource(suffix),
-            numeric = true,
-            isError = isError,
-            modifier = Modifier.testTag(tag).semantics { if (isError) error(labelText) },
-        )
+        Row(
+            modifier =
+                Modifier
+                    .fillMaxWidth()
+                    .heightIn(min = LearnRunTheme.sizes.field)
+                    .clip(LearnRunTheme.shapes.inset)
+                    .background(if (isError) colors.warningBackground else colors.field)
+                    .clickable(role = Role.Button, onClick = onClick)
+                    .testTag(tag)
+                    .semantics { if (isError) error(labelText) }
+                    .padding(horizontal = spacing.lg),
+            horizontalArrangement = Arrangement.spacedBy(spacing.sm),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text(
+                text = value.ifEmpty { stringResource(R.string.signup_body_unset) },
+                style = if (value.isEmpty()) LearnRunTheme.typography.title else LearnRunTheme.typography.numberMedium,
+                color = if (value.isEmpty()) colors.textDisabled else colors.textPrimary,
+                modifier = Modifier.weight(1f),
+            )
+            Text(text = stringResource(suffix), style = LearnRunTheme.typography.label, color = colors.textSecondary)
+        }
     }
 }
 
@@ -404,7 +448,10 @@ private fun ProfileFieldCard(
     }
 }
 
-/** 원본 `.fld`. 오목한 회색 칸에 글자를 쓰고 오른쪽에 글자 수·단위를 보인다. [numeric]이면 숫자 글꼴이다. */
+/**
+ * 원본 `.fld`. 오목한 회색 칸에 글자를 쓰고 오른쪽에 글자 수·단위를 보인다. [numeric]이면 숫자 글꼴이다.
+ * [inputFilter]는 `InputFilters`의 칸별 규칙이고, null을 돌려주면 이번 입력을 버린다.
+ */
 @Composable
 private fun InsetField(
     value: String,
@@ -413,6 +460,7 @@ private fun InsetField(
     modifier: Modifier = Modifier,
     isError: Boolean = false,
     numeric: Boolean = false,
+    inputFilter: TextInputFilter? = null,
     onDone: (() -> Unit)? = null,
 ) {
     val colors = LearnRunTheme.colors
@@ -422,7 +470,11 @@ private fun InsetField(
         (if (numeric) LearnRunTheme.typography.numberMedium else LearnRunTheme.typography.title).copy(color = colors.textPrimary)
     BasicTextField(
         value = value,
-        onValueChange = onValueChange,
+        // LearnRunTextField와 같이 필터가 null을 돌려주면 이번 입력을 버린다(019 research R1).
+        onValueChange = { new ->
+            val accepted = if (inputFilter == null) new else inputFilter(value, new)
+            if (accepted != null && accepted != value) onValueChange(accepted)
+        },
         singleLine = true,
         textStyle = style,
         cursorBrush = SolidColor(colors.primaryText),

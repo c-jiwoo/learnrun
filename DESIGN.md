@@ -61,7 +61,9 @@
 | `LearnRunStepProgress` | 첫 실행 진행 막대와 단계 수 알약 | 있음 |
 | `LearnRunChoiceCard` / `LearnRunChoiceRow` / `LearnRunRadioMark` / `LearnRunCheckBox` / `LearnRunChoiceChip` | 하나만 고르는 선택 카드·줄, 라디오·체크 표시, 작은 선택 칩 | 있음 |
 | `LearnRunTextField` | 한 줄 입력 칸: 쉴 때 오목, 초점이면 테두리·lip·바깥 링 | 있음 |
-| `LearnRunWheelPicker` / `LearnRunNumberWheel` / `LearnRunNumberWheelSheet` | 위아래로 굴려 고르는 휠(한 열), 정수·소수 두 열 휠과 단위를 담은 하단 시트(키·몸무게·체중 기록) | 있음 |
+| `LearnRunWheelPicker` / `LearnRunNumberWheel` / `LearnRunNumberWheelSheet` / `LearnRunNumberWheelModalSheet` | 위아래로 굴려 고르는 휠(한 열), 정수·소수 두 열 휠과 단위를 담은 하단 시트(키·몸무게·체중 기록). 화면 맨 위 레이어를 둘 수 없는 곳(스크롤 화면, 대화 창 위)은 창 위에 띄우는 Modal 시트를 쓴다 | 있음 |
+| `LearnRunDateWheel` / `LearnRunDateWheelModalSheet` | 연·월·일 세 열 휠과 창 위 시트(011 체중 기록 날짜). 범위 밖 날짜는 열에 나오지 않고, 미래를 막을 때는 끝을 오늘로 준다 | 있음 |
+| `LearnRunPickerField` | 직접 치지 않고 눌러서 휠·선택기 시트를 여는 칸. 쉬고 있는 `LearnRunTextField`와 같은 면·테두리, 값이 없으면 placeholder를 `textDisabled`로 | 있음 |
 | `LearnRunTimeWheel` / `LearnRunTimeInputPanel` / `LearnRunTimeInputSheet` / `LearnRunTimeInputModalSheet` | 오전/오후·시·분 세 열 휠, "휠 / 직접 입력" 탭이 있는 알림 시간 시트. 직접 입력 필터는 쓰는 쪽이 `InputFilters.hour12`·`minute`를 넘긴다 | 있음 |
 | `JourneyGoalPicker` | 여정 목표 고르기(003 측정 결과, 004 다음 목표 정하기, 002 설정 목표). 제목·설명·경고 한 줄(있을 때만), `LearnRunChoiceRow` 후보 줄(늘리기·줄이기는 하나, 버티기는 이정표 여러 개), 아래 `LearnRunTextField` 직접 입력 칸(기록·시간 분, 거리 0.1km)과 범위 안내 `caption` | 있음 |
 | `LearnRunSquareKey` | 아이콘만 있는 네모 키캡(주간 빈도 −/+) | 있음 |

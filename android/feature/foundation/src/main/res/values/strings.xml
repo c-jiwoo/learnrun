@@ -52,7 +52,13 @@
     <string name="signup_nickname_message">코치가 이 이름으로 불러요. 다른 사람에게도 보이고, 나중에 설정에서 바꿀 수 있어요.</string>
     <string name="signup_nickname_label">닉네임</string>
     <string name="signup_nickname_error_length">닉네임은 2~12자로 정해 주세요.</string>
-    <string name="signup_nickname_help">2~12자 · 다른 사람과 같아도 괜찮아요</string>
+    <string name="signup_nickname_help">한글·영문·숫자 2~12자 · 다른 사람과 겹치면 쓸 수 없어요</string>
+    <!-- 019 FR-002·003 닉네임 글자 규칙과 중복 확인. 가입과 프로필이 같이 쓴다. -->
+    <string name="nickname_error_charset">한글·영문·숫자만 쓸 수 있어요.</string>
+    <string name="nickname_error_taken">이미 쓰는 닉네임이에요.</string>
+    <string name="nickname_charset_hint">한글·영문·숫자만 쓸 수 있어요</string>
+    <string name="nickname_checking">쓸 수 있는지 확인하고 있어요</string>
+    <string name="nickname_available">쓸 수 있는 닉네임이에요</string>
     <string name="signup_nickname_count">%1$d / %2$d</string>
 
     <string name="signup_birth_title">생년월일을 알려 주세요</string>
@@ -64,9 +70,13 @@
     <string name="signup_body_title">몸 정보 · 선택</string>
     <string name="signup_body_message">맞춤 단계를 짤 때 참고해요. 비워 둬도 가입할 수 있어요.</string>
     <string name="signup_body_weight">체중(kg)</string>
-    <string name="signup_body_weight_placeholder">예: 65.5</string>
     <string name="signup_body_height">키(cm)</string>
-    <string name="signup_body_height_placeholder">예: 170</string>
+    <!-- 019 FR-004 키·몸무게 휠 시트 -->
+    <string name="signup_body_weight_title">체중</string>
+    <string name="signup_body_height_title">키</string>
+    <string name="signup_body_weight_unit">kg</string>
+    <string name="signup_body_height_unit">cm</string>
+    <string name="signup_body_unset">선택 안 함</string>
     <string name="signup_body_weight_error">체중은 30~200kg, 0.1kg 단위로 넣어 주세요</string>
     <string name="signup_body_height_error">키는 100~250cm, 0.1cm 단위로 넣어 주세요</string>
     <string name="signup_body_sex">성별</string>
@@ -125,7 +135,7 @@
     <string name="profile_login_provider_google">Google</string>
     <string name="account_nickname_save">저장</string>
     <string name="account_nickname_saved">닉네임을 바꿨어요.</string>
-    <string name="account_nickname_help">2~12자로 정해요. 코치가 이 이름으로 불러요.</string>
+    <string name="account_nickname_help">한글·영문·숫자 2~12자로 정해요. 코치가 이 이름으로 불러요.</string>
     <string name="account_nickname_count">%1$d/%2$d</string>
 
     <string name="account_logout_message">이 기기 화면에서 기록이 사라져요. 같은 계정으로 다시 로그인하면 스테이지와 기록을 그대로 볼 수 있어요.</string>
