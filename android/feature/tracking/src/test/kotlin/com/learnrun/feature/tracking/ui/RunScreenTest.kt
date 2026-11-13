@@ -429,6 +429,7 @@ class RunScreenTest {
             timeAxis.copy(
                 journeyKind = com.learnrun.core.domain.model.stage.JourneyKind.EXTEND,
                 goalDistanceMeters = 3970.0,
+                movingMs = savedMovingMs,
             ),
         )
         compose.onNodeWithText("18분을 채워야 완료돼요.", substring = true).assertExists()
@@ -459,6 +460,7 @@ class RunScreenTest {
                 kind = RunKind.CHALLENGE,
                 journeyKind = com.learnrun.core.domain.model.stage.JourneyKind.EXTEND,
                 goalDistanceMeters = 3970.0,
+                movingMs = savedMovingMs,
             ),
         )
         compose.onNodeWithText("18분을 채우고 그 안에 3.97km를 달려야 승급해요.", substring = true).assertExists()
@@ -474,6 +476,7 @@ class RunScreenTest {
                 continuousGoalMs = null,
                 goalDistanceMeters = 3000.0,
                 maxContinuousDistanceMeters = 1500.0,
+                movingMs = savedMovingMs,
             ),
         )
         compose.onNodeWithText("3.00km를 한 번에 이어 달려야 완료돼요.", substring = true).assertExists()
@@ -490,6 +493,7 @@ class RunScreenTest {
                 remaining = Remaining.Distance(2000.0),
                 continuousGoalMs = null,
                 goalDistanceMeters = 3000.0,
+                movingMs = savedMovingMs,
             ),
         )
         compose.onNodeWithText("이번 기록 도전으로는 승급하지 않아요.", substring = true).assertExists()
@@ -519,6 +523,16 @@ class RunScreenTest {
 
         compose.onNodeWithText("이동 시간이 3분이 안 돼 지금 끝내면 저장하지 않아요.", substring = true).assertExists()
         compose.onNodeWithText("저장돼요", substring = true).assertDoesNotExist()
+        // 저장하지 않는 기록이라 완료 조건을 붙이지 않는다.
+        compose.onNodeWithText("이어 달려야", substring = true).assertDoesNotExist()
+    }
+
+    @Test
+    fun `이동 3분 미만 기록 도전 종료 확인은 승급 조건을 붙이지 않는다`() {
+        showEndConfirm(running.copy(kind = RunKind.CHALLENGE, remaining = Remaining.Distance(2_000.0), movingMs = 20_000))
+
+        compose.onNodeWithText("이동 시간이 3분이 안 돼 지금 끝내면 저장하지 않아요.").assertExists()
+        compose.onNodeWithText("승급", substring = true).assertDoesNotExist()
     }
 
     @Test
