@@ -1441,12 +1441,14 @@ internal fun NavController.clearSavedAccountStacks() {
  * 탭·홈 이동이 popUpTo로 비울 기준 화면. 홈(STAGE)이 back stack에 있으면 홈이고, 없으면 그래프 자체다.
  * 그래프 시작 화면은 처음 그릴 때 로그인 여부로 정해진다. 앱을 켠 뒤 가입하면 시작 화면(가입)이 back stack에서 빠져
  * popUpTo(시작 화면)가 무시되고, 탭을 오갈 때마다 화면이 쌓였다(S15P31E104-584).
+ * `currentBackStack`은 라이브러리 밖에서 쓸 수 없는 API(RestrictedApi)라, 공개 API인 [NavController.getBackStackEntry]로 찾는다.
  */
 internal fun NavController.homeRootId(): Int =
-    currentBackStack.value
-        .lastOrNull { it.destination.route == LearnRunRoutes.STAGE }
-        ?.destination
-        ?.id ?: graph.id
+    try {
+        getBackStackEntry(LearnRunRoutes.STAGE).destination.id
+    } catch (_: IllegalArgumentException) {
+        graph.id
+    }
 
 /**
  * 하단 탭 이동. 다른 탭은 저장해 둔 화면을 되살린다.
