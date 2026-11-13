@@ -29,8 +29,12 @@ data class AlbumSelection(
     val month: YearMonth,
 )
 
+/** 앨범에서 고를 수 있는 가장 이른 달(T263). 서비스를 연 2026년 1월보다 앞은 열지 않는다. */
+val ALBUM_MIN_MONTH: YearMonth = YearMonth.of(2026, 1)
+
 /**
- * [canGoNext]는 고른 달이 이번 달보다 앞일 때만 참이다. [latestMonth]는 기록이 있는 가장 최근 달이고, 기록이 하나도 없으면 null이다.
+ * [canGoNext]는 고른 달이 이번 달보다 앞일 때만, [canGoPrevious]는 [ALBUM_MIN_MONTH]보다 뒤일 때만 참이다.
+ * [latestMonth]는 기록이 있는 가장 최근 달이고, 기록이 하나도 없으면 null이다. 월 선택 캘린더는 [minMonth]~[maxMonth](이번 달)만 고르게 한다.
  */
 data class AlbumState(
     val selection: AlbumSelection,
@@ -38,6 +42,9 @@ data class AlbumState(
     val failed: Boolean = false,
     val canGoNext: Boolean = true,
     val latestMonth: YearMonth? = null,
+    val canGoPrevious: Boolean = true,
+    val minMonth: YearMonth = ALBUM_MIN_MONTH,
+    val maxMonth: YearMonth = selection.month,
 )
 
 data class AlbumRun(
@@ -64,29 +71,37 @@ class AlbumViewModel(
     private val selection = MutableStateFlow(AlbumSelection(initialMonth))
     private val selectedDate = MutableStateFlow<LocalDate?>(null)
 
-    // 기록 있는 달 목록은 최신순이라 첫 달이 가장 최근 달이다. 못 읽으면 바로가기 키만 숨긴다.
-    private val latestMonth =
+    // 기록 있는 달 목록(최신순). 첫 달이 "최근 달린 달로 가기"의 달이다. 못 읽으면 빈 목록이다.
+    private val runMonths =
         flow { emitAll(records.observeAlbumMonths()) }
-            .map { it.firstOrNull() }
-            .onStart { emit(null) }
-            .catch { emit(null) }
+            .onStart { emit(emptyList()) }
+            .catch { emit(emptyList()) }
 
     val state =
         combine(
             selection.flatMapLatest { selected ->
                 records
                     .observeAlbumMonth(selected.month)
+                    // 달을 바꿀 때 "불러오는 중"을 끼우지 않는다. 새 달이 올 때까지 지금 화면을 두고 바로 바꿔 깜빡이지 않게 한다.
+                    // 처음 열 때의 불러오는 중은 stateIn 초기값이 맡는다.
                     .map { album -> AlbumState(selected, album) }
-                    .onStart { emit(AlbumState(selected)) }
                     .catch { emit(AlbumState(selected, failed = true)) }
             },
-            latestMonth,
-        ) { current, latest ->
-            current.copy(canGoNext = current.selection.month < currentMonth, latestMonth = latest)
+            runMonths,
+        ) { current, months ->
+            current.ranged().copy(latestMonth = months.firstOrNull())
         }.stateIn(
             viewModelScope,
             SharingStarted.WhileSubscribed(5_000),
-            AlbumState(selection.value, canGoNext = selection.value.month < currentMonth),
+            AlbumState(selection.value).ranged(),
+        )
+
+    private fun AlbumState.ranged(): AlbumState =
+        copy(
+            canGoNext = selection.month < currentMonth,
+            canGoPrevious = selection.month > ALBUM_MIN_MONTH,
+            minMonth = ALBUM_MIN_MONTH,
+            maxMonth = currentMonth,
         )
 
     val day =
@@ -108,11 +123,15 @@ class AlbumViewModel(
             }
         }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), AlbumDayState())
 
-    /** 이번 달 뒤로는 넘어가지 않는다. */
+    /** 이번 달 뒤로, 2026년 1월 앞으로는 넘어가지 않는다. */
     fun moveMonth(delta: Long) {
-        val target = selection.value.month.plusMonths(delta)
-        if (target > currentMonth) return
-        openMonth(target)
+        selectMonth(selection.value.month.plusMonths(delta))
+    }
+
+    /** 월 선택 캘린더에서 고른 달을 연다. 범위([ALBUM_MIN_MONTH]~이번 달) 밖이면 그대로 둔다. */
+    fun selectMonth(month: YearMonth) {
+        if (month < ALBUM_MIN_MONTH || month > currentMonth) return
+        openMonth(month)
     }
 
     /** 기록이 있는 가장 최근 달을 연다. 그런 달이 없으면 그대로 둔다. */

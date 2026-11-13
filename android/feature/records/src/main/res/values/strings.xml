@@ -50,6 +50,12 @@
     <string name="album_viewer_detail">이 러닝 기록 상세 보기</string>
     <string name="album_viewer_sub">%1$s · 러닝 %2$d</string>
     <string name="album_latest_month">최근 달린 달로 가기</string>
+    <string name="album_pick_month">월 고르기</string>
+    <string name="album_month_short">%1$d월</string>
+    <string name="album_year">%1$d년</string>
+    <string name="album_pick_title">달 고르기</string>
+    <string name="album_pick_cancel">취소</string>
+    <string name="album_pick_confirm">확인</string>
     <string name="album_no_card">카드 없음</string>
     <string name="album_run_number">러닝 %1$d</string>
     <string name="album_detail">기록 상세</string>
@@ -57,7 +63,7 @@
     <string name="album_original_auto">자동 카드 원본 보기</string>
     <string name="album_original_image">저장된 카드 원본</string>
     <string name="album_close">닫기</string>
-    <string name="album_empty">이번 달에는 달린 기록이 없어요</string>
+    <string name="album_empty">달린 기록이 없어요</string>
     <string name="album_loading">앨범을 불러오고 있어요</string>
     <string name="album_error">앨범을 불러오지 못했어요. 화면을 다시 열어 주세요</string>
     <string name="album_image_missing">카드 이미지를 열 수 없어요. 파일이 없거나 읽을 수 없어요</string>
