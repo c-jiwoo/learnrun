@@ -580,6 +580,44 @@ class RecordsListDetailTest {
         assertEquals(0, writes)
     }
 
+    // S15P31E104-571: 무효 측정 상세는 사유 코드 대신 사용자 말을 보이고, 스테이지 번호가 없는 측정에는 "정보 없음"만 있는 스테이지 줄을 그리지 않는다.
+    @Test
+    fun `무효 측정 상세는 사유를 사용자 말로 보이고 스테이지 번호가 없으면 스테이지 줄을 숨긴다`() {
+        val base = detailOf(fixture())
+        val detail =
+            base.copy(
+                kind = RunKind.ASSESSMENT,
+                assessment = RecordAssessment(MeasurementType.FIRST, false, "SHORT_MOVING_TIME", null),
+                startConditions =
+                    base.startConditions.copy(journeyKind = null, currentStageNumber = null, selectedStageNumber = null),
+            )
+        showDetail(detail)
+        visible("첫 측정 · 무효 · 달린 시간 10분 미만")
+        compose.onNodeWithText("SHORT_MOVING_TIME", substring = true).assertDoesNotExist()
+        compose.onNodeWithText("당시 현재", substring = true).assertDoesNotExist()
+    }
+
+    @Test
+    fun `스테이지 번호가 하나라도 있으면 스테이지 줄을 그대로 보인다`() {
+        val base = detailOf(fixture())
+        val detail =
+            base.copy(
+                startConditions =
+                    base.startConditions.copy(journeyKind = null, currentStageNumber = 3, selectedStageNumber = null),
+            )
+        showDetail(detail)
+        visible("당시 현재 스테이지 3 · 선택 정보 없음")
+    }
+
+    @Test
+    fun `측정이 아닌 기록은 스테이지 번호가 없어도 여정 종류가 붙은 스테이지 줄을 남긴다`() {
+        val base = journeyDetail(JourneyKind.EXTEND)
+        val detail =
+            base.copy(startConditions = base.startConditions.copy(currentStageNumber = null, selectedStageNumber = null))
+        showDetail(detail)
+        compose.onNodeWithText("당시 현재 정보 없음 · 선택 정보 없음", substring = true).performScrollTo().assertIsDisplayed()
+    }
+
     // 018 T020: 세 칸 결과는 칸 이름과 함께, 문장형 결과는 칸 이름 없이 문장만, 감춤은 카드 없음. 상세는 화면 상태만 그리고 요청을 보내지 않는다.
     @Test
     fun `세 칸 결과는 칸 이름과 함께 잘한 점 아쉬운 점 다음엔 순서로 보인다`() {
