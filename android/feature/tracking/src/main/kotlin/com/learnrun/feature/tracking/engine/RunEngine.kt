@@ -31,7 +31,9 @@ import com.learnrun.core.domain.tracking.ExcludedReason
 import com.learnrun.core.domain.tracking.FinishReason
 import com.learnrun.core.domain.tracking.Geo
 import com.learnrun.core.domain.tracking.GuidanceRequest
+import com.learnrun.core.domain.tracking.GuidanceResult
 import com.learnrun.core.domain.tracking.GuidanceSource
+import com.learnrun.core.domain.tracking.GuidanceTicket
 import com.learnrun.core.domain.tracking.HeadwindDetector
 import com.learnrun.core.domain.tracking.HoldRestLimit
 import com.learnrun.core.domain.tracking.LiveGpsState
@@ -157,6 +159,10 @@ class RunEngine(
     private val smoother = AltitudeSmoother()
     private val cadence = CadenceTracker(context.mode, phoneCadenceAvailable, config, restored, session.stepCounterBase, cadenceDiagnostics)
     private val paceCoach = PaceCoach(config).also { it.restore(session.paceCoachState) }
+    private var paceTicket: Pair<GuidanceTicket, GuidanceRequest>? = null
+    private var requestingPace = false
+    private val immediateGuidanceResults = mutableListOf<GuidanceResult>()
+    internal val guidanceResults get() = voice.results
     private val headwind = HeadwindDetector(context.weather, config)
     private val targetDistance =
         CompletionEvaluator.targetDistance(
@@ -225,6 +231,7 @@ class RunEngine(
     val metronomeSetting: MetronomeSetting get() = session.metronome
 
     init {
+        paceCoach.restoreFatigue(restored?.fatigueSignals.orEmpty())
         if (restored != null) gapPoints += TrackingFinalizer.gapPointsOf(restored.routePoints, movingMs, config)
         tracker.restore(session.currentContinuousMs, session.maxContinuousMovingMs, session.durationGoalAchieved)
         tracker.restoreDistance(session.currentContinuousDistanceMeters, session.maxContinuousDistanceMeters)
@@ -362,9 +369,26 @@ class RunEngine(
 
     fun onFatigueSignal(signal: FatigueSignal) {
         if (state == RunSessionState.FINISHING) return
-        // 008 안내가 나간 뒤 잠시는 느린 쪽 이탈 안내를 하지 않는다(FR-018). 지쳐서 느린 사람에게는 008 문구가 맞다.
-        paceCoach.noteFatigue(now() / NANOS_PER_MS)
+        // 열린 피로·과강도 신호와 종료 뒤 여유 시간에는 가속을 권하지 않는다(FR-018).
+        paceCoach.onFatigueSignal(signal, now() / NANOS_PER_MS)
         apply(policy.onExternalSignal(policyState, signal))
+    }
+
+    /** 음성 큐 결과도 runner의 엔진 스레드에서 처리해 실제 발화 기준으로 간격을 센다. */
+    internal fun onGuidanceResult(result: GuidanceResult) {
+        // 설정 꺼짐 등의 즉시 생략 결과가 request 반환보다 먼저 도착해도 ticket 연결 뒤 처리한다.
+        if (requestingPace) {
+            immediateGuidanceResults += result
+            return
+        }
+        val atMs = now() / NANOS_PER_MS
+        val current = paceTicket
+        if (current?.first == result.ticket) {
+            paceCoach.onGuidanceResult(current.second, result, atMs)
+            paceTicket = null
+        } else if (result is GuidanceResult.Spoken) {
+            paceCoach.noteOtherGuidance(atMs)
+        }
     }
 
     /** 위치 서비스가 꺼지면 기록을 멈추고 이유를 남긴다(FR-008). */
@@ -658,6 +682,7 @@ class RunEngine(
         advance(nowNanos)
         val at = wallAt(nowNanos)
         state = RunSessionState.PAUSED
+        paceCoach.interrupt()
         pauseKind = PauseKind.MANUAL
         pausedAt = at
         pauses += Pause(at, null, PauseKind.MANUAL)
@@ -1098,9 +1123,27 @@ class RunEngine(
                 decision.paceCues,
                 goalCompletedAt != null,
                 movingMs,
+                allowRequests = !countdownQuiet(),
             )
         out.newlyConfirmed?.let { emitAndDecide(RunEvent.PaceStateConfirmed(it)) }
-        if (!countdownQuiet()) out.requests.forEach { voice.request(it) }
+        out.requests.forEach { request ->
+            val queued =
+                request.copy(
+                    isStillValid = {
+                        state == RunSessionState.RUNNING && !countdownQuiet() && currentPace() != null &&
+                            request.isStillValid?.invoke() != false
+                    },
+                )
+            requestingPace = true
+            try {
+                paceTicket = voice.request(queued) to request
+            } finally {
+                requestingPace = false
+            }
+            val immediate = immediateGuidanceResults.toList()
+            immediateGuidanceResults.clear()
+            immediate.forEach(::onGuidanceResult)
+        }
     }
 
     // ---------- 저장 ----------

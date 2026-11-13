@@ -555,11 +555,17 @@ class WearRunEngine(
         val pace = if (state == RunSessionState.RUNNING && !motion.stopped && !filter.signalLost) currentPace(nowNanos) else null
         val output = coach.update(nowNanos / NANOS_PER_MS, pace, targetPace, distanceMeters, CUES, goalCompletedAt != null)
         return output.requests.firstNotNullOfOrNull { request ->
-            when (request.phraseKey) {
-                TrackingPhrases.FAST, TrackingPhrases.FIRST_KM -> WearHaptic.FAST
-                TrackingPhrases.IN_RANGE -> WearHaptic.IN_RANGE
-                else -> null
+            val haptic =
+                when (request.phraseKey) {
+                    TrackingPhrases.FAST, TrackingPhrases.FIRST_KM -> WearHaptic.FAST
+                    TrackingPhrases.IN_RANGE -> WearHaptic.IN_RANGE
+                    else -> null
+                }
+            // 워치 단독은 TTS 대신 진동을 선택한 시각을 같은 코칭 반복 기준에 반영한다.
+            if (haptic != null) {
+                coach.onStarted(request, nowNanos / NANOS_PER_MS)
             }
+            haptic
         }
     }
 

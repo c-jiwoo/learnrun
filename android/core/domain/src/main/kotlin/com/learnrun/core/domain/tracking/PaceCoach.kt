@@ -1,6 +1,8 @@
 package com.learnrun.core.domain.tracking
 
 import com.learnrun.core.domain.model.PaceRange
+import com.learnrun.core.domain.model.run.FatigueSignal
+import com.learnrun.core.domain.model.run.FatigueSignalKind
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 
@@ -10,13 +12,13 @@ import kotlinx.serialization.json.Json
  * - 매초 지금 페이스를 느림·범위 안·빠름으로 나누고, 같은 상태가 10초 이어지면 확정한다. 게이지와 상태 확정 이벤트는 이 값을 쓴다.
  * - 빠름 확정: 처음 1km 안이면 "초반에는 조금 천천히 달리세요"(한 번), 그 밖에는 "속도를 조금 줄이세요". 빠름이 이어지면 60초마다 다시 말한다.
  * - 범위 밖에서 범위 안으로 확정: "좋아요, 지금 속도를 유지하세요". 느린 쪽에서 들어올 때는 느린 쪽 경계보다 여유(5초/km)만큼 빠른 상태가 10초 이어져야 한다.
- * - 느린 쪽 이탈(2026-11-04): 느린 쪽 경계 + 여유보다 느린 상태가 15초 이어지면 "속도를 조금만 올리세요"를 한 번 말하고,
+ * - 느린 쪽 이탈: 느린 쪽 경계 + 여유보다 느린 상태가 15초 이어지면 "속도를 조금만 올리세요"를 말하고, 지속되면 60초마다 다시 알린다.
  *   그 뒤 범위로 돌아오면 "좋아요, 지금 속도를 유지하세요" 대신 "좋아요, 다시 알맞은 속도로 돌아왔어요"라고 말한다.
  *   처음 3분, 008 안내 뒤 60초, [PaceCue.SLOW]가 없는 정책(측정)에서는 이탈 안내를 하지 않는다.
- * - 흔들림: 최근 60초 안 10초 평균 페이스가 목표 범위 폭 이상 오르내리면(두 번 이상 방향이 바뀌면) "일정한 속도로 달리세요".
+ * - 흔들림: 범위 안으로 확정된 상태에서 최근 60초 안 10초 평균이 목표 범위 폭 이상 두 번 오르내리면 안내한다.
  * - 목표를 채운 뒤에는 말하지 않는다(FR-025). 코칭 음소거면 상태만 확정하고 말하지 않는다(FR-041).
- * - 같은 문구는 60초 안에 다시 말하지 않는다(FR-020). 도달·이탈·복귀는 이 제한 대신 페이스 안내 사이 최소 20초를 지킨다.
- *   20초에 막힌 안내는 조건이 이어지는 동안 다음 tick에 다시 본다. 요청에는 7초 만료와 재생 직전 상태 재확인을 담는다.
+ * - 일반 페이스 안내 사이 20초, 빠름·느림·흔들림의 같은 문구 사이 60초를 실제 발화 기준으로 센다.
+ *   한 번에 한 요청만 내며 [onGuidanceResult]로 발화·생략 결과를 받아야 다음 안내를 고른다. 생략 뒤에는 20초 후 다시 판단한다.
  */
 class PaceCoach(
     private val config: TrackingRuleConfig = TrackingRuleConfig.DEFAULT,
@@ -30,6 +32,7 @@ class PaceCoach(
         val slowExitSpoken: Boolean = false,
         val lastPaceCueMs: Long? = null,
         val lastFatigueMs: Long? = null,
+        val activeFatigueIds: Set<String> = emptySet(),
     )
 
     data class Output(
@@ -59,10 +62,92 @@ class PaceCoach(
     private var deepInSinceMs: Long? = null
     private var lastPaceCueMs: Long? = null
     private var lastFatigueMs: Long? = null
+    private val activeFatigueIds = mutableSetOf<String>()
+    private var pending: GuidanceRequest? = null
+    private var requestedAtMs = 0L
+    private var retryAtMs = 0L
+    private var nowMs = 0L
+    private var currentPace: Double? = null
+    private var currentTarget: PaceRange? = null
+    private var currentCues: Set<PaceCue> = emptySet()
+    private var guidanceAllowed = false
 
-    /** 008 피로·과강도 안내가 나갔다. 그 뒤 [TrackingRuleConfig.paceExitAfterFatigueQuietMs] 동안 이탈 안내를 하지 않는다. */
+    /** 피로·과강도 신호의 열림·종료 뒤 [TrackingRuleConfig.paceExitAfterFatigueQuietMs] 동안 가속 안내를 하지 않는다. */
     fun noteFatigue(nowMs: Long) {
         lastFatigueMs = nowMs
+    }
+
+    /** 008이 신호를 열고 닫는 동안 가속 안내를 막는다. 재시작 때는 저장된 신호로 다시 맞춘다. */
+    fun onFatigueSignal(
+        signal: FatigueSignal,
+        nowMs: Long,
+    ) {
+        if (signal.kind == FatigueSignalKind.DRIFT) return
+        if (signal.endedAt == null) activeFatigueIds += signal.id.toString() else activeFatigueIds -= signal.id.toString()
+        noteFatigue(nowMs)
+    }
+
+    fun restoreFatigue(signals: List<FatigueSignal>) {
+        activeFatigueIds.clear()
+        signals.filter { it.endedAt == null && it.kind != FatigueSignalKind.DRIFT }.forEach { activeFatigueIds += it.id.toString() }
+    }
+
+    /** 구간·목표 등 다른 안내 직후에도 일반 페이스 안내가 연달아 나오지 않게 한다. */
+    fun noteOtherGuidance(atMs: Long) {
+        lastPaceCueMs = atMs
+    }
+
+    /** 실제 재생을 시작했을 때만 반복 간격과 복귀 상태를 기록한다. 만료·재생 실패는 횟수에 넣지 않는다. */
+    fun onGuidanceResult(
+        request: GuidanceRequest,
+        result: GuidanceResult,
+        atMs: Long,
+    ) {
+        if (result is GuidanceResult.Spoken) {
+            // 엔진이 바빠 만료 확인 뒤 결과를 받았더라도 실제로 재생된 안내의 간격은 남긴다.
+            onStarted(request, atMs)
+            return
+        }
+        if (pending !== request) return
+        pending = null
+        retryAtMs = atMs + config.paceCueMinGapMs
+    }
+
+    /** 휴대폰 발화 시작 또는 워치 단독 진동 전달을 확인한 시각. 음성 로그를 새로 만들지는 않는다. */
+    fun onStarted(
+        request: GuidanceRequest,
+        atMs: Long,
+    ) {
+        if (pending === request) pending = null
+        val key = request.phraseKey
+        lastSpokenMs[key] = atMs
+        lastPaceCueMs = atMs
+        when (key) {
+            TrackingPhrases.FIRST_KM -> {
+                firstKmSpoken = true
+                lastSpokenMs[TrackingPhrases.FAST] = atMs
+            }
+
+            TrackingPhrases.SLOW_EXIT -> {
+                slowExitSpoken = true
+            }
+
+            TrackingPhrases.IN_RANGE, TrackingPhrases.BACK_IN_RANGE -> {
+                arrivalPending = false
+                slowExitSpoken = false
+            }
+        }
+    }
+
+    /** 멈춤·일시정지·신호 공백 전후를 이어서 상태나 흔들림을 확정하지 않는다. */
+    fun interrupt() {
+        raw = null
+        currentPace = null
+        arrivalPending = false
+        deepSlowSinceMs = null
+        deepInSinceMs = null
+        paces.clear()
+        averages.clear()
     }
 
     /**
@@ -77,17 +162,19 @@ class PaceCoach(
         cues: Set<PaceCue>,
         goalCompleted: Boolean,
         movingMs: Long = Long.MAX_VALUE,
+        allowRequests: Boolean = true,
     ): Output {
+        this.nowMs = nowMs
+        currentPace = paceSecPerKm
+        currentTarget = target
+        currentCues = cues
+        guidanceAllowed = allowRequests && !goalCompleted
         if (target == null) {
             reset()
             return Output(null, null, emptyList())
         }
         if (paceSecPerKm == null) {
-            // 공백(멈춤·신호 불량·일시정지)이 끼면 10초 확정을 처음부터 다시 센다(FR-018 "10초 이어지면"). 확정 상태는 그대로 둔다.
-            // 흔들림 창은 nowMs로 잘라 내므로 공백 뒤에도 최근 10초·60초 안 값만 쓴다. 느린 쪽 여유도 공백 뒤에 새로 센다.
-            raw = null
-            deepSlowSinceMs = null
-            deepInSinceMs = null
+            interrupt()
             return Output(confirmed, null, emptyList())
         }
         val state = classify(paceSecPerKm, target)
@@ -117,49 +204,60 @@ class PaceCoach(
         }
         // 빠름으로 넘어갔으면 느린 쪽 이탈은 끝난 것이다. 빠름 안내가 대신한다.
         if (newly == PaceState.FAST) slowExitSpoken = false
-        if (goalCompleted || cues.isEmpty() || muted) return Output(confirmed, newly, emptyList())
-        val keys = mutableListOf<String>()
-        when {
-            newly == PaceState.FAST && distanceMeters < config.firstKilometerMeters && PaceCue.FIRST_KM in cues && !firstKmSpoken -> {
-                firstKmSpoken = true
-                keys += TrackingPhrases.FIRST_KM
-                // 빠름 반복 간격도 여기서 센다. 처음 1km 안내 바로 뒤에 "속도를 조금 줄이세요"가 이어지지 않게 한다.
-                lastSpokenMs[TrackingPhrases.FAST] = nowMs
-            }
-
-            newly == PaceState.FAST && PaceCue.FAST in cues -> {
-                keys += TrackingPhrases.FAST
-            }
-
-            // 빠름이 이어지면 60초마다 다시 알린다.
-            newly == null && confirmed == PaceState.FAST && PaceCue.FAST in cues && repeatDue(TrackingPhrases.FAST, nowMs) -> {
-                keys += TrackingPhrases.FAST
-            }
+        // 결과를 잃은 큐에 영구히 묶이지 않는다. 같은 요청은 유효성 검사에서도 즉시 만료된다.
+        if (pending != null && nowMs - requestedAtMs > config.paceCueExpiresMs) {
+            pending = null
+            retryAtMs = nowMs + config.paceCueMinGapMs
         }
-        if (PaceCue.SWAY in cues && swaying(target)) keys += TrackingPhrases.SWAY
-        val requests =
-            keys
-                .filter { repeatDue(it, nowMs) }
-                .map { key ->
-                    lastSpokenMs[key] = nowMs
-                    lastPaceCueMs = nowMs
-                    request(key)
-                }.toMutableList()
-        // 도달·이탈·복귀는 60초 반복 금지 대신 최소 간격만 본다(FR-020). 같은 tick에 다른 안내가 나갔으면 다음 tick에 다시 본다.
-        if (requests.isEmpty() && gapDue(nowMs)) {
-            boundaryCue(nowMs, cues, movingMs)?.let { key ->
-                lastPaceCueMs = nowMs
-                requests += request(key)
-            }
+        if (!guidanceAllowed || cues.isEmpty() || muted || pending != null || !gapDue(nowMs) || nowMs < retryAtMs || !stable()) {
+            return Output(confirmed, newly, emptyList())
         }
-        return Output(confirmed, newly, requests)
+        val key =
+            when {
+                confirmed == PaceState.FAST && repeatDue(TrackingPhrases.FAST, nowMs) -> {
+                    when {
+                        distanceMeters < config.firstKilometerMeters && PaceCue.FIRST_KM in cues && !firstKmSpoken -> {
+                            TrackingPhrases.FIRST_KM
+                        }
+
+                        PaceCue.FAST in cues -> {
+                            TrackingPhrases.FAST
+                        }
+
+                        else -> {
+                            null
+                        }
+                    }
+                }
+
+                else -> {
+                    boundaryCue(nowMs, cues, movingMs)
+                        ?: TrackingPhrases.SWAY.takeIf {
+                            confirmed == PaceState.IN_RANGE && PaceCue.SWAY in cues && swaying(target) &&
+                                repeatDue(it, nowMs)
+                        }
+                }
+            }
+        val request = key?.let(::request)
+        pending = request
+        requestedAtMs = nowMs
+        return Output(confirmed, newly, listOfNotNull(request))
     }
 
-    /** 이어 달리기용 직렬화. 상태별 확정, 처음 1km 안내 여부, phraseKey별 마지막 요청 시각, 음소거, 이탈 안내 상태. */
+    /** 이어 달리기용 직렬화. 실제 발화 간격·음소거·열린 피로 신호를 보존하고 미재생 요청은 저장하지 않는다. */
     fun encode(): String =
         Json.encodeToString(
             Saved.serializer(),
-            Saved(confirmed, firstKmSpoken, lastSpokenMs.toMap(), muted, slowExitSpoken, lastPaceCueMs, lastFatigueMs),
+            Saved(
+                confirmed,
+                firstKmSpoken,
+                lastSpokenMs.toMap(),
+                muted,
+                slowExitSpoken,
+                lastPaceCueMs,
+                lastFatigueMs,
+                activeFatigueIds.toSet(),
+            ),
         )
 
     fun restore(text: String?) {
@@ -171,7 +269,13 @@ class PaceCoach(
         muted = saved.muted
         slowExitSpoken = saved.slowExitSpoken
         lastPaceCueMs = saved.lastPaceCueMs
+        // tracking-3까지는 느림 안내의 개별 발화 시각을 저장하지 않았다. 복원 직후 즉시 반복하지 않게 보수적으로 이관한다.
+        if (saved.slowExitSpoken) saved.lastPaceCueMs?.let { lastSpokenMs.putIfAbsent(TrackingPhrases.SLOW_EXIT, it) }
         lastFatigueMs = saved.lastFatigueMs
+        activeFatigueIds.clear()
+        activeFatigueIds += saved.activeFatigueIds
+        pending = null
+        interrupt()
     }
 
     /** 단조 시각 기준이 바뀌면(재부팅 뒤 이어 달리기) 반복 간격 기준도 옮긴다. */
@@ -179,6 +283,7 @@ class PaceCoach(
         lastSpokenMs.replaceAll { _, at -> at + byMs }
         lastPaceCueMs = lastPaceCueMs?.plus(byMs)
         lastFatigueMs = lastFatigueMs?.plus(byMs)
+        retryAtMs += byMs
     }
 
     // 도달·복귀는 범위 안 확정 뒤 기다리는 안내, 이탈은 느린 쪽 여유 밖이 이어질 때의 안내다. 말할 게 없으면 null.
@@ -192,8 +297,6 @@ class PaceCoach(
             val ready = arrivalFromFast || deepInSinceMs?.let { nowMs - it + SECOND_MS >= config.paceConfirmMs } == true
             if (!ready) return null
             val back = slowExitSpoken
-            arrivalPending = false
-            slowExitSpoken = false
             return if (back) {
                 TrackingPhrases.BACK_IN_RANGE.takeIf { PaceCue.SLOW in cues }
             } else {
@@ -201,13 +304,13 @@ class PaceCoach(
             }
         }
         val exitDue =
-            !slowExitSpoken &&
-                PaceCue.SLOW in cues &&
+            PaceCue.SLOW in cues &&
+                activeFatigueIds.isEmpty() &&
+                repeatDue(TrackingPhrases.SLOW_EXIT, nowMs) &&
                 movingMs >= config.paceExitStartQuietMs &&
                 lastFatigueMs?.let { nowMs - it < config.paceExitAfterFatigueQuietMs } != true &&
                 deepSlowSinceMs?.let { nowMs - it + SECOND_MS >= config.paceExitConfirmMs } == true
         if (!exitDue) return null
-        slowExitSpoken = true
         return TrackingPhrases.SLOW_EXIT
     }
 
@@ -234,17 +337,36 @@ class PaceCoach(
 
     private fun request(key: String): GuidanceRequest {
         val state = confirmed
-        val sway = key == TrackingPhrases.SWAY
+        val atMs = nowMs
         return GuidanceRequest(
             phraseKey = key,
             source = GuidanceSource.TRACKING,
             expiresAfterMs = config.paceCueExpiresMs,
-            // 재생 직전에 상태가 바뀌었으면 버린다(FR-020). 흔들림은 상태와 무관하다.
-            // 이탈 안내는 이탈 확정(15초)이 상태 확정(10초)보다 길어 요청할 때 확정 상태가 SLOW다.
-            isStillValid = if (sway) null else ({ confirmed == state }),
-            dedupeKey = key,
+            isStillValid = {
+                pending != null && requestedAtMs == atMs && guidanceAllowed && !muted && currentPace != null &&
+                    stable() && confirmed == state && gapDue(nowMs) && cueEnabled(key) &&
+                    (
+                        key != TrackingPhrases.SLOW_EXIT || (
+                            activeFatigueIds.isEmpty() &&
+                                lastFatigueMs?.let { nowMs - it < config.paceExitAfterFatigueQuietMs } != true && deepSlowSinceMs != null
+                        )
+                    ) &&
+                    (key != TrackingPhrases.SWAY || currentTarget?.let(::swaying) == true)
+            },
+            dedupeKey = "pace.state",
         )
     }
+
+    private fun stable(): Boolean = raw != null && raw == confirmed && nowMs - rawSinceMs + SECOND_MS >= config.paceConfirmMs
+
+    private fun cueEnabled(key: String): Boolean =
+        when (key) {
+            TrackingPhrases.FIRST_KM -> PaceCue.FIRST_KM
+            TrackingPhrases.FAST -> PaceCue.FAST
+            TrackingPhrases.SLOW_EXIT, TrackingPhrases.BACK_IN_RANGE -> PaceCue.SLOW
+            TrackingPhrases.IN_RANGE -> PaceCue.IN_RANGE
+            else -> PaceCue.SWAY
+        } in currentCues
 
     private fun classify(
         pace: Double,

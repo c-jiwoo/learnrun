@@ -86,6 +86,7 @@ class RunEngineRunner(
                 launch { watchStatus.catch { }.collect { engine.onWatchStatus(it) } }
                 launch { weather.catch { }.collect { engine.onWeather(it) } }
                 launch { fatigueSignals.catch { }.collect { engine.onFatigueSignal(it) } }
+                launch { engine.guidanceResults.collect { engine.onGuidanceResult(it) } }
                 var retry = 0
                 while (isActive && !engine.finished) {
                     if (engine.currentState == RunSessionState.PREPARING) {
