@@ -62,7 +62,7 @@
     <string name="album_original_auto">자동 카드 원본 보기</string>
     <string name="album_original_image">저장된 카드 원본</string>
     <string name="album_close">닫기</string>
-    <string name="album_empty">이번 달에는 달린 기록이 없어요</string>
+    <string name="album_empty">달린 기록이 없어요</string>
     <string name="album_loading">앨범을 불러오고 있어요</string>
     <string name="album_error">앨범을 불러오지 못했어요. 화면을 다시 열어 주세요</string>
     <string name="album_image_missing">카드 이미지를 열 수 없어요. 파일이 없거나 읽을 수 없어요</string>

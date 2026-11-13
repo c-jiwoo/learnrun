@@ -156,7 +156,7 @@ class AlbumScreenTest {
             compose.onNodeWithTag("album_list").performScrollToNode(hasTestTag("album_day_2026-10-07"))
             compose.onNodeWithTag("album_day_2026-10-07").assertIsDisplayed()
             compose.onNodeWithContentDescription("다음 달").performClick()
-            compose.onNodeWithText("이번 달에는 달린 기록이 없어요").assertIsDisplayed()
+            compose.onNodeWithText("달린 기록이 없어요").assertIsDisplayed()
         } finally {
             files.forEach { it.delete() }
             File(context.filesDir, CardPhotoFiles.pathFor(cards[0].id)).delete()

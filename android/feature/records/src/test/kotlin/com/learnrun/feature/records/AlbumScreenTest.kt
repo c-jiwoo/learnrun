@@ -78,7 +78,7 @@ class AlbumScreenTest {
         compose.runOnIdle { state = AlbumState(AlbumSelection(month.plusMonths(1))) }
         compose.onNodeWithText("앨범을 불러오고 있어요").assertIsDisplayed()
         compose.runOnIdle { state = state.copy(album = AlbumMonth(month.plusMonths(1), emptyList())) }
-        compose.onNodeWithText("이번 달에는 달린 기록이 없어요").assertIsDisplayed()
+        compose.onNodeWithText("달린 기록이 없어요").assertIsDisplayed()
     }
 
     @Test fun `ALBUM_KIND cell shows only the picture and date chip, today and two runs`() {
