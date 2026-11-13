@@ -38,6 +38,10 @@ import com.learnrun.core.designsystem.theme.LearnRunTheme
  * [label]은 칸 위, [suffix]는 칸 안 오른쪽(단위·글자 수)에 둔다. [errorText]를 주면 칸 아래에 오류 문구를 두고 접근성 서비스에도 오류로 읽힌다.
  * [minHeight]는 칸 높이다. 카드 안에 들어가는 낮은 칸은 `touchTarget`을 넘긴다.
  * [modifier]는 입력 칸 자체에 붙어 test tag와 텍스트 입력 동작을 그대로 받는다.
+ *
+ * 입력 순간 검사(019 research R1): [inputFilter]는 이전 값과 새 값을 받아 넣을 값을 돌려주고, null이면 이번 입력을 버린다
+ * (`core/domain`의 `InputFilters`를 그대로 넘긴다). [maxLength]는 코드 포인트 기준 최대 글자 수다. 한 글자씩 치다 넘으면
+ * 그 글자를 버리고, 붙여넣기로 넘으면 최대에서 자른다. [showCounter]를 켜면 [suffix]가 없을 때 칸 오른쪽에 `지금 / 최대`를 쓴다.
  */
 @Composable
 fun LearnRunTextField(
@@ -53,6 +57,9 @@ fun LearnRunTextField(
     keyboardOptions: KeyboardOptions = KeyboardOptions.Default,
     keyboardActions: KeyboardActions = KeyboardActions.Default,
     minHeight: Dp = LearnRunTheme.sizes.field,
+    maxLength: Int? = null,
+    inputFilter: ((old: String, new: String) -> String?)? = null,
+    showCounter: Boolean = false,
 ) {
     val showError = isError || errorText != null
     val colors = LearnRunTheme.colors
@@ -66,7 +73,10 @@ fun LearnRunTextField(
     val textStyle = LearnRunTheme.typography.title.copy(color = if (enabled) colors.textPrimary else colors.textDisabled)
     BasicTextField(
         value = value,
-        onValueChange = onValueChange,
+        onValueChange = { new ->
+            val accepted = acceptInput(value, new, maxLength, inputFilter)
+            if (accepted != null && accepted != value) onValueChange(accepted)
+        },
         modifier = if (errorText != null) modifier.semantics { error(errorText) } else modifier,
         enabled = enabled,
         singleLine = true,
@@ -121,6 +131,13 @@ fun LearnRunTextField(
                     }
                     if (suffix != null) {
                         Text(text = suffix, style = LearnRunTheme.typography.label, color = colors.textSecondary)
+                    } else if (showCounter && maxLength != null) {
+                        val count = value.codePointCount(0, value.length)
+                        Text(
+                            text = "$count / $maxLength",
+                            style = LearnRunTheme.typography.label,
+                            color = if (count >= maxLength) colors.cautionText else colors.textSecondary,
+                        )
                     }
                 }
                 if (errorText != null) {
@@ -129,6 +146,24 @@ fun LearnRunTextField(
             }
         },
     )
+}
+
+/**
+ * 칸에 넣을 값. [filter]가 null을 돌려주면 null(이전 값 유지)이다. [maxLength]를 넘으면 이전 값이 이미 최대이고 한 글자만 늘었을 때
+ * (치는 중) 버리고, 그 밖(붙여넣기·전체 바꾸기)은 최대에서 자른다.
+ */
+internal fun acceptInput(
+    old: String,
+    new: String,
+    maxLength: Int?,
+    filter: ((old: String, new: String) -> String?)?,
+): String? {
+    val filtered = if (filter == null) new else filter(old, new) ?: return null
+    if (maxLength == null) return filtered
+    val count = filtered.codePointCount(0, filtered.length)
+    if (count <= maxLength) return filtered
+    val oldCount = old.codePointCount(0, old.length)
+    return if (oldCount >= maxLength && count == oldCount + 1) null else filtered.substring(0, filtered.offsetByCodePoints(0, maxLength))
 }
 
 @Preview(name = "라벨 · 글자 수 · 비어 있음 · 오류 · 낮은 칸")
@@ -145,5 +180,15 @@ private fun LearnRunTextFieldPreview() {
         )
         LearnRunTextField(value = "1", onValueChange = {}, label = "닉네임", isError = true)
         LearnRunTextField(value = "", onValueChange = {}, placeholder = "예: 30", suffix = "분", minHeight = LearnRunTheme.sizes.touchTarget)
+    }
+}
+
+@Preview(name = "글자 수 표시 · 여유 · 최대 · 비활성")
+@Composable
+private fun LearnRunTextFieldCounterPreview() {
+    PreviewScreen {
+        LearnRunTextField(value = "러너", onValueChange = {}, label = "닉네임", maxLength = 12, showCounter = true)
+        LearnRunTextField(value = "가나다라마바사아자차카타", onValueChange = {}, label = "닉네임", maxLength = 12, showCounter = true)
+        LearnRunTextField(value = "러너", onValueChange = {}, label = "닉네임", maxLength = 12, showCounter = true, enabled = false)
     }
 }
