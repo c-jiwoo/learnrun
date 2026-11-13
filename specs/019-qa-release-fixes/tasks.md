@@ -66,7 +66,7 @@ Epic: S15P31E104-551
 - [x] T017 [US2] `RunEngine.advance`에서 멈춤 동안 `movingMs` 증가 중지, `stoppedForMs`를 snapshot에 추가(일시정지 중 증가 안 함), 008·009·004의 `movingMs` 사용처 영향 테스트 (android/feature/tracking/src/main/kotlin/com/learnrun/feature/tracking/engine/RunEngine.kt, android/core/domain/src/main/kotlin/com/learnrun/core/domain/tracking/RunSessionState.kt, android/feature/tracking/src/test/)
 - [x] T018 [US2] 러닝 화면 큰 숫자·`liveStats`·`pausedStats`·`ExpandedMap` 큰 숫자·통계를 `movingMs`로 통일, 남은 시간 기준 확인, 멈춤 때 "멈췄어요", 006 spec FR-002 개정 표시, Compose 테스트 (android/feature/tracking/src/main/kotlin/com/learnrun/feature/tracking/ui/RunScreen.kt, RunCards.kt, specs/006-run-tracking-coach/spec.md)
 - [x] T019 [US2] 첫 측정 HUD 시간을 `movingMs`로, 멈춤 때 "N초 뒤 측정이 끝나요" 카운트다운, `AssessmentEndPolicy` 일시정지 중 멈춤 시간 제외, 003 spec FR-006 개정 표시 (android/feature/assessment/src/main/kotlin/com/learnrun/feature/assessment/hud/AssessmentHud.kt, android/core/domain/src/main/kotlin/com/learnrun/core/domain/assessment/AssessmentEndPolicy.kt, specs/003-first-assessment/spec.md)
-- [ ] T020 [US2] `KakaoRunMap` FOLLOW 카메라를 위치당 한 번 애니메이션 이동(중심 보정 미리 계산), 정확도 20m 초과·반경 안 흔들림 무시, 017 spec FR-006 개정 표시 (android/feature/tracking/src/main/kotlin/com/learnrun/feature/tracking/ui/map/KakaoRunMap.kt, specs/017-run-map-kakao/spec.md)
+- [x] T020 [US2] `KakaoRunMap` FOLLOW 카메라를 위치당 한 번 애니메이션 이동(중심 보정 미리 계산), 정확도 20m 초과·반경 안 흔들림 무시, 017 spec FR-006 개정 표시 (android/feature/tracking/src/main/kotlin/com/learnrun/feature/tracking/ui/map/KakaoRunMap.kt, specs/017-run-map-kakao/spec.md)
 
 ---
 
