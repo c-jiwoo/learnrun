@@ -8,8 +8,8 @@ import java.util.Map;
 import lombok.extern.slf4j.Slf4j;
 
 /**
- * FCM을 쓸 수 없을 때의 구현. 보내지 않고 로그와 메모리에만 남긴다(014 {@code LoggingFriendPushPublisher}와 같은 취지). 테스트는
- * {@link #sent()}로 보낸 메시지와 data를 본다. 메모리는 최근 {@value #KEEP}건만 둔다.
+ * FCM을 쓸 수 없을 때의 구현. 보내지 않고 로그와 메모리에만 남긴다. 테스트는 {@link #sent()}로 보낸 메시지와 data를 본다. 메모리는 최근 {@value
+ * #KEEP}건만 둔다.
  */
 @Slf4j
 public class LoggingWeeklyReportPushPublisher implements WeeklyReportPushPublisher {

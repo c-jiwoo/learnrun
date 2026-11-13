@@ -100,7 +100,6 @@ public class AdminUserQuery {
                     stage(id),
                     runs(id),
                     engagement(id),
-                    friendCount(id),
                     hasher.hash(userId),
                     hasher.isStable(),
                     collected(id),
@@ -195,15 +194,6 @@ public class AdminUserQuery {
     return new UserDetailView.Engagement(current, Math.max(best, current), xp == null ? 0 : xp);
   }
 
-  private int friendCount(MapSqlParameterSource id) {
-    Integer count =
-        jdbc.queryForObject(
-            "SELECT count(*) FROM friendships WHERE user_a = :userId OR user_b = :userId",
-            id,
-            Integer.class);
-    return count == null ? 0 : count;
-  }
-
   /** 종류별 건수와 마지막 수집 시각(FR-035). 각 표의 user_id 인덱스로 유저 한 명 범위만 읽는다. 순서는 화면에 보이는 순서다. */
   private List<UserDetailView.Collected> collected(MapSqlParameterSource id) {
     MapSqlParameterSource params =
@@ -229,13 +219,10 @@ public class AdminUserQuery {
         SELECT 6, 'FEEDBACK_REQUEST', count(*), max(created_at)
         FROM feedback_requests WHERE user_id = :userId
         UNION ALL
-        SELECT 7, 'FRIEND_REQUEST', count(*), max(created_at)
-        FROM friend_requests WHERE requester_id = :userId OR addressee_id = :userId
-        UNION ALL
-        SELECT 8, 'GOAL_CHANGE', count(*), max(changed_at)
+        SELECT 7, 'GOAL_CHANGE', count(*), max(changed_at)
         FROM goal_change_reservations WHERE user_id = :userId
         UNION ALL
-        SELECT 9, 'XP_AWARD', count(*), max(earned_at) FROM xp_awards WHERE user_id = :userId
+        SELECT 8, 'XP_AWARD', count(*), max(earned_at) FROM xp_awards WHERE user_id = :userId
         ORDER BY ord
         """,
         params,

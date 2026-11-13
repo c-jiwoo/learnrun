@@ -201,7 +201,7 @@ components:
     UserDetail:
       type: object
       additionalProperties: false
-      required: [userId, nickname, createdAt, status, deletionRequestedAt, purgeAt, consents, stage, runs, engagement, friendCount, logUserHash, logUserHashStable, collected, devices]
+      required: [userId, nickname, createdAt, status, deletionRequestedAt, purgeAt, consents, stage, runs, engagement, logUserHash, logUserHashStable, collected, devices]
       properties:
         userId: {type: string, format: uuid}
         nickname: {type: string}
@@ -247,7 +247,6 @@ components:
             currentStreak: {type: integer, minimum: 0}
             bestStreak: {type: integer, minimum: 0}
             totalXp: {type: integer, minimum: 0}
-        friendCount: {type: integer, minimum: 0}
         logUserHash: {type: string, pattern: '^[0-9a-f]{16}$', description: 서버 로그의 userHash(FR-034)}
         logUserHashStable: {type: boolean, description: false면 salt가 없어 재시작마다 해시가 바뀐다}
         collected:
@@ -258,7 +257,7 @@ components:
             additionalProperties: false
             required: [kind, count, lastCollectedAt]
             properties:
-              kind: {type: string, enum: [AUTH_SESSION, RUN, CHECK_IN, MEASUREMENT, WEIGHT_RECORD, FEEDBACK_REQUEST, FRIEND_REQUEST, GOAL_CHANGE, XP_AWARD]}
+              kind: {type: string, enum: [AUTH_SESSION, RUN, CHECK_IN, MEASUREMENT, WEIGHT_RECORD, FEEDBACK_REQUEST, GOAL_CHANGE, XP_AWARD]}
               count: {type: integer, minimum: 0}
               lastCollectedAt: {type: [string, 'null'], format: date-time}
         devices:
@@ -281,7 +280,7 @@ components:
         occurredAt: {type: string, format: date-time}
         kind:
           type: string
-          enum: [SIGNED_UP, DELETION_REQUESTED, SIGNED_IN, CONSENT_AGREED, CONSENT_WITHDRAWN, RUN_STARTED, MEASUREMENT, CHECK_IN, WEIGHT_RECORDED, FEEDBACK_REQUESTED, FRIEND_REQUEST_SENT, FRIEND_REQUEST_RECEIVED, FRIEND_ADDED, GOAL_CHANGED, DEVICE_REGISTERED]
+          enum: [SIGNED_UP, DELETION_REQUESTED, SIGNED_IN, CONSENT_AGREED, CONSENT_WITHDRAWN, RUN_STARTED, MEASUREMENT, CHECK_IN, WEIGHT_RECORDED, FEEDBACK_REQUESTED, GOAL_CHANGED, DEVICE_REGISTERED]
         detail: {type: [string, 'null'], description: 상태·종류 코드. 값 원본은 없다}
         refId: {type: [string, 'null'], format: uuid, description: 관련 달리기 등 기록 ID}
     ActivityPage:
