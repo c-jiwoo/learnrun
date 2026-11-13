@@ -114,8 +114,13 @@ class AssessmentXpAwardTest {
     private suspend fun insertRun(
         spec: AssessmentRunSpec,
         seed: Long,
+        weeksLater: Long = 0,
     ): RunRecord {
-        val run = AssessmentFixtures.run(spec, seed, clock, account.userId)
+        val base = AssessmentFixtures.run(spec, seed, clock, account.userId)
+        val days = weeksLater * 7
+        val localDate = base.start.localDate.plusDays(days)
+        val week = base.start.belongingWeek.plusDays(days)
+        val run = base.copy(start = base.start.copy(localDate = localDate, belongingWeek = week))
         account.db.runDao().upsertAggregate(run.toAggregate())
         return run
     }
@@ -142,11 +147,7 @@ class AssessmentXpAwardTest {
         runTest {
             val first = insertRun(AssessmentFixtures.US3_INVALID.first().spec, seed = 11)
             val second = insertRun(AssessmentFixtures.US3_INVALID.first().spec, seed = 12)
-            val base = AssessmentFixtures.run(AssessmentFixtures.US3_INVALID.first().spec, 13, clock, account.userId)
-            val nextDate = base.start.localDate.plusDays(7)
-            val nextMonday = base.start.belongingWeek.plusDays(7)
-            val nextWeek = base.copy(start = base.start.copy(localDate = nextDate, belongingWeek = nextMonday))
-            account.db.runDao().upsertAggregate(nextWeek.toAggregate())
+            val nextWeek = insertRun(AssessmentFixtures.US3_INVALID.first().spec, seed = 13, weeksLater = 1)
 
             assertTrue(repository.saveInvalid(first.id) is DomainResult.Success)
             assertTrue(repository.saveInvalid(second.id) is DomainResult.Success)
@@ -206,6 +207,17 @@ class AssessmentXpAwardTest {
 
             // 첫 측정과 같은 날 재측정이라 측정 XP 하루 1회 규칙으로 XP는 없다(S15P31E104-580).
             assertSingleCall(run, MeasurementType.REASSESSMENT, expectedXp = null)
+        }
+
+    @Test
+    fun `다른 날 유효 재측정은 측정 XP 10을 받는다`() =
+        runTest {
+            startFirstJourney()
+            val run = insertRun(AssessmentFixtures.REASSESS_ABOVE_FIRST.spec, seed = 6, weeksLater = 1)
+
+            assertEquals(DomainResult.Success(null), repository.saveValid(run.id, perceivedExertion = 3))
+
+            assertSingleCall(run, MeasurementType.REASSESSMENT)
         }
 
     @Test
