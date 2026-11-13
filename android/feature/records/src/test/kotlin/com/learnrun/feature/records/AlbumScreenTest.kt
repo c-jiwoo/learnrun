@@ -151,7 +151,6 @@ class AlbumScreenTest {
                 canGoNext = false,
                 minMonth = YearMonth.of(2026, 1),
                 maxMonth = month,
-                runMonths = setOf(month),
             )
         compose.setContent { LearnRunTheme { AlbumScreen(state, {}, {}, {}, {}, onSelectMonth = { picked = it }) } }
         compose.onNodeWithTag("album_month_title").performClick()

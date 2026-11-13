@@ -406,8 +406,8 @@ private fun rememberCellPhoto(path: String?): ImageBitmap? {
 
 /**
  * 달 고르기(T263). 화면 가운데 모달에 [AlbumState.minMonth](2026년 1월)~[AlbumState.maxMonth](이번 달)를 세로 휠로 놓는다.
- * 굴리면 한 칸씩 멈추고, 가운데 줄(위아래 선 사이)의 달이 크고 진하게 보인다. "이 달 보기"를 누르면 그 달로 간다.
- * 줄을 누르면 그 줄이 가운데로 온다. 기록이 있는 달은 글자 옆에 점을 붙인다.
+ * 굴리면 한 칸씩 멈추고, 가운데 줄(위아래 선 사이)의 달이 크고 진하게 보인다. "확인"을 누르면 그 달로 간다.
+ * 줄을 누르면 그 줄이 가운데로 온다. 지금 보고 있는 달은 글자 옆에 보라 점을 붙인다.
  */
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
@@ -442,7 +442,7 @@ private fun MonthPickerDialog(
                 .testTag("album_month_picker"),
             verticalArrangement = Arrangement.spacedBy(spacing.lg),
         ) {
-            Text(stringResource(R.string.album_pick_title), style = LearnRunTheme.typography.title, color = colors.textPrimary)
+            Text(stringResource(R.string.album_pick_title), style = LearnRunTheme.typography.headlineSmall, color = colors.textPrimary)
             Box(Modifier.fillMaxWidth().height(row * WHEEL_ROWS)) {
                 // 가운데 줄 표시: 위아래 얇은 선
                 Column(Modifier.align(Alignment.Center).fillMaxWidth()) {
@@ -469,10 +469,11 @@ private fun MonthPickerDialog(
                         ) {
                             Text(
                                 stringResource(R.string.album_month, target.year, target.monthValue),
-                                style = if (picked) LearnRunTheme.typography.title else LearnRunTheme.typography.body,
+                                style = if (picked) LearnRunTheme.typography.headlineSmall else LearnRunTheme.typography.title,
                                 color = if (picked) colors.textPrimary else colors.textSecondary,
                             )
-                            if (target in state.runMonths) {
+                            // 지금 보고 있는 달 표시
+                            if (target == state.selection.month) {
                                 Box(Modifier.size(spacing.xs).clip(LearnRunTheme.shapes.circle).background(colors.primary.mid))
                             }
                         }

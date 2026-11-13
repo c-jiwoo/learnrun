@@ -273,7 +273,7 @@ Epic: S15P31E104-217
 - [x] T260 [US5] 하루 시트를 A안으로 바꾼다. 제목 "11월 9일 일요일"과 횟수·합계 거리, 닫기 키, 가운데 카드(저장된 카드 이미지, 없으면 스테이지 섬)를 러닝마다 좌우로 한 장씩 넘기고 이전·다음 키를 두며, 아래에 지금 카드의 러닝 줄(스테이지·종류·판정, 거리·시간·페이스)과 기록 상세 이동을 둔다 (T068 변경) (android/feature/records/src/main/kotlin/com/learnrun/feature/records/album/AlbumDaySheet.kt) (S15P31E104-548)
 - [x] T261 [US5] 카드 원본 보기를 어두운 전체 화면 크게 보기로 바꾼다. 위에 닫기·카드 종류·날짜, 사진첩에 저장(Android 10 이상, MediaStore, 앱이 만든 카드 PNG만), 아래에 이 러닝 기록 상세 키를 둔다 (T068 변경) (android/feature/records/src/main/kotlin/com/learnrun/feature/records/album/OriginalCardViewer.kt) (S15P31E104-548)
 - [x] T262 [US5] 달 이동을 정리한다. 이번 달에서는 다음 달 키를 막고, 기록 없는 달에는 "최근 달린 달로 가기" 키로 기록이 있는 가장 최근 달을 연다 (T067 변경) (android/feature/records/src/main/kotlin/com/learnrun/feature/records/album/AlbumScreen.kt, AlbumViewModel.kt) (S15P31E104-548)
-- [x] T263 [US5] 달 이름을 누르면 화면 가운데 모달에 달을 세로 휠로 놓고, 굴려서 가운데 줄에 맞춘 달을 "이 달 보기"로 연다. 고를 수 있는 범위는 2026년 1월부터 이번 달까지이고 2026년 1월에서는 이전 달 키를 막는다. 기록이 있는 달에는 점을 붙인다. 기록 없는 달은 섬 그림·안내·"최근 달린 달로 가기"를 한 카드에 모으고, 기록 탭 앨범 카드의 제목 위치를 다른 카드와 맞춘다 (T067 변경) (android/feature/records/src/main/kotlin/com/learnrun/feature/records/album/AlbumScreen.kt, AlbumViewModel.kt) (S15P31E104-548)
+- [x] T263 [US5] 달 이름을 누르면 화면 가운데 모달에 달을 세로 휠로 놓고, 굴려서 가운데 줄에 맞춘 달을 "이 달 보기"로 연다. 고를 수 있는 범위는 2026년 1월부터 이번 달까지이고 2026년 1월에서는 이전 달 키를 막는다. 지금 보고 있는 달에는 보라 점을 붙인다. 기록 없는 달은 섬 그림·안내·"최근 달린 달로 가기"를 한 카드에 모으고, 기록 탭 앨범 카드의 제목 위치를 다른 카드와 맞춘다 (T067 변경) (android/feature/records/src/main/kotlin/com/learnrun/feature/records/album/AlbumScreen.kt, AlbumViewModel.kt) (S15P31E104-548)
 
 **Checkpoint**: 앨범이 독립적으로 동작한다.
 

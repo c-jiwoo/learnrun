@@ -45,7 +45,6 @@ data class AlbumState(
     val canGoPrevious: Boolean = true,
     val minMonth: YearMonth = ALBUM_MIN_MONTH,
     val maxMonth: YearMonth = selection.month,
-    val runMonths: Set<YearMonth> = emptySet(),
 )
 
 data class AlbumRun(
@@ -72,7 +71,7 @@ class AlbumViewModel(
     private val selection = MutableStateFlow(AlbumSelection(initialMonth))
     private val selectedDate = MutableStateFlow<LocalDate?>(null)
 
-    // 기록 있는 달 목록(최신순). 첫 달이 가장 최근 달이고, 캘린더는 이 달들에 표시를 붙인다. 못 읽으면 빈 목록이다.
+    // 기록 있는 달 목록(최신순). 첫 달이 "최근 달린 달로 가기"의 달이다. 못 읽으면 빈 목록이다.
     private val runMonths =
         flow { emitAll(records.observeAlbumMonths()) }
             .onStart { emit(emptyList()) }
@@ -89,7 +88,7 @@ class AlbumViewModel(
             },
             runMonths,
         ) { current, months ->
-            current.ranged().copy(latestMonth = months.firstOrNull(), runMonths = months.toSet())
+            current.ranged().copy(latestMonth = months.firstOrNull())
         }.stateIn(
             viewModelScope,
             SharingStarted.WhileSubscribed(5_000),

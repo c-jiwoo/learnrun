@@ -54,7 +54,7 @@
     <string name="album_month_short">%1$d월</string>
     <string name="album_pick_title">달 고르기</string>
     <string name="album_pick_cancel">취소</string>
-    <string name="album_pick_confirm">이 달 보기</string>
+    <string name="album_pick_confirm">확인</string>
     <string name="album_no_card">카드 없음</string>
     <string name="album_run_number">러닝 %1$d</string>
     <string name="album_detail">기록 상세</string>
