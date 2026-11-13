@@ -56,6 +56,8 @@ info:
     nickname pattern) 영문 대소문자를 구분하지 않고 겹치지 않게 한다. 가입과 PATCH /me/profile은 겹치면 409 NICKNAME_TAKEN이다.
     인증 없는 GET /nicknames/availability(주소별 분당 30회)를 더했다. 기존 닉네임은 서버 V51 마이그레이션이 규칙에 맞게 고친다.
     run contractVersion은 바꾸지 않는다.
+    같은 1.8.0(2026-11-13, 019 FR-019·FR-021)에 본인 프로필 사진 PUT·DELETE·GET /me/avatar와 User.avatarUrl(선택, nullable)을
+    더했다. 사진은 본인 계정에서만 보고 쓴다(친구 기능 제거, 팀 결정 2026-11-13). 경로·선택 필드 추가라 하위 호환이다.
 servers:
   - url: https://learn-run.run/api/v1
     description: 개발 서버(EC2)
@@ -175,6 +177,53 @@ paths:
         '200': {description: 갱신된 값, content: {application/json: {schema: {$ref: '#/components/schemas/ProfileView'}}}}
         '409': {$ref: '#/components/responses/Failure', description: 'MUTATION_CONFLICT(같은 mutationId에 다른 본문) 또는 NICKNAME_TAKEN(1.8.0, 다른 계정이 쓰는 닉네임)'}
         '422': {$ref: '#/components/responses/Failure', description: 'RESERVATION_REQUIRED(details.field=weeklyFrequency) 또는 002 GoalValidationCode(details.code·details.field)'}
+        default: {$ref: '#/components/responses/Failure'}
+  /me/avatar:
+    put:
+      operationId: putAvatar
+      summary: 프로필 사진 저장(1.8.0)
+      description: >-
+        본문은 JPEG 바이트 그대로다(multipart 아님). 앱이 기기에서 가운데를 정사각형으로 잘라 512px JPEG로 줄여 올린다.
+        서버는 JPEG 시작 표식과 크기(512KB 이하)만 확인한다. 바꾸면 Profile.revision이 오르고 change log에 PROFILE이 남아
+        같은 계정의 다른 기기가 GET /me/profile로 새 avatarUrl을 받는다. 같은 사진을 다시 올리면 바꾸지 않는다.
+      requestBody:
+        required: true
+        content:
+          image/jpeg:
+            schema: {type: string, format: binary, maxLength: 524288}
+      responses:
+        '200': {description: 저장한 사진 주소, content: {application/json: {schema: {$ref: '#/components/schemas/AvatarSaved'}}}}
+        '413': {$ref: '#/components/responses/Failure', description: 'AVATAR_TOO_LARGE. 512KB 초과'}
+        '415': {$ref: '#/components/responses/Failure', description: 'AVATAR_TYPE. Content-Type이 image/jpeg가 아니거나 본문이 JPEG가 아님'}
+        default: {$ref: '#/components/responses/Failure'}
+    delete:
+      operationId: deleteAvatar
+      summary: 프로필 사진 지우기(1.8.0)
+      description: 사진이 없으면 아무것도 바꾸지 않고 204다. 지우면 Profile.revision이 오른다.
+      responses:
+        '204': {description: 지움}
+        default: {$ref: '#/components/responses/Failure'}
+    get:
+      operationId: getAvatar
+      summary: 본인 프로필 사진(1.8.0)
+      description: >-
+        본인 사진만 준다. User.avatarUrl의 ?v=은 사진이 바뀌면 달라지는 값이라 앱 캐시 키로 쓴다. ETag와
+        Cache-Control private, max-age=86400을 주고 If-None-Match가 같으면 304다. 사진이 없으면 404 NOT_FOUND다.
+        삭제 대기 계정은 인증 단계에서 403 ACCOUNT_BLOCKED라 사진을 받을 수 없다.
+      parameters:
+        - {name: v, in: query, required: false, schema: {type: string}}
+        - {name: If-None-Match, in: header, required: false, schema: {type: string}}
+      responses:
+        '200':
+          description: JPEG 사진
+          headers:
+            ETag: {schema: {type: string}}
+            Cache-Control: {schema: {type: string}}
+          content:
+            image/jpeg:
+              schema: {type: string, format: binary}
+        '304': {description: 바뀌지 않음}
+        '404': {$ref: '#/components/responses/Failure', description: 'NOT_FOUND. 사진 없음'}
         default: {$ref: '#/components/responses/Failure'}
   /consent-documents:
     get:
@@ -339,7 +388,9 @@ components:
                 | 409 | REVISION_CONFLICT | runs:sync 항목(details `section`·`currentRevision`), foundation:sync(details `currentRevision`) |
                 | 409 | DATA_RESET_STALE | 계정 데이터를 바꾸는 me 요청. X-Data-Reset-At 헤더가 서버의 마지막 기록 초기화 시각과 다름. details.dataResetAt(없으면 none). 앱은 해당 outbox 행을 버린다 |
                 | 409 | INVALID_TRANSITION | runs:sync 항목. 확정된 값 변경. details.reason은 `START_IMMUTABLE`·`COMPLETED_IMMUTABLE`·`TRACKING_FINALIZED`·`SUPPLEMENT_ALREADY_APPLIED`·`REPORT_FINALIZED`·`JUDGEMENT_FINALIZED`·`PROMOTION_FINAL`·`RECOGNITION_FINAL` |
+                | 413 | AVATAR_TOO_LARGE | `PUT /me/avatar`(1.8.0). 사진이 512KB 초과 |
                 | 415 | UNSUPPORTED_MEDIA_TYPE | JSON이 아닌 본문 |
+                | 415 | AVATAR_TYPE | `PUT /me/avatar`(1.8.0). Content-Type이 image/jpeg가 아니거나 본문이 JPEG가 아님 |
                 | 422 | AGE_RESTRICTED | `/auth/google` signup. 만 14세 미만 |
                 | 422 | CONSENT_REQUIRED | `/auth/google` signup. AI_FEEDBACK 동의 없음 |
                 | 422 | DELETION_CONFIRMATION_INVALID | `DELETE /me`. 확인 token이 없거나 만료·이미 사용됨 |
@@ -443,6 +494,11 @@ components:
       properties:
         deletionRequestedAt: {$ref: '#/components/schemas/Instant'}
         purgeAt: {$ref: '#/components/schemas/Instant'}
+    AvatarSaved:
+      type: object
+      required: [avatarUrl]
+      properties:
+        avatarUrl: {type: string, description: '저장한 사진 주소. User.avatarUrl과 같은 형식이다.'}
     DataResetReceipt:
       type: object
       required: [resetAt]
@@ -462,6 +518,11 @@ components:
           type: [string, 'null']
           format: date-time
           description: 2026-10-30(US7). 마지막 기록 초기화 시각. 초기화한 적이 없으면 null. 초기화 응답을 놓친 앱이 X-Data-Reset-At 기준을 다시 맞출 때 쓴다(FR-036).
+        avatarUrl:
+          type: [string, 'null']
+          description: >-
+            (1.8.0, 019) 본인 프로필 사진 주소. 서버 origin 기준 경로 /api/v1/me/avatar?v={etag}이고 사진이 없으면 null이다.
+            ?v= 값은 사진이 바뀌면 달라진다.
     Goal:
       type: object
       additionalProperties: false

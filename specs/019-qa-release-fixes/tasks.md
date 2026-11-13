@@ -105,7 +105,7 @@ Epic: S15P31E104-551
 - [x] T029 [US5] 서버 V52 `weight_records.entry_point`에 `PROFILE`, 011 계약 1.1.0, 앱 `WeightEntryPoint.PROFILE` (server/src/main/resources/db/migration/, server/src/main/java/com/learnrun/weight/WeightService.java, specs/011-my-records/contracts/openapi.yaml, android/core/domain/src/main/kotlin/com/learnrun/core/domain/records/RecordsModels.kt)
 - [x] T030 [US5] 프로필 `BodyCard`에 체중 줄(휠) 추가, 저장 때 011 체중 기록 한 건, 001 spec FR-005a 개정 표시 (android/feature/foundation/src/main/kotlin/com/learnrun/feature/foundation/account/, specs/001-foundation/spec.md)
 - [x] T031 [US5] 서버 V53 `user_avatars`, `PUT/DELETE/GET /me/avatar`(본인 전용, ETag·304, JPEG 바이트 본문 512KB 한도는 컨트롤러에서 확인), `UserView` `avatarUrl`, 기록 초기화는 사진을 남김, 통합 테스트 (server/src/main/java/com/learnrun/profile/avatar/, server/src/test/java/com/learnrun/profile/avatar/). 2026-11-13 범위 축소: 친구 기능 제거로 `GET /users/{id}/avatar`(친구·요청 상대 허용)는 만들지 않는다. V51은 U1 닉네임, V52는 T029가 써서 V53이다
-- [ ] T032 [US5] 001 계약 1.8.0에 사진 API·`avatarUrl` 추가(U1에서 올린 버전에 덧붙임) (specs/001-foundation/contracts/openapi.yaml)
+- [x] T032 [US5] 001 계약 1.8.0에 본인 사진 API(`PUT·DELETE·GET /me/avatar`)·`User.avatarUrl` 추가(U1에서 올린 버전에 덧붙임) (specs/001-foundation/contracts/openapi.yaml)
 - [ ] T033 [US5] 앱 사진 선택(PickVisualMedia)·정사각 512px JPEG 변환·업로드·삭제, 아바타 이미지 로더와 캐시, `LearnRunAvatar`에 이미지 받기, Room 28 (android/core/data/src/main/kotlin/com/learnrun/core/data/avatar/, android/core/designsystem/src/main/kotlin/com/learnrun/core/designsystem/component/LearnRunSettingsPage.kt, android/feature/foundation/src/main/kotlin/com/learnrun/feature/foundation/account/)
 
 ---
