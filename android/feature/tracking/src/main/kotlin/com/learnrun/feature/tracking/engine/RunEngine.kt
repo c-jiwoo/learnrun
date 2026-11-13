@@ -159,7 +159,9 @@ class RunEngine(
     private val smoother = AltitudeSmoother()
     private val cadence = CadenceTracker(context.mode, phoneCadenceAvailable, config, restored, session.stepCounterBase, cadenceDiagnostics)
     private val paceCoach = PaceCoach(config).also { it.restore(session.paceCoachState) }
-    private var paceTicket: Pair<GuidanceTicket, GuidanceRequest>? = null
+
+    // 중단·만료 뒤 늦게 도착한 발화 결과도 원래 문구에 연결한다. 결과가 유실돼도 보관 개수는 제한한다.
+    private val paceRequests = linkedMapOf<GuidanceTicket, GuidanceRequest>()
     private var requestingPace = false
     private val immediateGuidanceResults = mutableListOf<GuidanceResult>()
 
@@ -391,10 +393,9 @@ class RunEngine(
             } else {
                 receivedMs
             }
-        val current = paceTicket
-        if (current?.first == result.ticket) {
-            paceCoach.onGuidanceResult(current.second, result, atMs)
-            paceTicket = null
+        val request = paceRequests.remove(result.ticket)
+        if (request != null) {
+            paceCoach.onGuidanceResult(request, result, atMs)
         } else if (result is GuidanceResult.Spoken) {
             paceCoach.noteOtherGuidance(atMs)
         }
@@ -1148,7 +1149,8 @@ class RunEngine(
                 )
             requestingPace = true
             try {
-                paceTicket = voice.request(queued) to request
+                paceRequests[voice.request(queued)] = request
+                if (paceRequests.size > MAX_PENDING_PACE_RESULTS) paceRequests.remove(paceRequests.keys.first())
             } finally {
                 requestingPace = false
             }
@@ -1483,6 +1485,8 @@ class RunEngine(
     private fun wallAt(nanos: Long): Instant = baseWall.plusNanos(nanos - baseNanos)
 
     private companion object {
+        // 정상적인 결과 지연을 추적할 최근 요청 수. 결과 유실로 러닝 내내 메모리가 늘지 않게 제한한다.
+        const val MAX_PENDING_PACE_RESULTS = 16
         const val NANOS_PER_MS = 1_000_000L
         const val SECOND_MS = 1_000L
         const val FRESH_FIX_NANOS = 2_000_000_000L

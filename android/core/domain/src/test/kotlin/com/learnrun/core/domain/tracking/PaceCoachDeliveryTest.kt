@@ -222,6 +222,32 @@ class PaceCoachDeliveryTest {
     }
 
     @Test
+    fun `과거 발화 결과가 최신 문구와 다른 안내의 간격을 되돌리지 않는다`() {
+        val coach = PaceCoach()
+        val fast = GuidanceRequest(TrackingPhrases.FAST, GuidanceSource.TRACKING)
+        coach.onStarted(fast, 100_000)
+        coach.noteOtherGuidance(150_000)
+        coach.onStarted(fast, 50_000)
+        coach.noteOtherGuidance(40_000)
+        assertTrue((150..169).flatMap { tick(coach, it) }.isEmpty())
+        assertEquals(TrackingPhrases.FAST, tick(coach, 170).single().phraseKey)
+    }
+
+    @Test
+    fun `복귀 뒤 늦게 받은 과거 느림 발화는 복귀 상태를 되돌리지 않는다`() {
+        val coach = PaceCoach()
+        val slow = (0..14).flatMap { tick(coach, it, 500.0) }.single()
+        spoken(coach, slow, 14)
+        val back = (15..34).flatMap { tick(coach, it, 440.0) }.single()
+        assertEquals(TrackingPhrases.BACK_IN_RANGE, back.phraseKey)
+        spoken(coach, back, 34)
+        spoken(coach, slow, 14)
+        assertTrue((35..49).flatMap { tick(coach, it, 500.0) }.isEmpty())
+        val arrival = (50..59).flatMap { tick(coach, it, 440.0) }.single()
+        assertEquals(TrackingPhrases.IN_RANGE, arrival.phraseKey)
+    }
+
+    @Test
     fun `이전 버전의 느림 안내 상태도 복원 직후 반복하지 않는다`() {
         val coach =
             PaceCoach().apply {

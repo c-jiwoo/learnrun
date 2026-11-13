@@ -109,7 +109,7 @@ class PaceCoach(
 
     /** 구간·목표 등 다른 안내 직후에도 일반 페이스 안내가 연달아 나오지 않게 한다. */
     fun noteOtherGuidance(atMs: Long) {
-        lastPaceCueMs = atMs
+        lastPaceCueMs = maxOf(lastPaceCueMs ?: atMs, atMs)
         refreshPlayback()
     }
 
@@ -137,21 +137,30 @@ class PaceCoach(
     ) {
         if (pending === request) pending = null
         val key = request.phraseKey
-        lastSpokenMs[key] = atMs
-        lastPaceCueMs = atMs
+        val lastBoundaryMs =
+            maxOf(
+                lastSpokenMs[TrackingPhrases.SLOW_EXIT] ?: Long.MIN_VALUE,
+                lastSpokenMs[TrackingPhrases.IN_RANGE] ?: Long.MIN_VALUE,
+                lastSpokenMs[TrackingPhrases.BACK_IN_RANGE] ?: Long.MIN_VALUE,
+            )
+        // 결과 수신 순서가 실제 발화 순서와 달라도 최근 안내의 간격·복귀 상태를 되돌리지 않는다.
+        lastSpokenMs[key] = maxOf(lastSpokenMs[key] ?: atMs, atMs)
+        lastPaceCueMs = maxOf(lastPaceCueMs ?: atMs, atMs)
         when (key) {
             TrackingPhrases.FIRST_KM -> {
                 firstKmSpoken = true
-                lastSpokenMs[TrackingPhrases.FAST] = atMs
+                lastSpokenMs[TrackingPhrases.FAST] = maxOf(lastSpokenMs[TrackingPhrases.FAST] ?: atMs, atMs)
             }
 
             TrackingPhrases.SLOW_EXIT -> {
-                slowExitSpoken = true
+                if (atMs >= lastBoundaryMs) slowExitSpoken = true
             }
 
             TrackingPhrases.IN_RANGE, TrackingPhrases.BACK_IN_RANGE -> {
-                arrivalPending = false
-                slowExitSpoken = false
+                if (atMs >= lastBoundaryMs) {
+                    arrivalPending = false
+                    slowExitSpoken = false
+                }
             }
         }
         refreshPlayback()

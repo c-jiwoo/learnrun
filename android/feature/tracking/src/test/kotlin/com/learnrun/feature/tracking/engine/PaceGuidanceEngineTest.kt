@@ -18,11 +18,85 @@ import com.learnrun.core.fixtures.tracking.TrackingStarts
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.test.runTest
 import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
 import java.time.Instant
 
 /** request 반환 전에 결과가 오는 구현도 실제 발화·생략으로 정확히 연결하는지 확인한다. */
 class PaceGuidanceEngineTest {
+    private class DelayedVoice : VoiceGuidance {
+        val requests = mutableListOf<Pair<GuidanceTicket, GuidanceRequest>>()
+        override val results = MutableSharedFlow<GuidanceResult>()
+
+        override fun request(req: GuidanceRequest): GuidanceTicket {
+            val ticket = GuidanceTicket(requests.size.toLong() + 1)
+            requests += ticket to req
+            return ticket
+        }
+
+        val pace get() = requests.filter { it.second.phraseKey.startsWith("pace.") }
+    }
+
+    private fun fastStart() =
+        TrackingStarts.stage(
+            Goal(Axis.DURATION, durationMs = 1_500_000),
+            RunKind.MAINTENANCE,
+            TrackReplaySource.DEFAULT_START,
+            TrackingStarts.RUN_ID,
+            PaceRange(600.0, 630.0),
+            RunMode.PHONE,
+            emptyList(),
+        )
+
+    @Test
+    fun `이전 요청의 발화 결과가 새 요청 뒤 도착해도 최초 안내를 소모하고 60초를 지킨다`() =
+        runTest {
+            val voice = DelayedVoice()
+            val harness = EngineHarness(fastStart(), backgroundScope, guidance = voice)
+            val stream = TrackReplaySource.load(ReplayStream.LONG_RUN_6H)
+            harness.engine.begin()
+            harness.replay(stream, toSecond = 50)
+            assertEquals(2, voice.pace.size)
+            val first = voice.pace.first()
+            harness.engine.onGuidanceResult(GuidanceResult.Spoken(first.first, harness.clock.now(), "안내"))
+            harness.replay(stream, fromSecond = 51, toSecond = 109)
+            assertEquals(2, voice.pace.size)
+            harness.replay(stream, fromSecond = 110, toSecond = 110)
+            assertEquals(3, voice.pace.size)
+            assertEquals(
+                TrackingPhrases.FAST,
+                voice.pace
+                    .last()
+                    .second.phraseKey,
+            )
+        }
+
+    @Test
+    fun `중단 전 요청의 생략 결과는 재출발 뒤 새 요청을 닫지 않는다`() =
+        runTest {
+            val voice = DelayedVoice()
+            val harness = EngineHarness(fastStart(), backgroundScope, guidance = voice)
+            val stream = TrackReplaySource.load(ReplayStream.LONG_RUN_6H)
+            harness.engine.begin()
+            var second = 0L
+            while (voice.pace.isEmpty() && second < 30) {
+                second += 1
+                harness.replay(stream, fromSecond = second, toSecond = second)
+            }
+            val first = voice.pace.single()
+            harness.engine.pause()
+            harness.engine.resume()
+            while (voice.pace.size < 2 && second < 60) {
+                second += 1
+                harness.replay(stream, fromSecond = second, toSecond = second)
+            }
+            assertEquals(2, voice.pace.size)
+            val current = voice.pace.last().second
+            assertTrue(current.isStillValid!!.invoke())
+            harness.engine.onGuidanceResult(GuidanceResult.Skipped(first.first, SkipReason.STALE))
+            assertTrue(current.isStillValid!!.invoke())
+        }
+
     @Test
     fun `발화 결과를 늦게 받아도 실제 시작 시각부터 60초 뒤 다시 안내한다`() =
         runTest {
