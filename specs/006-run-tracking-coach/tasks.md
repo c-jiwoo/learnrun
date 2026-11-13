@@ -285,6 +285,10 @@ Epic: S15P31E104-134
 
 ---
 
+## 일찍 끝낼 때 안내 바로잡기 (S15P31E104-575)
+
+- [x] T233 [US1] 종료 확인 카드는 이동 3분(009 FR-006) 미만이면 저장하지 않는다고 말하고, 종료 키를 짧게 누르면 "길게 눌러 끝내요"를 잠깐 띄운다. 화면·컴포넌트 테스트 포함 (android/feature/tracking/src/main/kotlin/com/learnrun/feature/tracking/ui/RunCards.kt, android/feature/tracking/src/main/kotlin/com/learnrun/feature/tracking/ui/RunScreen.kt, android/core/designsystem/src/main/kotlin/com/learnrun/core/designsystem/component/LearnRunControlButton.kt)
+
 ## Dependencies & Execution Order
 
 ### 종료 sync 누락 보완 — S15P31E104-328

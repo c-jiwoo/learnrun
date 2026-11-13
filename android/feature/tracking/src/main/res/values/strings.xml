@@ -30,6 +30,8 @@
     <string name="run_pause">일시정지</string>
     <string name="run_resume">다시 달리기</string>
     <string name="run_finish_hold">길게 눌러 종료</string>
+    <!-- 종료 키를 짧게 눌렀을 때 키 위에 잠깐 띄우는 안내(S15P31E104-575). -->
+    <string name="run_finish_hold_hint">길게 눌러 끝내요</string>
     <string name="run_distance">거리</string>
     <string name="run_pace_target">목표</string>
     <string name="run_pace_range">%1$s~%2$s</string>
@@ -91,6 +93,8 @@
     <string name="run_end_body_emphasis">실패</string>
     <string name="run_end_body_emphasis_maintenance">미완료</string>
     <string name="run_end_body_suffix">로 저장돼요.</string>
+    <!-- 이동 시간이 워밍업(3분)에 못 미치면 저장하지 않으므로(009 FR-006) 미완료·실패 저장 문구 대신 쓴다(S15P31E104-575). -->
+    <string name="run_end_body_discard">이동 시간이 %1$d분이 안 돼 지금 끝내면 저장하지 않아요.</string>
     <string name="run_end_body_assessment">지금 끝내면 여기까지 잰 값으로 측정이 끝나요. 이동 시간 %1$d분, 거리 %2$dm를 못 채우면 무효라 다시 재야 해요.</string>
     <string name="run_end_status_assessment">확인하는 동안에도 기록은 이어져요.</string>
     <string name="run_end_goal">목표 %1$s</string>

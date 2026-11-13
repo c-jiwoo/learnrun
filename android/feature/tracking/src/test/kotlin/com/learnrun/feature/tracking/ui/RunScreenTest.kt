@@ -420,6 +420,9 @@ class RunScreenTest {
 
     private val timeAxis = running.copy(remaining = Remaining.Time(10 * 60_000L), continuousGoalMs = 18 * 60_000L)
 
+    // 워밍업 3분(009 FR-006)을 넘겨 끝내도 저장되는 이동 시간.
+    private val savedMovingMs = 8 * 60_000L
+
     @Test
     fun `늘리기 유지 종료 안내는 시간 조건만 말한다`() {
         showEndConfirm(
@@ -495,7 +498,7 @@ class RunScreenTest {
 
     @Test
     fun `기록 유지 종료 확인은 미완료와 기록 유지 연속 조건을 말하고 승급 문구를 쓰지 않는다`() {
-        showEndConfirm(timeAxis.copy(kind = RunKind.MAINTENANCE))
+        showEndConfirm(timeAxis.copy(kind = RunKind.MAINTENANCE, movingMs = savedMovingMs))
 
         compose.onNodeWithText("지금 끝내면 미완료로 저장돼요. 기록 유지는 18분을 한 번에 이어 달려야 완료돼요.").assertExists()
         compose.onNodeWithText("승급", substring = true).assertDoesNotExist()
@@ -504,14 +507,23 @@ class RunScreenTest {
 
     @Test
     fun `기록 도전 종료 확인은 실패와 승급 연속 조건을 말한다`() {
-        showEndConfirm(timeAxis.copy(kind = RunKind.CHALLENGE))
+        showEndConfirm(timeAxis.copy(kind = RunKind.CHALLENGE, movingMs = savedMovingMs))
 
         compose.onNodeWithText("지금 끝내면 실패로 저장돼요. 기록 도전은 18분을 한 번에 이어 달려야 승급해요.").assertExists()
     }
 
+    // S15P31E104-575: 이동 3분 미만은 끝내도 저장하지 않으므로(009 FR-006) "미완료·실패로 저장돼요"라고 하지 않는다.
+    @Test
+    fun `이동 3분 미만이면 종료 확인은 저장하지 않는다고 말한다`() {
+        showEndConfirm(timeAxis.copy(kind = RunKind.MAINTENANCE, movingMs = 20_000))
+
+        compose.onNodeWithText("이동 시간이 3분이 안 돼 지금 끝내면 저장하지 않아요.", substring = true).assertExists()
+        compose.onNodeWithText("저장돼요", substring = true).assertDoesNotExist()
+    }
+
     @Test
     fun `거리 축 종료 확인은 연속 시간 조건과 최고 연속 칸을 보여 주지 않는다`() {
-        showEndConfirm(running.copy(kind = RunKind.MAINTENANCE, remaining = Remaining.Distance(2_000.0)))
+        showEndConfirm(running.copy(kind = RunKind.MAINTENANCE, remaining = Remaining.Distance(2_000.0), movingMs = savedMovingMs))
         compose.onNodeWithText("지금 끝내면 미완료로 저장돼요.").assertExists()
         compose.onNodeWithText("최고 연속").assertDoesNotExist()
         compose.onNodeWithText("이어 달려야", substring = true).assertDoesNotExist()
@@ -519,7 +531,7 @@ class RunScreenTest {
 
     @Test
     fun `거리 축 기록 도전 종료 확인은 승급하지 않는다고만 말한다`() {
-        showEndConfirm(running.copy(kind = RunKind.CHALLENGE, remaining = Remaining.Distance(2_000.0)))
+        showEndConfirm(running.copy(kind = RunKind.CHALLENGE, remaining = Remaining.Distance(2_000.0), movingMs = savedMovingMs))
         compose.onNodeWithText("지금 끝내면 실패로 저장돼요. 이번 기록 도전으로는 승급하지 않아요.").assertExists()
         compose.onNodeWithText("최고 연속").assertDoesNotExist()
     }

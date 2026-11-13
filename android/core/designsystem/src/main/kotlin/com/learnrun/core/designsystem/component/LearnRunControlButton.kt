@@ -18,7 +18,9 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.material3.Icon
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -38,6 +40,8 @@ import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
@@ -46,10 +50,17 @@ import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.unit.IntRect
+import androidx.compose.ui.unit.IntSize
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.window.Popup
+import androidx.compose.ui.window.PopupPositionProvider
 import com.learnrun.core.designsystem.R
 import com.learnrun.core.designsystem.theme.Keycap
 import com.learnrun.core.designsystem.theme.LearnRunTheme
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
 /** 달리기 원형 조작 키의 면 색. */
@@ -226,9 +237,17 @@ fun LearnRunPlayButton(
     }
 }
 
+object LearnRunHoldButtonTags {
+    const val HINT = "hold_button_hint"
+}
+
+/** 일찍 뗐을 때 안내 말풍선을 보이는 시간. */
+private const val HOLD_HINT_MILLIS = 2_000L
+
 /**
  * 길게 눌러야 동작하는 원형 조작 키(달리기 종료). [holdMillis] 동안 누르고 있으면 [onHoldComplete]를 부르고,
- * 그 전에 손을 떼면 아무 일도 없다. 누르는 동안 둘레에 진행 링을 그린다.
+ * 그 전에 손을 떼면 끝나지 않는다. 누르는 동안 둘레에 진행 링을 그린다.
+ * [releaseHint]가 있으면 일찍 뗐을 때 키 위에 그 문구를 잠깐 띄워 길게 눌러야 한다고 알린다(S15P31E104-575).
  */
 @Composable
 fun LearnRunHoldButton(
@@ -238,6 +257,72 @@ fun LearnRunHoldButton(
     onHoldComplete: () -> Unit,
     modifier: Modifier = Modifier,
     enabled: Boolean = true,
+    releaseHint: String? = null,
+) {
+    var hintShown by remember { mutableStateOf(false) }
+    val hint by rememberUpdatedState(releaseHint)
+    LaunchedEffect(hintShown) {
+        if (hintShown) {
+            delay(HOLD_HINT_MILLIS)
+            hintShown = false
+        }
+    }
+    Box {
+        HoldKeycap(icon, contentDescription, holdMillis, onHoldComplete, modifier, enabled, onReleasedEarly = {
+            if (hint != null) hintShown = true
+        })
+        val text = releaseHint
+        if (hintShown && text != null) HoldHint(text)
+    }
+}
+
+/** 키 바로 위에 뜨는 짧은 안내. 달리기 독 위로 그려야 해서 Popup으로 띄운다. */
+@Composable
+private fun HoldHint(text: String) {
+    val colors = LearnRunTheme.colors
+    val spacing = LearnRunTheme.spacing
+    val gap = with(LocalDensity.current) { spacing.sm.roundToPx() }
+    Popup(popupPositionProvider = remember(gap) { AboveAnchor(gap) }) {
+        Text(
+            text = text,
+            color = colors.onAccent,
+            style = LearnRunTheme.typography.label,
+            modifier =
+                Modifier
+                    .clip(LearnRunTheme.shapes.pill)
+                    .background(colors.inverseSurface)
+                    .padding(horizontal = spacing.lg, vertical = spacing.sm)
+                    .testTag(LearnRunHoldButtonTags.HINT),
+        )
+    }
+}
+
+/** 기준 키의 가운데 위에 [gap]만큼 띄워 놓는다. 화면 밖으로 나가지 않게 가로는 창 안으로 붙인다. */
+private class AboveAnchor(
+    private val gap: Int,
+) : PopupPositionProvider {
+    override fun calculatePosition(
+        anchorBounds: IntRect,
+        windowSize: IntSize,
+        layoutDirection: LayoutDirection,
+        popupContentSize: IntSize,
+    ): IntOffset {
+        val maxX = (windowSize.width - popupContentSize.width).coerceAtLeast(0)
+        val x = (anchorBounds.center.x - popupContentSize.width / 2).coerceIn(0, maxX)
+        val y = (anchorBounds.top - popupContentSize.height - gap).coerceAtLeast(0)
+        return IntOffset(x, y)
+    }
+}
+
+@Composable
+private fun HoldKeycap(
+    @DrawableRes icon: Int,
+    contentDescription: String,
+    holdMillis: Int,
+    onHoldComplete: () -> Unit,
+    modifier: Modifier,
+    enabled: Boolean,
+    onReleasedEarly: () -> Unit,
 ) {
     val colors = LearnRunTheme.colors
     val base = controlFace(LearnRunControlTone.DEFAULT, enabled)
@@ -247,6 +332,7 @@ fun LearnRunHoldButton(
     val scope = rememberCoroutineScope()
     var pressed by remember { mutableStateOf(false) }
     val onComplete by rememberUpdatedState(onHoldComplete)
+    val onEarly by rememberUpdatedState(onReleasedEarly)
     val ring = colors.cautionText
     val stroke = LearnRunTheme.sizes.holdRingStroke
     RoundKeycap(
@@ -272,7 +358,10 @@ fun LearnRunHoldButton(
                                 }
                             tryAwaitRelease()
                             pressed = false
-                            if (hold.isActive) hold.cancel()
+                            if (hold.isActive) {
+                                hold.cancel()
+                                onEarly()
+                            }
                             scope.launch { progress.snapTo(0f) }
                         },
                     )

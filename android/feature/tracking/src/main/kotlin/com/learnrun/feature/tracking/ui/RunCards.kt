@@ -57,6 +57,7 @@ import com.learnrun.core.domain.assessment.AssessmentRules
 import com.learnrun.core.domain.model.run.PauseKind
 import com.learnrun.core.domain.model.run.RunKind
 import com.learnrun.core.domain.model.stage.JourneyKind
+import com.learnrun.core.domain.report.ShortRunPolicy
 import com.learnrun.core.domain.tracking.Remaining
 import com.learnrun.core.domain.tracking.RunSessionSnapshot
 import com.learnrun.feature.tracking.R
@@ -309,6 +310,7 @@ internal fun EndConfirmCard(
     val challenge = snapshot.kind == RunKind.CHALLENGE
     // 첫 측정·재측정은 일찍 끝내도 여기까지 잰 값으로 저장하고 003 FR-009의 무효 기준으로만 판정한다. 승급·XP 문장은 쓰지 않는다.
     val assessment = snapshot.kind == RunKind.ASSESSMENT
+    val discards = !assessment && snapshot.movingMs < ShortRunPolicy.DISCARD_BELOW_MOVING_MS
     // 기록 도전은 통과 못 하면 실패, 기록 유지는 목표 양을 못 채운 미완료로 저장된다(006 FR-039·FR-040).
     val emphasis = stringResource(if (challenge) R.string.run_end_body_emphasis else R.string.run_end_body_emphasis_maintenance)
     val rule =
@@ -337,6 +339,14 @@ internal fun EndConfirmCard(
                             AssessmentRules.MIN_DISTANCE_METERS.toInt(),
                         ),
                     )
+                } else if (discards) {
+                    // 이동 시간이 워밍업에 못 미치면 끝내도 저장하지 않는다(009 FR-006). "미완료로 저장돼요"라고 하지 않는다(S15P31E104-575).
+                    buildAnnotatedString {
+                        withStyle(SpanStyle(fontWeight = FontWeight.Bold, color = colors.paceSlow.text)) {
+                            append(stringResource(R.string.run_end_body_discard, minutes(ShortRunPolicy.DISCARD_BELOW_MOVING_MS)))
+                        }
+                        rule?.let { append(" $it") }
+                    }
                 } else {
                     buildAnnotatedString {
                         append(stringResource(R.string.run_end_body_prefix))
