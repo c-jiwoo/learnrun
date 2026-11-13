@@ -87,6 +87,7 @@ import com.learnrun.core.designsystem.component.LearnRunNavIsland
 import com.learnrun.core.designsystem.component.LearnRunNavItem
 import com.learnrun.core.designsystem.component.LearnRunTextButton
 import com.learnrun.core.designsystem.component.LocalNavIslandInset
+import com.learnrun.core.designsystem.component.LocalTabReselect
 import com.learnrun.core.designsystem.theme.LearnRunSpacing
 import com.learnrun.core.designsystem.theme.LearnRunTheme
 import com.learnrun.core.designsystem.theme.WhiteGlassTheme
@@ -193,6 +194,7 @@ import com.learnrun.feature.stage.usecase.StartNextJourney
 import com.learnrun.feature.tracking.settings.VoiceGuidanceSettings
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.filter
@@ -548,6 +550,8 @@ fun LearnRunNavHost(
     val tabInset = if (underIsland) islandInset else 0.dp
     val layoutDirection = LocalLayoutDirection.current
     val tabSwitch = remember { TabSwitch() }
+    // 지금 탭을 다시 눌렀을 때 탭 첫 화면을 맨 위로 올리는 신호.
+    val tabReselect = remember { MutableSharedFlow<Unit>(extraBufferCapacity = 1) }
     DisposableEffect(navController) {
         val listener = NavController.OnDestinationChangedListener { _, destination, _ -> tabSwitch.onDestinationChanged(destination.route) }
         navController.addOnDestinationChangedListener(listener)
@@ -561,7 +565,13 @@ fun LearnRunNavHost(
         // 첫 실행 흐름·달리는 중·설정 하위 화면에서는 하단 탭을 숨긴다.
         bottomBar = {
             if (!hideBottomBar) {
-                LearnRunBottomBar(tabs = tabs, navController = navController, tabSwitch = tabSwitch, onMeasured = { islandInset = it })
+                LearnRunBottomBar(
+                    tabs = tabs,
+                    navController = navController,
+                    tabSwitch = tabSwitch,
+                    onMeasured = { islandInset = it },
+                    onReselectRoot = { tabReselect.tryEmit(Unit) },
+                )
             }
         },
     ) { innerPadding ->
@@ -611,7 +621,7 @@ fun LearnRunNavHost(
                 }
             }
             composable(LearnRunRoutes.STAGE) {
-                CompositionLocalProvider(LocalNavIslandInset provides tabInset) {
+                CompositionLocalProvider(LocalNavIslandInset provides tabInset, LocalTabReselect provides tabReselect) {
                     key(stageAccountId) {
                         val plan = todayPlan
                         val homeFailure = homeLoadState as? StageHomeLoadState.Error
@@ -644,7 +654,7 @@ fun LearnRunNavHost(
             }
             recordsGraph(
                 listScreen = {
-                    CompositionLocalProvider(LocalNavIslandInset provides tabInset) {
+                    CompositionLocalProvider(LocalNavIslandInset provides tabInset, LocalTabReselect provides tabReselect) {
                         val account = stageAccountId
                         if (signedIn && account != null && records != null && recordsWeekly != null) {
                             key(account) {
@@ -876,7 +886,7 @@ fun LearnRunNavHost(
                 },
             )
             composable(LearnRunRoutes.SETTINGS) {
-                CompositionLocalProvider(LocalNavIslandInset provides tabInset) {
+                CompositionLocalProvider(LocalNavIslandInset provides tabInset, LocalTabReselect provides tabReselect) {
                     val voiceOn = voiceGuidance?.enabled?.collectAsStateWithLifecycle()
                     val scope = rememberCoroutineScope()
                     SettingsScreen(
@@ -896,7 +906,7 @@ fun LearnRunNavHost(
             }
             if (featureFlags.friendsEnabled) {
                 composable(LearnRunRoutes.FRIENDS) {
-                    CompositionLocalProvider(LocalNavIslandInset provides tabInset) {
+                    CompositionLocalProvider(LocalNavIslandInset provides tabInset, LocalTabReselect provides tabReselect) {
                         if (friends != null) {
                             friends.home(
                                 { navController.navigate(FriendsRoutes.add()) },
@@ -1394,6 +1404,7 @@ private fun LearnRunBottomBar(
     navController: NavHostController,
     tabSwitch: TabSwitch,
     onMeasured: (Dp) -> Unit,
+    onReselectRoot: () -> Unit = {},
 ) {
     val density = LocalDensity.current
     val backStackEntry by navController.currentBackStackEntryAsState()
@@ -1427,7 +1438,12 @@ private fun LearnRunBottomBar(
         LearnRunNavIsland(
             items = items,
             selectedIndex = selectedIndex,
-            onSelect = { index -> navController.selectTab(tabs[index], reselected = index == selectedIndex, tabSwitch = tabSwitch) },
+            onSelect = { index ->
+                val tab = tabs[index]
+                // 이미 탭 첫 화면에서 같은 탭을 다시 누르면 맨 위로 올린다. 하위 화면이면 지금처럼 첫 화면으로 돌아간다.
+                if (index == selectedIndex && navController.currentDestination?.route == tab.rootRoute) onReselectRoot()
+                navController.selectTab(tab, reselected = index == selectedIndex, tabSwitch = tabSwitch)
+            },
             modifier =
                 Modifier
                     .onSizeChanged { onMeasured(with(density) { it.height.toDp() }) }

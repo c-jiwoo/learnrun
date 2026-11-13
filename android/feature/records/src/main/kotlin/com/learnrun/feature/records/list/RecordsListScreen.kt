@@ -18,6 +18,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
@@ -53,6 +54,7 @@ import com.learnrun.core.designsystem.component.LearnRunStatusPillTone
 import com.learnrun.core.designsystem.component.LearnRunTextButton
 import com.learnrun.core.designsystem.component.LearnRunTextLink
 import com.learnrun.core.designsystem.component.LocalNavIslandInset
+import com.learnrun.core.designsystem.component.ScrollToTopOnTabReselect
 import com.learnrun.core.designsystem.component.diorama.MiniIslandTile
 import com.learnrun.core.designsystem.component.diorama.SettingsKey
 import com.learnrun.core.designsystem.theme.LearnRunTheme
@@ -175,7 +177,10 @@ fun RecordsListScreen(
     val shownRuns = minOf(records.itemCount, visibleRuns)
     // 다음 page는 펼친 끝 행을 그릴 때 Paging이 미리 불러오므로, 불러온 기록이 펼친 개수보다 많을 때만 "더보기"를 둔다.
     val hasMoreRuns = records.itemCount > visibleRuns
+    val listState = rememberLazyListState()
+    ScrollToTopOnTabReselect(listState)
     LazyColumn(
+        state = listState,
         modifier = modifier.fillMaxSize().recordsSky(zone, fromTop = false).testTag("records_home"),
         contentPadding =
             PaddingValues(
@@ -258,20 +263,21 @@ private fun LazyListScope.recordRows(
     }
     items(count = count, key = records.itemKey { it.runId.toString() }) { index ->
         val record = records[index]
-        LearnRunCardSegment(LearnRunCardSegmentPosition.MIDDLE, Modifier.fillMaxWidth()) {
+        // "더보기"가 없으면 마지막 줄을 아래 조각에 넣는다. 빈 아래 조각은 낮아 모서리가 덜 둥글게 그려지기 때문이다.
+        val last = !hasMore && index == count - 1
+        LearnRunCardSegment(if (last) LearnRunCardSegmentPosition.BOTTOM else LearnRunCardSegmentPosition.MIDDLE, Modifier.fillMaxWidth()) {
             HorizontalDivider(color = LearnRunTheme.colors.line)
             record?.let { RecordRow(it) { onOpenDetail(it.runId) } }
+            if (last) Box(Modifier.height(LearnRunTheme.spacing.sm))
         }
     }
-    item(key = "records_rows_bottom") {
-        LearnRunCardSegment(LearnRunCardSegmentPosition.BOTTOM, Modifier.fillMaxWidth()) {
-            if (hasMore) {
+    if (hasMore) {
+        item(key = "records_rows_bottom") {
+            LearnRunCardSegment(LearnRunCardSegmentPosition.BOTTOM, Modifier.fillMaxWidth()) {
                 HorizontalDivider(color = LearnRunTheme.colors.line)
                 Box(Modifier.fillMaxWidth().padding(vertical = LearnRunTheme.spacing.xs), contentAlignment = Alignment.Center) {
                     LearnRunTextLink("더보기", onMore, Modifier.testTag("records_more"))
                 }
-            } else {
-                Box(Modifier.height(LearnRunTheme.spacing.sm))
             }
         }
     }
