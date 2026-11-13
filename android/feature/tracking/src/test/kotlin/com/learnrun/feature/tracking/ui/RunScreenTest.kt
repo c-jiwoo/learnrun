@@ -367,6 +367,10 @@ class RunScreenTest {
         // 범위 밖이면 목표 범위 끝까지 몇 초인지 알려 준다(목표 7'00"~7'30").
         compose.onNodeWithText("20초 늦춰요").performScrollTo().assertIsDisplayed()
 
+        // S15P31E104-574: 확정은 빠름이지만 지금 페이스가 이미 범위 안이면 "1초 늦춰요"를 지어내지 않는다.
+        show(RunUiState(running.copy(paceState = PaceState.FAST, currentPaceSecPerKm = 435.0)))
+        compose.onNodeWithText("늦춰요", substring = true).assertDoesNotExist()
+
         show(RunUiState(running.copy(targetPace = null, paceState = null)))
         compose.onNodeWithTag(PaceGaugeTags.GAUGE).assertDoesNotExist()
     }

@@ -413,12 +413,7 @@ class PaceCoach(
     private fun classify(
         pace: Double,
         target: PaceRange,
-    ): PaceState =
-        when {
-            pace < target.fastSecPerKm -> PaceState.FAST
-            pace > target.slowSecPerKm -> PaceState.SLOW
-            else -> PaceState.IN_RANGE
-        }
+    ): PaceState = paceSide(pace, target)
 
     private fun repeatDue(
         key: String,
