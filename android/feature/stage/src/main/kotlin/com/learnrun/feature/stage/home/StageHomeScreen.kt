@@ -98,7 +98,6 @@ import java.text.NumberFormat
 import java.time.LocalDate
 import java.util.Locale
 import java.util.UUID
-import kotlin.math.floor
 import kotlin.math.max
 import com.learnrun.core.designsystem.R as DesignR
 
@@ -296,8 +295,9 @@ private fun HomeScene(
     )
     // 끌어서 보는 단계: 지금 가운데 둔 단계(base)와 다음 단계 쪽으로 옮겨 간 정도. 단계를 넘을 때만 다시 그린다.
     val upper = browser.upper
-    val base by remember(browser) { derivedStateOf { floor(browser.position).toInt().coerceIn(1, upper) } }
-    val moving by remember(browser) { derivedStateOf { browser.position != floor(browser.position) || browser.dragging } }
+    // 1단계 앞·마지막 단계 뒤로 넘친 위치는 끝 단계에 멈춰 있는 것으로 본다(고무줄로 장면만 민다).
+    val base by remember(browser) { derivedStateOf { browseBase(browser.position, upper) } }
+    val moving by remember(browser) { derivedStateOf { browseMoving(browser.position, upper) } }
     val center = base
     val spec = { stage: Int -> islandSpec(plan, stage, flags) }
     // 다음 단계 쪽으로 옮겨 가는 중이면 한 단계 위를 가운데 둔 장면이 도착점이다. 1단계 앞·마지막 단계 뒤는 고무줄로만 움직인다.
@@ -313,7 +313,7 @@ private fun HomeScene(
             } else {
                 null
             }
-        }.takeIf { moving && browser.position > base }
+        }.takeIf { moving }
     val zones = LearnRunTheme.zones
     val dark = zones.forStage(current) == zones.all.last()
     // 상태 표시줄이 낮아도 시안처럼 화면 위 48dp(터치 높이)를 비우고 그 아래에 위 줄을 둔다.

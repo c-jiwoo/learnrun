@@ -81,7 +81,7 @@ class RecordsMigrationTest {
                         snapshot(old, tables, columns)
                     }
                 val db = provider.open(userId)
-                assertEquals(27, db.openHelper.writableDatabase.version)
+                assertEquals(28, db.openHelper.writableDatabase.version)
                 assertEquals(before, snapshot(db.openHelper.readableDatabase, tables, columns))
                 assertEquals(emptyList<String>(), db.distanceMilestoneDao().keys(userId.toString()))
                 assertTrue(
@@ -131,7 +131,7 @@ class RecordsMigrationTest {
                         snapshot(old, tables, columns)
                     }
                 val db = provider.open(userId)
-                assertEquals(27, db.openHelper.readableDatabase.version)
+                assertEquals(28, db.openHelper.readableDatabase.version)
                 assertEquals(before, snapshot(db.openHelper.readableDatabase, tables, columns))
                 assertEquals(null, db.runCompletionOriginDao().get("old-run"))
                 assertEquals(null, db.runResultViewDao().get(userId.toString(), "old-run"))
@@ -204,7 +204,7 @@ class RecordsMigrationTest {
                     }
                 val db = provider.open(userId)
                 val sqlite = db.openHelper.writableDatabase
-                assertEquals(27, sqlite.version)
+                assertEquals(28, sqlite.version)
                 assertEquals(before, snapshot(sqlite, tables, columns))
                 assertEquals(listOf("old-run"), db.completedRecordsDao().getAll(userId.toString()).map { it.run.id })
                 val projected = CadenceSummaryProjector(db).refresh(userId.toString(), "old-run")!!
@@ -338,7 +338,7 @@ class RecordsMigrationTest {
                 entity.getString("tableName") to
                     (0 until fields.length())
                         .map { fields.getJSONObject(it).getString("columnName") }
-                        // 22(007 인터벌 제거)·23(자동 일시정지 제거)에서 지운 열은 비교하지 않는다.
+                        // 22(007 인터벌 제거)·23(자동 일시정지 제거)·28(014 친구 제거)에서 지운 열은 비교하지 않는다.
                         .filter { it !in REMOVED_COLUMNS }
             }
         }
@@ -361,8 +361,26 @@ class RecordsMigrationTest {
         }
 }
 
-// 22에서 007 인터벌 제거로 지운 표는 비교하지 않는다.
-private val REMOVED_TABLES = setOf("run_intervals", "run_interval_summaries", "run_interval_adjustments")
+// 22(007 인터벌 제거)·28(014 친구 제거)에서 지운 표.
+private val REMOVED_TABLES =
+    setOf(
+        "run_intervals",
+        "run_interval_summaries",
+        "run_interval_adjustments",
+        "friend_code",
+        "friends",
+        "friend_requests",
+        "friend_blocks",
+        "friend_sync_state",
+    )
 
-// 22(runs.intervals_present)·23(user_profiles.auto_pause·runs.auto_pause·run_sessions.auto_pause_enabled)에서 지운 열.
-private val REMOVED_COLUMNS = setOf("intervals_present", "auto_pause", "auto_pause_enabled")
+// 22(runs.intervals_present)·23(user_profiles.auto_pause·runs.auto_pause·run_sessions.auto_pause_enabled)·28(user_profiles 친구 열)에서 지운 열.
+private val REMOVED_COLUMNS =
+    setOf(
+        "intervals_present",
+        "auto_pause",
+        "auto_pause_enabled",
+        "friend_notification_public",
+        "friend_notification_receive",
+        "friend_share_prompted_at",
+    )

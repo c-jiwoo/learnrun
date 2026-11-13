@@ -106,7 +106,7 @@ class AssessmentEntryUiTest {
         var stopped = 0
         val state =
             AssessmentHudState(
-                elapsedMs = 500_000,
+                movingMs = 500_000,
                 distanceMeters = 1_200.0,
                 currentPaceSecPerKm = 415.0,
                 remaining = Remaining.GoalDistance(3_800.0),
@@ -121,11 +121,43 @@ class AssessmentEntryUiTest {
         assertEquals(1, stopped)
     }
 
+    // 019 FR-007·FR-008: 타이머는 움직인 시간이고, 멈추면 측정이 끝나기까지 남은 초를 보인다.
+    @Test
+    fun hudShowsMovingTimeAndStopCountdown() {
+        val state =
+            AssessmentHudState(
+                movingMs = 500_000,
+                distanceMeters = 1_200.0,
+                currentPaceSecPerKm = null,
+                remaining = Remaining.GoalDistance(3_800.0),
+                stopEndsInMs = 11_200,
+            )
+        composeRule.setContent { LearnRunTheme(darkTheme = false) { AssessmentHud(state = state, onStop = {}) } }
+
+        composeRule.onNodeWithText("움직인 시간").assertIsDisplayed()
+        composeRule.onNodeWithText("8:20").assertIsDisplayed()
+        composeRule.onNodeWithText("멈췄어요 · 12초 뒤 측정이 끝나요").assertIsDisplayed()
+    }
+
+    @Test
+    fun hudHidesStopCountdownWhileMoving() {
+        val state =
+            AssessmentHudState(
+                movingMs = 500_000,
+                distanceMeters = 1_200.0,
+                currentPaceSecPerKm = 415.0,
+                remaining = Remaining.GoalDistance(3_800.0),
+            )
+        composeRule.setContent { LearnRunTheme(darkTheme = false) { AssessmentHud(state = state, onStop = {}) } }
+
+        composeRule.onNodeWithText("측정이 끝나요", substring = true).assertDoesNotExist()
+    }
+
     @Test
     fun hudShowsSafetyLimitWithoutGoal() {
         val state =
             AssessmentHudState(
-                elapsedMs = 90_000,
+                movingMs = 90_000,
                 distanceMeters = 230.0,
                 currentPaceSecPerKm = null,
                 remaining = Remaining.SafetyLimit(5_310_000),
@@ -140,7 +172,7 @@ class AssessmentEntryUiTest {
     fun hudShowsTimeToTenMinutesAfterGoalReachedEarly() {
         val state =
             AssessmentHudState(
-                elapsedMs = 360_000,
+                movingMs = 360_000,
                 distanceMeters = 1_000.0,
                 currentPaceSecPerKm = 360.0,
                 remaining = Remaining.MinimumMoving(240_000),

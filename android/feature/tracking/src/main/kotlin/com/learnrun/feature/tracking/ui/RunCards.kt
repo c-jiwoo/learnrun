@@ -76,7 +76,6 @@ import com.learnrun.core.designsystem.R as DesignR
 internal fun PausedCard(
     snapshot: RunSessionSnapshot,
     streak: Streak?,
-    values: RunExtras,
 ) {
     val colors = LearnRunTheme.colors
     val typography = LearnRunTheme.typography
@@ -92,7 +91,7 @@ internal fun PausedCard(
             Spacer(Modifier.weight(1f))
             Text(text = stringResource(R.string.run_paused_for), color = colors.textSecondary, style = typography.caption)
             Text(
-                text = clock(values.pausedForMs),
+                text = clock(snapshot.pausedForMs),
                 color = colors.textPrimary,
                 style = typography.numberSmall,
                 modifier = Modifier.padding(start = spacing.xxs),
@@ -548,7 +547,7 @@ internal fun ExpandedMap(
                     route = state.route,
                     // "내 위치" 직후에는 정확도 원을 넓게 그린다.
                     dot = if (camera.locating && dot == RunMapDot.RUN) RunMapDot.LOCATE else dot,
-                    tag = stringResource(R.string.run_map_now, clock(streak?.currentMs ?: snapshot.movingMs)),
+                    tag = stringResource(R.string.run_map_now, clock(snapshot.movingMs)),
                     contentDescription = stringResource(R.string.run_map_description, km(snapshot.distanceMeters)),
                     mode = camera.mode,
                     padTop = RunMapDefaults.ExpandedPadTop,
@@ -604,9 +603,15 @@ internal fun ExpandedMap(
             )
             Row(modifier = Modifier.fillMaxWidth().padding(top = spacing.xxs), verticalAlignment = Alignment.Bottom) {
                 Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(spacing.xs)) {
-                    Text(text = stringResource(R.string.run_remaining_time), color = colors.textSecondary, style = typography.labelSmall)
+                    // 시간 목표가 없으면 남은 시간 대신 움직인 시간을 보인다(019 FR-007).
+                    val remainingTime = snapshot.remaining as? Remaining.Time
+                    Text(
+                        text = stringResource(if (remainingTime != null) R.string.run_remaining_time else R.string.run_moving_time),
+                        color = colors.textSecondary,
+                        style = typography.labelSmall,
+                    )
                     NumberText(
-                        text = clock((snapshot.remaining as? Remaining.Time)?.ms ?: snapshot.elapsedMs),
+                        text = clock(remainingTime?.ms ?: snapshot.movingMs),
                         color = colors.textPrimary,
                         style = typography.numberBig,
                     )
@@ -643,7 +648,7 @@ internal fun ExpandedMap(
                 listOf(
                     paceText(snapshot.averagePaceSecPerKm) to stringResource(R.string.run_average_pace),
                     "${km(snapshot.distanceMeters)} $unit" to stringResource(R.string.run_distance),
-                    clock(snapshot.elapsedMs) to stringResource(R.string.run_elapsed),
+                    clock(snapshot.movingMs) to stringResource(R.string.run_moving_time),
                 ).forEach { (value, label) ->
                     Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(spacing.xxs)) {
                         NumberText(

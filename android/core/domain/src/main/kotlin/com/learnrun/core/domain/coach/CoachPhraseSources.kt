@@ -3,7 +3,6 @@ package com.learnrun.core.domain.coach
 import com.learnrun.core.domain.assessment.AssessmentPhrases
 import com.learnrun.core.domain.engagement.ReminderPhrases
 import com.learnrun.core.domain.fatigue.FatiguePhrases
-import com.learnrun.core.domain.friends.FriendPhrases
 import com.learnrun.core.domain.port.PhraseRegistry
 import com.learnrun.core.domain.prerun.PreRunPhrases
 import com.learnrun.core.domain.report.coaching.ReportPhrases
@@ -22,7 +21,6 @@ object CoachPhraseSources {
         listOf(
             AssessmentPhrases,
             FatiguePhrases,
-            FriendPhrases,
             PreRunPhrases,
             ReportPhrases,
             TrackingPhrases,

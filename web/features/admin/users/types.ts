@@ -26,7 +26,6 @@ export type UserDetail = {
     lastStartedAt: string | null;
   };
   engagement: { currentStreak: number; bestStreak: number; totalXp: number };
-  friendCount: number;
   logUserHash: string;
   logUserHashStable: boolean;
   collected: { kind: CollectedKind; count: number; lastCollectedAt: string | null }[];
@@ -40,7 +39,6 @@ export type CollectedKind =
   | "MEASUREMENT"
   | "WEIGHT_RECORD"
   | "FEEDBACK_REQUEST"
-  | "FRIEND_REQUEST"
   | "GOAL_CHANGE"
   | "XP_AWARD";
 
@@ -55,9 +53,6 @@ export type ActivityKind =
   | "CHECK_IN"
   | "WEIGHT_RECORDED"
   | "FEEDBACK_REQUESTED"
-  | "FRIEND_REQUEST_SENT"
-  | "FRIEND_REQUEST_RECEIVED"
-  | "FRIEND_ADDED"
   | "GOAL_CHANGED"
   | "DEVICE_REGISTERED";
 

@@ -75,7 +75,6 @@ import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
-import com.learnrun.app.AppFeatureFlags
 import com.learnrun.app.R
 import com.learnrun.app.map.PreRunLocationMap
 import com.learnrun.app.settings.SettingsGroup
@@ -98,7 +97,6 @@ import com.learnrun.core.domain.common.IdGenerator
 import com.learnrun.core.domain.common.RandomIdGenerator
 import com.learnrun.core.domain.common.SystemClock
 import com.learnrun.core.domain.common.getOrNull
-import com.learnrun.core.domain.friends.PendingFriendCodeStore
 import com.learnrun.core.domain.model.Id
 import com.learnrun.core.domain.model.PermissionAction
 import com.learnrun.core.domain.model.RunId
@@ -143,7 +141,6 @@ import com.learnrun.feature.foundation.battery.BatteryGuideRoute
 import com.learnrun.feature.foundation.permission.PermissionFlowRoute
 import com.learnrun.feature.foundation.permission.PermissionSettingsRoute
 import com.learnrun.feature.foundation.permission.rememberPermissionActionLauncher
-import com.learnrun.feature.friends.navigation.FriendsRoutes
 import com.learnrun.feature.onboarding.settings.GoalSettingsRoute
 import com.learnrun.feature.onboarding.settings.GoalSettingsSection
 import com.learnrun.feature.prerun.PreRunDestination
@@ -210,7 +207,6 @@ object LearnRunRoutes {
     const val STAGE = "stage"
     const val RECORDS = RecordsDestinations.ROOT
     const val SETTINGS = "settings"
-    const val FRIENDS = "friends"
 
     // 세션이 없을 때의 가입·로그인 화면(001 US1).
     const val SIGNUP = "signup"
@@ -289,7 +285,7 @@ object LearnRunRoutes {
     fun hidesBottomBar(route: String?): Boolean = route in NO_BOTTOM_BAR || route?.startsWith("$SETTINGS/") == true
 
     // 하단 메뉴 아일랜드 아래까지 그리는 탭 첫 화면. 바탕을 화면 끝까지 칠하고 LocalNavIslandInset만큼만 피한다.
-    val UNDER_NAV_ISLAND = setOf(STAGE, RecordsDestinations.LIST, SETTINGS, FRIENDS)
+    val UNDER_NAV_ISLAND = setOf(STAGE, RecordsDestinations.LIST, SETTINGS)
 
     // 탭 첫 화면처럼 아일랜드 아래까지 그리는 하위 화면. 아일랜드가 본문 위에 떠 있고 뒤로 본문이 이어서 보인다.
     val SUB_UNDER_NAV_ISLAND = setOf(RecordsDestinations.DETAIL, ReportRoutes.METRICS)
@@ -297,21 +293,18 @@ object LearnRunRoutes {
     fun drawsUnderNavIsland(route: String?): Boolean = route in UNDER_NAV_ISLAND || route in SUB_UNDER_NAV_ISLAND
 }
 
-// FR-026 하단 탭. 선언 순서가 탭 순서다. 친구(014)는 MVP2 플래그로 열고, 열면 설정 앞에 놓는다.
+// FR-026 하단 탭. 선언 순서가 탭 순서다.
 enum class TopLevelDestination(
     val route: String,
     @param:StringRes val label: Int,
     @param:DrawableRes val icon: Int,
-    val mvp2: Boolean = false,
 ) {
     STAGE(LearnRunRoutes.STAGE, R.string.tab_stage, R.drawable.ic_tab_stage),
     RECORDS(LearnRunRoutes.RECORDS, R.string.tab_records, R.drawable.ic_tab_records),
-    FRIENDS(LearnRunRoutes.FRIENDS, R.string.tab_friends, R.drawable.ic_tab_friends, mvp2 = true),
     SETTINGS(LearnRunRoutes.SETTINGS, R.string.tab_settings, R.drawable.ic_tab_settings),
 }
 
-fun visibleTopLevelDestinations(flags: AppFeatureFlags): List<TopLevelDestination> =
-    TopLevelDestination.entries.filter { !it.mvp2 || flags.friendsEnabled }
+fun visibleTopLevelDestinations(): List<TopLevelDestination> = TopLevelDestination.entries
 
 object NavigationTestTags {
     const val BOTTOM_TAB = "bottom_tab_label"
@@ -320,7 +313,6 @@ object NavigationTestTags {
     const val STAGE_LOCKED = "stage_locked"
     const val STAGE_HOME = "stage_home"
     const val RECORDS_HOME = "records_home"
-    const val FRIENDS_HOME = "friends_home"
     const val PLACEHOLDER = "destination_placeholder"
     const val NEXT_GOAL = "next_goal_route"
 
@@ -350,7 +342,6 @@ fun LearnRunNavHost(
     hasValidMeasurement: Boolean = false,
     modifier: Modifier = Modifier,
     permissionStateProvider: PermissionStateProvider? = null,
-    featureFlags: AppFeatureFlags = AppFeatureFlags(),
     navController: NavHostController = rememberNavController(),
     signedIn: Boolean = true,
     signupScreen: @Composable (onFinished: (newAccount: Boolean) -> Unit) -> Unit = {},
@@ -442,11 +433,6 @@ fun LearnRunNavHost(
         )
     },
     onboardingCompleted: Flow<Boolean>? = null,
-    // 014 친구 화면과 링크로 받은 친구 코드. friendsEnabled가 꺼져 있으면 쓰지 않는다.
-    friends: FriendsScreens? = null,
-    pendingFriendCodes: PendingFriendCodeStore? = null,
-    // 014 친구 알림을 눌러 앱을 열 때마다 바뀌는 값. 바뀌면 친구 탭으로 간다(친구 기록 상세로 가는 경로는 없다, spec FR-016).
-    openFriendsSignal: Int = 0,
     // 018 주간 리포트 알림을 눌러 앱을 열면 들어오는 값. 처리하면 [onWeeklyReportSignalHandled]로 비운다.
     openWeeklyReportSignal: OpenWeeklyReportSignal? = null,
     onWeeklyReportSignalHandled: () -> Unit = {},
@@ -506,7 +492,7 @@ fun LearnRunNavHost(
                 override fun observe(): Flow<TodayRunPlan> = planFlow.filterNotNull()
             }
         }
-    val tabs = visibleTopLevelDestinations(featureFlags)
+    val tabs = visibleTopLevelDestinations()
     // 시작 화면은 처음 한 번만 정한다. 바꾸면 NavHost가 그래프를 새로 만들어 가입 도중 화면이 홈으로 튄다.
     // 009 결과 화면을 닫을 때 갈 곳. runId가 Id 형식이 아니면 003 화면을 열 수 없어 스테이지 화면으로 간다.
     val reportExitRoutes =
@@ -529,19 +515,12 @@ fun LearnRunNavHost(
     // 로그아웃 동안에는 null을 모아 이전 계정 값을 지운다. 다시 로그인하면 새 계정 값이 올 때까지 게이트가 돌지 않는다.
     val completedFlow = remember(onboardingCompleted, signedIn) { onboardingCompleted?.takeIf { signedIn } ?: flowOf(null) }
     val completed by completedFlow.collectAsStateWithLifecycle(initialValue = null)
-    // 014 링크로 받은 친구 코드는 로그인·온보딩이 끝난 뒤 꺼내 친구 추가 화면을 연다(research R5). 플래그가 꺼져 있으면 꺼내지 않는다.
-    if (featureFlags.friendsEnabled && friends != null && pendingFriendCodes != null) {
-        val pendingFlow = remember(pendingFriendCodes) { pendingFriendCodes.observe() }
-        val pendingCode by pendingFlow.collectAsStateWithLifecycle(initialValue = null)
-        val onboarded = completed ?: (onboardingCompleted == null)
-        LaunchedEffect(signedIn, onboarded, pendingCode) {
-            if (signedIn && onboarded && pendingCode != null) {
-                pendingFriendCodes.consume()?.let { navController.navigate(FriendsRoutes.add(it.code)) }
-            }
-        }
-    }
+    // 스테이지가 준비된 계정은 온보딩과 첫 측정을 이미 마쳤다. 다시 로그인해 받은 계정 DB에는 온보딩 진행 상태 행이 없어도
+    // 온보딩·첫 측정으로 보내지 않는다(S15P31E104-549). 계획을 읽는 중이면 null이다.
+    val stageReady = todayPlan?.let { it.readiness == StageReadiness.READY }
     OnboardingGate(
         completed = if (signedIn) completed else null,
+        stageReady = stageReady,
         currentRoute = currentRoute,
         navController = navController,
         snackbarHostState = snackbarHostState,
@@ -902,46 +881,6 @@ fun LearnRunNavHost(
                     )
                 }
             }
-            if (featureFlags.friendsEnabled) {
-                composable(LearnRunRoutes.FRIENDS) {
-                    CompositionLocalProvider(LocalNavIslandInset provides tabInset) {
-                        if (friends != null) {
-                            friends.home(
-                                { navController.navigate(FriendsRoutes.add()) },
-                                { navController.navigate(FriendsRoutes.SETTINGS) },
-                            )
-                        } else {
-                            DestinationPlaceholder(
-                                title = stringResource(R.string.friends_home_title),
-                                tag = NavigationTestTags.FRIENDS_HOME,
-                            )
-                        }
-                    }
-                }
-                composable(
-                    FriendsRoutes.ADD,
-                    arguments =
-                        listOf(
-                            navArgument(FriendsRoutes.CODE_ARG) {
-                                type = NavType.StringType
-                                nullable = true
-                                defaultValue = null
-                            },
-                        ),
-                ) {
-                    friends?.add { navController.popBackStack() }
-                        ?: DestinationPlaceholder(title = stringResource(R.string.friends_home_title))
-                }
-                // 014 친구 설정(알림 토글·차단 목록·코드 다시 만들기)은 친구 탭 머리의 설정 키로 연다(2026-11-06).
-                composable(FriendsRoutes.SETTINGS) {
-                    friends?.settings({ navController.popBackStack() }, { navController.navigate(FriendsRoutes.BLOCKS) })
-                        ?: DestinationPlaceholder(title = stringResource(R.string.friends_home_title))
-                }
-                composable(FriendsRoutes.BLOCKS) {
-                    friends?.blocks { navController.popBackStack() }
-                        ?: DestinationPlaceholder(title = stringResource(R.string.friends_home_title))
-                }
-            }
             composable(LearnRunRoutes.PERMISSION) {
                 if (permissionStateProvider != null) {
                     PermissionFlowRoute(
@@ -961,8 +900,10 @@ fun LearnRunNavHost(
                     BatteryGuideRoute(
                         provider = permissionStateProvider,
                         onFinished = {
-                            navController.navigate(LearnRunRoutes.assessmentStart(MeasurementType.FIRST)) {
+                            // 스테이지가 이미 있으면 첫 측정을 다시 권하지 않고 홈으로 보낸다(S15P31E104-549).
+                            navController.navigate(firstRunFlowExit(stageReady)) {
                                 popUpTo(LearnRunRoutes.BATTERY_GUIDE) { inclusive = true }
+                                launchSingleTop = true
                             }
                         },
                     )
@@ -1364,22 +1305,13 @@ fun LearnRunNavHost(
             navController.navigate(LearnRunRoutes.stageRunStart()) { launchSingleTop = true }
         }
     }
-    LaunchedEffect(openFriendsSignal) {
-        val route = navController.currentDestination?.route ?: return@LaunchedEffect
-        if (openFriendsSignal > 0 && signedIn && !runRequested && route != LearnRunRoutes.SIGNUP && featureFlags.friendsEnabled) {
-            navController.navigate(LearnRunRoutes.FRIENDS) {
-                popUpTo(navController.graph.findStartDestination().id) { saveState = true }
-                launchSingleTop = true
-            }
-        }
-    }
     // 상세 화면이 들어올 때 읽음을 남기고, Room에 아직 없으면 단건 조회를 한다(WeeklyReportDetailViewModel).
     // 앱이 꺼진 상태에서 알림을 누르면 그래프가 준비되기 전에 신호가 오므로 현재 route가 생긴 뒤 처리한다. 처리한 신호는
     // 보낸 쪽(MainActivity)에서 비우게 해, 처리 여부를 화면 상태에 남기지 않는다(재생성 뒤 새 신호를 놓치지 않게).
     LaunchedEffect(openWeeklyReportSignal, currentRoute) {
         val signal = openWeeklyReportSignal ?: return@LaunchedEffect
         val route = currentRoute ?: return@LaunchedEffect
-        // 달리는 중이거나 로그인 전이면 친구 알림처럼 이동하지 않고 버린다.
+        // 달리는 중이거나 로그인 전이면 이동하지 않고 버린다.
         if (signedIn && !runRequested && route != LearnRunRoutes.SIGNUP && weeklyReports != null) {
             navController.navigate(RecordsDestinations.weekly(signal.weekStart)) { launchSingleTop = true }
         }
@@ -1526,7 +1458,6 @@ private fun TopLevelDestination.navIcon(): Int =
         TopLevelDestination.STAGE -> DesignR.drawable.ic_lucide_house
         TopLevelDestination.RECORDS -> DesignR.drawable.ic_lucide_chart_column
         TopLevelDestination.SETTINGS -> DesignR.drawable.ic_lucide_settings
-        TopLevelDestination.FRIENDS -> DesignR.drawable.ic_lucide_users
     }
 
 @Composable

@@ -19,12 +19,17 @@ sealed interface EndDecision {
     ) : EndDecision
 }
 
-/** 측정 화면 표시 값(FR-004). */
+/**
+ * 측정 화면 표시 값(FR-004).
+ * - [movingMs]는 화면 타이머다. 러닝 화면 다른 타이머와 같은 움직인 시간이라 멈춤·일시정지 동안 늘지 않는다(019 FR-007).
+ * - [stopEndsInMs]는 멈춘 상태면 20초 멈춤으로 측정이 끝나기까지 남은 시간, 움직이고 있으면 null이다(019 FR-008).
+ */
 data class AssessmentHudState(
-    val elapsedMs: Long,
+    val movingMs: Long,
     val distanceMeters: Double,
     val currentPaceSecPerKm: Double?,
     val remaining: Remaining,
+    val stopEndsInMs: Long? = null,
 ) : com.learnrun.core.domain.tracking.PolicyView
 
 /**
