@@ -126,6 +126,16 @@
     <string name="profile_back">설정으로 돌아가기</string>
     <string name="profile_place">%1$s · 스테이지 %2$d</string>
     <string name="profile_body_title">개인 정보</string>
+    <string name="profile_avatar_change">프로필 사진 바꾸기</string>
+    <string name="profile_avatar_title">프로필 사진</string>
+    <string name="profile_avatar_message">사진은 내 프로필에서만 보여요. 다른 기기에서 같은 계정으로 로그인해도 같은 사진이 보여요.</string>
+    <string name="profile_avatar_pick">앨범에서 사진 고르기</string>
+    <string name="profile_avatar_delete">사진 지우기</string>
+    <string name="profile_avatar_problem_title">사진을 바꾸지 못했어요</string>
+    <string name="profile_avatar_problem_offline">인터넷 연결을 확인하고 다시 시도해 주세요. 이전 사진은 그대로예요.</string>
+    <string name="profile_avatar_problem_too_large">사진 용량이 너무 커요. 다른 사진을 골라 주세요.</string>
+    <string name="profile_avatar_problem_unreadable">이 사진은 열 수 없어요. 다른 사진을 골라 주세요.</string>
+    <string name="profile_avatar_problem_failed">잠시 후 다시 시도해 주세요. 이전 사진은 그대로예요.</string>
     <string name="profile_weight">체중</string>
     <string name="profile_weight_unit">kg</string>
     <string name="profile_height">키</string>

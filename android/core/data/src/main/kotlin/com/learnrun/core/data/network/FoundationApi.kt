@@ -1,6 +1,7 @@
 package com.learnrun.core.data.network
 
 import com.learnrun.core.data.network.dto.AuthChallengeDto
+import com.learnrun.core.data.network.dto.AvatarSavedDto
 import com.learnrun.core.data.network.dto.BatchResultDto
 import com.learnrun.core.data.network.dto.ConsentCreateDto
 import com.learnrun.core.data.network.dto.ConsentDocumentDto
@@ -22,6 +23,8 @@ import com.learnrun.core.data.network.dto.RunPageDto
 import com.learnrun.core.data.network.dto.TokenPairDto
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.OkHttpClient
+import okhttp3.RequestBody
+import okhttp3.ResponseBody
 import retrofit2.Response
 import retrofit2.Retrofit
 import retrofit2.converter.kotlinx.serialization.asConverterFactory
@@ -32,8 +35,10 @@ import retrofit2.http.Header
 import retrofit2.http.Headers
 import retrofit2.http.PATCH
 import retrofit2.http.POST
+import retrofit2.http.PUT
 import retrofit2.http.Path
 import retrofit2.http.Query
+import retrofit2.http.Url
 import java.util.UUID
 
 /**
@@ -85,6 +90,21 @@ interface FoundationApi {
     suspend fun patchProfile(
         @Body body: ProfilePatchDto,
     ): Response<ProfileViewDto>
+
+    // 1.8.0(019 FR-019). 본문은 JPEG 바이트 그대로다. 413 AVATAR_TOO_LARGE, 415 AVATAR_TYPE.
+    @PUT("me/avatar")
+    suspend fun putAvatar(
+        @Body jpeg: RequestBody,
+    ): Response<AvatarSavedDto>
+
+    @DELETE("me/avatar")
+    suspend fun deleteAvatar(): Response<Unit>
+
+    // User.avatarUrl(/api/v1/me/avatar?v=…)을 그대로 넘긴다. 서버 origin 기준 경로라 base URL의 /api/v1/을 다시 붙이지 않는다.
+    @GET
+    suspend fun getAvatar(
+        @Url url: String,
+    ): Response<ResponseBody>
 
     @Headers(NO_AUTH)
     @GET("consent-documents")

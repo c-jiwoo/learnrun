@@ -12,17 +12,21 @@ import com.learnrun.core.domain.model.PermissionState
 import com.learnrun.core.domain.model.UserProfile
 import com.learnrun.core.domain.onboarding.OnboardingRules
 import com.learnrun.core.domain.port.PermissionStateProvider
+import com.learnrun.core.domain.port.ProfileAvatarRepository
 import com.learnrun.core.domain.port.ProfileRepository
 import com.learnrun.core.domain.stage.TodayRunPlanReader
 import com.learnrun.core.domain.watch.WatchStatus
 import com.learnrun.core.domain.watch.WatchStatusProvider
 import dagger.hilt.android.lifecycle.HiltViewModel
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.mapLatest
 import kotlinx.coroutines.flow.onStart
 import kotlinx.coroutines.flow.stateIn
 import java.time.DayOfWeek
@@ -44,6 +48,7 @@ class SettingsSummaryViewModel
         notifications: NotificationSettingsRepository,
         watch: WatchStatusProvider,
         permissions: PermissionStateProvider,
+        avatars: ProfileAvatarRepository,
     ) : ViewModel() {
         val summary: StateFlow<SettingsSummary> =
             combine(
@@ -63,6 +68,7 @@ class SettingsSummaryViewModel
                 )
             }.withWatchConnection(watch)
                 .withWeeklyReport(profiles.observe(), permissions.observe())
+                .withAvatar(auth.observeCurrentUser().map { it?.avatarUrl }, avatars)
                 .stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS), SettingsSummary())
 
         private companion object {
@@ -115,6 +121,20 @@ internal fun Flow<SettingsSummary>.withWatchConnection(watch: WatchStatusProvide
     combine(this, watch.observe().map<WatchStatus, WatchStatus?> { it }.orNullOnStart()) { summary, status ->
         summary.copy(watchConnected = status?.let { it == WatchStatus.CONNECTED })
     }
+
+/** 019 FR-019 본인 프로필 사진. 주소가 바뀔 때만 사진을 받고, 받기 전·실패하면 첫 글자 아바타를 그린다. */
+@OptIn(ExperimentalCoroutinesApi::class)
+internal fun Flow<SettingsSummary>.withAvatar(
+    avatarUrl: Flow<String?>,
+    avatars: ProfileAvatarRepository,
+): Flow<SettingsSummary> {
+    val avatar =
+        avatarUrl
+            .distinctUntilChanged()
+            .mapLatest { url -> url?.let { avatars.image(it)?.let { bytes -> SettingsAvatar(url, bytes) } } }
+            .orNullOnStart()
+    return combine(this, avatar) { summary, image -> summary.copy(avatar = image) }
+}
 
 /** 018 주간 리포트 알림 켜짐과, 알림 권한이 없어 받을 수 없는지(FR-030). 하나를 아직 못 읽으면 그 값만 null이다. */
 internal fun Flow<SettingsSummary>.withWeeklyReport(

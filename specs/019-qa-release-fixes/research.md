@@ -62,8 +62,8 @@
 
 ## R12. 프로필 사진 (QA-20)
 
-- **결정**: Postgres `user_avatars(user_id PK FK users ON DELETE CASCADE, content_type, bytes bytea, etag, updated_at)`(V51). `PUT /api/v1/me/avatar`(body `image/jpeg`, 최대 512KB), `DELETE /api/v1/me/avatar`, `GET /api/v1/users/{userId}/avatar`(인증 필요, `ETag`, `Cache-Control: private, max-age=86400`, `If-None-Match` 304). 응답의 사진 주소에 `?v=<etag>`를 붙여 바뀌면 캐시가 풀린다.
-- **보이는 범위**: `GET /users/{id}/avatar`는 본인, 친구, 나에게 요청을 보낸·내가 요청을 보낸 상대만 볼 수 있다. 그 밖은 404.
+- **결정**: Postgres `user_avatars(user_id PK FK users ON DELETE CASCADE, content_type, bytes bytea, etag, updated_at)`(V53, 머지 순서로 다시 매김). `PUT /api/v1/me/avatar`(body `image/jpeg`, 최대 512KB), `DELETE /api/v1/me/avatar`, ~~`GET /api/v1/users/{userId}/avatar`~~ → `GET /api/v1/me/avatar`(2026-11-13, 인증 필요, `ETag`, `Cache-Control: private, max-age=86400`, `If-None-Match` 304). 응답의 사진 주소에 `?v=<etag>`를 붙여 바뀌면 캐시가 풀린다.
+- **보이는 범위**: ~~`GET /users/{id}/avatar`는 본인, 친구, 나에게 요청을 보낸·내가 요청을 보낸 상대만 볼 수 있다. 그 밖은 404.~~ 2026-11-13 친구 기능 제거(팀 결정)로 본인 전용 `GET /me/avatar`만 둔다. 마이그레이션 번호는 V53이다.
 - **앱**: `PickVisualMedia`(권한 없음) → 기기에서 가운데 정사각형으로 잘라 512px JPEG(품질 85)로 줄여 올린다. 화면은 Coil 없이 `ImageBitmap`을 내려받아 메모리·디스크 캐시(`cacheDir/avatars/{userId}-{etag}.jpg`).
 - **탈퇴·초기화**: 탈퇴는 실제 삭제 때 cascade, 탈퇴 대기 중에는 GET이 404(상태 검사). 데이터 초기화는 닉네임처럼 프로필 정체성이라 **사진을 남긴다**(spec FR-021 수정).
 - **대안**: 로컬 볼륨 — blue/green 배포 스크립트 두 곳을 고쳐야 한다. S3 — 계정·비용이 없다.

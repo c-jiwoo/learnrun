@@ -471,7 +471,7 @@ LearnRunTheme {
 | `CAUTION` | `warningBackground` | 맞바람 안내 구간 |
 | `FATIGUE` | `paceFast.background` | 피로 시작 이후 |
 
-`avatar`는 설정 프로필 카드·프로필 화면의 이니셜 아바타다. `avatarSmall`은 친구 목록·요청 행처럼 목록 행 앞에 두는 작은 이니셜 아바타다. 설정 하위 화면 머리 소품은 권한 소품까지 모두 높이 `settingsHeader` 칸 가운데에 `settingsObject` 크기로 세우고, 탈퇴 시트의 휴지통은 `settingsObjectLarge`로 그리고 그 칸 높이는 `settingsObjectSmall`에 `spacing.xxs`를 더한다.
+`avatar`는 설정 프로필 카드·프로필 화면의 이니셜 아바타다. 프로필 사진이 있으면(019) 같은 원 키캡 안을 사진으로 가운데 맞춰 채우고(Crop) 첫 글자는 그리지 않는다. 사진은 본인 화면(설정 프로필 카드·프로필)에만 보인다. `avatarSmall`은 친구 목록·요청 행처럼 목록 행 앞에 두는 작은 이니셜 아바타다. 설정 하위 화면 머리 소품은 권한 소품까지 모두 높이 `settingsHeader` 칸 가운데에 `settingsObject` 크기로 세우고, 탈퇴 시트의 휴지통은 `settingsObjectLarge`로 그리고 그 칸 높이는 `settingsObjectSmall`에 `spacing.xxs`를 더한다.
 
 휠 피커(`LearnRunWheelPicker`)는 한 줄 높이 `wheelRow`에 보이는 줄 5개(가운데가 선택 줄)라 열 높이가 `wheelRow`의 다섯 배다. 선택 줄은 `surfaceSunken` 바탕·`shapes.inset`으로 열 뒤에 깔고, 위아래 두 줄은 `surface`에서 투명으로 가는 세로 그라데이션으로 흐리게 덮는다. 선택 줄 글자는 `typography.title`·`textPrimary`, 나머지 줄은 `typography.body`·`textSecondary`다. 열 사이 간격은 `spacing.sm`, 단위 글자는 `typography.label`·`textSecondary`로 열 오른쪽에 둔다. 손을 떼면 가장 가까운 줄에 맞춰 멈춘다(snap). 접근성 서비스에는 지금 값과 늘리기·줄이기 동작을 준다.
 

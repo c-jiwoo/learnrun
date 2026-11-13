@@ -9,10 +9,11 @@
 | `GET /nicknames/availability?nickname=` | 인증 없음, IP당 분당 30회. `200 {available: boolean, reason: "TAKEN"\|"INVALID"\|null}` |
 | `Signup.nickname`, `ProfilePatch.nickname` | `pattern: '^[가-힣A-Za-z0-9]{2,12}$'` |
 | `POST /auth/google`, `PATCH /me/profile` | 409 `NICKNAME_TAKEN` 추가 |
-| `PUT /me/avatar` | body `image/jpeg`(≤512KB). `200 {avatarUrl}`. 413 `AVATAR_TOO_LARGE`, 415 `AVATAR_TYPE` |
-| `DELETE /me/avatar` | `204` |
-| `GET /users/{userId}/avatar` | 인증. 본인·친구·요청 상대만. `200 image/jpeg` + `ETag`, `Cache-Control: private, max-age=86400`; `304`; 그 밖 `404` |
-| `User`, `ProfileView` | `avatarUrl: string, nullable` |
+| `PUT /me/avatar` | body `image/jpeg`(≤512KB, multipart 아님). `200 {avatarUrl}`. 413 `AVATAR_TOO_LARGE`, 415 `AVATAR_TYPE` |
+| `DELETE /me/avatar` | `204`(사진이 없어도 204) |
+| `GET /me/avatar` | 인증. 본인 사진만. `200 image/jpeg` + `ETag`, `Cache-Control: private, max-age=86400`; `304`; 사진 없으면 `404` |
+| ~~`GET /users/{userId}/avatar`~~ | 만들지 않음. 친구 기능 제거(팀 결정, 2026-11-13)로 본인 전용 `GET /me/avatar`로 바꿨다 |
+| `User` | `avatarUrl: string, nullable`(`/api/v1/me/avatar?v={etag}`) |
 
 `OpenApiContractValidatorTest`의 버전 기대값을 1.8.0으로 바꾼다.
 
@@ -22,7 +23,7 @@
 | --- | --- |
 | `WeightEntryPoint` | enum에 `PROFILE` 추가 |
 
-## 014 친구 계약 1.0.0 → 1.1.0
+## 014 친구 계약 1.0.0 → 1.1.0 (보류: 친구 기능 제거(팀 결정, 2026-11-13))
 
 | 변경 | 내용 |
 | --- | --- |

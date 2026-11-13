@@ -14,6 +14,7 @@ import com.learnrun.core.domain.model.Id
 import com.learnrun.core.domain.model.consent.ConsentKind
 import com.learnrun.core.domain.port.NicknameChecker
 import com.learnrun.core.domain.port.Patch
+import com.learnrun.core.domain.port.ProfileAvatarRepository
 import com.learnrun.core.domain.port.ProfilePatch
 import com.learnrun.core.domain.port.ProfileRepository
 import com.learnrun.core.domain.port.SyncCoordinator
@@ -59,6 +60,7 @@ class FoundationDependencies
         private val todayPlan: TodayRunPlanReader,
         private val clock: Clock,
         val nicknames: NicknameChecker,
+        val avatars: ProfileAvatarRepository,
     ) {
         /**
          * 가입 때 받은 신체 정보(001 FR-005a)를 저장한다. 체중은 011 체중 기록 경로(ONBOARDING)로 넣어 프로필 현재 체중도 같이 바뀌게 하고,
@@ -82,18 +84,16 @@ class FoundationDependencies
         /** 프로필 화면이 보여 주는 지금 계정 값. 하나를 아직 못 읽어도 나머지는 먼저 보이도록 각각 null로 시작한다. */
         val account: Flow<AccountSnapshot> =
             combine(
-                auth
-                    .observeCurrentUser()
-                    .map { it?.nickname }
-                    .orNullOnStart(),
+                auth.observeCurrentUser().orNullOnStart(),
                 todayPlan
                     .observe()
                     .map { it.currentStageNumber }
                     .orNullOnStart(),
                 profiles.observe().orNullOnStart(),
-            ) { nickname, stage, profile ->
+            ) { user, stage, profile ->
                 AccountSnapshot(
-                    nickname = nickname,
+                    nickname = user?.nickname,
+                    avatarUrl = user?.avatarUrl,
                     stage = stage,
                     heightCm = profile?.heightCm,
                     sex = profile?.sex,
@@ -212,6 +212,7 @@ fun AccountDestination(
                 dependencies.sync,
                 dependencies.account,
                 nicknames = dependencies.nicknames,
+                avatars = dependencies.avatars,
                 bodyWriter = dependencies.profileBody,
             )
         }

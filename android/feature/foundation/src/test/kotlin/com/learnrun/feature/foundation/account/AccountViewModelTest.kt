@@ -14,6 +14,7 @@ import com.learnrun.core.domain.port.GoalChangeInput
 import com.learnrun.core.domain.port.GoogleCredential
 import com.learnrun.core.domain.port.NicknameAvailability
 import com.learnrun.core.domain.port.Patch
+import com.learnrun.core.domain.port.ProfileAvatarRepository
 import com.learnrun.core.domain.port.ProfilePatch
 import com.learnrun.core.domain.port.ProfileRepository
 import com.learnrun.core.domain.port.Session
@@ -225,6 +226,63 @@ class AccountViewModelTest {
 
         assertEquals(setOf(BodyError.WEIGHT), vm.state.value.bodyErrors)
         assertTrue(bodySaves.isEmpty())
+    }
+
+    private val avatars = FakeAvatars()
+
+    private fun avatarViewModel() = AccountViewModel(auth, profiles, sync, account, avatars = avatars)
+
+    @Test
+    fun `사진 주소가 있으면 사진을 받아 보이고 지우면 첫 글자로 돌아간다`() {
+        val vm = avatarViewModel()
+        assertEquals(1, avatars.refreshes)
+        assertNull(vm.state.value.avatar)
+
+        account.value = AccountSnapshot(nickname = "러너", avatarUrl = "/api/v1/me/avatar?v=1")
+        assertEquals(
+            "/api/v1/me/avatar?v=1",
+            vm.state.value.avatar
+                ?.url,
+        )
+
+        account.value = AccountSnapshot(nickname = "러너")
+        assertNull(vm.state.value.avatar)
+    }
+
+    @Test
+    fun `사진 올리기에 실패하면 이유를 알리고 이전 사진을 둔다`() {
+        account.value = AccountSnapshot(nickname = "러너", avatarUrl = "/api/v1/me/avatar?v=1")
+        val vm = avatarViewModel()
+        vm.openAvatarMenu()
+
+        avatars.uploadResult = DomainResult.Failure(DomainError.Offline)
+        vm.uploadAvatar(byteArrayOf(1))
+        assertEquals(AvatarProblem.OFFLINE, vm.state.value.avatarProblem)
+        assertTrue(!vm.state.value.avatarMenu)
+        assertEquals(
+            "/api/v1/me/avatar?v=1",
+            vm.state.value.avatar
+                ?.url,
+        )
+
+        avatars.uploadResult = DomainResult.Failure(DomainError.Validation(ProfileAvatarRepository.TOO_LARGE))
+        vm.uploadAvatar(byteArrayOf(1))
+        assertEquals(AvatarProblem.TOO_LARGE, vm.state.value.avatarProblem)
+
+        avatars.uploadResult = DomainResult.Success(Unit)
+        vm.uploadAvatar(byteArrayOf(2))
+        assertNull(vm.state.value.avatarProblem)
+        assertEquals(3, avatars.uploads)
+    }
+
+    @Test
+    fun `열 수 없는 사진은 올리지 않고 알린다`() {
+        val vm = avatarViewModel()
+
+        vm.onAvatarUnreadable()
+
+        assertEquals(AvatarProblem.UNREADABLE, vm.state.value.avatarProblem)
+        assertEquals(0, avatars.uploads)
     }
 
     @Test
@@ -499,5 +557,25 @@ class AccountViewModelTest {
 
     private companion object {
         val USER_ID = Id(UUID.fromString("11111111-1111-4111-8111-111111111111"))
+    }
+}
+
+private class FakeAvatars : ProfileAvatarRepository {
+    var refreshes = 0
+    var uploads = 0
+    var uploadResult: DomainResult<Unit> = DomainResult.Success(Unit)
+
+    override suspend fun image(url: String): ByteArray = url.toByteArray()
+
+    override suspend fun upload(jpeg: ByteArray): DomainResult<Unit> {
+        uploads++
+        return uploadResult
+    }
+
+    override suspend fun delete(): DomainResult<Unit> = DomainResult.Success(Unit)
+
+    override suspend fun refresh(): DomainResult<Unit> {
+        refreshes++
+        return DomainResult.Success(Unit)
     }
 }

@@ -47,6 +47,7 @@ import com.learnrun.core.domain.port.AuthRepository
 import com.learnrun.core.domain.port.ConsentRepository
 import com.learnrun.core.domain.port.NicknameChecker
 import com.learnrun.core.domain.port.PermissionStateProvider
+import com.learnrun.core.domain.port.ProfileAvatarRepository
 import com.learnrun.core.domain.port.ProfileRepository
 import com.learnrun.core.domain.port.RunRepository
 import com.learnrun.core.domain.port.StageRepository
@@ -289,6 +290,9 @@ abstract class DataBindings {
 
     @Binds
     abstract fun nicknameChecker(impl: NicknameCheckerImpl): NicknameChecker
+
+    @Binds
+    abstract fun profileAvatarRepository(impl: com.learnrun.core.data.avatar.AvatarRepositoryImpl): ProfileAvatarRepository
 
     @Binds
     abstract fun fatigueEvaluationRepository(impl: FatigueEvaluationRepositoryImpl): FatigueEvaluationRepository

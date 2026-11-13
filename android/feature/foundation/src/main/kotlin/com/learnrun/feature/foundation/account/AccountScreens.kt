@@ -1,6 +1,10 @@
 package com.learnrun.feature.foundation.account
 
+import android.graphics.BitmapFactory
 import androidx.activity.compose.BackHandler
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.PickVisualMediaRequest
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.annotation.DrawableRes
 import androidx.annotation.StringRes
 import androidx.compose.foundation.background
@@ -31,6 +35,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -38,6 +43,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
@@ -85,6 +92,9 @@ import com.learnrun.feature.foundation.signup.formatBodyNumber
 import com.learnrun.feature.foundation.signup.nicknameErrorText
 import com.learnrun.feature.foundation.signup.nicknameFilter
 import com.learnrun.feature.foundation.signup.nicknameLine
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import com.learnrun.core.designsystem.R as DesignR
 
 object AccountTestTags {
@@ -94,6 +104,9 @@ object AccountTestTags {
     const val NICKNAME_STATUS = "account_nickname_status"
     const val HEIGHT_FIELD = "account_height_field"
     const val WEIGHT_FIELD = "account_weight_field"
+    const val AVATAR = "account_avatar"
+    const val AVATAR_PICK = "account_avatar_pick"
+    const val AVATAR_DELETE = "account_avatar_delete"
     const val BODY_SAVE = "account_body_save"
     const val BODY_SAVED = "account_body_saved"
 
@@ -147,12 +160,19 @@ fun ProfileScreen(
         backContentDescription = stringResource(R.string.profile_back),
         modifier = modifier,
         overlay = {
+            AvatarSheet(state, viewModel)
             LogoutSheets(state, viewModel)
             DataResetSheets(state, viewModel)
             DeletionSheets(state, viewModel)
         },
     ) {
-        AvatarHeader(nickname = state.nickname, stage = state.account.stage)
+        AvatarHeader(
+            nickname = state.nickname,
+            stage = state.account.stage,
+            image = state.avatar,
+            enabled = !state.avatarBusy,
+            onClick = viewModel::openAvatarMenu,
+        )
         NicknameCard(state, viewModel)
         BodyCard(state, viewModel)
         LearnRunSettingsCard {
@@ -197,13 +217,20 @@ fun ProfileScreen(
         }
     }
     ProblemDialog(state.problem.takeIf { state.logoutDialog == null }, onDismiss = viewModel::dismissProblem)
+    AvatarProblemDialog(state.avatarProblem, onDismiss = viewModel::dismissAvatarProblem)
 }
 
-/** 머리 소품 자리의 아바타 키캡. 단계가 있으면 오른쪽 위에 지형·단계 알약을 붙이고 아래에 바닥 그림자를 깐다. */
+/**
+ * 머리 소품 자리의 아바타 키캡. 단계가 있으면 오른쪽 위에 지형·단계 알약을 붙이고 아래에 바닥 그림자를 깐다.
+ * 프로필 사진이 있으면 사진을 보이고, 누르면 사진 고르기·지우기 시트를 연다(019 FR-019).
+ */
 @Composable
 private fun AvatarHeader(
     nickname: String,
     stage: Int?,
+    image: AvatarImage?,
+    enabled: Boolean,
+    onClick: () -> Unit,
 ) {
     val sizes = LearnRunTheme.sizes
     val spacing = LearnRunTheme.spacing
@@ -212,7 +239,14 @@ private fun AvatarHeader(
         // 시안은 아바타가 칸 가운데보다 조금 위, 조금 오른쪽에 있다(다른 설정 화면 머리 소품과 같은 쪽).
         Column(Modifier.padding(bottom = spacing.xxl).offset(x = spacing.xxs), horizontalAlignment = Alignment.CenterHorizontally) {
             Box(Modifier.floating()) {
-                LearnRunAvatar(initial = nickname.take(1), modifier = Modifier.padding(top = spacing.lg))
+                val bitmap = remember(image) { image?.let { BitmapFactory.decodeByteArray(it.bytes, 0, it.bytes.size)?.asImageBitmap() } }
+                LearnRunAvatar(
+                    initial = nickname.take(1),
+                    image = bitmap,
+                    onClick = onClick.takeIf { enabled },
+                    onClickLabel = stringResource(R.string.profile_avatar_change),
+                    modifier = Modifier.padding(top = spacing.lg).testTag(AccountTestTags.AVATAR),
+                )
                 if (stage != null) {
                     LearnRunPill(
                         text = stringResource(R.string.profile_place, LearnRunTheme.zones.forStage(stage).name, stage),
@@ -548,6 +582,74 @@ private fun ActionRow(
                 modifier = Modifier.size(LearnRunTheme.sizes.icon),
             )
         },
+    )
+}
+
+/**
+ * 프로필 사진 고르기·지우기(019 FR-019). 시스템 사진 선택기(PickVisualMedia)라 사진 접근 권한을 묻지 않는다.
+ * 고른 사진은 기기에서 정사각형 512px JPEG로 줄인 뒤 올린다.
+ */
+@Composable
+private fun AvatarSheet(
+    state: AccountUiState,
+    viewModel: AccountViewModel,
+) {
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    val picker =
+        rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri ->
+            if (uri == null) return@rememberLauncherForActivityResult
+            scope.launch {
+                val jpeg = withContext(Dispatchers.Default) { AvatarImageEncoder.encode(context, uri) }
+                if (jpeg == null) viewModel.onAvatarUnreadable() else viewModel.uploadAvatar(jpeg)
+            }
+        }
+    AccountSheet(visible = state.avatarMenu, onDismiss = viewModel::dismissAvatarMenu) {
+        SheetTitle(R.string.profile_avatar_title)
+        SheetMessage(R.string.profile_avatar_message)
+        SheetButtons {
+            LearnRunKeycapButton(
+                text = stringResource(R.string.profile_avatar_pick),
+                onClick = {
+                    viewModel.dismissAvatarMenu()
+                    picker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
+                },
+                enabled = !state.avatarBusy,
+                modifier = Modifier.testTag(AccountTestTags.AVATAR_PICK),
+            )
+            if (state.account.avatarUrl != null) {
+                LearnRunCautionButton(
+                    text = stringResource(R.string.profile_avatar_delete),
+                    onClick = viewModel::deleteAvatar,
+                    modifier = Modifier.fillMaxWidth().testTag(AccountTestTags.AVATAR_DELETE),
+                )
+            }
+            LearnRunKeycapButton(
+                text = stringResource(R.string.account_cancel),
+                onClick = viewModel::dismissAvatarMenu,
+                style = LearnRunKeycapStyle.SECONDARY,
+            )
+        }
+    }
+}
+
+@Composable
+private fun AvatarProblemDialog(
+    problem: AvatarProblem?,
+    onDismiss: () -> Unit,
+) {
+    val message =
+        when (problem ?: return) {
+            AvatarProblem.OFFLINE -> R.string.profile_avatar_problem_offline
+            AvatarProblem.TOO_LARGE -> R.string.profile_avatar_problem_too_large
+            AvatarProblem.UNREADABLE -> R.string.profile_avatar_problem_unreadable
+            AvatarProblem.FAILED -> R.string.profile_avatar_problem_failed
+        }
+    LearnRunAlertDialog(
+        title = stringResource(R.string.profile_avatar_problem_title),
+        message = stringResource(message),
+        confirmText = stringResource(R.string.account_ok),
+        onConfirm = onDismiss,
     )
 }
 

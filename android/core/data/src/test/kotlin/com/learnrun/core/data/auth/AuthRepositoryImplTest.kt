@@ -11,6 +11,7 @@ import com.learnrun.core.data.db.mapper.toDomain
 import com.learnrun.core.data.network.FoundationApi
 import com.learnrun.core.data.network.NetworkJson
 import com.learnrun.core.data.network.dto.AuthChallengeDto
+import com.learnrun.core.data.network.dto.AvatarSavedDto
 import com.learnrun.core.data.network.dto.BatchItemResultDto
 import com.learnrun.core.data.network.dto.BatchResultDto
 import com.learnrun.core.data.network.dto.ConsentCreateDto
@@ -85,6 +86,8 @@ import kotlinx.coroutines.withTimeout
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.Protocol
 import okhttp3.Request
+import okhttp3.RequestBody
+import okhttp3.ResponseBody
 import okhttp3.ResponseBody.Companion.toResponseBody
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -994,6 +997,12 @@ class AuthRepositoryImplTest {
 
         override suspend fun getNicknameAvailability(nickname: String): Response<NicknameAvailabilityDto> =
             call("getNicknameAvailability") { Response.success(NicknameAvailabilityDto(available = true)) }
+
+        override suspend fun putAvatar(jpeg: RequestBody): Response<AvatarSavedDto> = throw UnsupportedOperationException("putAvatar")
+
+        override suspend fun deleteAvatar(): Response<Unit> = throw UnsupportedOperationException("deleteAvatar")
+
+        override suspend fun getAvatar(url: String): Response<ResponseBody> = throw UnsupportedOperationException("getAvatar")
 
         override suspend fun getConsents(): Response<ConsentViewDto> =
             call("getConsents") {

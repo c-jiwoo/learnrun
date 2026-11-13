@@ -2,7 +2,7 @@
 
 ## 서버 (PostgreSQL, Flyway)
 
-마이그레이션 번호는 phase 머지 순서대로 다음 빈 번호를 쓴다. 아래 번호는 2026-11-13 기준 예상(V49가 최신)이다.
+마이그레이션 번호는 phase 머지 순서대로 다음 빈 번호를 쓴다. 2026-11-13 U5 기준으로 V50 운영자 푸시(U8), V51 닉네임(U1), V52 체중 진입 지점, V53 프로필 사진(U5)이다. 아래 V53 운영자 감사 종류는 U8이 V50으로 먼저 머지했다.
 
 ### V51 닉네임 규칙 (US1)
 
@@ -13,7 +13,7 @@
 - 정리 순서: 허용 밖 글자 삭제 → 2자 미만이면 `러너` → `created_at`, `id` 순서로 겹치는 두 번째부터 뒤에 `2`, `3`…을 붙이고 12자를 넘으면 앞을 자른다.
 - 가입·프로필 수정은 `Nicknames.normalize()`가 글자 규칙을 검사하고, 유일 인덱스 위반을 409 `NICKNAME_TAKEN`으로 바꾼다.
 
-### V51 프로필 사진 (US5)
+### V53 프로필 사진 (US5)
 
 | 컬럼 | 타입 | 설명 |
 | --- | --- | --- |
@@ -24,7 +24,9 @@
 | `updated_at` | timestamptz NOT NULL | |
 
 - 데이터 초기화(`AccountResetService.USER_TABLES`)에 넣지 않는다.
-- 사진 주소는 `UserView`·`ProfileView`·친구 항목에 `avatarUrl: string|null`(`/api/v1/users/{id}/avatar?v={etag}`)로 붙인다.
+- 사진 주소는 `UserView`(`ProfileView.user`)에 `avatarUrl: string|null`(`/api/v1/me/avatar?v={etag}`)로 붙인다. 본인만 본다.
+- ~~친구 항목에 `avatarUrl`~~: 보류(친구 기능 제거, 팀 결정 2026-11-13).
+- 사진을 바꾸거나 지우면 `user_profiles.revision`을 올리고 change log에 PROFILE을 남긴다. 계정 행이 지워지면 cascade로 지운다.
 
 ### V52 체중 진입 지점 (US5)
 
@@ -42,7 +44,7 @@
 
 ### Room
 
-- 27 → 28: `user_profile`(또는 현재 사용자 캐시 표)에 `avatar_url text` 추가, 친구 캐시 표(`friends`, `friend_requests`)에 `avatar_url text` 추가. AutoMigration.
+- 27 → 28: `users`에 `avatar_url text`(nullable) 추가. AutoMigration. ~~친구 캐시 표(`friends`, `friend_requests`)에 `avatar_url text` 추가~~: 보류(친구 기능 제거, 2026-11-13).
 - `weather_cache`는 이미 `fetchedAt`이 있어 바꾸지 않는다.
 
 ### 도메인 모델
@@ -54,8 +56,9 @@
 | `WindForecast.Loaded` | `fetchedAt: Instant`, `stale: Boolean` |
 | `RunSessionSnapshot` | `stoppedForMs: Long` (첫 측정 남은 초 표시용). `movingMs`는 멈춤 동안 늘지 않는다 |
 | `ProfileBodyForm` | `weightKg: String` 추가(저장은 011 체중 기록) |
-| `Friend`·`FriendRequestItem` | `avatarUrl: String?` |
-| `AddFriendState` | `alreadySent: Boolean` (보낸 요청 코드면 버튼 잠금) |
+| `User` | `avatarUrl: String?`(본인 사진 주소) |
+| ~~`Friend`·`FriendRequestItem`~~ | ~~`avatarUrl: String?`~~ 보류(친구 기능 제거, 2026-11-13) |
+| ~~`AddFriendState`~~ | ~~`alreadySent: Boolean`~~ 보류(친구 기능 제거, 2026-11-13) |
 
 ### 입력 필터 (`core/domain` `InputFilters`)
 

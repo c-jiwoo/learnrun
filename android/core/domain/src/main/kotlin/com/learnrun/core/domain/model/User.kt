@@ -30,6 +30,8 @@ data class User(
     val purgeAt: Instant?,
     // 1.1.0. 지금은 읽는 곳이 없고 하위 호환을 위해 둔다(001 data-model 1절). 1.0.0 로그인 응답에는 없다.
     val accountHint: String?,
+    // 001 1.8.0(019 FR-019). 본인 프로필 사진 주소(서버 origin 기준 경로). 사진이 없으면 null.
+    val avatarUrl: String? = null,
 ) {
     fun validate(): DomainResult<User> =
         validated {

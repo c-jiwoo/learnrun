@@ -146,6 +146,10 @@ data class UserDto(
     @OptIn(ExperimentalSerializationApi::class)
     @EncodeDefault(NEVER)
     val dataResetAt: Instant? = null,
+    // 001 1.8.0(019 FR-019). 본인 프로필 사진 주소. 이전 서버 응답에는 없다.
+    @OptIn(ExperimentalSerializationApi::class)
+    @EncodeDefault(NEVER)
+    val avatarUrl: String? = null,
 )
 
 @Serializable
@@ -182,6 +186,12 @@ data class ProfileDto(
     val watchConnected: Boolean,
     val revision: Long,
     val updatedAt: Instant,
+)
+
+/** `PUT /me/avatar` 응답(001 1.8.0). */
+@Serializable
+data class AvatarSavedDto(
+    val avatarUrl: String,
 )
 
 @Serializable
@@ -321,6 +331,7 @@ internal fun WireScope.user(
             status = code<UserStatus>(dto.status, "status"),
             purgeAt = purgeAt,
             accountHint = accountHint,
+            avatarUrl = dto.avatarUrl,
         ).validate(),
     )
 

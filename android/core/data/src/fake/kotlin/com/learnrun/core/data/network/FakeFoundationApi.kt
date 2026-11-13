@@ -3,6 +3,7 @@
 package com.learnrun.core.data.network
 
 import com.learnrun.core.data.network.dto.AuthChallengeDto
+import com.learnrun.core.data.network.dto.AvatarSavedDto
 import com.learnrun.core.data.network.dto.BatchItemResultDto
 import com.learnrun.core.data.network.dto.BatchResultDto
 import com.learnrun.core.data.network.dto.ConsentCreateDto
@@ -53,7 +54,10 @@ import kotlinx.serialization.json.jsonPrimitive
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.Protocol
 import okhttp3.Request
+import okhttp3.RequestBody
+import okhttp3.ResponseBody
 import okhttp3.ResponseBody.Companion.toResponseBody
+import okio.Buffer
 import retrofit2.Response
 import java.net.SocketTimeoutException
 import java.time.Duration
@@ -95,6 +99,9 @@ class FakeFoundationApi(
         PATCH_PROFILE,
         GET_CONSENT_DOCUMENTS,
         GET_NICKNAME_AVAILABILITY,
+        PUT_AVATAR,
+        DELETE_AVATAR,
+        GET_AVATAR,
         GET_CONSENTS,
         RECORD_CONSENT,
         WITHDRAW_CONSENT,
@@ -324,6 +331,32 @@ class FakeFoundationApi(
                 profile.copy(fields = merged, watchConnected = watchConnected, revision = profile.revision + 1, updatedAt = clock.now())
             user = user.copy(nickname = merged.nickname)
             Response.success(ProfileViewDto(user, profile))
+        }
+
+    // 사진 바이트는 기기 저장소에 두지 않는다. 앱을 다시 켜면 주소만 남고 받기는 404라 이니셜로 보인다.
+    private var avatarBytes: ByteArray? = null
+
+    override suspend fun putAvatar(jpeg: RequestBody): Response<AvatarSavedDto> =
+        call(Endpoint.PUT_AVATAR) {
+            val bytes = Buffer().also { jpeg.writeTo(it) }.readByteArray()
+            if (bytes.size > AVATAR_MAX_BYTES) return@call error(413, "AVATAR_TOO_LARGE")
+            avatarBytes = bytes
+            val url = "/api/v1/me/avatar?v=${bytes.contentHashCode().toUInt().toString(16)}"
+            user = user.copy(avatarUrl = url)
+            Response.success(AvatarSavedDto(url))
+        }
+
+    override suspend fun deleteAvatar(): Response<Unit> =
+        call(Endpoint.DELETE_AVATAR) {
+            avatarBytes = null
+            user = user.copy(avatarUrl = null)
+            Response.success(204, Unit)
+        }
+
+    override suspend fun getAvatar(url: String): Response<ResponseBody> =
+        call(Endpoint.GET_AVATAR) {
+            val bytes = avatarBytes?.takeIf { url == user.avatarUrl } ?: return@call error(404, "NOT_FOUND")
+            Response.success(bytes.toResponseBody("image/jpeg".toMediaType()))
         }
 
     override suspend fun getConsentDocuments(): Response<List<ConsentDocumentDto>> =
@@ -727,10 +760,13 @@ class FakeFoundationApi(
                 friendSharePromptedAt = null,
             )
 
+        private const val AVATAR_MAX_BYTES = 512 * 1024
+
         private val READS =
             setOf(
                 Endpoint.CREATE_AUTH_CHALLENGE,
                 Endpoint.GET_PROFILE,
+                Endpoint.GET_AVATAR,
                 Endpoint.GET_CONSENT_DOCUMENTS,
                 Endpoint.GET_CONSENTS,
                 Endpoint.LIST_RUNS,

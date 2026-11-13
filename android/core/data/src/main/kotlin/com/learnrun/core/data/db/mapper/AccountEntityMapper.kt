@@ -29,9 +29,10 @@ import java.time.Instant
 // 계정·프로필·스테이지 쪽 도메인 ↔ Room entity.
 
 fun User.toEntity(): UserEntity =
-    UserEntity(id.toString(), provider, nickname, createdAt, deletionRequestedAt, status, purgeAt, accountHint)
+    UserEntity(id.toString(), provider, nickname, createdAt, deletionRequestedAt, status, purgeAt, accountHint, avatarUrl)
 
-fun UserEntity.toDomain(): User = User(id.toId(), provider, nickname, createdAt, deletionRequestedAt, status, purgeAt, accountHint)
+fun UserEntity.toDomain(): User =
+    User(id.toId(), provider, nickname, createdAt, deletionRequestedAt, status, purgeAt, accountHint, avatarUrl)
 
 /** [revision]·[updatedAt]은 서버가 준 값이다. 로컬에서만 바꿀 때는 저장된 값을 그대로 넘긴다. */
 fun UserProfile.toEntity(

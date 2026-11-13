@@ -11,6 +11,7 @@ import com.learnrun.core.domain.port.DeletionChallenge
 import com.learnrun.core.domain.port.NicknameAvailability
 import com.learnrun.core.domain.port.NicknameChecker
 import com.learnrun.core.domain.port.Patch
+import com.learnrun.core.domain.port.ProfileAvatarRepository
 import com.learnrun.core.domain.port.ProfilePatch
 import com.learnrun.core.domain.port.ProfileRepository
 import com.learnrun.core.domain.port.SyncCoordinator
@@ -69,7 +70,27 @@ data class AccountSnapshot(
     val heightCm: Double? = null,
     val sex: Sex? = null,
     val weightKg: Double? = null,
+    // 본인 프로필 사진 주소(019 FR-019). 사진이 없으면 null.
+    val avatarUrl: String? = null,
 )
+
+/** 프로필 사진 실패 안내(019 FR-019 AS5). 어느 경우든 이전 사진은 그대로다. */
+enum class AvatarProblem {
+    OFFLINE,
+    TOO_LARGE,
+    UNREADABLE,
+    FAILED,
+}
+
+/** 받은 프로필 사진. 같은 주소면 같은 사진이라 [url]로만 비교한다. */
+class AvatarImage(
+    val url: String,
+    val bytes: ByteArray,
+) {
+    override fun equals(other: Any?): Boolean = other is AvatarImage && other.url == url
+
+    override fun hashCode(): Int = url.hashCode()
+}
 
 data class AccountUiState(
     val account: AccountSnapshot = AccountSnapshot(),
@@ -85,6 +106,11 @@ data class AccountUiState(
     val body: ProfileBodyForm = ProfileBodyForm(),
     val bodyErrors: Set<BodyError> = emptySet(),
     val bodySaved: Boolean = false,
+    // 프로필 사진(019 FR-019). 사진이 없거나 아직 받지 못했으면 null이고 화면은 첫 글자 아바타를 그린다.
+    val avatar: AvatarImage? = null,
+    val avatarMenu: Boolean = false,
+    val avatarBusy: Boolean = false,
+    val avatarProblem: AvatarProblem? = null,
     val logoutDialog: LogoutDialog? = null,
     val deletionStep: DeletionStep? = null,
     // 두 번째 삭제 확인의 "모두 지워진다는 걸 확인했어요". 체크해야 삭제 키가 켜진다.
@@ -109,6 +135,7 @@ class AccountViewModel(
     account: Flow<AccountSnapshot>,
     // 끝 인자는 개인 정보 저장이라 뒤따르는 람다로 넘길 수 있게 중복 확인을 앞에 둔다.
     nicknames: NicknameChecker = NicknameChecker { DomainResult.Success(NicknameAvailability.AVAILABLE) },
+    private val avatars: ProfileAvatarRepository = NoAvatars,
     private val bodyWriter: ProfileBodyWriter = ProfileBodyWriter { DomainResult.Success(Unit) },
 ) : ViewModel() {
     private val mutableState = MutableStateFlow(AccountUiState())
@@ -128,6 +155,8 @@ class AccountViewModel(
     // 개인 정보 칸도 고치기 시작하면 저장된 값이 다시 와도 입력을 덮지 않는다.
     private var bodyEdited = false
 
+    private var avatarLoad: Job? = null
+
     init {
         viewModelScope.launch {
             sync.observeStatus().collect { status -> mutableState.update { it.copy(pendingCount = status.pendingCount) } }
@@ -142,9 +171,60 @@ class AccountViewModel(
                         body = if (bodyEdited) it.body else snapshot.bodyForm(),
                     )
                 }
+                showAvatar(snapshot.avatarUrl)
+            }
+        }
+        // 다른 기기에서 바꾼 사진도 보이게 프로필 화면을 열 때 사진 주소를 다시 받는다. 실패하면 저장된 주소를 그대로 쓴다.
+        viewModelScope.launch { avatars.refresh() }
+    }
+
+    private fun showAvatar(url: String?) {
+        if (url == null) {
+            avatarLoad?.cancel()
+            mutableState.update { it.copy(avatar = null) }
+            return
+        }
+        if (state.value.avatar?.url == url) return
+        avatarLoad?.cancel()
+        avatarLoad =
+            viewModelScope.launch {
+                val bytes = avatars.image(url) ?: return@launch
+                mutableState.update { it.copy(avatar = AvatarImage(url, bytes)) }
+            }
+    }
+
+    fun openAvatarMenu() = mutableState.update { it.copy(avatarMenu = true, avatarProblem = null) }
+
+    fun dismissAvatarMenu() = mutableState.update { it.copy(avatarMenu = false) }
+
+    /** 기기에서 정사각형 JPEG로 줄인 사진을 올린다. 실패하면 이유를 알리고 이전 사진을 그대로 둔다. */
+    fun uploadAvatar(jpeg: ByteArray) = avatarAction { avatars.upload(jpeg) }
+
+    fun deleteAvatar() = avatarAction { avatars.delete() }
+
+    /** 고른 사진을 열거나 줄이지 못했다(지원하지 않는 형식 등). */
+    fun onAvatarUnreadable() = mutableState.update { it.copy(avatarMenu = false, avatarProblem = AvatarProblem.UNREADABLE) }
+
+    fun dismissAvatarProblem() = mutableState.update { it.copy(avatarProblem = null) }
+
+    private fun avatarAction(block: suspend () -> DomainResult<Unit>) {
+        if (state.value.avatarBusy) return
+        mutableState.update { it.copy(avatarBusy = true, avatarMenu = false, avatarProblem = null) }
+        viewModelScope.launch {
+            val result = block()
+            mutableState.update {
+                it.copy(avatarBusy = false, avatarProblem = (result as? DomainResult.Failure)?.error?.let(::avatarProblemOf))
             }
         }
     }
+
+    private fun avatarProblemOf(error: DomainError): AvatarProblem =
+        when {
+            error == DomainError.Offline -> AvatarProblem.OFFLINE
+            error is DomainError.Validation && error.code == ProfileAvatarRepository.TOO_LARGE -> AvatarProblem.TOO_LARGE
+            error is DomainError.Validation && error.code == ProfileAvatarRepository.WRONG_TYPE -> AvatarProblem.UNREADABLE
+            else -> AvatarProblem.FAILED
+        }
 
     fun onNicknameChange(value: String) {
         nicknameEdited = true
@@ -402,4 +482,15 @@ class AccountViewModel(
             is DomainError.Unavailable -> AccountProblem.SERVER_UNAVAILABLE
             else -> AccountProblem.UNKNOWN
         }
+}
+
+// 사진 저장소를 넘기지 않은 화면(미리보기·데모)은 사진 없이 첫 글자 아바타만 쓴다.
+private object NoAvatars : ProfileAvatarRepository {
+    override suspend fun image(url: String): ByteArray? = null
+
+    override suspend fun upload(jpeg: ByteArray): DomainResult<Unit> = DomainResult.Failure(DomainError.Offline)
+
+    override suspend fun delete(): DomainResult<Unit> = DomainResult.Failure(DomainError.Offline)
+
+    override suspend fun refresh(): DomainResult<Unit> = DomainResult.Success(Unit)
 }
