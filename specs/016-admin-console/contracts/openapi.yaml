@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: Learn Run 016 운영자 API
-  version: 1.1.0
+  version: 1.2.0
   description: >-
     tailnet 어드민 웹 서버만 부르는 운영자 API다. 공개 nginx는 /api/v1/admin/ 아래를 모두 404로 돌린다(research R1).
     /admin/auth/tailnet 말고는 운영자 JWT(token_use=operator)가 필요하다. 앱 access token은 받지 않는다(research R2).
@@ -9,6 +9,8 @@ info:
     OPERATOR_UNAUTHENTICATED(401, 토큰 없음·만료·위조·폐기·허용 목록에서 빠짐), OPERATOR_FORBIDDEN(403, 허용 목록에 없는 tailnet 계정),
     USER_NOT_FOUND(404), ALREADY_DELETION_PENDING(409), NICKNAME_MISMATCH(422),
     VALIDATION_FAILED(400, 001과 같음). 감사 로그를 쓰지 못하면 500이고 결과·조치는 내보내지 않는다(FR-025).
+    1.2.0(2026-11-13, 019 FR-026~028): 운영자 푸시 조작 sendUserWeeklyReport·sendUserTestPush와 감사 종류
+    SEND_WEEKLY_REPORT·SEND_TEST_PUSH를 더했다.
 servers:
   - url: http://server:8080/api/v1
     description: docker 네트워크 안 어드민 웹 서버에서
@@ -129,6 +131,51 @@ paths:
       responses:
         '200': {description: 결과, content: {application/json: {schema: {$ref: '#/components/schemas/DeletionResult'}}}}
         default: {$ref: '../../001-foundation/contracts/openapi.yaml#/components/responses/Failure'}
+  /admin/users/{userId}:send-weekly-report:
+    post:
+      operationId: sendUserWeeklyReport
+      summary: 유저에게 지난주 주간 리포트 알림 보내기
+      description: >-
+        유저 시간대(가장 최근 run의 zone) 기준 지난주(월~일) 주간 리포트가 없으면 018 규칙대로 만들고 바로 알림을 보낸다.
+        018 알림 시간대(09:00~21:00)는 건너뛰지만 주간 리포트 알림 수신 설정, 계정 상태(ACTIVE), 기기 등록은 지킨다.
+        보내면 리포트 알림 상태가 SENT가 되어 정기 알림이 다시 보내지 않는다. 보내지 못한 결과도 200이고 result로 이유를 준다.
+        NO_RUNS는 run이 아예 없거나 지난주 대상 run이 없을 때, NO_CONSENT는 현재 AI 동의가 없을 때,
+        PUSH_DISABLED는 서버 push provider가 log라 기기로 나가지 않았을 때다. 감사 로그에 SEND_WEEKLY_REPORT로 남긴다.
+      parameters:
+        - {$ref: '#/components/parameters/UserId'}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/ActionReason'}
+      responses:
+        '200': {description: 결과, content: {application/json: {schema: {$ref: '#/components/schemas/WeeklyReportPushResult'}}}}
+        default: {$ref: '../../001-foundation/contracts/openapi.yaml#/components/responses/Failure'}
+  /admin/users/{userId}:send-test-push:
+    post:
+      operationId: sendUserTestPush
+      summary: 유저에게 테스트 알림 보내기
+      description: >-
+        고른 종류의 앱 푸시를 테스트로 보낸다. 친구 요청·리포트 같은 데이터는 만들거나 바꾸지 않고 닉네임 자리에는 "테스트"를 넣는다.
+        WEEKLY_REPORT_READY는 가장 최근 주간 리포트의 주(없으면 지난주)를 담는다. WEEKLY_REPORT_READY·FRIEND_RUN_FINISHED는
+        각 수신 설정이 꺼져 있으면 RECEIVE_OFF다. 친구 요청 알림은 실제 발송처럼 수신 설정을 보지 않는다.
+        감사 로그에 SEND_TEST_PUSH로 남긴다.
+      parameters:
+        - {$ref: '#/components/parameters/UserId'}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [type, reason]
+              properties:
+                type: {$ref: '#/components/schemas/TestPushType'}
+                reason: {type: string, minLength: 1, maxLength: 200}
+      responses:
+        '200': {description: 결과, content: {application/json: {schema: {$ref: '#/components/schemas/TestPushResult'}}}}
+        default: {$ref: '../../001-foundation/contracts/openapi.yaml#/components/responses/Failure'}
   /admin/audit-logs:
     get:
       operationId: listAuditLogs
@@ -166,7 +213,9 @@ components:
     UserId: {name: userId, in: path, required: true, schema: {type: string, format: uuid}}
   schemas:
     AccountStatus: {type: string, enum: [ACTIVE, DELETION_PENDING]}
-    AuditKind: {type: string, enum: [SEARCH, VIEW_USER, VIEW_ACTIVITY, REVOKE_SESSIONS, REQUEST_DELETION]}
+    AuditKind:
+      type: string
+      enum: [SEARCH, VIEW_USER, VIEW_ACTIVITY, REVOKE_SESSIONS, REQUEST_DELETION, SEND_WEEKLY_REPORT, SEND_TEST_PUSH]
     Operator:
       type: object
       additionalProperties: false
@@ -311,6 +360,20 @@ components:
       properties:
         deletionRequestedAt: {type: string, format: date-time}
         purgeAt: {type: string, format: date-time}
+    TestPushType: {type: string, enum: [WEEKLY_REPORT_READY, FRIEND_REQUEST_RECEIVED, FRIEND_REQUEST_ACCEPTED, FRIEND_RUN_FINISHED]}
+    WeeklyReportPushResult:
+      type: object
+      additionalProperties: false
+      required: [result, weekStart]
+      properties:
+        result: {type: string, enum: [SENT, NO_DEVICE, RECEIVE_OFF, NO_RUNS, NO_CONSENT, NOT_ACTIVE, PUSH_DISABLED]}
+        weekStart: {type: [string, 'null'], format: date, description: 대상 주 월요일. run이 없어 시간대를 모르면 null이다.}
+    TestPushResult:
+      type: object
+      additionalProperties: false
+      required: [result]
+      properties:
+        result: {type: string, enum: [SENT, NO_DEVICE, RECEIVE_OFF, NOT_ACTIVE, PUSH_DISABLED]}
     AuditEntry:
       type: object
       additionalProperties: false
