@@ -26,6 +26,7 @@ import com.learnrun.wear.run.WearRunSnapshot
 import com.learnrun.wear.run.WearRunUiState
 import com.learnrun.wear.sensor.WearGpsState
 import java.util.Locale
+import kotlin.math.roundToLong
 
 /** 화면에서 일어나는 조작. */
 sealed interface WearRunAction {
@@ -396,6 +397,7 @@ internal fun formatElapsed(ms: Long): String {
 
 internal fun formatPace(secPerKm: Double?): String {
     if (secPerKm == null || !secPerKm.isFinite() || secPerKm <= 0) return "--'--\""
-    val total = secPerKm.toInt()
+    // 휴대폰(paceText)과 페이스 판정(paceSide)처럼 초는 반올림한다. 경계 값이 화면마다 다르게 보이지 않게 한다(S15P31E104-574).
+    val total = secPerKm.roundToLong()
     return String.format(Locale.KOREA, "%d'%02d\"", total / 60, total % 60)
 }
