@@ -93,8 +93,8 @@ internal fun ChartFrame(
     val measurer = rememberTextMeasurer()
     val yTexts = axisTicks(yRange).map { it to yAxis.formatter(it) }.withoutRepeatedText()
     val yLabels = yTexts.map { it.first to measurer.measure(it.second, style) }
-    val xTexts = xLabels.withoutRepeatedText()
-    val measuredX = xTexts.map { it.first to measurer.measure(it.second, style) }
+    // x 글자는 부르는 쪽이 정한다. 선 차트 눈금은 같은 글자를 이미 뺐고, 막대 라벨은 같아도 막대마다 둔다.
+    val measuredX = xLabels.map { it.first to measurer.measure(it.second, style) }
     val padding = with(LocalDensity.current) { LearnRunTheme.spacing.lg.toPx() }
     val gap = with(LocalDensity.current) { LearnRunTheme.spacing.sm.toPx() }
     val axisWidth = with(LocalDensity.current) { sizes.chartStroke.toPx() / 2 }
@@ -144,7 +144,7 @@ internal fun ChartFrame(
                     this[ChartSemantics.PlotBounds] = plot.bounds
                     this[ChartSemantics.YReversed] = plot.yReversed
                     this[ChartSemantics.YAxisLabels] = yTexts.map { it.second }
-                    this[ChartSemantics.XAxisLabels] = xTexts.map { it.second }
+                    this[ChartSemantics.XAxisLabels] = xLabels.map { it.second }
                     chartSemantics(plot)
                 },
     ) {

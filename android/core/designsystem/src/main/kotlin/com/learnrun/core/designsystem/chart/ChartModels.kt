@@ -137,7 +137,10 @@ object ChartSemantics {
     /** y축에 그린 글자. 범위 최소·가운데·최대 순서이고, 바로 앞과 같은 글자는 한 번만 둔다. */
     val YAxisLabels = SemanticsPropertyKey<List<String>>("ChartYAxisLabels")
 
-    /** x축 눈금 글자 후보. 바로 앞과 같은 글자는 한 번만 둔다. 좁은 차트에서 서로 겹치는 글자는 그릴 때 더 생략한다. */
+    /**
+     * x축 글자 후보. 선 차트 눈금은 바로 앞과 같은 글자를 한 번만 두고, 막대 차트는 막대마다 라벨을 둔다.
+     * 좁은 차트에서 서로 겹치는 글자는 그릴 때 더 생략한다.
+     */
     val XAxisLabels = SemanticsPropertyKey<List<String>>("ChartXAxisLabels")
     val PointCount = SemanticsPropertyKey<Int>("ChartPointCount")
     val SegmentCount = SemanticsPropertyKey<Int>("ChartSegmentCount")

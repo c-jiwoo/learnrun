@@ -67,4 +67,19 @@ class ChartAxisLabelsRobolectricTest {
         assertEquals(listOf("9:00", "10:00", "11:00"), labels()[ChartSemantics.YAxisLabels])
         assertEquals(listOf("d0", "d1", "d2"), labels()[ChartSemantics.XAxisLabels])
     }
+
+    @Test
+    fun `막대 라벨은 이웃과 같아도 막대마다 둔다`() {
+        compose.setContent {
+            LearnRunTheme(darkTheme = false) {
+                BarChart(
+                    bars = listOf(BarChartItem("1", 2.0), BarChartItem("1", 3.0), BarChartItem("2", 4.0)),
+                    contentDescription = "주간 거리",
+                    modifier = Modifier.size(300.dp, 200.dp).testTag("chart"),
+                )
+            }
+        }
+
+        assertEquals(listOf("1", "1", "2"), labels()[ChartSemantics.XAxisLabels])
+    }
 }
