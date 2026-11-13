@@ -198,6 +198,24 @@ class StageHomeNavigationTest {
         composeRule.onNodeWithTag("checkin_fatigue_2").performScrollTo().assertIsSelected()
     }
 
+    // S15P31E104-573: 러닝을 마쳐 계획이 바뀐 뒤 홈에 돌아오면 달리기 전에 열었던 시트를 다시 열지 않는다.
+    @Test
+    fun `러닝을 마쳐 계획이 바뀌면 홈에서 지난 시트를 다시 열지 않는다`() {
+        val plan = readyStagePlan().copy(version = 1)
+        val reader = FakeTodayRunPlanReader(plan)
+        show(reader)
+        composeRule.onNodeWithTag("stage_node_previous").performClick()
+        composeRule.onNodeWithTag("stage_start_run").performClick()
+        composeRule.onNodeWithContentDescription("뒤로").performClick()
+        // 준비 화면에서 뒤로 오면 시트는 그대로다(위 테스트와 같은 의도).
+        composeRule.onNodeWithTag("stage_start_run").assertIsDisplayed()
+
+        composeRule.runOnIdle { reader.publish(readyStagePlan(completedRuns = 1).copy(version = 2)) }
+        composeRule.waitForIdle()
+
+        composeRule.onNodeWithTag("stage_start_run").assertDoesNotExist()
+    }
+
     @Test
     fun `마지막 기본 도전 회차도 현재 단계 기록 유지로 바꿀 수 있다`() {
         show(FakeTodayRunPlanReader(readyStagePlan(completedRuns = 2)))
