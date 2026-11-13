@@ -142,6 +142,8 @@ data class RunSessionSnapshot(
     val maxContinuousMs: Long? = null,
     // 달리는 중 멈춘 지 얼마나 됐는지. 움직이거나 일시정지 중이면 0이다. 일시정지 동안에는 세지 않는다(019 FR-008).
     val stoppedForMs: Long = 0,
+    // 지금 일시정지한 지 얼마나 됐는지. 일시정지 중이 아니면 0이다. 움직인 시간과 따로 보인다(019 FR-007).
+    val pausedForMs: Long = 0,
     // 거리 고정과 늘리기의 목표 거리. 늘리기의 완료 기준은 고정 시간이다(FR-039).
     val goalDistanceMeters: Double? = null,
     val journeyKind: com.learnrun.core.domain.model.stage.JourneyKind? = null,

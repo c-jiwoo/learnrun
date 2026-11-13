@@ -1306,6 +1306,7 @@ class RunEngine(
                 pauseKind = pauseKind,
                 stopped = motion.stopped,
                 stoppedForMs = stoppedForMs(lastTickNanos),
+                pausedForMs = pausedAt?.let { Duration.between(it, wallAt(lastTickNanos)).toMillis().coerceAtLeast(0) } ?: 0,
                 signalLost = filter.signalLost,
                 elapsedMs = elapsedMs,
                 movingMs = movingMs,

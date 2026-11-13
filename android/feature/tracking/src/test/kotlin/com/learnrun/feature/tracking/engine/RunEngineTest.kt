@@ -57,7 +57,23 @@ class RunEngineTest {
             h.replay(track400, toSecond = 30)
             h.engine.pause()
             h.idle(20)
+            // 일시정지한 시간은 움직인 시간과 따로 보인다(019 FR-007).
+            assertEquals(
+                20_000L,
+                h.holder.snapshot.value!!
+                    .pausedForMs,
+            )
+            assertEquals(
+                30_000L,
+                h.holder.snapshot.value!!
+                    .movingMs,
+            )
             h.engine.resume()
+            assertEquals(
+                0L,
+                h.holder.snapshot.value!!
+                    .pausedForMs,
+            )
             h.replay(track400, fromSecond = 51, toSecond = 60)
 
             val snapshot = h.holder.snapshot.value!!
