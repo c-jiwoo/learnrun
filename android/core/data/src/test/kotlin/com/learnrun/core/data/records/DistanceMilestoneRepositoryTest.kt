@@ -15,6 +15,7 @@ import com.learnrun.core.data.sync.SyncScheduler
 import com.learnrun.core.data.sync.saveServerRun
 import com.learnrun.core.domain.common.DomainResult
 import com.learnrun.core.domain.model.Id
+import com.learnrun.core.domain.model.run.RunKind
 import com.learnrun.core.domain.model.run.SyncState
 import com.learnrun.core.domain.model.run.Tracking
 import com.learnrun.core.domain.model.run.TrackingEndReason
@@ -285,6 +286,22 @@ class DistanceMilestoneRepositoryTest {
                     .isEmpty(),
             )
             assertTrue(account.outbox().isEmpty())
+        }
+
+    // S15P31E104-579: 기록 탭 누적 거리 카드는 무효 측정 거리를 더하지 않는다.
+    @Test fun `INVALID_MEASUREMENT stays out of the cumulative distance card`() =
+        runTest {
+            val fixture = RecordsScenarios.generate(RecordsScenario.SUM_ALL)
+            account.db.seedRecords(fixture)
+            val dao = account.db.distanceMilestoneDao()
+            val before = dao.observeTotal(account.userId.toString()).first()
+            // 이 픽스처의 측정 run에는 이미 유효 측정 행이 있어, 그 행을 무효로 바꾼다.
+            val target = fixture.foundation.runs.first { it.userId == account.userId && it.kind == RunKind.ASSESSMENT }
+            account.db.openHelper.writableDatabase
+                .execSQL("UPDATE measurement_results SET valid = 0 WHERE run_id = ?", arrayOf(target.id.toString()))
+
+            val after = dao.observeTotal(account.userId.toString()).first()
+            assertEquals(before - target.tracking.distanceMeters, after, 0.001)
         }
 
     @Test fun `MILESTONE_ORIGIN live finish and watch events create once without changing source data`() =

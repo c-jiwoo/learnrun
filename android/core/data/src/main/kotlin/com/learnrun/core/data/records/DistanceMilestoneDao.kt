@@ -10,9 +10,12 @@ import java.time.Instant
 
 @Dao
 interface DistanceMilestoneDao {
+    // 기록 탭 누적 거리 카드. 무효 측정은 빼고 기록 목록에는 남긴다(S15P31E104-579).
+    // 이정표 처리([processedTotal])는 측정이 끝나는 순간 돌아 무효 판정 전일 수 있어 이 조건을 넣지 않는다.
     @Query(
         "SELECT COALESCE(SUM(r.distance_meters), 0) FROM runs r WHERE r.user_id = :userId AND r.ended_at IS NOT NULL " +
-            "AND NOT EXISTS (SELECT 1 FROM run_upload_holds h WHERE h.run_id = r.id)",
+            "AND NOT EXISTS (SELECT 1 FROM run_upload_holds h WHERE h.run_id = r.id) " +
+            "AND NOT EXISTS (SELECT 1 FROM measurement_results m WHERE m.run_id = r.id AND m.user_id = r.user_id AND m.valid = 0)",
     )
     fun observeTotal(userId: String): Flow<Double>
 
