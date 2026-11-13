@@ -98,7 +98,8 @@ fun AlbumDaySheet(
     onOriginal: (RecordCard) -> Unit,
 ) {
     val spacing = LearnRunTheme.spacing
-    LearnRunModalSheet(onDismissRequest = onDismiss) {
+    // 끌어내리거나 뒤로 가기를 누르면 반쯤 펼친 상태에서 멈추지 않고 바로 닫는다.
+    LearnRunModalSheet(onDismissRequest = onDismiss, skipPartiallyExpanded = true) {
         val runs = state.runs
         Row(verticalAlignment = Alignment.Top) {
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(spacing.xxs)) {
