@@ -837,21 +837,11 @@ fun LearnRunNavHost(
                             WeightRoute(model) { navController.popBackStack() }
                         }
                     } else {
-                        Column {
-                            LearnRunTextButton(
-                                stringResource(com.learnrun.feature.records.R.string.album_back),
-                                { navController.popBackStack() },
-                            )
-                            DestinationPlaceholder(
-                                title =
-                                    stringResource(
-                                        com.learnrun.feature.records.R.string.weight_unavailable,
-                                    ),
-                                onBack = {
-                                    navController.popBackOrStageHome()
-                                },
-                            )
-                        }
+                        // 자리 표시 화면이 뒤로 키를 그리므로 따로 버튼을 두지 않는다.
+                        DestinationPlaceholder(
+                            title = stringResource(com.learnrun.feature.records.R.string.weight_unavailable),
+                            onBack = { navController.popBackOrStageHome() },
+                        )
                     }
                 },
                 weeklyListScreen = {
