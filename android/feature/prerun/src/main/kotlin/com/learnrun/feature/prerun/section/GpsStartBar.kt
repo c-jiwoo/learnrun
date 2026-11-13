@@ -35,6 +35,8 @@ fun GpsStartBar(
     waitingForWatchStart: Boolean = false,
     watchSent: Boolean = false,
     onLeave: () -> Unit = {},
+    // 휴대폰만으로 달리는데 휴대폰 위치를 아직 안 골라 시작 키가 잠겼다(005 FR-012).
+    needsPhonePosition: Boolean = false,
     contentPadding: PaddingValues = PaddingValues(horizontal = LearnRunTheme.spacing.xl, vertical = LearnRunTheme.spacing.lg),
 ) {
     Column(
@@ -97,6 +99,16 @@ fun GpsStartBar(
         val button = Modifier.testTag(PreRunTestTags.PRIMARY_ACTION)
         when (action) {
             is PreRunPrimaryAction.Start -> {
+                // GPS가 잡혀도 휴대폰 위치를 고르기 전에는 키가 잠긴다. 회색 키만 보고 헤매지 않게 이유를 바로 위에 둔다(S15P31E104-586).
+                if (needsPhonePosition && !action.enabled) {
+                    Text(
+                        PreRunPhrases.text(PreRunPhrases.PHONE_POSITION_REQUIRED),
+                        Modifier.testTag("prerun_phone_position_required"),
+                        color = LearnRunTheme.colors.cautionText,
+                        style = LearnRunTheme.typography.labelSmall,
+                        textAlign = TextAlign.Center,
+                    )
+                }
                 LearnRunKeycapButton(
                     stringResource(R.string.prerun_start),
                     onStart,
@@ -136,6 +148,14 @@ private fun GpsSearchingPreview() {
 private fun GpsReadyPreview() {
     LearnRunTheme {
         GpsStartBar(GpsStatus.READY, PreRunPrimaryAction.Start(true), true, {}, {})
+    }
+}
+
+@Preview(name = "GPS 준비 완료 · 휴대폰 위치 안 고름", showBackground = true)
+@Composable
+private fun PhonePositionRequiredPreview() {
+    LearnRunTheme {
+        GpsStartBar(GpsStatus.READY, PreRunPrimaryAction.Start(false), false, {}, {}, needsPhonePosition = true)
     }
 }
 

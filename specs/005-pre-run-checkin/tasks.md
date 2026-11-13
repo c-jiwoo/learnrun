@@ -211,6 +211,10 @@ Epic: S15P31E104-139
 
 ---
 
+## 시작 키가 잠긴 이유 안내 (S15P31E104-586)
+
+- [x] T076 휴대폰만으로 달리는데 휴대폰 위치를 아직 고르지 않아 시작 키가 잠겼으면 키 바로 위에 "휴대폰을 어디에 둘지 골라 주세요"를 보인다. 위치를 고르면 문구가 사라지고, 휴대폰+워치·워치만에는 보이지 않는다(FR-012, QA F16) (android/core/domain/src/main/kotlin/com/learnrun/core/domain/prerun/PreRunPhrases.kt, android/feature/prerun/src/main/kotlin/com/learnrun/feature/prerun/section/GpsStartBar.kt, android/feature/prerun/src/main/kotlin/com/learnrun/feature/prerun/PreRunScreen.kt, android/feature/prerun/src/test/kotlin/com/learnrun/feature/prerun/GpsStartBarTest.kt) (S15P31E104-586)
+
 ## Dependencies & Execution Order
 
 

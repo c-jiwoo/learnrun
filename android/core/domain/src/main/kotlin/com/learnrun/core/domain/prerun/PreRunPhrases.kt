@@ -21,6 +21,7 @@ object PreRunPhrases : PhraseSource {
     const val WATCH_DISCONNECTED_LOCK = "prerun.mode.watch_disconnected_lock"
     const val ASSESSMENT_NEEDS_PHONE_LOCK = "prerun.mode.assessment_needs_phone_lock"
     const val CADENCE_POSITION_NOTICE = "prerun.cadence_position_notice"
+    const val PHONE_POSITION_REQUIRED = "prerun.phone_position_required"
     const val WATCH_START = "prerun.watch_start"
     const val WATCH_START_WAIT = "prerun.watch_start_wait"
     const val WEATHER_UNAVAILABLE = "prerun.weather.unavailable"
@@ -38,6 +39,7 @@ object PreRunPhrases : PhraseSource {
             WATCH_DISCONNECTED_LOCK to "워치 연결이 끊겼어요",
             ASSESSMENT_NEEDS_PHONE_LOCK to "실력 측정은 휴대폰을 들고 달려야 해요",
             CADENCE_POSITION_NOTICE to "두는 곳에 따라 케이던스 값이 달라져요",
+            PHONE_POSITION_REQUIRED to "휴대폰을 어디에 둘지 골라 주세요",
             WATCH_START to "워치에서 시작해 주세요",
             WATCH_START_WAIT to "워치 연결을 확인하고 있어요",
             WEATHER_UNAVAILABLE to "날씨를 못 가져왔어요",

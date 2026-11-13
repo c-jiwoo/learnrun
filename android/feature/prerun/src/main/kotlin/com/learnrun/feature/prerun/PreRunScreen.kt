@@ -152,6 +152,7 @@ fun PreRunScreen(
                     waitingForWatchStart = state.waitingForWatchStart,
                     watchSent = watchSent,
                     onLeave = onHome,
+                    needsPhonePosition = state.runModeSummary?.let { it.mode == RunMode.PHONE && it.phonePosition == null } == true,
                     contentPadding = PaddingValues(vertical = spacing.lg),
                 )
             }

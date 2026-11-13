@@ -15,12 +15,15 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import com.learnrun.core.designsystem.theme.LearnRunTheme
 import com.learnrun.core.domain.common.DomainError
+import com.learnrun.core.domain.model.PhonePosition
+import com.learnrun.core.domain.model.RunMode
 import com.learnrun.core.domain.prerun.PreRunValidator
 import com.learnrun.core.domain.prerun.model.GpsStatus
 import com.learnrun.core.domain.prerun.model.PermissionCardKind
 import com.learnrun.core.domain.prerun.model.PreRunPrimaryAction
 import com.learnrun.core.domain.prerun.model.PreRunScreenMode
 import com.learnrun.core.domain.prerun.model.PreRunState
+import com.learnrun.core.domain.prerun.model.RunModeSummary
 import org.junit.Assert.assertEquals
 import org.junit.Rule
 import org.junit.Test
@@ -90,6 +93,42 @@ class GpsStartBarTest {
         }
         composeRule.onNodeWithText("위치가 잘 안 잡혀요. 건물이나 나무가 없는 탁 트인 곳으로 옮겨 보세요").performScrollTo().assertIsDisplayed()
         composeRule.onNodeWithTag(PreRunTestTags.PRIMARY_ACTION).assertIsNotEnabled()
+    }
+
+    // S15P31E104-586: GPS가 잡혀도 휴대폰 위치를 고르기 전에는 시작 키가 잠긴다. 잠긴 이유를 키 위에 보인다(005 FR-012).
+    @Test
+    fun `휴대폰 위치를 고르기 전에는 시작 키가 잠긴 이유를 보인다`() {
+        state =
+            state.copy(
+                gps = GpsStatus.READY,
+                primaryAction = PreRunPrimaryAction.Start(false),
+                runModeSummary = RunModeSummary(RunMode.PHONE, phonePosition = null, expanded = true),
+            )
+        show()
+        composeRule.onNodeWithText("휴대폰을 어디에 둘지 골라 주세요").performScrollTo().assertIsDisplayed()
+        composeRule.onNodeWithTag(PreRunTestTags.PRIMARY_ACTION).assertIsNotEnabled()
+
+        composeRule.runOnIdle {
+            state =
+                state.copy(
+                    primaryAction = PreRunPrimaryAction.Start(true),
+                    runModeSummary = RunModeSummary(RunMode.PHONE, PhonePosition.POCKET, expanded = true),
+                )
+        }
+        composeRule.onNodeWithText("휴대폰을 어디에 둘지 골라 주세요").assertDoesNotExist()
+        composeRule.onNodeWithTag(PreRunTestTags.PRIMARY_ACTION).performScrollTo().assertIsEnabled()
+    }
+
+    @Test
+    fun `워치와 함께 달리면 휴대폰 위치 안내를 보이지 않는다`() {
+        state =
+            state.copy(
+                gps = GpsStatus.SEARCHING,
+                primaryAction = PreRunPrimaryAction.Start(false),
+                runModeSummary = RunModeSummary(RunMode.PHONE_WATCH, phonePosition = null, expanded = false),
+            )
+        show()
+        composeRule.onNodeWithText("휴대폰을 어디에 둘지 골라 주세요").assertDoesNotExist()
     }
 
     @Test
