@@ -118,6 +118,8 @@ data class LearnRunSizeScale(
     val recordScene: Dp = 230.dp,
     val recordHero: Dp = 300.dp,
     val recordBlock: Dp = 56.dp,
+    // 휠 피커 한 줄 높이. 보이는 줄 5개라 열 높이는 이 값의 다섯 배다.
+    val wheelRow: Dp = 44.dp,
 )
 
 /**

@@ -78,7 +78,7 @@ class AlbumScreenTest {
         compose.runOnIdle { state = AlbumState(AlbumSelection(month.plusMonths(1))) }
         compose.onNodeWithText("앨범을 불러오고 있어요").assertIsDisplayed()
         compose.runOnIdle { state = state.copy(album = AlbumMonth(month.plusMonths(1), emptyList())) }
-        compose.onNodeWithText("이번 달에는 달린 기록이 없어요").assertIsDisplayed()
+        compose.onNodeWithText("달린 기록이 없어요").assertIsDisplayed()
     }
 
     @Test fun `ALBUM_KIND cell shows only the picture and date chip, today and two runs`() {
@@ -140,5 +140,56 @@ class AlbumScreenTest {
             compose.onAllNodesWithTag("album_island_2026-10-23", useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty()
         }
         compose.onAllNodesWithTag("album_photo_2026-10-23", useUnmergedTree = true).assertCountEquals(0)
+    }
+
+    @Test fun `T263 tapping the month title opens a month wheel dialog limited to 2026-01 through this month`() {
+        var picked: YearMonth? = null
+        val state =
+            AlbumState(
+                AlbumSelection(month),
+                AlbumMonth(month, listOf(cell(23))),
+                canGoNext = false,
+                minMonth = YearMonth.of(2026, 1),
+                maxMonth = month,
+            )
+        compose.setContent { LearnRunTheme { AlbumScreen(state, {}, {}, {}, {}, onSelectMonth = { picked = it }) } }
+        compose.onNodeWithTag("album_month_title").performClick()
+        compose.waitForIdle()
+        // 이번 달(10월) 뒤 달은 띠에 없다. 앞의 달은 띠를 넘겨 고른다.
+        compose.onNodeWithTag("album_pick_2026-11", useUnmergedTree = true).assertDoesNotExist()
+        // 월 휠을 굴려 3월을 가운데로 가져온 뒤 "확인"으로 고른다.
+        compose.onNodeWithTag("album_month_wheel").performScrollToNode(hasTestTag("album_pick_2026-03"))
+        compose.onNodeWithTag("album_pick_2026-03", useUnmergedTree = true).performClick()
+        compose.waitForIdle()
+        compose.onNodeWithTag("album_pick_confirm").performClick()
+        compose.runOnIdle { assertEquals(YearMonth.of(2026, 3), picked) }
+    }
+
+    @Test fun `T263 changing the year rebuilds the month wheel and snaps the month into that year's range`() {
+        var picked: YearMonth? = null
+        val viewing = YearMonth.of(2027, 2)
+        val state =
+            AlbumState(
+                AlbumSelection(viewing),
+                AlbumMonth(viewing, listOf(cell(23))),
+                canGoNext = false,
+                minMonth = YearMonth.of(2026, 11),
+                maxMonth = viewing,
+            )
+        compose.setContent { LearnRunTheme { AlbumScreen(state, {}, {}, {}, {}, onSelectMonth = { picked = it }) } }
+        compose.onNodeWithTag("album_month_title").performClick()
+        compose.waitForIdle()
+        // 2027년 휠: 1~2월만 있고, 보고 있는 2월에 보라 점이 붙는다.
+        compose.onNodeWithTag("album_pick_2027-03", useUnmergedTree = true).assertDoesNotExist()
+        compose.onAllNodesWithTag("album_pick_mark", useUnmergedTree = true).assertCountEquals(1)
+
+        // 연도를 2026년으로 바꾸면 월 휠이 11~12월로 다시 만들어지고, 2월은 그 해 범위 끝(11월)으로 붙는다.
+        compose.onNodeWithTag("album_pick_year_2026", useUnmergedTree = true).performClick()
+        compose.waitForIdle()
+        compose.onNodeWithTag("album_pick_2026-10", useUnmergedTree = true).assertDoesNotExist()
+        compose.onNodeWithTag("album_pick_2026-12", useUnmergedTree = true).assertExists()
+        compose.onAllNodesWithTag("album_pick_mark", useUnmergedTree = true).assertCountEquals(0)
+        compose.onNodeWithTag("album_pick_confirm").performClick()
+        compose.runOnIdle { assertEquals(YearMonth.of(2026, 11), picked) }
     }
 }
