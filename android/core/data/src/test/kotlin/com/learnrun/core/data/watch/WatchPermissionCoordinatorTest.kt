@@ -204,6 +204,37 @@ class WatchPermissionCoordinatorTest {
             assertEquals(ACCOUNT_B.toString(), links.current.owner)
         }
 
+    // 끊은 기록은 계정마다 남는다. A가 끊고 B를 거쳐 A로 돌아와도 A는 자동 연결하지 않는다.
+    @Test
+    fun `직접 끊은 계정은 다른 계정을 거쳐 돌아와도 자동 연결하지 않는다`() =
+        runTest {
+            pairedWatch()
+            val accounts = SwitchableProfiles(ACCOUNT_A)
+            val coordinator = coordinator(accounts)
+            coordinator.start()
+            accounts.observe().first { it.watchConnected }
+            coordinator.disconnect()
+            runCurrent()
+
+            accounts.switchTo(ACCOUNT_B)
+            runCurrent()
+            assertTrue(links.current.linked)
+            assertEquals(ACCOUNT_B.toString(), links.current.owner)
+
+            accounts.switchTo(ACCOUNT_A)
+            runCurrent()
+            advanceTimeBy(1_000)
+            runCurrent()
+
+            assertFalse(links.current.linked)
+            assertTrue(links.current.userUnlinked)
+            assertEquals(ACCOUNT_A.toString(), links.current.owner)
+
+            coordinator.connect()
+            assertTrue(links.observe().first { it.linked }.linked)
+            assertFalse(links.current.userUnlinked)
+        }
+
     @Test
     fun `원래 계정으로 돌아오면 그 계정의 연결 이력으로 되살린다`() =
         runTest {

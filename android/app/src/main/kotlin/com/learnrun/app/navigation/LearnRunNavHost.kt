@@ -388,8 +388,9 @@ fun LearnRunNavHost(
     homeProgress: (@Composable () -> HomeProgress)? = null,
     recordsHeader: (@Composable () -> Unit)? = null,
     watchSettings: (@Composable (onBack: () -> Unit) -> Unit)? = null,
-    // 러닝 준비에서 워치 측정 권한 때문에 워치 방식이 잠겼을 때 워치 앱을 열어 권한을 묻는다(013 FR-003, S15P31E104-597). 없으면 설정 워치 항목으로 간다.
-    requestWatchPermission: (() -> Unit)? = null,
+    // 러닝 준비에서 워치 측정 권한 때문에 워치 방식이 잠겼을 때 워치 앱을 열어 권한을 묻는다(013 FR-003, S15P31E104-597).
+    // 열었으면 true다. 없거나 false면 설정 워치 항목으로 간다.
+    requestWatchPermission: (suspend () -> Boolean)? = null,
     // 설정 메인의 계정 카드·행 값. null이면 값 없이(빈 칸으로) 그린다.
     settingsSummary: (@Composable () -> SettingsSummary)? = null,
     runRequested: Boolean = false,
@@ -1561,8 +1562,9 @@ private fun PreRunStart(
     onHome: () -> Unit,
     onSetNextGoal: () -> Unit,
     modifier: Modifier = Modifier,
-    onRequestWatchPermission: (() -> Unit)? = null,
+    onRequestWatchPermission: (suspend () -> Boolean)? = null,
 ) {
+    val requestScope = rememberCoroutineScope()
     val profileFlow = remember(profiles) { profiles?.observe() ?: flowOf(null) }
     val stageFlow = remember(stages) { stages?.observe() ?: flowOf(null) }
     // production은 013의 실제 연결 상태를 주입한다. 테스트 등 port가 없는 진입만 미페어링으로 본다.
@@ -1667,7 +1669,15 @@ private fun PreRunStart(
             }
         },
         onWatchSettings = onWatchSettings,
-        onRequestWatchPermission = onRequestWatchPermission ?: onWatchSettings,
+        // 워치 앱을 열지 못하면(워치가 막 끊겼거나 node를 못 찾음) 아무 반응 없이 두지 않고 설정 워치 항목으로 보낸다.
+        onRequestWatchPermission = {
+            val request = onRequestWatchPermission
+            if (request == null) {
+                onWatchSettings()
+            } else {
+                requestScope.launch { if (!request()) onWatchSettings() }
+            }
+        },
         onHome = { viewModel.leave(onHome) },
         modifier = modifier,
     )
