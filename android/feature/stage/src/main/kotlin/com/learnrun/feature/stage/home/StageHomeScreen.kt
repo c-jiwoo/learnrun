@@ -223,7 +223,7 @@ fun StageHomeScreen(
             onCloseSheet = { sheetStage = null },
             onCardMinimizedChange = { cardMinimized = it },
             onDismissOffline = { offlineDismissed = true },
-            // 시트에서 달리기로 넘어가면 시트를 닫아 둔다. 열린 상태가 저장돼 돌아왔을 때 저절로 다시 열리지 않게 한다(S15P31E104-573).
+            // 시트에서 달리기·도전·다음 목표 정하기로 넘어가면 시트를 닫아 둔다. 열린 상태가 저장돼 돌아왔을 때 저절로 다시 열리지 않게 한다(S15P31E104-573).
             onStartRun = { lowerStage ->
                 sheetStage = null
                 onStartRun(lowerStage)
@@ -232,7 +232,10 @@ fun StageHomeScreen(
                 sheetStage = null
                 onStartChallenge(stage)
             },
-            onSetNextGoal = onSetNextGoal,
+            onSetNextGoal = {
+                sheetStage = null
+                onSetNextGoal()
+            },
             onLowerStageSuggestionShown = onLowerStageSuggestionShown,
             topBarContent = topBarContent,
             stageSheetContent = stageSheetContent,
