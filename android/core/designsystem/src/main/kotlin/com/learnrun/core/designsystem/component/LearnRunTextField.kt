@@ -17,7 +17,9 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -28,7 +30,12 @@ import androidx.compose.ui.graphics.drawOutline
 import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.semantics.error
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.TextRange
+import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.input.TextFieldValue
+import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.Dp
 import com.learnrun.core.designsystem.theme.LearnRunTheme
@@ -42,6 +49,9 @@ import com.learnrun.core.designsystem.theme.LearnRunTheme
  * 입력 순간 검사(019 research R1): [inputFilter]는 이전 값과 새 값을 받아 넣을 값을 돌려주고, null이면 이번 입력을 버린다
  * (`core/domain`의 `InputFilters`를 그대로 넘긴다). [maxLength]는 코드 포인트 기준 최대 글자 수다. 한 글자씩 치다 넘으면
  * 그 글자를 버리고, 붙여넣기로 넘으면 최대에서 자른다. [showCounter]를 켜면 [suffix]가 없을 때 칸 오른쪽에 `지금 / 최대`를 쓴다.
+ *
+ * 안에서는 커서·한글 조합 범위까지 담은 `TextFieldValue`를 들고 있다. 입력을 버리면 조합 범위까지 이전 상태로 되돌려
+ * 키보드(IME)가 버린 글자를 계속 조합하고 있지 않게 하고, 필터가 값을 바꿨으면(자르기·대문자) 조합을 끝내고 커서를 끝에 둔다.
  */
 @Composable
 fun LearnRunTextField(
@@ -71,10 +81,23 @@ fun LearnRunTextField(
     val ring = sizes.focusRing
     val ringColor = colors.focusRing
     val textStyle = LearnRunTheme.typography.title.copy(color = if (enabled) colors.textPrimary else colors.textDisabled)
+    var field by remember { mutableStateOf(TextFieldValue(value, TextRange(value.length))) }
+    // 밖에서 값을 바꿨으면 그 값을 쓴다. 커서·조합 범위는 새 길이 안으로 줄인다(String BasicTextField와 같은 동작).
+    val shown = if (field.text == value) field else field.copy(text = value)
     BasicTextField(
-        value = value,
-        onValueChange = { new ->
-            val accepted = acceptInput(value, new, maxLength, inputFilter)
+        value = shown,
+        onValueChange = { next ->
+            if (next.text == shown.text) {
+                field = next
+                return@BasicTextField
+            }
+            val accepted = acceptInput(shown.text, next.text, maxLength, inputFilter)
+            field =
+                when (accepted) {
+                    null -> shown
+                    next.text -> next
+                    else -> TextFieldValue(accepted, TextRange(accepted.length))
+                }
             if (accepted != null && accepted != value) onValueChange(accepted)
         },
         modifier = if (errorText != null) modifier.semantics { error(errorText) } else modifier,
@@ -133,11 +156,17 @@ fun LearnRunTextField(
                         Text(text = suffix, style = LearnRunTheme.typography.label, color = colors.textSecondary)
                     } else if (showCounter && maxLength != null) {
                         val count = value.codePointCount(0, value.length)
-                        Text(
-                            text = "$count / $maxLength",
-                            style = LearnRunTheme.typography.label,
-                            color = if (count >= maxLength) colors.cautionText else colors.textSecondary,
-                        )
+                        // DESIGN.md: 최대에 닿으면 지금 글자 수 숫자만 cautionText로 바꾼다.
+                        val counter =
+                            buildAnnotatedString {
+                                if (count >= maxLength) {
+                                    withStyle(SpanStyle(color = colors.cautionText)) { append(count.toString()) }
+                                } else {
+                                    append(count.toString())
+                                }
+                                append(" / $maxLength")
+                            }
+                        Text(text = counter, style = LearnRunTheme.typography.label, color = colors.textSecondary)
                     }
                 }
                 if (errorText != null) {
