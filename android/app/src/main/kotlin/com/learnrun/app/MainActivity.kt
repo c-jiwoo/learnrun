@@ -324,6 +324,15 @@ class MainActivity : ComponentActivity() {
                                     )
                                 },
                                 watchSettings = { onBack -> WatchSettingsDestination(watchSettings, onBack) },
+                                // 워치 방식이 측정 권한 때문에 잠겼으면 그 자리에서 워치 앱을 열어 권한을 묻는다(S15P31E104-597).
+                                requestWatchPermission = {
+                                    lifecycleScope.launch {
+                                        watchSettings.remote.openApp(
+                                            watchSettings.connection.currentState.watch
+                                                ?.nodeId,
+                                        )
+                                    }
+                                },
                                 settingsSummary = {
                                     val settings: SettingsSummaryViewModel = hiltViewModel()
                                     settings.summary.collectAsStateWithLifecycle().value

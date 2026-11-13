@@ -388,6 +388,8 @@ fun LearnRunNavHost(
     homeProgress: (@Composable () -> HomeProgress)? = null,
     recordsHeader: (@Composable () -> Unit)? = null,
     watchSettings: (@Composable (onBack: () -> Unit) -> Unit)? = null,
+    // 러닝 준비에서 워치 측정 권한 때문에 워치 방식이 잠겼을 때 워치 앱을 열어 권한을 묻는다(013 FR-003, S15P31E104-597). 없으면 설정 워치 항목으로 간다.
+    requestWatchPermission: (() -> Unit)? = null,
     // 설정 메인의 계정 카드·행 값. null이면 값 없이(빈 칸으로) 그린다.
     settingsSummary: (@Composable () -> SettingsSummary)? = null,
     runRequested: Boolean = false,
@@ -1000,6 +1002,7 @@ fun LearnRunNavHost(
                             watchStatus = preRunWatchStatus,
                             watchSender = preRunWatchSender,
                             onWatchSettings = { navController.navigate(LearnRunRoutes.settingsItem(SettingsItem.WATCH)) },
+                            onRequestWatchPermission = requestWatchPermission,
                             onOpenRun = {
                                 navController.navigate(LearnRunRoutes.RUN) {
                                     popUpTo(LearnRunRoutes.STAGE_RUN_START) { inclusive = true }
@@ -1068,6 +1071,7 @@ fun LearnRunNavHost(
                     watchStatus = preRunWatchStatus,
                     watchSender = preRunWatchSender,
                     onWatchSettings = { navController.navigate(LearnRunRoutes.settingsItem(SettingsItem.WATCH)) },
+                    onRequestWatchPermission = requestWatchPermission,
                     onOpenRun = {
                         navController.navigate(LearnRunRoutes.RUN) {
                             popUpTo(LearnRunRoutes.FIRST_ASSESSMENT_START) { inclusive = true }
@@ -1098,6 +1102,7 @@ fun LearnRunNavHost(
                     watchStatus = preRunWatchStatus,
                     watchSender = preRunWatchSender,
                     onWatchSettings = { navController.navigate(LearnRunRoutes.settingsItem(SettingsItem.WATCH)) },
+                    onRequestWatchPermission = requestWatchPermission,
                     onOpenRun = {
                         navController.navigate(LearnRunRoutes.RUN) {
                             popUpTo(LearnRunRoutes.REASSESSMENT_START) { inclusive = true }
@@ -1556,6 +1561,7 @@ private fun PreRunStart(
     onHome: () -> Unit,
     onSetNextGoal: () -> Unit,
     modifier: Modifier = Modifier,
+    onRequestWatchPermission: (() -> Unit)? = null,
 ) {
     val profileFlow = remember(profiles) { profiles?.observe() ?: flowOf(null) }
     val stageFlow = remember(stages) { stages?.observe() ?: flowOf(null) }
@@ -1661,6 +1667,7 @@ private fun PreRunStart(
             }
         },
         onWatchSettings = onWatchSettings,
+        onRequestWatchPermission = onRequestWatchPermission ?: onWatchSettings,
         onHome = { viewModel.leave(onHome) },
         modifier = modifier,
     )
