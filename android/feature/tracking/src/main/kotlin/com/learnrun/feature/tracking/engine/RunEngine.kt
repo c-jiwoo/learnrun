@@ -79,6 +79,7 @@ import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
 import java.time.Duration
 import java.time.Instant
 import kotlin.math.ceil
@@ -861,7 +862,8 @@ class RunEngine(
         if (!ShortRunPolicy.shouldDiscard(context.kind, tracking)) return false
         val outcome =
             try {
-                discard(context.runId)
+                // 시간이 넘으면 지우지 못한 것으로 보고 결과 화면에서 저장 여부를 묻는다. 트랜잭션은 취소되며 되돌려진다.
+                withTimeoutOrNull(DISCARD_TIMEOUT_MS) { discard(context.runId) }
             } catch (e: CancellationException) {
                 throw e
             } catch (_: Exception) {
@@ -1523,6 +1525,9 @@ class RunEngine(
         const val NANOS_PER_MS = 1_000_000L
         const val SECOND_MS = 1_000L
         const val FRESH_FIX_NANOS = 2_000_000_000L
+
+        // 짧은 기록 지우기는 취소되지 않는 구간에서 돈다. 멈춰도 결과 화면으로 넘어가게 기다림에 상한을 둔다.
+        const val DISCARD_TIMEOUT_MS = 10_000L
 
         // 맞바람·배터리 안내 우선순위(contracts/voice-guidance.md).
         const val LOW_PRIORITY = 4
