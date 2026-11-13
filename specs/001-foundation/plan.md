@@ -6,7 +6,7 @@
 
 ## Summary
 
-001은 FOUNDATION plan이다. 계정·권한·동의와 공통 데이터의 저장·동기화·검증 방식을 여기서 확정하고, 002~012 plan은 이 결정을 참조한다. 013·014도 같은 엔티티 계약을 쓴다. 후속 plan은 자기 기능의 규칙만 더하며 공통 기술 선택이나 모델을 다시 정의하지 않는다. 사용자 결정에 따라 001~012의 12개 plan을 한 MR로 제출한다.
+001은 FOUNDATION plan이다. 계정·권한·동의와 공통 데이터의 저장·동기화·검증 방식을 여기서 확정하고, 002~012 plan은 이 결정을 참조한다. 013도 같은 엔티티 계약을 쓴다. 후속 plan은 자기 기능의 규칙만 더하며 공통 기술 선택이나 모델을 다시 정의하지 않는다. 사용자 결정에 따라 001~012의 12개 plan을 한 MR로 제출한다.
 
 휴대폰은 Kotlin + Jetpack Compose, Galaxy Watch는 Kotlin + Compose for Wear OS로 만든다. 순수 Kotlin 모델·규칙과 repository 인터페이스를 공유하고 Room을 앱 조회의 기준으로 삼는다. Java Spring Boot + PostgreSQL 서버는 Google 인증, 동의 검증, 다중 기기 복원, 외부 LLM 전송을 맡는다. 기록은 시작할 때 UUID를 발급하고 outbox로 재전송한다. 시작 조건과 확정 결과는 현재 프로필이 바뀌어도 유지한다.
 
@@ -18,7 +18,7 @@
 
 **Storage**: 휴대폰·워치 Room, 서버 PostgreSQL 16. 사용자별 로컬 저장소와 outbox를 분리한다. 토큰은 Android Keystore로 보호하고 DB·로그에 평문으로 남기지 않는다. 서버에는 refresh JWT 해시와 session 상태를 보관한다. 표·관계·필드 소유권은 [data-model.md](data-model.md)에 둔다.
 
-**Testing**: JUnit5, kotlinx-coroutines-test/Turbine, Robolectric·Compose UI test·Room in-memory, Testcontainers(PostgreSQL 16), OpenAPI 요청·응답 계약 검사. Android instrumentation은 AndroidJUnitRunner/JUnit4 어댑터를 쓴다. fixture는 006 없이 002~014가 쓴다.
+**Testing**: JUnit5, kotlinx-coroutines-test/Turbine, Robolectric·Compose UI test·Room in-memory, Testcontainers(PostgreSQL 16), OpenAPI 요청·응답 계약 검사. Android instrumentation은 AndroidJUnitRunner/JUnit4 어댑터를 쓴다. fixture는 006 없이 002~013가 쓴다.
 
 **Target Platform**: phone minSdk 28, compileSdk/targetSdk 37(Android 17 안정판). Galaxy Watch는 Wear OS 3 이상(API 30 이상)을 초기 지원 범위로 두고 SDK 호환성을 별도 검증한다. Health Connect는 phone에서 provider·설치·권한을 검사한다. iOS는 MVP1 범위 밖이다. 서버는 Linux/JDK 21이다.
 
@@ -117,4 +117,4 @@ infra/                            # EC2 설정(서버는 pull만 한다)
 
 **Structure Decision**: `core/domain`은 Android·Room·Spring에 의존하지 않는다. `scoring`은 범위 안 시간 비율과 변동 폭 계산이며 삭제된 점수·별을 복원하지 않는다. 서버는 Android 모듈을 가져오지 않고 OpenAPI와 공통 fixture로 의미 일치를 검증한다. `core/data`의 플랫폼 adapter를 주입하며 watch에서 phone 전용 Health Connect를 호출하지 않는다.
 
-서버 없이 Room + fake API로 온보딩·목표 예약·stage 규칙·준비·추적·피로 감지·리포트·기록 조회·XP·권한 안내·코치 검사·watch 전달을 개발할 수 있다. 실제 Google 검증, 다중 기기 복원, refresh 회전·삭제 차단, 동의 최종 집행, GMS 연동은 서버가 필요하다. MVP1(001~013)은 FCM을 쓰지 않는다. 012 러닝 알림은 로컬 알람이고(012 research R6·R13), FCM은 014(MVP2) 친구 알림이 쓸 때 014가 정한다. fake는 같은 repository 계약을 구현하며 운영 보장을 대신하지 않는다. 홈·탭·설정 그룹은 FR-026/027 그대로 구성하고 첫 유효 측정 전에는 stage를 생성하지 않은 잠금 화면을 보여 준다.
+서버 없이 Room + fake API로 온보딩·목표 예약·stage 규칙·준비·추적·피로 감지·리포트·기록 조회·XP·권한 안내·코치 검사·watch 전달을 개발할 수 있다. 실제 Google 검증, 다중 기기 복원, refresh 회전·삭제 차단, 동의 최종 집행, GMS 연동은 서버가 필요하다. MVP1(001~013)은 FCM을 쓰지 않는다. 012 러닝 알림은 로컬 알람이고(012 research R6·R13), FCM은 018 주간 리포트 알림이 공용 push 패키지로 사용한다(2026-11-13 014 제거). fake는 같은 repository 계약을 구현하며 운영 보장을 대신하지 않는다. 홈·탭·설정 그룹은 FR-026/027 그대로 구성하고 첫 유효 측정 전에는 stage를 생성하지 않은 잠금 화면을 보여 준다.

@@ -125,14 +125,6 @@ class WeeklyReportPushHandlerTest {
         }
 
     @Test
-    fun `친구 알림 받기를 꺼도 주간 리포트 알림은 띄운다`() =
-        runBlocking {
-            profiles.patch(ProfilePatch(friendNotificationReceive = Patch.Set(false)))
-
-            assertEquals(Outcome.SHOWN, handler.handle(ready()))
-        }
-
-    @Test
     fun `알림 권한이 없으면 버린다`() =
         runBlocking {
             permissions.updateOs { it.copy(notification = GrantState.DENIED) }

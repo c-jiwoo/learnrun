@@ -11,11 +11,9 @@ import androidx.compose.ui.test.performClick
 import androidx.navigation.NavHostController
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.rememberNavController
-import com.learnrun.app.AppFeatureFlags
 import com.learnrun.app.settings.SettingsItem
 import com.learnrun.core.designsystem.theme.LearnRunTheme
 import com.learnrun.feature.assessment.AssessmentRoutes
-import com.learnrun.feature.friends.navigation.FriendsRoutes
 import com.learnrun.feature.records.navigation.RecordsDestinations
 import com.learnrun.feature.records.navigation.recordsGraph
 import org.junit.Assert.assertEquals
@@ -37,11 +35,11 @@ class RecordsNavigationTest {
 
     private lateinit var navController: NavHostController
 
-    private fun setShell(flags: AppFeatureFlags = AppFeatureFlags()) {
+    private fun setShell() {
         composeRule.setContent {
             navController = rememberNavController()
             LearnRunTheme(darkTheme = false) {
-                LearnRunNavHost(navController = navController, featureFlags = flags)
+                LearnRunNavHost(navController = navController)
             }
         }
     }
@@ -223,21 +221,6 @@ class RecordsNavigationTest {
         openRecordsTab()
 
         assertRoute(RecordsDestinations.LIST)
-        back()
-        assertRoute(LearnRunRoutes.STAGE)
-    }
-
-    @Test
-    fun `reselecting friends tab from add screen opened over stage opens friends home`() {
-        setShell(flags = AppFeatureFlags(friendsEnabled = true))
-        navigate(FriendsRoutes.add("code-1"))
-        composeRule.onNodeWithTag(NavigationTestTags.tab(TopLevelDestination.FRIENDS)).assertIsSelected()
-
-        composeRule.onNodeWithTag(NavigationTestTags.tab(TopLevelDestination.FRIENDS)).performClick()
-        composeRule.waitForIdle()
-
-        assertRoute(LearnRunRoutes.FRIENDS)
-        composeRule.onNodeWithTag(NavigationTestTags.FRIENDS_HOME).assertIsDisplayed()
         back()
         assertRoute(LearnRunRoutes.STAGE)
     }

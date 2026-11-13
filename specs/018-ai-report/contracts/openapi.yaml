@@ -69,7 +69,7 @@ paths:
     patch:
       operationId: patchProfile
       summary: (001 변경) ProfileFields에 weeklyReportNotificationReceive 선택 필드를 더한다
-      description: 001 공통 계약 1.5.0(001은 2026-11-03에 이미 1.4.0). 014 friendNotificationReceive와 같은 규칙이다. 기본 true, 기록 초기화 때 true로 돌아간다.
+      description: 001 공통 계약 1.5.0(001은 2026-11-03에 이미 1.4.0). 기본 true, 기록 초기화 때 true로 돌아간다.
       requestBody:
         content:
           application/json:

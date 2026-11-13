@@ -157,9 +157,9 @@ paths:
       operationId: sendUserTestPush
       summary: 유저에게 테스트 알림 보내기
       description: >-
-        고른 종류의 앱 푸시를 테스트로 보낸다. 친구 요청·리포트 같은 데이터는 만들거나 바꾸지 않고 닉네임 자리에는 "테스트"를 넣는다.
-        WEEKLY_REPORT_READY는 가장 최근 주간 리포트의 주(없으면 지난주)를 담는다. WEEKLY_REPORT_READY·FRIEND_RUN_FINISHED는
-        각 수신 설정이 꺼져 있으면 RECEIVE_OFF다. 친구 요청 알림은 실제 발송처럼 수신 설정을 보지 않는다.
+        고른 종류의 앱 푸시를 테스트로 보낸다. 리포트 같은 데이터는 만들거나 바꾸지 않는다. 종류는 WEEKLY_REPORT_READY 하나다(친구 알림
+        종류는 014 친구 기능을 지우면서 뺐다). WEEKLY_REPORT_READY는 가장 최근 주간 리포트의 주(없으면 지난주)를 담고, 주간 리포트 수신
+        설정이 꺼져 있으면 RECEIVE_OFF다.
         감사 로그에 SEND_TEST_PUSH로 남긴다.
       parameters:
         - {$ref: '#/components/parameters/UserId'}
@@ -251,7 +251,7 @@ components:
     UserDetail:
       type: object
       additionalProperties: false
-      required: [userId, nickname, createdAt, status, deletionRequestedAt, purgeAt, consents, stage, runs, engagement, friendCount, logUserHash, logUserHashStable, collected, devices]
+      required: [userId, nickname, createdAt, status, deletionRequestedAt, purgeAt, consents, stage, runs, engagement, logUserHash, logUserHashStable, collected, devices]
       properties:
         userId: {type: string, format: uuid}
         nickname: {type: string}
@@ -297,7 +297,6 @@ components:
             currentStreak: {type: integer, minimum: 0}
             bestStreak: {type: integer, minimum: 0}
             totalXp: {type: integer, minimum: 0}
-        friendCount: {type: integer, minimum: 0}
         logUserHash: {type: string, pattern: '^[0-9a-f]{16}$', description: 서버 로그의 userHash(FR-034)}
         logUserHashStable: {type: boolean, description: false면 salt가 없어 재시작마다 해시가 바뀐다}
         collected:
@@ -308,7 +307,7 @@ components:
             additionalProperties: false
             required: [kind, count, lastCollectedAt]
             properties:
-              kind: {type: string, enum: [AUTH_SESSION, RUN, CHECK_IN, MEASUREMENT, WEIGHT_RECORD, FEEDBACK_REQUEST, FRIEND_REQUEST, GOAL_CHANGE, XP_AWARD]}
+              kind: {type: string, enum: [AUTH_SESSION, RUN, CHECK_IN, MEASUREMENT, WEIGHT_RECORD, FEEDBACK_REQUEST, GOAL_CHANGE, XP_AWARD]}
               count: {type: integer, minimum: 0}
               lastCollectedAt: {type: [string, 'null'], format: date-time}
         devices:
@@ -331,7 +330,7 @@ components:
         occurredAt: {type: string, format: date-time}
         kind:
           type: string
-          enum: [SIGNED_UP, DELETION_REQUESTED, SIGNED_IN, CONSENT_AGREED, CONSENT_WITHDRAWN, RUN_STARTED, MEASUREMENT, CHECK_IN, WEIGHT_RECORDED, FEEDBACK_REQUESTED, FRIEND_REQUEST_SENT, FRIEND_REQUEST_RECEIVED, FRIEND_ADDED, GOAL_CHANGED, DEVICE_REGISTERED]
+          enum: [SIGNED_UP, DELETION_REQUESTED, SIGNED_IN, CONSENT_AGREED, CONSENT_WITHDRAWN, RUN_STARTED, MEASUREMENT, CHECK_IN, WEIGHT_RECORDED, FEEDBACK_REQUESTED, GOAL_CHANGED, DEVICE_REGISTERED]
         detail: {type: [string, 'null'], description: 상태·종류 코드. 값 원본은 없다}
         refId: {type: [string, 'null'], format: uuid, description: 관련 달리기 등 기록 ID}
     ActivityPage:
@@ -361,7 +360,7 @@ components:
       properties:
         deletionRequestedAt: {type: string, format: date-time}
         purgeAt: {type: string, format: date-time}
-    TestPushType: {type: string, enum: [WEEKLY_REPORT_READY, FRIEND_REQUEST_RECEIVED, FRIEND_REQUEST_ACCEPTED, FRIEND_RUN_FINISHED]}
+    TestPushType: {type: string, enum: [WEEKLY_REPORT_READY]}
     WeeklyReportPushResult:
       type: object
       additionalProperties: false

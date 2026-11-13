@@ -74,11 +74,8 @@ class InMemoryProfileRepository(
                 defaultPhonePosition = patch.defaultPhonePosition.or(current.defaultPhonePosition),
                 notificationTime = patch.notificationTime.or(current.notificationTime),
                 notificationDays = patch.notificationDays.or(current.notificationDays),
-                friendNotificationPublic = patch.friendNotificationPublic.or(current.friendNotificationPublic),
-                friendNotificationReceive = patch.friendNotificationReceive.or(current.friendNotificationReceive),
                 weeklyReportNotificationReceive =
                     patch.weeklyReportNotificationReceive.or(current.weeklyReportNotificationReceive),
-                friendSharePromptedAt = (patch.friendSharePromptedAt as? Patch.Set)?.value ?: current.friendSharePromptedAt,
                 heightCm = patch.heightCm.or(current.heightCm),
                 sex = patch.sex.or(current.sex),
                 watchConnected = patch.watchConnected.or(current.watchConnected),

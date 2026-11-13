@@ -3,8 +3,6 @@ package com.learnrun.app.push
 import android.app.Application
 import androidx.test.core.app.ApplicationProvider
 import com.learnrun.core.data.auth.StoredAccountOpener
-import com.learnrun.core.data.friends.FriendNotificationPublisher
-import com.learnrun.core.data.friends.FriendPushHandler
 import com.learnrun.core.data.weeklyreport.WeeklyReportNotificationPublisher
 import com.learnrun.core.data.weeklyreport.WeeklyReportPushHandler
 import com.learnrun.core.domain.common.DomainResult
@@ -34,25 +32,16 @@ import java.time.ZoneId
 import java.util.Optional
 import java.util.UUID
 
-// T076: FRIEND_ type만 FriendPushHandler로 넘기고, 모르는 type·schema는 무시한다.
-// 018 T068: WEEKLY_REPORT_READY는 WeeklyReportPushHandler로 넘긴다.
+// 018 T068: WEEKLY_REPORT_READY는 WeeklyReportPushHandler로 넘기고, 친구 알림(014 제거)을 포함한 다른 type은 무시한다.
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [36], application = Application::class)
 class LearnRunMessagingServiceTest {
     private val context: Application = ApplicationProvider.getApplicationContext()
     private val owner = Id(UUID.fromString("0a6b1d4e-2f8c-4e71-8c55-3b9d00001476"))
     private val clock = FixedClock(Instant.parse("2026-10-27T09:00:00Z"), ZoneId.of("Asia/Seoul"))
-    private val auth = CountingAuth()
     private val weeklyAuth = CountingAuth()
     private val service =
         LearnRunMessagingService().apply {
-            friendPushHandler =
-                FriendPushHandler(
-                    auth,
-                    InMemoryProfileRepository(owner, clock, SeededIdGenerator(1476)),
-                    FakePermissionStateProvider(clock),
-                    FriendNotificationPublisher(context),
-                ) {}
             weeklyReportPushHandler =
                 WeeklyReportPushHandler(
                     weeklyAuth,
@@ -64,28 +53,16 @@ class LearnRunMessagingServiceTest {
         }
 
     @Test
-    fun `FRIEND_ type만 친구 push 처리로 넘긴다`() {
+    fun `WEEKLY_REPORT_READY가 아닌 type은 처리하지 않는다`() {
         assertFalse(service.handle(mapOf("schema" to "1", "type" to "ENGAGEMENT_REMINDER")))
         assertFalse(service.handle(emptyMap()))
-        assertEquals(0, auth.sessionReads)
-
-        assertTrue(service.handle(friendRun()))
-        assertEquals(1, auth.sessionReads)
-    }
-
-    @Test
-    fun `모르는 schema는 친구 처리 안에서 계정 확인 전에 버린다`() {
-        assertTrue(service.handle(friendRun() + ("schema" to "2")))
-        assertEquals(0, auth.sessionReads)
+        assertFalse(service.handle(friendRun()))
+        assertEquals(0, weeklyAuth.sessionReads)
     }
 
     @Test
     fun `WEEKLY_REPORT_READY는 주간 리포트 처리로 넘긴다`() {
         assertTrue(service.handle(weeklyReady()))
-        assertEquals(0, auth.sessionReads)
-        assertEquals(1, weeklyAuth.sessionReads)
-
-        assertTrue(service.handle(friendRun()))
         assertEquals(1, weeklyAuth.sessionReads)
     }
 
@@ -99,6 +76,7 @@ class LearnRunMessagingServiceTest {
             "weekStart" to "2026-10-26",
         )
 
+    // 014가 보내던 친구 알림. 친구 기능을 지운 뒤에도 서버에 남은 메시지가 올 수 있다.
     private fun friendRun() =
         mapOf(
             "schema" to "1",
