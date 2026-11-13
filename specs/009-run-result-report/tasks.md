@@ -310,6 +310,10 @@ Epic: S15P31E104-180
 
 ---
 
+## 시간 표시 기준 통일 (S15P31E104-543)
+
+- [x] T142 [US1] 결과·기록 상세에 이동 시간, 총 소요 시간, 근거가 있는 멈춤·일시정지, 목표·인정량·저장된 달성 여부와 종료 사유를 공통 표시한다. 러닝·워치·공유 카드의 elapsed 명칭을 총 소요 시간으로 맞추고 중첩 구간·앱 공백·옛 기록·목표 달성과 통과 판정 분리를 테스트한다. (`android/core/domain/`, `android/core/data/`, `android/core/designsystem/`, `android/feature/report/`, `android/feature/records/`, `android/feature/tracking/`, `android/wear/`) (S15P31E104-543)
+
 ## Dependencies & Execution Order
 
 ### Phase 의존성

@@ -43,6 +43,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.learnrun.core.designsystem.chart.PaceFlowChart
 import com.learnrun.core.designsystem.chart.PaceFlowChartModel
 import com.learnrun.core.designsystem.component.LearnRunCard
+import com.learnrun.core.designsystem.component.LearnRunGoalProgress
 import com.learnrun.core.designsystem.component.LearnRunKeycapButton
 import com.learnrun.core.designsystem.component.LearnRunKeycapStyle
 import com.learnrun.core.designsystem.component.LearnRunPrimaryButton
@@ -50,9 +51,11 @@ import com.learnrun.core.designsystem.component.LearnRunRoundIconButton
 import com.learnrun.core.designsystem.component.LearnRunSoftIconTile
 import com.learnrun.core.designsystem.component.LearnRunTag
 import com.learnrun.core.designsystem.component.LearnRunTagTone
+import com.learnrun.core.designsystem.component.LearnRunTimeSummary
 import com.learnrun.core.designsystem.format.LocalTimeFormatter
 import com.learnrun.core.designsystem.route.RouteMapData
 import com.learnrun.core.designsystem.theme.LearnRunTheme
+import com.learnrun.core.domain.model.run.TrackingEndReason
 import com.learnrun.core.domain.report.coaching.ReportPhrases
 import com.learnrun.core.domain.report.slot.AiFeedbackState
 import com.learnrun.feature.report.card.RecordCardScreen
@@ -466,7 +469,8 @@ private fun VerdictCard(
         }
         val rows =
             header.splitEvenness != null || header.record != null || header.durationGoalAchieved != null || header.paceCollapsed ||
-                header.distanceGoalAchieved != null || header.fixedTimeDistance != null
+                header.distanceGoalAchieved != null || header.fixedTimeDistance != null || header.resultSummary?.goal != null ||
+                header.resultSummary?.endReason != null
         if (rows) {
             HorizontalDivider(color = colors.line)
             if (header.paceCollapsed) {
@@ -553,7 +557,17 @@ private fun VerdictCard(
                     )
                 }
             }
-            header.distanceGoalAchieved?.let { achieved ->
+            header.resultSummary?.goal?.let { goal ->
+                CheckRow(good = goal.achieved) {
+                    LearnRunGoalProgress(
+                        goal.isDuration,
+                        if (goal.isDuration) time.elapsed(goal.target.toLong()) else "${kilometers(goal.target)}km",
+                        goal.actual?.let { if (goal.isDuration) time.elapsed(it.toLong()) else "${kilometers(it)}km" },
+                        goal.achieved,
+                    )
+                }
+            }
+            header.distanceGoalAchieved?.takeIf { header.resultSummary?.goal == null }?.let { achieved ->
                 CheckRow(good = achieved) {
                     Text(
                         text =
@@ -565,7 +579,7 @@ private fun VerdictCard(
                     )
                 }
             }
-            header.durationGoalAchieved?.let { achieved ->
+            header.durationGoalAchieved?.takeIf { header.resultSummary?.goal == null }?.let { achieved ->
                 CheckRow(good = achieved) {
                     Text(
                         text =
@@ -576,6 +590,9 @@ private fun VerdictCard(
                         color = colors.textStrong,
                     )
                 }
+            }
+            header.resultSummary?.endReason?.let { reason ->
+                Text(stringResource(endReasonText(reason)), style = LearnRunTheme.typography.caption, color = colors.textSecondary)
             }
             header.splitEvenness?.let { line ->
                 CheckRow(good = line.evenness != SplitEvenness.UNEVEN) {
@@ -744,6 +761,10 @@ private fun SummaryBlock(summary: ResultSummary) {
                 stringResource(R.string.report_summary_calories_short),
             )
         }
+        LearnRunTimeSummary(
+            totalTime = summary.elapsedMs?.let(time::elapsed),
+            restTime = summary.restMs?.takeIf { it > 0 }?.let(time::elapsed),
+        )
     }
 }
 
@@ -837,6 +858,18 @@ private fun evennessLabel(evenness: SplitEvenness): Int =
         SplitEvenness.EVEN -> R.string.report_split_evenness_even
         SplitEvenness.NORMAL -> R.string.report_split_evenness_normal
         SplitEvenness.UNEVEN -> R.string.report_split_evenness_uneven
+    }
+
+private fun endReasonText(reason: TrackingEndReason): Int =
+    when (reason) {
+        TrackingEndReason.USER -> DesignR.string.run_end_user
+        TrackingEndReason.GOAL -> DesignR.string.run_end_goal
+        TrackingEndReason.STOP -> DesignR.string.run_end_stop
+        TrackingEndReason.PAUSE_TIMEOUT -> DesignR.string.run_end_pause
+        TrackingEndReason.APP_EXIT -> DesignR.string.run_end_app_exit
+        TrackingEndReason.PERMISSION_REVOKED, TrackingEndReason.LOCATION_OFF -> DesignR.string.run_end_location
+        TrackingEndReason.SAFETY_LIMIT -> DesignR.string.run_end_safety
+        TrackingEndReason.START_FAILED -> DesignR.string.run_end_start_failed
     }
 
 private const val PERCENT = 100f

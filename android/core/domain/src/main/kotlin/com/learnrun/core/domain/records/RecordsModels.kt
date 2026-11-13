@@ -18,6 +18,7 @@ import com.learnrun.core.domain.model.stage.LadderChoice
 import com.learnrun.core.domain.model.stage.LadderReplacementHistory
 import com.learnrun.core.domain.model.stage.MeasurementType
 import com.learnrun.core.domain.port.FeedbackView
+import com.learnrun.core.domain.report.RunResultSummary
 import com.learnrun.core.domain.report.judge.PaceJudgementChart
 import java.time.Instant
 import java.time.LocalDate
@@ -280,6 +281,8 @@ data class RecordDetail(
     val heartRateSparse: Boolean = false,
     /** 판정 그래프(009 FR-041). 판정 값이 없거나 첫 측정이면 null. */
     val paceChart: PaceJudgementChart? = null,
+    /** 결과 화면과 같은 저장값 기반의 시간·목표·종료 근거(543). */
+    val resultSummary: RunResultSummary? = null,
 )
 
 data class SplitPaceAverage(

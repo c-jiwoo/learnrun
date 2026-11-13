@@ -4,6 +4,14 @@
 
 ## 계산 진입점
 
+### 시간·목표 표시 (S15P31E104-543)
+
+- 결과 요약의 주 지표는 `tracking.movingMs`인 **이동 시간**이다. 보조 줄의 **총 소요 시간**은 `tracking.elapsedMs`이며 멈춤·일시정지를 포함한다. 러닝 화면·워치·공유 카드에서 elapsed를 표시하는 이름도 총 소요 시간으로 맞춘다.
+- **멈춤·일시정지**는 기록 시작·종료 범위 안의 `pauses`와 `STOPPED_EXCLUDED` 구간의 합집합이다. 겹친 시간은 한 번만 센다. 근거가 없거나 열린 구간이 있으면 숨기며, elapsed에서 moving을 빼거나 `APP_GAP`을 휴식으로 추정하지 않는다.
+- **목표 시간/거리 · 달성/미달/정보 없음**과 **목표에 인정된 시간/거리**를 함께 보인다. 시간 목표의 인정값은 저장된 `maxContinuousMovingMs`, 거리 버티기는 `maxContinuousDistanceMeters`, 다른 거리 목표는 `distanceMeters`다. 인정값이 없는 옛 기록은 그 줄을 숨긴다.
+- 목표 달성 여부는 저장된 `completed`(시간 목표의 옛 기록은 `durationGoalAchieved`)를 읽는다. 목표량과 현재 수치를 비교해서 재판정하지 않는다. 늘리기의 고정 시간 안 거리·줄이기의 목표 거리 실측 기록·스테이지 통과 판정은 각각 기존 줄을 유지한다.
+- 종료 사유는 저장된 `trackingEndReason`만 안내한다. 값이 없으면 추정하지 않는다. 011 상세는 같은 `RunResultSummary`를 읽으며 DB·서버 응답·판정 계약은 바꾸지 않는다.
+
 `ReportJudgementEngine.evaluate(start: RunStartSnapshot, tracking: TrackingResult, fatigue: FatigueEvaluation?, elevation: ElevationProfile?, rules: ReportRuleSet): ReportResult` — 001 `JudgementEngine`의 구현. 순수 함수이고 같은 입력이면 같은 결과다.
 
 `FinalizeRunResultUseCase(runId)`(feature/report)가 종료 처리 순서를 지킨다.

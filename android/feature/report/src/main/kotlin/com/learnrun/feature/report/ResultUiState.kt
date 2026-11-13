@@ -17,6 +17,7 @@ import com.learnrun.core.domain.model.stage.JourneyKind
 import com.learnrun.core.domain.report.ReportDetail
 import com.learnrun.core.domain.report.ReportRuleSet
 import com.learnrun.core.domain.report.ReportRules
+import com.learnrun.core.domain.report.RunResultSummary
 import com.learnrun.core.domain.report.ShortRunPolicy
 import com.learnrun.core.domain.report.ShortRunRules
 import com.learnrun.core.domain.report.card.CardContent
@@ -194,6 +195,7 @@ data class ResultHeader(
     // DISTANCE 축 목표 거리 완료(006 completed). 통과는 목표 양 완료를 전제로 한다(FR-003, 2026-11-05).
     val distanceGoalAchieved: Boolean? = null,
     val fixedTimeDistance: FixedTimeDistanceLine? = null,
+    val resultSummary: RunResultSummary? = null,
 )
 
 /** 요약 수치. null이면 "측정 안 됨"(FR-009). */
@@ -204,6 +206,8 @@ data class ResultSummary(
     val cadenceSpm: Int?,
     val stepCount: Long?,
     val caloriesKcal: Int?,
+    val elapsedMs: Long? = null,
+    val restMs: Long? = null,
 )
 
 /**
@@ -356,6 +360,7 @@ object ResultUiStateFactory {
                 else -> passedVerdict(report?.passed)
             }
         return ResultHeader(
+            resultSummary = RunResultSummary.from(record),
             verdict = verdict,
             ratioPercent = if (shortRun != null) null else report?.inRangeTimeRatio?.let(::floorPercent),
             thresholdPercent = floorPercent(rules.passRatio),
@@ -471,6 +476,8 @@ object ResultUiStateFactory {
                 ?.average()
                 ?.roundToInt()
         return ResultSummary(
+            elapsedMs = tracking.elapsedMs,
+            restMs = RunResultSummary.from(record).restMs,
             distanceMeters = tracking.distanceMeters,
             movingMs = tracking.movingMs,
             averagePaceSecPerKm = tracking.averagePaceSecPerKm,
