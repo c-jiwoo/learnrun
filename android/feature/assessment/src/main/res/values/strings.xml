@@ -143,6 +143,7 @@
     <string name="assessment_recommend_goal_empty_body">고른 값이 내 목표가 돼요</string>
     <string name="assessment_recommend_goal_step_duration">%1$s 동안</string>
     <string name="assessment_recommend_goal_step_distance">%1$s를</string>
+    <string name="assessment_recommend_goal_relation">최종 목표 %1$s · 스테이지 1은 %2$s부터</string>
     <!-- 조금 쉽게 시작 확인(216). 조사는 목표 값 끝소리에 맞춘 으로/로 -->
     <!-- 무효 측정 설명과 다시 잴 때 팁(217) -->
     <string name="assessment_invalid_jumps">위치가 튄 곳 %1$d번</string>

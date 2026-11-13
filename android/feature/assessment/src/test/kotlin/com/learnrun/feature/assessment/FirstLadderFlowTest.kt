@@ -9,6 +9,7 @@ import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertIsNotSelected
 import androidx.compose.ui.test.assertIsSelected
+import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
@@ -19,6 +20,9 @@ import com.learnrun.core.domain.model.Axis
 import com.learnrun.core.domain.model.Goal
 import com.learnrun.core.domain.model.PaceRange
 import com.learnrun.core.domain.model.stage.JourneyKind
+import com.learnrun.core.domain.stage.JourneyGoalRange
+import com.learnrun.core.domain.stage.JourneyGoalSteps
+import com.learnrun.core.domain.stage.JourneyGoalUnit
 import com.learnrun.feature.assessment.recommend.LadderRecommendScreen
 import com.learnrun.feature.assessment.recommend.LadderRecommendTestTags
 import com.learnrun.feature.assessment.recommend.LadderRecommendUiState
@@ -149,6 +153,60 @@ class FirstLadderFlowTest {
         composeRule.onNodeWithTag(LadderRecommendTestTags.START).performScrollTo().performClick()
 
         assertEquals(1, started)
+    }
+
+    // S15P31E104-589: 아래 조절기의 여정 목표(4.2km)와 1단계(3.86km)의 관계를 카드에 함께 보인다(QA F39). 조절기를 움직이면 같이 바뀐다.
+    @Test
+    fun stageCardShowsJourneyGoalAndFirstStageRelation() {
+        val extend = { meters: Double -> Goal(Axis.DURATION, durationMs = 1_800_000, distanceMeters = meters) }
+        val range = JourneyGoalRange(extend(3_900.0), extend(6_200.0), JourneyGoalUnit.TENTH_KM)
+        val steps = requireNotNull(JourneyGoalSteps.of(JourneyKind.EXTEND, extend(4_200.0), range, extend(4_200.0)))
+        var state by mutableStateOf(
+            LadderRecommendUiState.Ready(
+                kind = JourneyKind.EXTEND,
+                firstGoal = extend(3_860.0),
+                reason = "30분 동안 3.86km부터 늘려 가요",
+                pace = PaceRange(450.0, 480.0),
+                intermediateOptions = listOf(extend(4_200.0)),
+                selectedIntermediate = extend(4_200.0),
+                finalGoal = extend(4_200.0),
+                reassessment = false,
+                applyAxis = Axis.DURATION,
+                applyGoal = extend(4_200.0),
+                choosing = false,
+                goalSteps = steps,
+            ),
+        )
+        composeRule.setContent { LearnRunTheme(darkTheme = false) { LadderRecommendScreen(state = state, onStart = {}) } }
+
+        composeRule
+            .onNodeWithTag(LadderRecommendTestTags.GOAL_RELATION)
+            .performScrollTo()
+            .assertTextEquals("최종 목표 4.2km · 스테이지 1은 3.86km부터")
+
+        composeRule.runOnIdle { state = state.copy(selectedIntermediate = extend(5_000.0)) }
+        composeRule.onNodeWithTag(LadderRecommendTestTags.GOAL_RELATION).assertTextEquals("최종 목표 5km · 스테이지 1은 3.86km부터")
+    }
+
+    @Test
+    fun holdJourneyHasNoGoalRelation() {
+        val state =
+            LadderRecommendUiState.Ready(
+                kind = JourneyKind.HOLD,
+                firstGoal = Goal(Axis.DURATION, durationMs = 9 * 60_000L),
+                reason = "10분을 쉬지 않고 달렸으니 9분부터 늘려 가요",
+                pace = PaceRange(405.0, 435.0),
+                intermediateOptions = emptyList(),
+                selectedIntermediate = null,
+                finalGoal = Goal(Axis.DURATION, durationMs = 30 * 60_000L),
+                reassessment = false,
+                applyAxis = Axis.DURATION,
+                applyGoal = Goal(Axis.DURATION, durationMs = 30 * 60_000L),
+                choosing = false,
+            )
+        composeRule.setContent { LearnRunTheme(darkTheme = false) { LadderRecommendScreen(state = state, onStart = {}) } }
+
+        composeRule.onNodeWithTag(LadderRecommendTestTags.GOAL_RELATION).assertDoesNotExist()
     }
 
     // T125: 30단계로 최종 목표에 못 닿으면 중간 목표 후보를 보이고 기본은 가장 어려운 값이며, 고른 값을 넘긴다(FR-024, US2 AS10).

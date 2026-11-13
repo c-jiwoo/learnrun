@@ -71,6 +71,7 @@ object LadderRecommendTestTags {
     const val INTERMEDIATE = "assessment_recommend_intermediate"
     const val INTERMEDIATE_INPUT = "assessment_recommend_intermediate_input"
     const val GOAL_STEP = "assessment_recommend_goal_step"
+    const val GOAL_RELATION = "assessment_recommend_goal_relation"
 
     fun intermediateOption(index: Int) = "assessment_recommend_intermediate_$index"
 }
@@ -330,6 +331,16 @@ private fun StageCard(
                     style = LearnRunTheme.typography.title,
                     color = colors.textPrimary,
                 )
+                // 아래에서 고르는 값은 여정 끝 목표이고 이 카드는 1단계다. 두 값의 관계를 함께 보여
+                // 고른 목표가 무시된 것처럼 보이지 않게 한다(S15P31E104-589, QA F39).
+                journeyGoalRelation(state)?.let { relation ->
+                    Text(
+                        text = relation,
+                        modifier = Modifier.padding(top = spacing.xxs).testTag(LadderRecommendTestTags.GOAL_RELATION),
+                        style = LearnRunTheme.typography.caption,
+                        color = colors.textSecondary,
+                    )
+                }
             }
         }
         Spacer(Modifier.height(spacing.section))
@@ -489,6 +500,22 @@ private fun GoalStepPicker(
                 .padding(horizontal = LearnRunTheme.spacing.screenHorizontal)
                 .padding(top = LearnRunTheme.spacing.lg)
                 .testTag(LadderRecommendTestTags.INTERMEDIATE),
+    )
+}
+
+/**
+ * 늘리기·줄이기 여정에서 지금 고른 여정 목표와 1단계 값의 관계 한 줄("최종 목표 4.2km · 스테이지 1은 3.86km부터").
+ * 조절기와 같은 값을 쓰므로 +/−를 누르면 함께 바뀐다. 조절기가 없는 여정(버티기·이전 제안)은 null이다.
+ */
+@Composable
+private fun journeyGoalRelation(state: LadderRecommendUiState.Ready): String? {
+    val steps = state.goalSteps ?: return null
+    val index = steps.indexOf(state.selectedIntermediate).takeIf { it >= 0 } ?: steps.startIndex
+    val journeyGoal = steps.values.getOrNull(index) ?: return null
+    return stringResource(
+        R.string.assessment_recommend_goal_relation,
+        stepValueText(journeyGoal, steps.kind),
+        stepValueText(state.firstGoal, steps.kind),
     )
 }
 
