@@ -31,7 +31,7 @@ private val SECTIONS =
         R.string.privacy_policy_keep_title to R.string.privacy_policy_keep_body,
         R.string.privacy_policy_third_title to R.string.privacy_policy_third_body,
         R.string.privacy_policy_rights_title to R.string.privacy_policy_rights_body,
-        R.string.privacy_policy_contact_title to R.string.privacy_policy_contact_body,
+        // 문의 절(개인정보 보호 담당·연락처)은 팀이 정한 뒤 문자열과 함께 더한다. 빈 값을 사용자에게 보이지 않는다.
     )
 
 /**

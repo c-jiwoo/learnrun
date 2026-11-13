@@ -82,7 +82,7 @@
     <string name="signup_consent_optional">선택</string>
     <string name="signup_consent_sends_label">보내는 것</string>
     <string name="signup_consent_not_sent_label">보내지 않는 것</string>
-    <string name="signup_consent_ai_note">동의하지 않으면 런런을 쓸 수 없어요. 탈퇴하면 바로 지워요.</string>
+    <string name="signup_consent_ai_note">동의하지 않으면 런런을 쓸 수 없어요. 탈퇴하면 30일 뒤 모두 지워요.</string>
     <string name="signup_consent_purpose_label">목적</string>
     <string name="signup_consent_purpose">AI 코치 피드백 품질 개선</string>
     <string name="signup_consent_items_label">항목</string>

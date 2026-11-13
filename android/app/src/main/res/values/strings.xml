@@ -51,7 +51,7 @@
     <string name="settings_item_consent">동의 관리</string>
     <string name="settings_item_privacy_policy">개인정보 처리방침</string>
 
-    <!-- 설정 > 개인정보 처리방침(019 FR-012). 법무 검토 전 초안이다. 검토한 본문을 받으면 문자열만 바꾼다. -->
+    <!-- 설정 > 개인정보 처리방침(019 FR-012). 법무 검토 전 초안이다. 출시 전에 검토한 본문과 문의처를 받아 문자열을 바꾸고 문의 절을 더한다(tasks.md T023). -->
     <string name="privacy_policy_back">설정으로 돌아가기</string>
     <string name="privacy_policy_effective">시행일: 2026-11-13 (초안, 팀 검토 전)</string>
     <string name="privacy_policy_intro">런런은 러닝 코칭에 꼭 필요한 정보만 모으고, 어디에 쓰는지와 언제 지우는지를 아래에 적어 둬요.</string>
@@ -88,9 +88,6 @@
 • 설정 > 프로필에서 닉네임·키·성별 고치기
 • 기록 초기화로 기록만 지우기
 • 계정 삭제로 모든 데이터 지우기</string>
-    <string name="privacy_policy_contact_title">7. 문의</string>
-    <string name="privacy_policy_contact_body">개인정보 보호 담당: (팀 확인 뒤 적음)
-문의 메일: (팀 확인 뒤 적음)</string>
 
     <!-- 설정 메인 프로필 카드와 행 설명·현재 값 -->
     <string name="settings_profile_place">%1$s · 스테이지 %2$d</string>
