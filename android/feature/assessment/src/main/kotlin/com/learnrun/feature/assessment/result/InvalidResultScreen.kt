@@ -36,15 +36,12 @@ import com.learnrun.core.designsystem.component.RunMapDot
 import com.learnrun.core.designsystem.component.RunMapJumpTrack
 import com.learnrun.core.designsystem.component.enterUp
 import com.learnrun.core.designsystem.theme.LearnRunTheme
-import com.learnrun.core.domain.assessment.AssessmentRules
 import com.learnrun.core.domain.assessment.model.InvalidReason
 import com.learnrun.core.domain.assessment.model.InvalidTip
 import com.learnrun.feature.assessment.AssessmentDemo
 import com.learnrun.feature.assessment.AssessmentDioramaFrame
-import com.learnrun.feature.assessment.AssessmentFormat
 import com.learnrun.feature.assessment.R
 import com.learnrun.feature.assessment.assessmentTopBarGap
-import com.learnrun.feature.assessment.durationText
 import com.learnrun.core.designsystem.R as DesignR
 
 object InvalidResultTestTags {
@@ -52,8 +49,6 @@ object InvalidResultTestTags {
     const val EMPHASIS = "assessment_invalid_emphasis"
     const val CLOSE = "assessment_invalid_close"
     const val ROUTE_MAP = "assessment_invalid_route_map"
-    const val MEASURED = "assessment_invalid_measured"
-    const val MOVING_LEFT = "assessment_invalid_moving_left"
 }
 
 // 원본 지도는 390×300이다. 첫 화면에 "다시 재기"까지 보이도록 높이를 줄였다.
@@ -61,8 +56,6 @@ private const val MAP_ASPECT = 390f / 220f
 
 // 지도 위 문제 아이콘 타일은 살짝 기울어 있다(원본 rotate(-6deg)).
 private const val ICON_TILT = -6f
-
-private const val MS_PER_SECOND = 1_000L
 
 /**
  * 무효 측정 결과(FR-017·021, research R6·R12). 체감 강도를 묻지 않고 이유·해결 방법과 "다시 재기"만 준다.
@@ -131,45 +124,9 @@ fun InvalidResultScreen(
             }
         }
         Column(modifier = Modifier.padding(horizontal = spacing.xxl).enterUp()) {
+            // 이유는 제목 한 줄로 충분하다. 어차피 이어 달릴 수 없어 설명 문단은 두지 않고, 해결 방법은 아래 카드가 맡는다
+            // (S15P31E104-576, 사용자 결정 2026-11-13).
             Text(text = reason, style = LearnRunTheme.typography.headlineLarge, color = colors.textPrimary)
-            Spacer(Modifier.height(spacing.xxs + spacing.xs))
-            Text(
-                text = stringResource(detailText(state.reason)),
-                style = LearnRunTheme.typography.bodySmall,
-                color = colors.textSecondary,
-            )
-            // 판정에 쓴 값과 10분까지 남은 시간을 보여 왜 무효인지 알 수 있게 한다(S15P31E104-576).
-            // 위치 문제(신호 약함·권한 꺼짐)는 더 달린다고 풀리지 않고 거리도 믿기 어려워 시간·거리 부족일 때만 보인다.
-            val sustained = state.sustainedMs
-            val distance = state.distanceMeters
-            val shortRun = state.reason == InvalidReason.SHORT_MOVING_TIME || state.reason == InvalidReason.SHORT_DISTANCE
-            if (sustained != null && distance != null && shortRun) {
-                Spacer(Modifier.height(spacing.sm))
-                // 버틴 시간과 남은 시간을 같은 초 단위에서 계산해 둘을 더하면 정확히 10분이 되게 한다.
-                val shownMs = sustained / MS_PER_SECOND * MS_PER_SECOND
-                val km = AssessmentFormat.kilometers(distance)
-                val measured = stringResource(R.string.assessment_invalid_measured, durationText(shownMs), km)
-                Text(
-                    text = measured,
-                    style = LearnRunTheme.typography.label,
-                    color = colors.textPrimary,
-                    modifier = Modifier.testTag(InvalidResultTestTags.MEASURED),
-                )
-                val leftMs = AssessmentRules.MIN_MOVING_MS - shownMs
-                if (state.reason == InvalidReason.SHORT_MOVING_TIME && leftMs > 0) {
-                    Text(
-                        text =
-                            stringResource(
-                                R.string.assessment_invalid_moving_left,
-                                durationText(AssessmentRules.MIN_MOVING_MS),
-                                durationText(leftMs),
-                            ),
-                        style = LearnRunTheme.typography.label,
-                        color = colors.cautionText,
-                        modifier = Modifier.testTag(InvalidResultTestTags.MOVING_LEFT),
-                    )
-                }
-            }
             if (state.saveFailed) {
                 Spacer(Modifier.height(spacing.sm))
                 Text(
@@ -333,15 +290,6 @@ private fun reasonText(reason: InvalidReason?): Int =
         InvalidReason.SHORT_MOVING_TIME -> R.string.assessment_invalid_reason_short_time
         InvalidReason.SHORT_DISTANCE -> R.string.assessment_invalid_reason_short_distance
         null -> R.string.assessment_invalid_reason_unknown
-    }
-
-private fun detailText(reason: InvalidReason?): Int =
-    when (reason) {
-        InvalidReason.PERMISSION_REVOKED -> R.string.assessment_invalid_detail_permission
-        InvalidReason.POOR_GPS -> R.string.assessment_invalid_detail_poor_gps
-        InvalidReason.SHORT_MOVING_TIME -> R.string.assessment_invalid_detail_short_time
-        InvalidReason.SHORT_DISTANCE -> R.string.assessment_invalid_detail_short_distance
-        null -> R.string.assessment_invalid_detail_unknown
     }
 
 private fun tipText(

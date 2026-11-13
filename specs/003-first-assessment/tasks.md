@@ -241,6 +241,10 @@ Epic: S15P31E104-96
 
 ---
 
+## 무효 결과 설명 문단 정리 (S15P31E104-576)
+
+- [x] T229 [US3] 무효 측정 결과에서 제목 아래 설명 문단("10분은 달려야 실력을 잴 수 있어요…" 등 사유별 5개)을 빼고, 제목 다음에 바로 "다시 잴 때는" 카드가 오게 한다. 모든 무효 사유에 같다(FR-017 개정) (`android/feature/assessment/src/main/kotlin/com/learnrun/feature/assessment/result/InvalidResultScreen.kt`, `android/feature/assessment/src/main/res/values/strings.xml`, `android/feature/assessment/src/test/kotlin/com/learnrun/feature/assessment/InvalidAndReassessFlowTest.kt`) (S15P31E104-576)
+
 ## Dependencies & Execution Order
 
 ### Phase Dependencies
@@ -346,7 +350,3 @@ Task: "T030 StageLockedContent (android/feature/assessment/.../locked/StageLocke
 | 25 | 공통 | golden 표본 출력을 서버와 나누려고 `shared/assessment/golden-foundation-sync.json`을 새로 두었다. Android `AssessmentGoldenExportTest`가 만들고 서버 `GoldenSyncAcceptanceTest`가 읽는다 | 표본·규칙을 바꾸면 `LEARNRUN_UPDATE_GOLDEN=true`로 Android 테스트를 한 번 돌려 파일을 새로 쓴다 | T061 |
 | 26 | 002 | SC-001 집계 SQL이 읽는 `onboarding_progress` 표가 아직 서버 migration에 없다 | 테스트에서는 같은 이름의 CTE로 온보딩 완료 시각을 넣고 SQL 본문은 quickstart 그대로 돌렸다. 002 표가 생기면 실제 표로 돌린다 | T066 |
 | 27 | 012 | T049의 "XP·연속 기록이 그대로"는 012 구현·port가 없어 확인하지 못했다 | 이전 run·측정 이력·교체 이력이 남는지만 확인했다. 012가 생기면 같은 흐름에 XP·연속 기록 확인을 더한다 | T049 |
-
-## 무효 결과에 측정값 보이기 (S15P31E104-576)
-
-- [x] T229 [US1] 무효 결과 화면에 판정에 쓴 이동 시간·거리와 "10분까지 N 남았어요"를 보이고 ViewModel이 측정값을 넘긴다(FR-017 보완). 화면·ViewModel 테스트 포함 (android/feature/assessment/src/main/kotlin/com/learnrun/feature/assessment/result/InvalidResultScreen.kt, AssessmentResultViewModel.kt, AssessmentResultUiState.kt)

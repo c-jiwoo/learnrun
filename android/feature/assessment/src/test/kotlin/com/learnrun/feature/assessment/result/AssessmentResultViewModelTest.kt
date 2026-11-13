@@ -133,19 +133,15 @@ class AssessmentResultViewModelTest {
     @Test
     fun `무효 측정은 체감 강도를 묻지 않고 바로 저장한다`() {
         repository.saveInvalidResult = DomainResult.Success(invalidMeasurement())
-        val invalid = computation(valid = false, reason = InvalidReason.SHORT_DISTANCE)
-        repository.outcome = DomainResult.Success(AssessmentOutcome(runId, MeasurementType.FIRST, invalid, null))
+        repository.outcome =
+            DomainResult.Success(
+                AssessmentOutcome(runId, MeasurementType.FIRST, computation(valid = false, reason = InvalidReason.SHORT_DISTANCE), null),
+            )
 
         val vm = AssessmentResultViewModel(repository, runId)
 
-        // S15P31E104-576: 판정에 쓴 이동 시간과 거리를 같이 넘긴다.
         assertEquals(
-            AssessmentResultUiState.Invalid(
-                InvalidReason.SHORT_DISTANCE,
-                InvalidStreakAdvisor.single(InvalidReason.SHORT_DISTANCE),
-                sustainedMs = invalid.sustainedMs,
-                distanceMeters = invalid.distanceMeters,
-            ),
+            AssessmentResultUiState.Invalid(InvalidReason.SHORT_DISTANCE, InvalidStreakAdvisor.single(InvalidReason.SHORT_DISTANCE)),
             vm.state.value,
         )
         assertEquals(listOf(runId), repository.savedInvalid)
@@ -158,11 +154,7 @@ class AssessmentResultViewModelTest {
                 AssessmentOutcome(runId, MeasurementType.FIRST, computation(false, InvalidReason.SHORT_DISTANCE), null),
             )
         val vm = AssessmentResultViewModel(repository, runId)
-        val failed = vm.state.value as AssessmentResultUiState.Invalid
-        assertEquals(true, failed.saveFailed)
-        // S15P31E104-576: 저장에 실패해도 판정에 쓴 버틴 시간·거리를 함께 넘긴다.
-        assertEquals(1_200_000L, failed.sustainedMs)
-        assertEquals(2_857.1, failed.distanceMeters)
+        assertEquals(true, (vm.state.value as AssessmentResultUiState.Invalid).saveFailed)
         assertNull(vm.proposal.value)
 
         vm.retryInvalidSave()

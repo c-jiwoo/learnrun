@@ -27,8 +27,5 @@ sealed interface AssessmentResultUiState {
         val firstMeasurement: Boolean = true,
         // true면 새 측정이 아니라 현재 결과의 저장을 다시 시도한다. 연속 무효 집계는 저장 성공 뒤에만 쓴다.
         val saveFailed: Boolean = false,
-        // 판정에 쓴 쉬지 않고 버틴 시간과 거리(Valid.sustainedMs와 같은 값). 넘기지 않으면 줄을 그리지 않는다(S15P31E104-576).
-        val sustainedMs: Long? = null,
-        val distanceMeters: Double? = null,
     ) : AssessmentResultUiState
 }

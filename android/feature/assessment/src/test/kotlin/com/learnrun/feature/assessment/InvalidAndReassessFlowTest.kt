@@ -1,5 +1,8 @@
 package com.learnrun.feature.assessment
 
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
@@ -79,75 +82,6 @@ class InvalidAndReassessFlowTest {
         composeRule.onNodeWithText("다시 재기").assertDoesNotExist()
     }
 
-    // S15P31E104-576: 무효 결과에 판정에 쓴 버틴 시간·거리와 10분까지 남은 시간을 보인다. 둘을 더하면 정확히 10분이다.
-    @Test
-    fun invalidShowsMeasuredValuesAndMovingLeft() {
-        setInvalid(shortTime(sustainedMs = 583_400))
-
-        composeRule.onNodeWithText("버틴 시간 9분 43초 · 거리 1.37km").performScrollTo().assertIsDisplayed()
-        composeRule.onNodeWithText("10분까지 17초 남았어요").performScrollTo().assertIsDisplayed()
-    }
-
-    @Test
-    fun underOneSecondShortShowsOneSecondNotZero() {
-        setInvalid(shortTime(sustainedMs = 599_500))
-
-        composeRule.onNodeWithText("버틴 시간 9분 59초", substring = true).performScrollTo().assertIsDisplayed()
-        composeRule.onNodeWithText("10분까지 1초 남았어요").performScrollTo().assertIsDisplayed()
-    }
-
-    @Test
-    fun locationProblemsAndMissingValuesHideTheLine() {
-        // 신호가 약하면 더 달린다고 풀리지 않고 거리도 믿기 어려워 줄을 그리지 않는다.
-        setInvalid(
-            AssessmentResultUiState.Invalid(
-                reason = InvalidReason.POOR_GPS,
-                advice = InvalidAdvice(1, InvalidReason.POOR_GPS, emphasis = false, tip = InvalidTip.OPEN_SKY),
-                sustainedMs = 240_000,
-                distanceMeters = 600.0,
-            ),
-        )
-        composeRule.onNodeWithTag(InvalidResultTestTags.MEASURED).assertDoesNotExist()
-        composeRule.onNodeWithTag(InvalidResultTestTags.MOVING_LEFT).assertDoesNotExist()
-    }
-
-    // 거리만 모자란 무효는 버틴 시간·거리만 보이고, 10분까지 남은 시간은 보이지 않는다.
-    @Test
-    fun shortDistanceShowsMeasuredValuesWithoutMovingLeft() {
-        setInvalid(
-            AssessmentResultUiState.Invalid(
-                reason = InvalidReason.SHORT_DISTANCE,
-                advice = InvalidAdvice(1, InvalidReason.SHORT_DISTANCE, emphasis = false, tip = InvalidTip.RUN_FARTHER),
-                sustainedMs = 580_000,
-                distanceMeters = 200.0,
-            ),
-        )
-
-        composeRule.onNodeWithTag(InvalidResultTestTags.MEASURED).performScrollTo().assertIsDisplayed()
-        composeRule.onNodeWithTag(InvalidResultTestTags.MOVING_LEFT).assertDoesNotExist()
-    }
-
-    @Test
-    fun invalidWithoutMeasuredValuesHidesTheLine() {
-        setInvalid(
-            AssessmentResultUiState.Invalid(
-                reason = InvalidReason.SHORT_DISTANCE,
-                advice = InvalidAdvice(1, InvalidReason.SHORT_DISTANCE, emphasis = false, tip = InvalidTip.RUN_FARTHER),
-            ),
-        )
-
-        composeRule.onNodeWithTag(InvalidResultTestTags.MEASURED).assertDoesNotExist()
-        composeRule.onNodeWithTag(InvalidResultTestTags.MOVING_LEFT).assertDoesNotExist()
-    }
-
-    private fun shortTime(sustainedMs: Long) =
-        AssessmentResultUiState.Invalid(
-            reason = InvalidReason.SHORT_MOVING_TIME,
-            advice = InvalidAdvice(1, InvalidReason.SHORT_MOVING_TIME, emphasis = false, tip = InvalidTip.RUN_LONGER),
-            sustainedMs = sustainedMs,
-            distanceMeters = 1_370.0,
-        )
-
     @Test
     fun invalidShowsReasonSolutionAndOnlyRetry() {
         var retried = 0
@@ -165,6 +99,35 @@ class InvalidAndReassessFlowTest {
         composeRule.onNodeWithText("다음").assertDoesNotExist()
         composeRule.onNodeWithTag(InvalidResultTestTags.RETRY).performScrollTo().performClick()
         assertEquals(1, retried)
+    }
+
+    // S15P31E104-576: 이유는 제목 한 줄이고 그 아래 설명 문단은 없다. 모든 무효 사유에 같다(FR-017 개정).
+    @Test
+    fun invalidHasNoExplanationParagraphUnderTitle() {
+        val cases =
+            listOf(
+                InvalidReason.SHORT_MOVING_TIME to InvalidTip.RUN_LONGER,
+                InvalidReason.SHORT_DISTANCE to InvalidTip.RUN_FARTHER,
+                InvalidReason.POOR_GPS to InvalidTip.OPEN_SKY,
+                InvalidReason.PERMISSION_REVOKED to InvalidTip.ENABLE_PERMISSION,
+            )
+        var state by mutableStateOf(
+            AssessmentResultUiState.Invalid(
+                cases.first().first,
+                InvalidAdvice(1, cases.first().first, emphasis = false, tip = cases.first().second),
+            ),
+        )
+        composeRule.setContent {
+            LearnRunTheme(darkTheme = false) {
+                AssessmentResultScreen(state = state, onExertionSelected = {}, onNext = {}, onRetry = {}, onRetrySave = {})
+            }
+        }
+        cases.forEach { (reason, tip) ->
+            composeRule.runOnIdle { state = AssessmentResultUiState.Invalid(reason, InvalidAdvice(1, reason, emphasis = false, tip = tip)) }
+            composeRule.onNodeWithText("이 기록으로는 시작 스테이지를 정하지 않아요", substring = true).assertDoesNotExist()
+            composeRule.onNodeWithText("실력을 잴 수", substring = true).assertDoesNotExist()
+            composeRule.onNodeWithText("믿기 어려워요", substring = true).assertDoesNotExist()
+        }
     }
 
     @Test
