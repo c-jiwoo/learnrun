@@ -96,6 +96,7 @@ class AssessmentXpAwardTest {
     private suspend fun assertSingleCall(
         run: RunRecord,
         type: MeasurementType,
+        expectedXp: Int? = 10,
     ) {
         assertEquals(1, calls.size)
         assertEquals(run.id, calls.single().first.id)
@@ -104,7 +105,7 @@ class AssessmentXpAwardTest {
         assertEquals(run.id, measurement!!.runId)
         assertEquals(type, measurement.type)
         val award = account.db.xpAwardDao().byRun(account.userId.toString(), run.id.toString())
-        assertEquals(10, award?.amount)
+        assertEquals(expectedXp, award?.amount)
     }
 
     @After
@@ -133,6 +134,30 @@ class AssessmentXpAwardTest {
             assertEquals(1, calls.size)
             assertEquals(run.id, calls.single().first.id)
             assertEquals(run.id, calls.single().second?.runId)
+        }
+
+    // S15P31E104-580: 측정 XP는 하루(run 시작 지역 날짜) 1회다. 무효 측정을 반복해도 그날 두 번째부터는 XP가 없다.
+    @Test
+    fun `같은 날 두 번째 측정은 XP를 만들지 않고 다른 날 측정은 다시 받는다`() =
+        runTest {
+            val first = insertRun(AssessmentFixtures.US3_INVALID.first().spec, seed = 11)
+            val second = insertRun(AssessmentFixtures.US3_INVALID.first().spec, seed = 12)
+            val base = AssessmentFixtures.run(AssessmentFixtures.US3_INVALID.first().spec, 13, clock, account.userId)
+            val nextDate = base.start.localDate.plusDays(7)
+            val nextMonday = base.start.belongingWeek.plusDays(7)
+            val nextWeek = base.copy(start = base.start.copy(localDate = nextDate, belongingWeek = nextMonday))
+            account.db.runDao().upsertAggregate(nextWeek.toAggregate())
+
+            assertTrue(repository.saveInvalid(first.id) is DomainResult.Success)
+            assertTrue(repository.saveInvalid(second.id) is DomainResult.Success)
+            assertTrue(repository.saveInvalid(nextWeek.id) is DomainResult.Success)
+
+            val user = account.userId.toString()
+            val awards = account.db.xpAwardDao()
+            assertEquals(first.start.localDate, second.start.localDate)
+            assertEquals(10, awards.byRun(user, first.id.toString())?.amount)
+            assertEquals(null, awards.byRun(user, second.id.toString()))
+            assertEquals(10, awards.byRun(user, nextWeek.id.toString())?.amount)
         }
 
     @Test
@@ -179,7 +204,8 @@ class AssessmentXpAwardTest {
             assertEquals(DomainResult.Success(null), repository.saveValid(run.id, perceivedExertion = 3))
             assertEquals(DomainResult.Success(null), repository.saveValid(run.id, perceivedExertion = 3))
 
-            assertSingleCall(run, MeasurementType.REASSESSMENT)
+            // 첫 측정과 같은 날 재측정이라 측정 XP 하루 1회 규칙으로 XP는 없다(S15P31E104-580).
+            assertSingleCall(run, MeasurementType.REASSESSMENT, expectedXp = null)
         }
 
     @Test
@@ -192,7 +218,8 @@ class AssessmentXpAwardTest {
             assertNotNull(proposal)
             assertEquals(DomainResult.Success(proposal), repository.saveValid(run.id, perceivedExertion = 3))
 
-            assertSingleCall(run, MeasurementType.REASSESSMENT)
+            // 첫 측정과 같은 날 재측정이라 측정 XP 하루 1회 규칙으로 XP는 없다(S15P31E104-580).
+            assertSingleCall(run, MeasurementType.REASSESSMENT, expectedXp = null)
         }
 
     private companion object {

@@ -9,11 +9,13 @@ import com.fasterxml.jackson.databind.node.ObjectNode;
 import com.learnrun.run.JudgementStatus;
 import com.learnrun.run.RunSamples;
 import com.learnrun.stage.FoundationSamples;
+import com.learnrun.stage.MeasurementType;
 import com.learnrun.stage.RunKind;
 import com.learnrun.stage.StageRegressionFixtures;
 import com.learnrun.support.EmbeddedPostgresIntegrationTest;
 import com.learnrun.support.OpenApiContractValidator;
 import com.learnrun.support.TestAccount;
+import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
@@ -113,6 +115,48 @@ class XpAwardServiceIntegrationTest extends EmbeddedPostgresIntegrationTest {
 
     assertEquals(200, result.getResponse().getStatus());
     assertEquals(List.of(Map.of("run_id", runId, "amount", 10)), awards(account));
+  }
+
+  @Test
+  @DisplayName("측정 XP는 하루 1회다: 같은 날 두 번째 측정은 XP가 없고 다음 날 측정은 다시 받는다")
+  void measurementXpOncePerDay() {
+    TestAccount account = createAccount();
+    UUID first = insertRun(account.userId());
+    UUID sameDay =
+        insertRun(
+            account.userId(),
+            "ASSESSMENT",
+            Instant.parse("2026-10-12T05:00:00Z"),
+            "PENDING",
+            null,
+            null);
+    UUID nextDay =
+        insertRun(
+            account.userId(),
+            "ASSESSMENT",
+            Instant.parse("2026-10-13T00:00:00Z"),
+            "PENDING",
+            null,
+            null);
+
+    MvcResult result =
+        post(
+            account,
+            FOUNDATION,
+            FoundationSamples.mutation(0)
+                .withMeasurements(
+                    List.of(
+                        FoundationSamples.measurement(first),
+                        FoundationSamples.measurement(sameDay, MeasurementType.REASSESSMENT, null),
+                        FoundationSamples.measurement(
+                            nextDay, MeasurementType.REASSESSMENT, null))));
+
+    assertEquals(200, result.getResponse().getStatus());
+    List<UUID> awarded = awards(account).stream().map(row -> (UUID) row.get("run_id")).toList();
+    // 같은 날 두 측정 가운데 하나만 받는다(먼저 처리된 쪽). 다음 날 측정은 받는다.
+    assertEquals(2, awarded.size());
+    assertEquals(1, awarded.stream().filter(id -> id.equals(first) || id.equals(sameDay)).count());
+    assertEquals(true, awarded.contains(nextDay));
   }
 
   @Test

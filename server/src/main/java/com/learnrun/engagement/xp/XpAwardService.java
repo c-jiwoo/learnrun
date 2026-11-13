@@ -57,6 +57,9 @@ public class XpAwardService {
                 Boolean.TRUE.equals(row.get("promotion_applied")),
                 (String) row.get("end_reason")));
     if (lines.isEmpty()) return false;
+    // 측정 XP는 하루(run 시작 지역 날짜) 1회다. 무효 측정을 반복해 XP를 쌓지 못하게 한다. 앱 XpAwardWriter와 같은
+    // 규칙이다(S15P31E104-580).
+    if ("ASSESSMENT".equals(row.get("kind")) && hasAssessmentAwardOn(userId, runId)) return false;
     Instant now = clock.instant();
     int amount = lines.get().stream().mapToInt(XpLine::amount).sum();
     return jdbc.update(
@@ -99,6 +102,23 @@ public class XpAwardService {
 
   public String ruleVersion() {
     return rules.version();
+  }
+
+  /** 이 측정 run과 같은 날(runs.local_date)에 다른 측정이 이미 측정 XP를 받았는지. */
+  private boolean hasAssessmentAwardOn(UUID userId, UUID runId) {
+    return Boolean.TRUE.equals(
+        jdbc.queryForObject(
+            """
+            SELECT EXISTS (
+              SELECT 1 FROM xp_awards a
+              JOIN runs other ON other.id = a.run_id AND other.user_id = a.user_id
+              JOIN runs this_run ON this_run.id = ? AND this_run.user_id = ?
+              WHERE a.user_id = ? AND a.run_kind = 'ASSESSMENT' AND a.amount > 0
+                AND a.run_id <> this_run.id AND other.local_date = this_run.local_date)""",
+            Boolean.class,
+            runId,
+            userId,
+            userId));
   }
 
   private String json(List<XpLine> lines) {
