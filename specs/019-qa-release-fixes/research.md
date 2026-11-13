@@ -19,7 +19,7 @@
 ## R3. 닉네임 규칙과 중복 (QA-22·26)
 
 - **결정**: 허용 글자 `^[가-힣A-Za-z0-9]{2,12}$`(NFC 뒤 검사). 서버에 `users.nickname_key`(소문자 NFC) 컬럼을 두고 모든 행 대상 유일 인덱스를 건다. `users` 행은 실제 삭제(AccountPurgeJob) 전까지 남으므로 탈퇴 대기 중인 닉네임은 실제 삭제 뒤 풀린다(spec Edge Case와 같음).
-- **기존 데이터 정리(V50)**: 허용하지 않는 글자는 지우고, 2자 미만이 되면 `러너` + 숫자. 겹치면 `created_at` 순서로 두 번째부터 뒤에 숫자를 붙여 12자 안에 맞춘다.
+- **기존 데이터 정리(V51)**: 허용하지 않는 글자는 지우고, 2자 미만이 되면 `러너` + 숫자. 겹치면 `created_at` 순서로 두 번째부터 뒤에 숫자를 붙여 12자 안에 맞춘다.
 - **중복 확인 API**: `GET /api/v1/nicknames/availability?nickname=` → `{available, reason: TAKEN|INVALID|null}`. 가입 전(토큰 없음)에도 불러야 해서 인증 없이 열고 IP당 분당 30회로 제한한다. 저장 때는 서버가 409 `NICKNAME_TAKEN`을 돌려준다(가입 `POST /auth/google`, 프로필 `PATCH /me/profile`).
 - **대안**: 클라이언트만 확인 — 동시 저장을 막지 못한다.
 

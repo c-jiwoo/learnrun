@@ -201,7 +201,7 @@ class AdminUserActivityIntegrationTest extends AdminApiTest {
         """
         INSERT INTO users (id, provider, provider_subject, nickname, created_at, status,
             age_verified_at, age_verified_on, account_hint)
-        VALUES (?, 'GOOGLE', ?, '러너', TIMESTAMPTZ '2026-09-01 00:00:00+00', 'ACTIVE', now(), CURRENT_DATE,
+        VALUES (?, 'GOOGLE', ?, '러너' || left(md5(random()::text), 8), TIMESTAMPTZ '2026-09-01 00:00:00+00', 'ACTIVE', now(), CURRENT_DATE,
             '0123456789abcdef')
         """,
         id,

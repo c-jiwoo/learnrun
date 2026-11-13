@@ -131,8 +131,24 @@ public abstract class EmbeddedPostgresSpringTest {
   /** 지금 효력이 있는 AI_FEEDBACK 동의 문구 버전(V36, S15P31E104-279). 가입은 현재 버전으로만 받는다. */
   protected static final String AI_CONSENT_VERSION = "1.1.0";
 
+  /** 닉네임은 겹칠 수 없어(019 FR-002) 이미 있는 계정 수에 따라 {@code 러너}, {@code 러너2}, {@code 러너3}…을 쓴다. */
   protected Map<String, Object> signup() {
-    return signup("러너", "1990-03-07", true, false, AI_CONSENT_VERSION);
+    return signup(nextNickname(), "1990-03-07", true, false, AI_CONSENT_VERSION);
+  }
+
+  private String nextNickname() {
+    Integer count = jdbc.queryForObject("SELECT count(*) FROM users", Integer.class);
+    for (int n = count == null ? 0 : count; ; n++) {
+      String candidate = n == 0 ? "러너" : "러너" + (n + 1);
+      Boolean taken =
+          jdbc.queryForObject(
+              "SELECT EXISTS (SELECT 1 FROM users WHERE nickname_key = lower(?))",
+              Boolean.class,
+              candidate);
+      if (!Boolean.TRUE.equals(taken)) {
+        return candidate;
+      }
+    }
   }
 
   protected Map<String, Object> signup(

@@ -25,13 +25,12 @@ class AdminUserIntegrationTest extends AdminApiTest {
   void searchByNickname() {
     UUID runner = insertUser("RunnerKim", "2026-10-01T00:00:00Z");
     insertUser("다른러너", "2026-10-02T00:00:00Z");
-    UUID percent = insertUser("백%러너", "2026-10-03T00:00:00Z");
+    insertUser("백러너", "2026-10-03T00:00:00Z");
     String token = operatorToken();
 
     assertEquals(List.of(runner.toString()), ids(search(token, "q=runnerk")));
-    assertEquals(
-        List.of(percent.toString()),
-        ids(admin(get(ADMIN + "/users").queryParam("q", "%러"), token)));
+    // 닉네임에는 %가 들어갈 수 없다(019 FR-002). %를 와일드카드로 읽으면 두 러너가 나온다.
+    assertEquals(List.of(), ids(admin(get(ADMIN + "/users").queryParam("q", "%러"), token)));
     assertEquals(List.of(), ids(search(token, "q=__")));
   }
 

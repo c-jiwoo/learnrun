@@ -264,7 +264,7 @@ class FriendsMigrationEmbeddedPostgresTest {
         """
         INSERT INTO users (id, provider, provider_subject, nickname, created_at, status,
             age_verified_at, age_verified_on, account_hint)
-        VALUES (?, 'GOOGLE', ?, '러너', now(), 'ACTIVE', now(), CURRENT_DATE, '0123456789abcdef')
+        VALUES (?, 'GOOGLE', ?, '러너' || left(md5(random()::text), 8), now(), 'ACTIVE', now(), CURRENT_DATE, '0123456789abcdef')
         """,
         id,
         "friends-" + id);
