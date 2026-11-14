@@ -605,7 +605,7 @@ class RunScreenTest {
             ),
         )
         compose.onNodeWithText("다시 달리면 기록을 이어 가요. 18분을 채워야 완료돼요.").assertExists()
-        compose.onNodeWithText("다시 달리면 이어서 세요").assertExists()
+        compose.onNodeWithText("다시 달리면 이어서 세어요").assertExists()
         compose.onNodeWithText("다시 달리면 새 구간이에요").assertDoesNotExist()
         compose.onNodeWithText("0분부터 다시", substring = true).assertDoesNotExist()
         compose.onNodeWithText("여기서 끝나요", substring = true).assertDoesNotExist()
@@ -621,7 +621,7 @@ class RunScreenTest {
         compose.onNodeWithText("18초 뒤 러닝이 끝나요").assertExists()
         compose
             .onNodeWithText(
-                "30초 넘게 멈추면 러닝이 자동으로 끝나요. 그 전에 다시 달리면 이어서 세요. 18분을 한 번에 이어 달려야 완료돼요.",
+                "30초 넘게 멈추면 러닝이 자동으로 끝나요. 그 전에 다시 달리면 이어서 세어요. 18분을 한 번에 이어 달려야 완료돼요.",
             ).assertExists()
         compose.onNodeWithText("0분부터 다시", substring = true).assertDoesNotExist()
 

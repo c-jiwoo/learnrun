@@ -151,9 +151,9 @@
     <string name="run_paused_resume_title">잠깐 멈췄어요</string>
     <!-- 버티기 쉬는 시간 제한(006 FR-044). 멈춤·일시정지가 30초 이어지면 자동으로 끝난다. -->
     <string name="run_paused_rest_title">%1$d초 뒤 러닝이 끝나요</string>
-    <string name="run_paused_rest_notice">30초 넘게 멈추면 러닝이 자동으로 끝나요. 그 전에 다시 달리면 이어서 세요.</string>
+    <string name="run_paused_rest_notice">30초 넘게 멈추면 러닝이 자동으로 끝나요. 그 전에 다시 달리면 이어서 세어요.</string>
     <string name="run_stopped_rest">멈췄어요 · %1$d초 뒤 종료</string>
-    <string name="run_streak_continues">다시 달리면 이어서 세요</string>
+    <string name="run_streak_continues">다시 달리면 이어서 세어요</string>
     <string name="run_distance_value">%1$skm</string>
     <string name="run_object_eul">%1$s을</string>
     <string name="run_object_reul">%1$s를</string>
