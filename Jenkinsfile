@@ -210,8 +210,10 @@ def androidBuild(String gradleArgs) {
         sh 'rm -rf apk-out && touch .android-start'
     }
     def kakaoArgs = '-Plearnrun.kakaoMapEnabled=true "-Plearnrun.kakaoNativeAppKey=$KAKAO_NATIVE_APP_KEY"'
+    // 전체 검사의 모듈 목록은 워크스페이스 기준 android/settings.gradle.kts에서 읽으므로 dir('android')에 들어가기 전에 만든다.
+    def phases = androidPhases(androidModules)
     dir('android') {
-        for (phase in androidPhases(androidModules)) {
+        for (phase in phases) {
             def kakao = isDevPush && phase[0] == 'APK'
             def cmd = """#!/bin/bash
                 set -eo pipefail
