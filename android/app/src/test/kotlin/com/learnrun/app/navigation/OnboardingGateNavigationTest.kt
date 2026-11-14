@@ -61,6 +61,7 @@ class OnboardingGateNavigationTest {
         signedInState: State<Boolean>? = null,
         source: Flow<Boolean> = completed,
         reader: TodayRunPlanReader? = null,
+        newAccount: Boolean = true,
     ) {
         composeRule.setContent {
             navController = rememberNavController()
@@ -70,7 +71,7 @@ class OnboardingGateNavigationTest {
                     navController = navController,
                     signedIn = signedInState?.value ?: signedIn,
                     signupScreen = { onFinished ->
-                        Button(onClick = { onFinished(true) }, modifier = Modifier.testTag(SIGNUP)) { Text("가입") }
+                        Button(onClick = { onFinished(newAccount) }, modifier = Modifier.testTag(SIGNUP)) { Text("가입") }
                     },
                     onboardingCompleted = source,
                     onboardingGraph = graph,
@@ -84,11 +85,23 @@ class OnboardingGateNavigationTest {
 
     private fun route() = navController.currentDestination?.route
 
+    // S15P31E104-591: 앱을 켤 때는 이어 하기라 "온보딩을 마쳐요"를 띄우지 않는다(QA F36: 끝났다고 읽혔다).
     @Test
-    fun `온보딩을 마치지 않았으면 스테이지 홈 대신 온보딩 이어 하기로 보내고 안내를 보여 준다`() {
+    fun `앱을 켤 때 온보딩을 마치지 않았으면 안내 없이 온보딩 이어 하기를 연다`() {
         show()
 
         composeRule.onNodeWithTag(COMPLETE).assertIsDisplayed()
+        composeRule.runOnIdle { assertEquals(OnboardingRoutes.RESUME, route()) }
+        composeRule.onNodeWithText("온보딩을 마쳐요").assertDoesNotExist()
+    }
+
+    @Test
+    fun `켠 뒤 막힌 곳으로 가려 하면 온보딩으로 돌리고 안내를 보여 준다`() {
+        show()
+        composeRule.runOnIdle { assertEquals(OnboardingRoutes.RESUME, route()) }
+
+        composeRule.runOnIdle { navController.navigate(LearnRunRoutes.STAGE_RUN_START) }
+
         composeRule.runOnIdle { assertEquals(OnboardingRoutes.RESUME, route()) }
         composeRule.onNodeWithText("온보딩을 마쳐요").assertIsDisplayed()
     }
@@ -136,6 +149,24 @@ class OnboardingGateNavigationTest {
 
         composeRule.onNodeWithTag(COMPLETE).assertIsDisplayed()
         composeRule.runOnIdle { assertEquals(OnboardingRoutes.RESUME, route()) }
+        // S15P31E104-591: 값이 늦게 와도 그 첫 판정은 켤 때라 안내가 없다.
+        composeRule.onNodeWithText("온보딩을 마쳐요").assertDoesNotExist()
+    }
+
+    // S15P31E104-591: 로그인 화면에서 시작해 기존 계정으로 들어오면, 로그인 화면에서 값이 먼저 와도 홈에서의 첫 판정을 켤 때로 본다.
+    @Test
+    fun `로그아웃 상태로 켜서 기존 계정으로 로그인하면 안내 없이 온보딩 이어 하기를 연다`() {
+        val signedIn = mutableStateOf(false)
+        show(signedInState = signedIn, newAccount = false)
+        composeRule.runOnIdle { assertEquals(LearnRunRoutes.SIGNUP, route()) }
+        composeRule.runOnIdle { signedIn.value = true }
+        composeRule.runOnIdle { assertEquals(LearnRunRoutes.SIGNUP, route()) }
+
+        composeRule.onNodeWithTag(SIGNUP).performClick()
+
+        composeRule.onNodeWithTag(COMPLETE).assertIsDisplayed()
+        composeRule.runOnIdle { assertEquals(OnboardingRoutes.RESUME, route()) }
+        composeRule.onNodeWithText("온보딩을 마쳐요").assertDoesNotExist()
     }
 
     @Test
