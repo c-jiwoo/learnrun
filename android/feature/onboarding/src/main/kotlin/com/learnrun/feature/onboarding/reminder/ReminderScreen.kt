@@ -22,6 +22,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
@@ -43,6 +44,7 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.learnrun.core.designsystem.component.LearnRunCard
 import com.learnrun.core.designsystem.component.LearnRunChoiceChip
+import com.learnrun.core.designsystem.component.LearnRunRoundIconButton
 import com.learnrun.core.designsystem.component.LearnRunSoftIconTile
 import com.learnrun.core.designsystem.component.LearnRunSwitch
 import com.learnrun.core.designsystem.component.LearnRunTextLink
@@ -55,12 +57,14 @@ import com.learnrun.feature.onboarding.FirstRunDemo
 import com.learnrun.feature.onboarding.OnboardingFrame
 import com.learnrun.feature.onboarding.OnboardingHeading
 import com.learnrun.feature.onboarding.OnboardingNextButton
+import com.learnrun.feature.onboarding.OnboardingTestTags
 import com.learnrun.feature.onboarding.R
 import com.learnrun.core.designsystem.R as DesignR
 
 /**
  * 알림 단계(T051). 화면은 012 [reminderContent]가 그리고, 002는 결과 저장과 완료 처리만 한다.
  * 완료를 저장하면 [onCompleted]로 앱에 다음 화면을 맡기고, 완료 조건에서 빠진 값이 있으면 [onMissingStep]으로 그 단계로 보낸다.
+ * 012 화면에는 뒤로 키가 없어 [onBack]이 있으면 이 단계가 위에 뒤로 키를 그린다(019 FR-010).
  */
 @Composable
 fun ReminderRoute(
@@ -68,6 +72,7 @@ fun ReminderRoute(
     reminderContent: @Composable (onDone: () -> Unit, onSkip: () -> Unit) -> Unit,
     onCompleted: () -> Unit,
     onMissingStep: (OnboardingStep) -> Unit = {},
+    onBack: (() -> Unit)? = null,
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     LaunchedEffect(viewModel) {
@@ -77,6 +82,18 @@ fun ReminderRoute(
         viewModel.backToStep.collect(onMissingStep)
     }
     Column(modifier = Modifier.fillMaxSize()) {
+        if (onBack != null) {
+            LearnRunRoundIconButton(
+                icon = DesignR.drawable.ic_lucide_chevron_left,
+                contentDescription = stringResource(R.string.onboarding_back),
+                onClick = onBack,
+                modifier =
+                    Modifier
+                        .statusBarsPadding()
+                        .padding(start = LearnRunTheme.spacing.xl, top = LearnRunTheme.spacing.lg)
+                        .testTag(OnboardingTestTags.BACK),
+            )
+        }
         if (state.failed) {
             Text(
                 text = stringResource(R.string.onboarding_complete_failed),

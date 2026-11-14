@@ -78,6 +78,7 @@ import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
 import com.learnrun.app.R
 import com.learnrun.app.map.PreRunLocationMap
+import com.learnrun.app.settings.PrivacyPolicyScreen
 import com.learnrun.app.settings.SettingsGroup
 import com.learnrun.app.settings.SettingsItem
 import com.learnrun.app.settings.SettingsScreen
@@ -341,6 +342,7 @@ object NavigationTestTags {
 // assessment: 003 측정 결과·제안 저장소. 없으면(화면 뼈대 테스트) 측정 화면 대신 자리 표시 화면을 그린다.
 // stages: 001 스테이지 저장소. 003 재선택 안내가 사다리 예약을 읽는다.
 // runScreen: 006 달리기 화면. 끝나면 runId로 009 결과 화면에 간다. 워밍업 3분을 못 채워 저장하지 않은 run은 홈으로 돌아가 안내한다(009 FR-006). 없으면(화면 뼈대 테스트) 자리 표시 화면이다.
+//   첫 측정·재측정 run은 세 번째 콜백(onAssessmentFinished)으로 받아 009 결과를 거치지 않고 003 측정 결과로 바로 간다(019 FR-013).
 // resultScreen: 009 결과 화면. 닫기·측정 결과(003)로 넘기기 콜백을 받는다. 없으면(화면 뼈대 테스트) 자리 표시 화면이다.
 // runRequested: 진행 중 달리기나 이어 달리기 질문이 있으면 true. 그동안 다른 화면에 있으면 달리기 화면으로 보낸다.
 // openRunSignal: 진행 중 알림을 눌러 앱을 열 때마다 바뀌는 값. 바뀌었을 때 진행 중 달리기가 있으면 달리기 화면으로 간다.
@@ -362,7 +364,13 @@ fun LearnRunNavHost(
     // 017 US4 측정 무효 결과 지도. 끝난 run의 저장 경로를 카카오맵(못 쓰면 지도 배경 없는 경로)으로 그린다. null이면 가상 지도다.
     assessmentRouteMap: (@Composable (runId: Id, modifier: Modifier) -> Unit)? = null,
     stages: StageRepository? = null,
-    runScreen: (@Composable (onFinished: (runId: String) -> Unit, onDiscarded: () -> Unit) -> Unit)? = null,
+    runScreen: (
+        @Composable (
+            onFinished: (runId: String) -> Unit,
+            onDiscarded: () -> Unit,
+            onAssessmentFinished: (runId: String) -> Unit,
+        ) -> Unit
+    )? = null,
     voiceGuidance: VoiceGuidanceSettings? = null,
     resultScreen: (
         @Composable (
@@ -555,8 +563,15 @@ fun LearnRunNavHost(
     }
     // 하단 탭을 숨기는 첫 실행·달리기 전 화면은 "다음"·"건너뛰기" 같은 CTA가 화면 아래에 고정돼 있다.
     // 스낵바가 그 위를 덮어 터치를 가로채지 않게 이 화면들에서는 상태 표시줄 아래 위쪽에 띄운다(DESIGN.md 공용 UI 우선).
+    // 006 종료 직후 결과를 처음 본 것으로 남긴다(011 새 결과 표시). 009 결과 화면과, 009를 거치지 않는 측정 결과 경로가 같이 쓴다.
+    val markResultSeen: suspend (runId: String) -> Unit = { runId ->
+        val id = Id.parse(runId).getOrNull()
+        if (signedIn && stageAccountId != null && id != null) resultSeen?.markSeen(id, ViewOrigin.RESULT_SCREEN)
+    }
     Scaffold(
         modifier = modifier,
+        // 화면이 바뀌는 사이 NavHost가 비는 프레임에도 기본 검은 바탕 대신 앱 화면 바탕이 보이게 한다(019 FR-013).
+        containerColor = LearnRunTheme.colors.screen,
         snackbarHost = { if (!hideBottomBar) SnackbarHost(snackbarHostState) },
         // 첫 실행 흐름·달리는 중·설정 하위 화면에서는 하단 탭을 숨긴다.
         bottomBar = {
@@ -930,6 +945,7 @@ fun LearnRunNavHost(
             }
             composable(LearnRunRoutes.PERMISSION) {
                 if (permissionStateProvider != null) {
+                    // 온보딩을 지우고 들어오므로 뒤에 화면이 없다. 뒤로 가면 홈으로 간다(019 FR-010).
                     PermissionFlowRoute(
                         provider = permissionStateProvider,
                         onFinished = {
@@ -937,6 +953,7 @@ fun LearnRunNavHost(
                                 popUpTo(LearnRunRoutes.PERMISSION) { inclusive = true }
                             }
                         },
+                        onBack = { navController.popBackOrStageHome() },
                     )
                 } else {
                     DestinationPlaceholder(
@@ -956,6 +973,7 @@ fun LearnRunNavHost(
                                 launchSingleTop = true
                             }
                         },
+                        onBack = { navController.popBackOrStageHome() },
                     )
                 } else {
                     DestinationPlaceholder(
@@ -1178,6 +1196,16 @@ fun LearnRunNavHost(
                             navController.goStageHome()
                             scope.launch { snackbarHostState.showSnackbar(discardedMessage) }
                         },
+                        { runId ->
+                            // 측정은 009 결과를 거치면 그 화면이 하단 탭 있는 화면이라 한 프레임 탭과 아래 여백이 생겨 검게 깜빡인다(019 FR-013, QA-08).
+                            // 003 결과로 바로 가고, 009가 하던 결과 열람 기록만 남긴다.
+                            scope.launch { markResultSeen(runId) }
+                            val id = Id.parse(runId).getOrNull()
+                            // runId는 006이 만든 값이라 늘 읽힌다. 못 읽으면 009가 "기록을 찾을 수 없어요"로 받아 주도록 예전 경로로 보낸다.
+                            navController.navigate(id?.let(AssessmentRoutes::result) ?: LearnRunRoutes.runResult(runId)) {
+                                popUpTo(LearnRunRoutes.RUN) { inclusive = true }
+                            }
+                        },
                     )
                 } else {
                     DestinationPlaceholder(title = stringResource(R.string.run_title), onBack = { navController.popBackOrStageHome() })
@@ -1189,12 +1217,7 @@ fun LearnRunNavHost(
                 resultScreen =
                     resultScreen?.let { screen ->
                         { runId ->
-                            LaunchedEffect(runId, recordsOwner, resultSeen) {
-                                val id = Id.parse(runId).getOrNull()
-                                if (signedIn && stageAccountId != null && id != null) {
-                                    resultSeen?.markSeen(id, ViewOrigin.RESULT_SCREEN)
-                                }
-                            }
+                            LaunchedEffect(runId, recordsOwner, resultSeen) { markResultSeen(runId) }
                             screen(
                                 runId,
                                 { navController.closeReport(runId, isAssessment = false, routes = reportExitRoutes) },
@@ -1257,6 +1280,8 @@ fun LearnRunNavHost(
                             }
                         },
                         runRouteMap = assessmentRouteMap,
+                        // 결과·수준 안내를 그냥 닫으면 홈으로 간다(019 FR-011). 첫 실행 흐름은 앞 화면을 모두 지우고 와서 뒤에 화면이 없다.
+                        onClose = { navController.goStageHome() },
                     ),
             )
             // 스위치 항목(음성 안내)은 메인에서 바로 바꿔 따로 route가 없다.
@@ -1287,6 +1312,11 @@ fun LearnRunNavHost(
                             watchSettings(onBack)
                         }
 
+                        // 019 FR-012: 앱 안 처리방침 화면. 권한 저장소 없이도 그린다.
+                        item == SettingsItem.PRIVACY_POLICY -> {
+                            PrivacyPolicyScreen(onBack = onBack)
+                        }
+
                         permissionStateProvider == null -> {
                             DestinationPlaceholder(title = stringResource(item.title), onBack = { navController.popBackOrStageHome() })
                         }
@@ -1314,7 +1344,7 @@ fun LearnRunNavHost(
 
                         // 설정에서 다시 연 배터리 안내는 끝나면 이전 화면으로 돌아간다(FR-011).
                         item == SettingsItem.BATTERY -> {
-                            BatteryGuideRoute(provider = permissionStateProvider, onFinished = { navController.popBackStack() })
+                            BatteryGuideRoute(provider = permissionStateProvider, onFinished = onBack, onBack = onBack)
                         }
 
                         else -> {

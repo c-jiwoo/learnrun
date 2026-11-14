@@ -13,6 +13,7 @@ import com.learnrun.core.domain.port.AuthRepository
 import com.learnrun.core.domain.port.GoogleCredential
 import com.learnrun.core.domain.port.NicknameAvailability
 import com.learnrun.core.domain.port.NicknameChecker
+import com.learnrun.core.domain.port.Session
 import com.learnrun.core.domain.port.SignupConsent
 import com.learnrun.core.domain.port.SignupInput
 import kotlinx.coroutines.Job
@@ -112,8 +113,13 @@ class SignupViewModel(
     // 문제가 난 동작. 재시도 버튼이 다시 부른다.
     private var lastAction: (() -> Unit)? = null
 
+    // 로그인에서 409 SIGNUP_REQUIRED를 받은 credential. 서버가 challenge를 소모하지 않았으므로 가입 확정 때 다시 쓴다(019 FR-014).
+    // 계정 선택 창을 두 번 띄우지 않으려는 것이다. 가입을 취소하거나 다시 로그인하면 버린다.
+    private var signupCredential: GoogleCredential? = null
+
     fun signInWithGoogle() {
         launchAction(::signInWithGoogle) {
+            signupCredential = null
             val credential = credential() ?: return@launchAction
             when (val result = auth.signIn(credential, signup = null)) {
                 is DomainResult.Success -> {
@@ -124,6 +130,7 @@ class SignupViewModel(
                     val error = result.error
                     if (error is DomainError.Conflict && error.code == SIGNUP_REQUIRED) {
                         // 새 계정이면 이전 입력 없이 닉네임부터 받는다.
+                        signupCredential = credential
                         mutableState.value = SignupUiState(step = SignupStep.NICKNAME)
                     } else {
                         fail(error)
@@ -259,10 +266,9 @@ class SignupViewModel(
                     ),
             )
         launchAction(::submitConsent) {
-            // 로그인 때 받은 challenge는 서버가 이미 썼으므로 새 credential로 보낸다.
-            val credential = credential() ?: return@launchAction
-            when (val result = auth.signIn(credential, input)) {
+            when (val result = signUp(input) ?: return@launchAction) {
                 is DomainResult.Success -> {
+                    signupCredential = null
                     // 신체 정보는 선택이라 저장에 실패해도 가입을 되돌리지 않는다.
                     current.body().takeUnless { it.isEmpty }?.let { bodyWriter.save(it) }
                     mutableState.update { it.copy(finished = SignupResult.SIGNED_UP) }
@@ -275,12 +281,34 @@ class SignupViewModel(
         }
     }
 
+    /**
+     * 로그인에서 받은 credential로 가입을 확정한다. 그 challenge가 만료됐거나(10분) 서버가 받아 주지 않으면 그때만 계정 선택을 다시 띄운다.
+     * 계정 선택을 닫았으면 null이다.
+     */
+    private suspend fun signUp(input: SignupInput): DomainResult<Session>? {
+        val kept = signupCredential
+        if (kept != null) {
+            val result = auth.signIn(kept, input)
+            if (!result.needsNewCredential()) return result
+            signupCredential = null
+        }
+        val fresh = credential() ?: return null
+        return auth.signIn(fresh, input)
+    }
+
+    // 보관한 challenge가 없거나 만료됐다(Validation REQUIRED challengeId), 또는 서버가 challenge를 거절했다(401).
+    private fun DomainResult<*>.needsNewCredential(): Boolean {
+        val error = (this as? DomainResult.Failure)?.error ?: return false
+        return error == DomainError.Unauthenticated || (error is DomainError.Validation && error.field == CHALLENGE_FIELD)
+    }
+
     /** "다시 동의": 동의 화면으로 돌아간다. */
     fun reconsent() = mutableState.update { it.copy(showConsentRejected = false) }
 
     /** "가입 취소": 입력한 값을 모두 버리고 로그인 화면으로 돌아간다. */
     fun cancelSignup() {
         lastAction = null
+        signupCredential = null
         mutableState.value = SignupUiState()
     }
 
@@ -410,6 +438,9 @@ class SignupViewModel(
         const val SIGNUP_REQUIRED = "SIGNUP_REQUIRED"
         const val CONSENT_VERSION_CHANGED = "CONSENT_VERSION_CHANGED"
         const val NICKNAME_TAKEN = "NICKNAME_TAKEN"
+
+        // core:data AuthRepositoryImpl.CHALLENGE_FIELD와 같은 값. 보관한 challenge가 없거나 만료됐다는 뜻이다.
+        const val CHALLENGE_FIELD = "challengeId"
         const val ACCOUNT_BLOCKED = "ACCOUNT_BLOCKED"
         const val BIRTH_DATE_DIGITS = 8
         const val MIN_AGE = 14
