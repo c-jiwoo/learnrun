@@ -26,6 +26,7 @@ import com.learnrun.wear.ui.WearExercisePermissionSettingsScreen
 import com.learnrun.wear.ui.WearRunAction
 import com.learnrun.wear.ui.WearRunScreen
 import com.learnrun.wear.ui.offerExerciseSettings
+import com.learnrun.wear.ui.requestExerciseOnLaunch
 import com.learnrun.wear.ui.requiresExercisePermission
 import com.learnrun.wear.ui.showExercisePermission
 import dagger.hilt.android.AndroidEntryPoint
@@ -87,7 +88,15 @@ class WearMainActivity : ComponentActivity() {
             locationBlocked = savedInstanceState.getBoolean(KEY_LOCATION_BLOCKED)
             locationSilentDenials = savedInstanceState.getInt(KEY_LOCATION_SILENT_DENIALS)
         }
-        if (savedInstanceState == null && !statusPublisher.hasExercisePermission()) launchExercisePermission()
+        // 그냥 열었을 때는 권한 안내 화면(이유 + 허용)을 먼저 보이고, 휴대폰이 권한 딥링크로 열었을 때만 바로 묻는다(S15P31E104-599, QA 5차 F56).
+        if (requestExerciseOnLaunch(
+                savedInstanceState == null,
+                statusPublisher.hasExercisePermission(),
+                intent?.isPermissionDeepLink() == true,
+            )
+        ) {
+            launchExercisePermission()
+        }
         setContent {
             MaterialTheme {
                 AppScaffold {
