@@ -40,7 +40,7 @@ class NotificationSettingsScreenTest {
         show(NotificationSettingsUiState.initial())
 
         composeRule.onNodeWithText("오전 7:00").assertIsDisplayed()
-        composeRule.onNodeWithText("꺼져 있어요. 켜면 고른 요일에 알려 드려요").assertIsDisplayed()
+        composeRule.onNodeWithText("꺼져 있어요. 요일을 고르면 알림이 켜져요").assertIsDisplayed()
         composeRule.onNodeWithTag(NotificationSettingsTestTags.PREVIEW).assertDoesNotExist()
         composeRule.onNodeWithTag(NotificationSettingsTestTags.NEXT).assertDoesNotExist()
     }

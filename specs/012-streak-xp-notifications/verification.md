@@ -241,3 +241,36 @@ T076은 Android 14(허용·거부)와 Android 12 기기, 하룻밤 대기가 남
 ## 확인하지 못한 테스트
 
 - `StageHomeScreenTest`(004 홈 slot)는 androidTest라 기기가 없어 돌리지 못했다.
+
+## 러닝 알림 요일 선택 동작 개선 (2026-11-13, S15P31E104-570)
+
+- 범위: T092, 설정 화면의 요일·매일 선택과 켜짐 상태 연동. 요일 선택 시 켜고 마지막 요일 해제·스위치 끄기는 꺼짐과 미선택으로 표시한다. 저장된 시간·요일 쌍은 기존 profile 계약대로 보존하며 재선택 시 새 요일만 저장한다. DB·API와 온보딩의 최종 확인·건너뛰기 동작은 변경하지 않았다.
+- 자동 켜짐도 기존 OS 알림 권한 요청으로 연결한다. 추가 요일 선택은 권한을 반복 요청하지 않는다. 저장 요청을 순서대로 처리하고 이전 저장 관찰값이 최신 선택을 덮어쓰지 않게 했다. 저장 실패는 마지막 관찰 상태로 복구하고 기존 실패 안내를 보인다.
+
+| 검증 | 결과 |
+| --- | --- |
+| `NotificationSettingsViewModelTest` | 10개 통과: 자동 켜짐·꺼짐, 매일, 재진입·시간 보존, 새 요일만 적용, 권한 요청 신호, 연속 선택, 저장 실패, 외부 갱신 |
+| `NotificationSettingsRouteTest` | 2개 통과: 실제 route에서 요일·매일 선택의 권한 요청 연결과 거절 안내 |
+| `NotificationSettingsScreenTest` | 7개 통과: 기존 화면·미리보기·차단 안내와 새 꺼짐 문구 |
+| `RunReminderPromptTest` | 6개 통과: 기존 온보딩 회귀 |
+| `NotificationSettingsRepositoryTest` | 5개 통과: 기존 저장·동기화·시간/요일 보존 계약 |
+| `ReminderAlarmRobolectricTest` | 8개 통과: 단일 예약·꺼짐 취소·재부팅·발송 경로 |
+| 합계 | 38개, 실패·오류·생략 0개 |
+| `feature:engagement:ktlintCheck`·`lintDebug` | 통과 |
+
+최종 실행 명령(`android/`):
+
+```powershell
+.\gradlew.bat :feature:engagement:testDebugUnitTest --tests '*NotificationSettings*' --tests '*RunReminderPromptTest' :core:data:testFakeDebugUnitTest --tests '*NotificationSettingsRepositoryTest' --tests '*ReminderAlarmRobolectricTest' :feature:engagement:ktlintCheck :feature:engagement:lintDebug --offline --console=plain
+```
+
+Figma의 182:2 노드는 세션 생성·디자인 조회·스크린샷 도구가 모두 접근을 거부해 원본 대조를 하지 못했다. 기존 화면 배치와 공용 컴포넌트·토큰을 유지하고 동작·안내 문구만 변경했다.
+
+SM-S926N에 수정이 포함된 `serverDebug` APK를 기존 앱 데이터 유지 방식으로 설치하고 실행을 확인했다. 설치 전 기존 앱과 서명·지도 키가 같은지 확인했다. 2026-11-13 15:20 실제 예약 시각에 receiver가 실행됐으며 `reminder_logs`에 `SKIPPED_RAN_TODAY`가 기록됐다. 오늘 시작한 러닝이 있어 발송을 생략한 것으로, 실제 알림 게시·수신 성공을 확인한 결과는 아니다. 발송 조건은 변경하지 않았다. 실제 OS 권한 팝업·다른 휴대폰 동기화는 확인하지 않았다. Jira는 dev 머지 전까지 진행 중으로 유지한다.
+
+### MR !558 리뷰 반영
+
+- 같은 시간을 다시 저장하면 StateFlow가 같은 관찰값을 방출하지 않아 다음 알림·미리보기가 비어 남는 문제를 수정했다. 성공한 요청과 마지막 관찰값의 설정이 일치할 때만 안내를 복원하므로, 관찰값이 늦게 오는 동안 최신 사용자 선택을 이전 값으로 덮지 않는다.
+- 첫 관찰 전 저장 실패는 초기 화면 상태로 복구하고 실패 안내를 표시한다. 기존 관찰값이 있으면 해당 상태로 복구한다.
+- 같은 값 저장의 안내 복원·첫 관찰 전 실패 회귀 테스트 2개를 추가하고, 관찰값이 오지 않은 저장 성공 뒤 사용자 선택이 유지되는지 기존 테스트에 검증을 추가했다.
+- 최신 dev 병합 후 관련 테스트 27개(ViewModel 12·Route 2·화면 7·온보딩 6), `:feature:engagement:ktlintCheck`·`lintDebug`가 통과했다. 저장소·발송 코드는 변경하지 않아 앞선 저장소·알람 테스트 13개는 이번 리뷰 수정에서는 재실행하지 않았다.
