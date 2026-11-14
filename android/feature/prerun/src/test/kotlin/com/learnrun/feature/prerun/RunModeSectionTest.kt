@@ -48,6 +48,7 @@ class RunModeSectionTest {
     @get:Rule val rule = createComposeRule()
     private val f = RunModeFixture()
     private var settings = 0
+    private var permissionRequests = 0
 
     private fun show(
         mode: RunMode = RunMode.PHONE,
@@ -75,7 +76,13 @@ class RunModeSectionTest {
             )
         rule.setContent {
             LearnRunTheme(darkTheme = false) {
-                PreRunDestination(vm, PreRunSlots({ _, _, _ -> }, {}), {}, onWatchSettings = { settings++ })
+                PreRunDestination(
+                    vm,
+                    PreRunSlots({ _, _, _ -> }, {}),
+                    {},
+                    onWatchSettings = { settings++ },
+                    onRequestWatchPermission = { permissionRequests++ },
+                )
             }
         }
         rule.waitUntil { vm.state.value != null }
@@ -144,13 +151,18 @@ class RunModeSectionTest {
         }
     }
 
-    @Test fun `권한 없는 WATCH 기본값은 잠긴 채 펼치고 설정 경로를 제공한다`() {
+    // S15P31E104-597: 워치 측정 권한이 없어 잠겼으면 설정으로 보내지 않고 그 자리에서 워치 앱을 열어 묻는다(013 FR-003).
+    @Test fun `권한 없는 WATCH 기본값은 잠긴 채 펼치고 그 자리에서 워치 권한을 묻는다`() {
         show(mode = RunMode.WATCH, watch = WatchStatus.NO_PERMISSION)
         rule.onNodeWithTag("prerun_mode_WATCH").performScrollTo().assertIsNotEnabled()
         rule.onNodeWithTag("prerun_mode_PHONE_WATCH").assertIsNotEnabled()
         rule.onNodeWithText(PreRunPhrases.text(PreRunPhrases.WATCH_PERMISSION_LOCK)).assertExists()
-        rule.onNodeWithTag("prerun_watch_settings").performScrollTo().performClick()
-        rule.runOnIdle { assertEquals(1, settings) }
+        rule.onNodeWithTag("prerun_watch_settings").assertDoesNotExist()
+        rule.onNodeWithTag("prerun_watch_permission").performScrollTo().performClick()
+        rule.runOnIdle {
+            assertEquals(1, permissionRequests)
+            assertEquals(0, settings)
+        }
         rule.onNodeWithTag(PreRunTestTags.PRIMARY_ACTION).assertIsNotEnabled()
     }
 

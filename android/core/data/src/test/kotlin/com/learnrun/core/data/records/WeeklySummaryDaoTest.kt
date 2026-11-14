@@ -78,6 +78,23 @@ class WeeklySummaryDaoTest {
             assertTrue(rows.all { it.run.userId == owner.toString() && it.run.start.localDate in today.minusDays(6)..today })
         }
 
+    // S15P31E104-579: 무효 측정은 최근 7일 횟수·평균에서 빼고, 기록 목록 쿼리는 그대로 둔다.
+    @Test fun `INVALID_MEASUREMENT stays out of the seven day summary`() =
+        runTest {
+            val fixture = RecordsScenarios.generate(RecordsScenario.WINDOW_7D)
+            account.db.seedRecords(fixture)
+            val dao = account.db.recordsDao()
+            val before = dao.observeSevenDayRuns(owner.toString(), today.minusDays(6), today).first()
+            val target = before.first().run
+            account.db.markInvalidMeasurement(target.id, target.userId)
+
+            val after = dao.observeSevenDayRuns(owner.toString(), today.minusDays(6), today).first()
+            assertEquals(before.size - 1, after.size)
+            assertTrue(after.none { it.run.id == target.id })
+            assertEquals(after.map { it.run.id }, dao.getSevenDayRuns(owner.toString(), today.minusDays(6), today).map { it.run.id })
+            assertTrue(dao.getItem(owner.toString(), target.id) != null)
+        }
+
     @Test fun `WEEK_BARS fills seven days and includes only saved week completed distances`() =
         runTest {
             val fixture = RecordsScenarios.generate(RecordsScenario.WEEK_BARS)

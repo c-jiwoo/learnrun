@@ -72,8 +72,10 @@ fun WearRunScreen(
                 when (state) {
                     is WearRunUiState.StartFailed -> {
                         WearLabel(stringResource(R.string.run_start_failed_title), WearScreenTokens.title, WearScreenTokens.text)
-                        WearLabel(stringResource(startFailureMessage(state.reason)))
-                        WearLabel(stringResource(R.string.run_start_failed_phone_retry))
+                        // 사용자가 할 수 있는 일이 있는 원인(권한)만 따로 알린다. 휴대폰은 013 FR-012대로 이미 휴대폰만으로
+                        // 이어 가므로 다시 시도하라고 하지 않는다(S15P31E104-592, QA F60).
+                        startFailureMessage(state.reason)?.let { WearLabel(stringResource(it)) }
+                        WearLabel(stringResource(R.string.run_start_failed_phone_continues))
                         WearActionButton(stringResource(R.string.run_start_failed_dismiss), { onAction(WearRunAction.DismissStartFailure) })
                     }
 
@@ -137,13 +139,16 @@ fun WearExercisePermissionSettingsScreen(
     }
 }
 
-internal fun startFailureMessage(failure: WearStartFailure): Int =
+/** 시작 실패 원인 중 사용자가 고칠 수 있는 것(권한)만 안내 문구가 있다. 나머지는 내부 단계라 따로 보이지 않는다(로그에는 남는다). */
+internal fun startFailureMessage(failure: WearStartFailure): Int? =
     when (failure) {
         WearStartFailure.PERMISSION -> R.string.run_start_failed_permission
-        WearStartFailure.PREPARATION -> R.string.run_start_failed_preparation
-        WearStartFailure.CALLBACK_REGISTRATION -> R.string.run_start_failed_callback
-        WearStartFailure.SENSOR_START -> R.string.run_start_failed_sensor
-        WearStartFailure.FOREGROUND_SERVICE -> R.string.run_start_failed_service
+
+        WearStartFailure.PREPARATION,
+        WearStartFailure.CALLBACK_REGISTRATION,
+        WearStartFailure.SENSOR_START,
+        WearStartFailure.FOREGROUND_SERVICE,
+        -> null
     }
 
 @Composable

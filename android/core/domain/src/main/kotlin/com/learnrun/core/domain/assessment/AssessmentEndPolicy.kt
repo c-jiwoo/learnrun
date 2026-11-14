@@ -53,6 +53,7 @@ object AssessmentEndPolicy {
                 currentPaceSecPerKm = live.currentPaceSecPerKm,
                 remaining = if (reached) remainingMinimum(live) else remaining(plan, live),
                 stopEndsInMs = stoppedSince?.let { (AssessmentRules.STOP_END_MS - (elapsed - it)).coerceAtLeast(0) },
+                judgedMovingMs = live.movingMs,
             ),
         )
     }

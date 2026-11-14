@@ -1020,6 +1020,7 @@ private fun ControlDock(
                 holdMillis = TrackingTokens.FINISH_HOLD_MS,
                 onHoldComplete = onFinish,
                 enabled = snapshot.state != RunSessionState.FINISHING,
+                releaseHint = stringResource(R.string.run_finish_hold_hint),
                 modifier = Modifier.testTag(RunScreenTags.FINISH),
             )
         }

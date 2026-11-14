@@ -86,6 +86,7 @@ class ObservePreRunState(
                         if (draft == null) {
                             entry.challengeTarget?.let(RunSelection::challenge)
                                 ?: entry.lowerStage?.let { RunSelection(RunSlotKind.MAINTENANCE, StageSelection.Lower(it)) }
+                                ?: RunSelection(RunSlotKind.MAINTENANCE).takeIf { entry.currentMaintenance }
                         } else {
                             draft.selectionKind?.let { kind ->
                                 RunSlotKind.entries.find { it.name == kind.name }?.let {

@@ -15,6 +15,7 @@ import com.learnrun.core.data.sync.SyncScheduler
 import com.learnrun.core.data.sync.saveServerRun
 import com.learnrun.core.domain.common.DomainResult
 import com.learnrun.core.domain.model.Id
+import com.learnrun.core.domain.model.run.RunKind
 import com.learnrun.core.domain.model.run.SyncState
 import com.learnrun.core.domain.model.run.Tracking
 import com.learnrun.core.domain.model.run.TrackingEndReason
@@ -285,6 +286,68 @@ class DistanceMilestoneRepositoryTest {
                     .isEmpty(),
             )
             assertTrue(account.outbox().isEmpty())
+        }
+
+    // S15P31E104-579: 기록 탭 누적 거리 카드는 무효 측정 거리를 더하지 않는다.
+    @Test fun `INVALID_MEASUREMENT stays out of the cumulative distance card`() =
+        runTest {
+            val fixture = RecordsScenarios.generate(RecordsScenario.SUM_ALL)
+            account.db.seedRecords(fixture)
+            val dao = account.db.distanceMilestoneDao()
+            val before = dao.observeTotal(account.userId.toString()).first()
+            val target = fixture.foundation.runs.first { it.userId == account.userId && it.kind == RunKind.ASSESSMENT }
+            account.db.markInvalidMeasurement(target.id.toString(), account.userId.toString())
+
+            val after = dao.observeTotal(account.userId.toString()).first()
+            assertTrue(target.tracking.distanceMeters > 0)
+            assertEquals(before - target.tracking.distanceMeters, after, 0.001)
+            // 이정표 합계도 같은 기준이다.
+            assertEquals(after, dao.processedTotal(account.userId.toString()), 0.001)
+        }
+
+    // S15P31E104-579: 무효 측정은 이정표 처리만 끝내고 누적에 더하지 않아 이정표가 열리지 않는다.
+    @Test fun `INVALID_MEASUREMENT is processed without opening a milestone`() =
+        runTest {
+            val fixture = RecordsScenarios.generate(RecordsScenario.MILESTONE_ONCE)
+            account.db.seedRecords(fixture)
+            val run = fixture.foundation.runs.last()
+            val id = run.id.toString()
+            val user = account.userId.toString()
+            account.db.markInvalidMeasurement(id, user)
+            account.db.runCompletionOriginDao().insertIfAbsent(RunCompletionOriginEntity(id, CompletionOrigin.LOCAL_FINISH))
+
+            completion.apply(account.databases.current.value!!, id, CompletionOrigin.LOCAL_FINISH)
+
+            val dao = account.db.distanceMilestoneDao()
+            assertTrue(dao.keys(user).isEmpty())
+            assertTrue(id !in dao.unprocessed(user))
+            assertTrue(scheduled.isEmpty())
+        }
+
+    // S15P31E104-579: 판정 행이 아직 없는 측정 run도 기다리지 않고 순서대로 처리한다. 무효인지는 결과 화면과 같은 계산으로 가린다.
+    @Test fun `UNJUDGED_ASSESSMENT is judged on the spot instead of waiting for its measurement row`() =
+        runTest {
+            val fixture = RecordsScenarios.generate(RecordsScenario.MILESTONE_ONCE)
+            account.db.seedRecords(fixture)
+            val run = fixture.foundation.runs.last()
+            val id = run.id.toString()
+            val user = account.userId.toString()
+            // 이동 2분이라 10분 기준에 못 미치는 무효 측정이다. 거리는 이정표를 넘길 만큼 그대로 둔다.
+            val invalid =
+                run.copy(
+                    kind = RunKind.ASSESSMENT,
+                    tracking = shortTracking(run.startedAt).copy(distanceMeters = run.tracking.distanceMeters),
+                )
+            account.db.runDao().upsertAggregate(invalid.toAggregate())
+            account.db.runCompletionOriginDao().insertIfAbsent(RunCompletionOriginEntity(id, CompletionOrigin.LOCAL_FINISH))
+            val dao = account.db.distanceMilestoneDao()
+            assertNull(account.db.stageDao().getMeasurementByRun(id))
+            assertTrue(id in dao.unprocessed(user))
+
+            completion.apply(account.databases.current.value!!, id, CompletionOrigin.LOCAL_FINISH)
+
+            assertTrue(dao.keys(user).isEmpty())
+            assertTrue(id !in dao.unprocessed(user))
         }
 
     @Test fun `MILESTONE_ORIGIN live finish and watch events create once without changing source data`() =

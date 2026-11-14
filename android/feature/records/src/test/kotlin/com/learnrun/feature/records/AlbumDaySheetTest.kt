@@ -12,6 +12,7 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import com.learnrun.core.designsystem.theme.LearnRunTheme
 import com.learnrun.core.domain.model.Id
+import com.learnrun.core.domain.model.run.RunKind
 import com.learnrun.core.domain.records.RecordDetail
 import com.learnrun.core.domain.report.card.CardContent
 import com.learnrun.core.domain.report.card.CardKind
@@ -106,6 +107,22 @@ class AlbumDaySheetTest {
         compose.onAllNodesWithText("다음 러닝").assertCountEquals(0)
         // 카드가 없는 러닝은 섬을 그리고 누를 수 없다.
         compose.onNodeWithContentDescription("카드 없음").assertExists()
+    }
+
+    // S15P31E104-595: 기록 도전은 선택 스테이지에 당시 현재 스테이지가 들어 있다. 러닝 줄은 기록 상세 제목처럼 도전 대상 스테이지를 쓴다.
+    @Test fun `challenge run row uses the challenge target stage like the record detail title`() {
+        val challenge =
+            base.copy(
+                runId = Id(UUID.randomUUID()),
+                kind = RunKind.CHALLENGE,
+                startConditions = base.startConditions.copy(currentStageNumber = 1, selectedStageNumber = 1, challengeStageNumber = 2),
+            )
+        compose.setContent { LearnRunTheme { AlbumDaySheet(AlbumDayState(date, listOf(run(challenge))), {}, {}, {}) } }
+        compose.waitForIdle()
+
+        assertEquals("스테이지 2 · ${kindText(RunKind.CHALLENGE)}", runTitle(challenge))
+        compose.onNodeWithText(runTitle(challenge)).assertExists()
+        compose.onAllNodesWithText("스테이지 1 · ${kindText(RunKind.CHALLENGE)}").assertCountEquals(0)
     }
 
     @Test fun `two runs page with next and previous keys and run row follows the current card`() {

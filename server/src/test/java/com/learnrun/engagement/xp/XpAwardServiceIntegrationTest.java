@@ -9,18 +9,26 @@ import com.fasterxml.jackson.databind.node.ObjectNode;
 import com.learnrun.run.JudgementStatus;
 import com.learnrun.run.RunSamples;
 import com.learnrun.stage.FoundationSamples;
+import com.learnrun.stage.MeasurementType;
 import com.learnrun.stage.RunKind;
 import com.learnrun.stage.StageRegressionFixtures;
 import com.learnrun.support.EmbeddedPostgresIntegrationTest;
 import com.learnrun.support.OpenApiContractValidator;
 import com.learnrun.support.TestAccount;
+import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
+import java.util.concurrent.CyclicBarrier;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
+import java.util.concurrent.TimeUnit;
 import lombok.SneakyThrows;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.test.web.servlet.MvcResult;
 import org.springframework.test.web.servlet.request.MockMvcRequestBuilders;
 
@@ -32,8 +40,10 @@ class XpAwardServiceIntegrationTest extends EmbeddedPostgresIntegrationTest {
   private static final String RUNS = "/api/v1/me/runs:sync";
   private static final String FOUNDATION = "/api/v1/me/foundation:sync";
   private static final String XP_AWARDS = "/api/v1/me/xp-awards";
+  private static final int CONCURRENT_ROUNDS = 10;
   private final OpenApiContractValidator engagementContract =
       OpenApiContractValidator.forSpec("012-streak-xp-notifications");
+  @Autowired private XpAwardService xpAwardService;
 
   @Test
   @DisplayName("완료한 기록 유지 run은 10 XP 한 행이고 같은 run을 세 번 보내도 한 행이다")
@@ -113,6 +123,96 @@ class XpAwardServiceIntegrationTest extends EmbeddedPostgresIntegrationTest {
 
     assertEquals(200, result.getResponse().getStatus());
     assertEquals(List.of(Map.of("run_id", runId, "amount", 10)), awards(account));
+  }
+
+  @Test
+  @DisplayName("측정 XP는 하루 1회다: 같은 날 두 번째 측정은 XP가 없고 다음 날 측정은 다시 받는다")
+  void measurementXpOncePerDay() {
+    TestAccount account = createAccount();
+    UUID first = insertRun(account.userId());
+    UUID sameDay =
+        insertRun(
+            account.userId(),
+            "ASSESSMENT",
+            Instant.parse("2026-10-12T05:00:00Z"),
+            "PENDING",
+            null,
+            null);
+    UUID nextDay =
+        insertRun(
+            account.userId(),
+            "ASSESSMENT",
+            Instant.parse("2026-10-13T00:00:00Z"),
+            "PENDING",
+            null,
+            null);
+
+    MvcResult result =
+        post(
+            account,
+            FOUNDATION,
+            FoundationSamples.mutation(0)
+                .withMeasurements(
+                    List.of(
+                        FoundationSamples.measurement(first),
+                        FoundationSamples.measurement(sameDay, MeasurementType.REASSESSMENT, null),
+                        FoundationSamples.measurement(
+                            nextDay, MeasurementType.REASSESSMENT, null))));
+
+    assertEquals(200, result.getResponse().getStatus());
+    List<UUID> awarded = awards(account).stream().map(row -> (UUID) row.get("run_id")).toList();
+    // 같은 날 두 측정 가운데 하나만 받는다(먼저 처리된 쪽). 다음 날 측정은 받는다.
+    assertEquals(2, awarded.size());
+    assertEquals(1, awarded.stream().filter(id -> id.equals(first) || id.equals(sameDay)).count());
+    assertEquals(true, awarded.contains(nextDay));
+  }
+
+  @Test
+  @DisplayName("같은 날 두 측정을 동시에 적립해도 하루 1회 잠금으로 한 행만 생긴다")
+  @SneakyThrows
+  void concurrentSameDayMeasurementsAwardOnce() {
+    // 잠금이 없으면 두 트랜잭션이 서로의 행을 보지 못해 둘 다 적립한다. 경합은 매번 나지 않아 여러 계정으로 되풀이한다.
+    ExecutorService pool = Executors.newFixedThreadPool(2);
+    try {
+      for (int round = 0; round < CONCURRENT_ROUNDS; round++) {
+        TestAccount account = createAccount();
+        UUID first = insertMeasuredRun(account.userId(), Instant.parse("2026-10-12T01:00:00Z"));
+        UUID second = insertMeasuredRun(account.userId(), Instant.parse("2026-10-12T02:00:00Z"));
+        CyclicBarrier barrier = new CyclicBarrier(2);
+        Future<Boolean> a =
+            pool.submit(
+                () -> {
+                  barrier.await(5, TimeUnit.SECONDS);
+                  return xpAwardService.awardForRun(account.userId(), first);
+                });
+        Future<Boolean> b =
+            pool.submit(
+                () -> {
+                  barrier.await(5, TimeUnit.SECONDS);
+                  return xpAwardService.awardForRun(account.userId(), second);
+                });
+
+        assertEquals(
+            1, (a.get(10, TimeUnit.SECONDS) ? 1 : 0) + (b.get(10, TimeUnit.SECONDS) ? 1 : 0));
+        assertEquals(1, awards(account).size(), "round " + round);
+      }
+    } finally {
+      pool.shutdownNow();
+    }
+  }
+
+  /** 측정 결과 행까지 있는 측정 run. foundation sync를 거치지 않아 적립은 테스트가 직접 부른다. */
+  private UUID insertMeasuredRun(UUID userId, Instant startedAt) {
+    UUID runId = insertRun(userId, "ASSESSMENT", startedAt, "PENDING", null, null);
+    jdbc.update(
+        """
+        INSERT INTO measurement_results (id, user_id, run_id, type, configuration, sustained_ms, distance_meters, end_reason,
+            perceived_exertion, valid, measured_at, axis, revision, updated_at)
+        VALUES (?, ?, ?, 'FIRST', 'COMFORTABLE', 600000, 1500, 'USER', 3, true, now(), 'DURATION', 1, now())""",
+        UUID.randomUUID(),
+        userId,
+        runId);
+    return runId;
   }
 
   @Test

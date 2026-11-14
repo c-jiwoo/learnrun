@@ -201,6 +201,10 @@ Epic: S15P31E104-166
 
 ---
 
+## 워치 자동 연결 (S15P31E104-597)
+
+- [x] T066 [US1] 페어링된 지원 워치와 워치 앱이 있으면 사용자가 직접 끊지 않은 한 자동으로 연결로 본다. `WatchLinkStore`에 "사용자가 직접 끊음"(기본 false)을 더하고 연결 의도를 그 반대로 맞춘다. 설정 해제는 이 값을 참으로, 연결은 거짓으로 바꾼다. 로그인·재설치로 계정이 바뀌면 이 값을 거짓으로 두고 자동 연결한다. 러닝 시작 화면에서 워치 방식이 권한 때문에 잠기면 "설정으로 가기" 대신 그 자리에서 워치 앱을 열어 권한을 요청한다(FR-001·FR-003 개정, QA 5차 F57·F58) (`android/core/data/src/main/kotlin/com/learnrun/core/data/watch/`, `android/feature/prerun/`, `android/app/`, 관련 테스트) (S15P31E104-597)
+
 ## Dependencies & Execution Order
 
 ### Phase 의존성

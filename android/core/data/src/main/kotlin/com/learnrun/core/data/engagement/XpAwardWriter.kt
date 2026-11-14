@@ -5,6 +5,7 @@ import com.learnrun.core.data.stage.RunFinalizedHook
 import com.learnrun.core.domain.common.Clock
 import com.learnrun.core.domain.common.IdGenerator
 import com.learnrun.core.domain.engagement.XpRules
+import com.learnrun.core.domain.model.run.RunKind
 import com.learnrun.core.domain.model.run.RunRecord
 import com.learnrun.core.domain.model.stage.MeasurementResult
 import javax.inject.Inject
@@ -32,6 +33,12 @@ class XpAwardWriter
             measurement: MeasurementResult?,
         ) {
             val draft = XpRules.award(run, measurement) ?: return
+            // 측정 XP는 하루(run 시작 지역 날짜) 1회다. 무효 측정을 반복해 XP를 쌓지 못하게 한다. 서버 XpAwardService와 같은 규칙이다(S15P31E104-580).
+            if (run.kind == RunKind.ASSESSMENT &&
+                db.xpAwardDao().hasAssessmentAwardOn(run.userId.toString(), run.start.localDate, run.id.toString())
+            ) {
+                return
+            }
             store.insertProvisional(db, run.userId, idGenerator.newId(), draft, clock.now())
         }
     }
