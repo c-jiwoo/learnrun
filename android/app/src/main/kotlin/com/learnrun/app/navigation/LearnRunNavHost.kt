@@ -12,6 +12,7 @@ import androidx.compose.animation.AnimatedContentTransitionScope
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.ExitTransition
+import androidx.compose.animation.core.MutableTransitionState
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.slideInVertically
 import androidx.compose.foundation.layout.Arrangement
@@ -35,6 +36,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
@@ -66,7 +68,6 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.NavBackStackEntry
 import androidx.navigation.NavController
 import androidx.navigation.NavDestination.Companion.hierarchy
-import androidx.navigation.NavGraph.Companion.findStartDestination
 import androidx.navigation.NavHostController
 import androidx.navigation.NavType
 import androidx.navigation.compose.DefaultNavTransitions
@@ -222,11 +223,15 @@ object LearnRunRoutes {
     const val RUN_START = "run-start"
 
     // 스테이지 모드 출발 준비(005). challenge는 홈에서 고른 기록 도전 단계, lower는 홈에서 고른 지난 단계다(004 FR-019·FR-028).
-    // 둘 다 없으면 현재 스테이지 기록 유지(오늘의 기본 선택)다. 시작 화면에서는 스테이지를 바꾸지 않는다(2026-11-06).
+    // maintenance는 홈의 현재 스테이지 시트에서 기록 유지를 고른 것이다. 셋 다 없으면(알림 등) 오늘의 기본 선택이고, 도전이 추천인 주에는
+    // 그것이 다음 스테이지 기록 도전이라 현재 스테이지 시트는 maintenance를 꼭 넘긴다(S15P31E104-594). 시작 화면에서는 스테이지를 바꾸지 않는다(2026-11-06).
     const val STAGE_RUN_CHALLENGE = "challenge"
     const val STAGE_RUN_LOWER = "lower"
+    const val STAGE_RUN_MAINTENANCE = "maintenance"
     private const val STAGE_RUN_START_PATH = "run-start/stage"
-    const val STAGE_RUN_START = "$STAGE_RUN_START_PATH?$STAGE_RUN_CHALLENGE={$STAGE_RUN_CHALLENGE}&$STAGE_RUN_LOWER={$STAGE_RUN_LOWER}"
+    const val STAGE_RUN_START =
+        "$STAGE_RUN_START_PATH?$STAGE_RUN_CHALLENGE={$STAGE_RUN_CHALLENGE}&$STAGE_RUN_LOWER={$STAGE_RUN_LOWER}" +
+            "&$STAGE_RUN_MAINTENANCE={$STAGE_RUN_MAINTENANCE}"
     const val FIRST_ASSESSMENT_START = "run-start/assessment/first"
 
     // 004 다음 목표 정하기(FR-039·FR-040). measurementId는 긴 휴식 뒤 003 실력 재기로 다시 잰 측정이다.
@@ -241,11 +246,13 @@ object LearnRunRoutes {
     fun stageRunStart(
         challengeTarget: Int? = null,
         lowerStage: Int? = null,
+        currentMaintenance: Boolean = false,
     ): String {
         val query =
             listOfNotNull(
                 challengeTarget?.let { "$STAGE_RUN_CHALLENGE=$it" },
                 lowerStage?.let { "$STAGE_RUN_LOWER=$it" },
+                "$STAGE_RUN_MAINTENANCE=true".takeIf { currentMaintenance },
             )
         return if (query.isEmpty()) STAGE_RUN_START_PATH else "$STAGE_RUN_START_PATH?${query.joinToString("&")}"
     }
@@ -621,7 +628,16 @@ fun LearnRunNavHost(
                                         onPending = { navController.navigate(AssessmentRoutes.pending(it)) },
                                     )
                                 },
-                                onStartRun = { lower -> navController.navigate(LearnRunRoutes.stageRunStart(lowerStage = lower)) },
+                                // 시트의 출발은 지난 단계(번호) 아니면 현재 스테이지 기록 유지(null)다. 현재 스테이지면 기록 유지를 명시한다(S15P31E104-594).
+                                onStartRun = { lower ->
+                                    navController.navigate(
+                                        LearnRunRoutes.stageRunStart(
+                                            lowerStage = lower,
+                                            currentMaintenance =
+                                                lower == null,
+                                        ),
+                                    )
+                                },
                                 onStartChallenge = { navController.navigate(LearnRunRoutes.stageRunStart(it)) },
                                 onSetNextGoal = { navController.navigate(LearnRunRoutes.nextGoal()) },
                                 isHomeVisible = signedIn && currentRoute == LearnRunRoutes.STAGE,
@@ -944,10 +960,16 @@ fun LearnRunNavHost(
                             nullable = true
                             defaultValue = null
                         },
+                        navArgument(LearnRunRoutes.STAGE_RUN_MAINTENANCE) {
+                            type = NavType.StringType
+                            nullable = true
+                            defaultValue = null
+                        },
                     ),
             ) { backStackEntry ->
                 val challengeTarget = backStackEntry.arguments?.getString(LearnRunRoutes.STAGE_RUN_CHALLENGE)?.toIntOrNull()
                 val lowerStage = backStackEntry.arguments?.getString(LearnRunRoutes.STAGE_RUN_LOWER)?.toIntOrNull()
+                val currentMaintenance = backStackEntry.arguments?.getString(LearnRunRoutes.STAGE_RUN_MAINTENANCE) == "true"
                 val plan = todayPlan
                 when {
                     plan == null -> {
@@ -984,7 +1006,7 @@ fun LearnRunNavHost(
 
                     else -> {
                         PreRunStart(
-                            entry = PreRunRoute.stage(challengeTarget, lowerStage),
+                            entry = PreRunRoute.stage(challengeTarget, lowerStage, currentMaintenance),
                             reader = planReader,
                             profiles = profiles,
                             stages = stages,
@@ -1199,7 +1221,7 @@ fun LearnRunNavHost(
                         },
                         onFinished = {
                             navController.navigate(LearnRunRoutes.STAGE) {
-                                popUpTo(navController.graph.findStartDestination().id)
+                                popUpTo(navController.homeRootId())
                                 launchSingleTop = true
                             }
                         },
@@ -1215,7 +1237,7 @@ fun LearnRunNavHost(
                         accountScreen != null && item.group == SettingsGroup.ACCOUNT -> {
                             accountScreen(item, onBack) {
                                 navController.navigate(LearnRunRoutes.ONBOARDING) {
-                                    popUpTo(navController.graph.findStartDestination().id) { inclusive = true }
+                                    popUpTo(navController.homeRootId()) { inclusive = true }
                                 }
                             }
                         }
@@ -1374,8 +1396,13 @@ private fun LearnRunBottomBar(
     // 메뉴는 홈 위 레이어라 내려가는 동안 올라오는 시트 위에 겹쳐 보이므로, 숨길 때는 움직임 없이 바로 뺀다.
     val covered = StageHomeChrome.coversBottomBar && currentDestination?.route == LearnRunRoutes.STAGE
     val motion = LearnRunTheme.motion
+    // 메뉴가 없던 전체 화면(측정 수준 안내 등)에서 넘어오면 메뉴가 새로 생긴다. 이때도 아래에서 들어오게 하고,
+    // 다 들어오기 전에는 탭을 받지 않는다. 앞 화면의 넓은 하단 버튼을 연달아 누른 손가락이 바로 아래 '기록' 탭을
+    // 눌러 엉뚱한 탭으로 가지 않게 한다(S15P31E104-583).
+    val visibility = remember { MutableTransitionState(false) }
+    SideEffect { visibility.targetState = !covered }
     AnimatedVisibility(
-        visible = !covered,
+        visibleState = visibility,
         enter = slideInVertically(motion.enter.tween()) { it } + fadeIn(motion.enter.tween()),
         exit = ExitTransition.None,
     ) {
@@ -1383,10 +1410,13 @@ private fun LearnRunBottomBar(
             items = items,
             selectedIndex = selectedIndex,
             onSelect = { index ->
-                val tab = tabs[index]
-                // 이미 탭 첫 화면에서 같은 탭을 다시 누르면 맨 위로 올린다. 하위 화면이면 지금처럼 첫 화면으로 돌아간다.
-                if (isRootReselect(index, selectedIndex, navController.currentDestination?.route, tab.rootRoute)) onReselectRoot()
-                navController.selectTab(tab, reselected = index == selectedIndex, tabSwitch = tabSwitch)
+                // 메뉴가 다 들어오기 전 탭은 받지 않는다(S15P31E104-583).
+                if (visibility.isIdle && visibility.currentState) {
+                    val tab = tabs[index]
+                    // 이미 탭 첫 화면에서 같은 탭을 다시 누르면 맨 위로 올린다. 하위 화면이면 지금처럼 첫 화면으로 돌아간다.
+                    if (isRootReselect(index, selectedIndex, navController.currentDestination?.route, tab.rootRoute)) onReselectRoot()
+                    navController.selectTab(tab, reselected = index == selectedIndex, tabSwitch = tabSwitch)
+                }
             },
             modifier =
                 Modifier
@@ -1447,7 +1477,7 @@ private fun NavHostController.selectTab(
     if (currentDestination?.route == tab.rootRoute || popBackStack(tab.rootRoute, inclusive = false)) return
     // 첫 화면이 back stack에 없으면(링크로 하위 화면만 연 경우) 첫 화면을 새로 연다.
     navigate(tab.rootRoute) {
-        popUpTo(graph.findStartDestination().id)
+        popUpTo(homeRootId())
         launchSingleTop = true
     }
 }
@@ -1464,13 +1494,26 @@ internal fun NavController.clearSavedAccountStacks() {
 }
 
 /**
+ * 탭·홈 이동이 popUpTo로 비울 기준 화면. 홈(STAGE)이 back stack에 있으면 홈이고, 없으면 그래프 자체다.
+ * 그래프 시작 화면은 처음 그릴 때 로그인 여부로 정해진다. 앱을 켠 뒤 가입하면 시작 화면(가입)이 back stack에서 빠져
+ * popUpTo(시작 화면)가 무시되고, 탭을 오갈 때마다 화면이 쌓였다(S15P31E104-584).
+ * `currentBackStack`은 라이브러리 밖에서 쓸 수 없는 API(RestrictedApi)라, 공개 API인 [NavController.getBackStackEntry]로 찾는다.
+ */
+internal fun NavController.homeRootId(): Int =
+    try {
+        getBackStackEntry(LearnRunRoutes.STAGE).destination.id
+    } catch (_: IllegalArgumentException) {
+        graph.id
+    }
+
+/**
  * 하단 탭 이동. 다른 탭은 저장해 둔 화면을 되살린다.
  * 홈(STAGE)은 시작 화면이라 pop되지 않고, 그 위에 쌓였던 화면(009 결과 등)이 홈 id로 저장된다.
  * 홈 탭에서 그 상태를 되살리면 결과 화면이 다시 올라와 홈으로 갈 수 없으므로 홈은 되살리지 않는다.
  */
 internal fun NavController.navigateToTab(tab: TopLevelDestination) {
     navigate(tab.route) {
-        popUpTo(graph.findStartDestination().id) { saveState = true }
+        popUpTo(homeRootId()) { saveState = true }
         launchSingleTop = true
         restoreState = tab != TopLevelDestination.STAGE
     }

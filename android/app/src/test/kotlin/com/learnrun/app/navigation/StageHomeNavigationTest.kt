@@ -216,10 +216,35 @@ class StageHomeNavigationTest {
         composeRule.onNodeWithTag("stage_start_run").assertDoesNotExist()
     }
 
+    // S15P31E104-594: 도전이 오늘 추천이어도 홈의 현재 스테이지 시트(기록 유지)에서 출발하면 현재 스테이지 기록 유지 준비를 연다(QA 5차 F63).
+    @Test
+    fun `도전이 추천이어도 현재 스테이지 시트에서 출발하면 기록 유지 준비를 연다`() {
+        show(FakeTodayRunPlanReader(readyStagePlan(completedRuns = 2)))
+        composeRule.onNodeWithTag("stage_node_current").performClick()
+        composeRule.onNodeWithTag("stage_start_run").performClick()
+
+        composeRule.runOnIdle {
+            assertEquals("true", navController.currentBackStackEntry?.arguments?.getString(LearnRunRoutes.STAGE_RUN_MAINTENANCE))
+        }
+        composeRule.onNodeWithTag("stage_selection_stage_label").assertTextEquals("스테이지")
+        composeRule.onNodeWithTag("stage_selection_stage").assertTextContains("5", substring = true)
+        composeRule.onNodeWithTag("stage_selection_goal").assertTextContains("20", substring = true)
+    }
+
+    @Test
+    fun `선택 없이 들어오면 지금처럼 오늘 추천인 도전으로 연다`() {
+        show(FakeTodayRunPlanReader(readyStagePlan(completedRuns = 2)))
+        composeRule.runOnUiThread { navController.navigate(LearnRunRoutes.stageRunStart()) }
+
+        composeRule.onNodeWithTag("stage_selection_stage_label").assertTextContains("도전 스테이지")
+        composeRule.onNodeWithTag("stage_selection_stage").assertTextContains("6", substring = true)
+    }
+
     @Test
     fun `마지막 기본 도전 회차도 현재 단계 기록 유지로 바꿀 수 있다`() {
         show(FakeTodayRunPlanReader(readyStagePlan(completedRuns = 2)))
-        openStageStart()
+        // 오늘 추천(도전)으로 여는 진입이다. 현재 스테이지 시트는 이제 기록 유지로 연다(S15P31E104-594).
+        openRecommendedStart()
         composeRule.onNodeWithTag("stage_selection_stage_label").assertTextContains("도전 스테이지")
         composeRule.onNodeWithTag("stage_selection_stage").assertTextContains("6", substring = true)
 
@@ -233,7 +258,7 @@ class StageHomeNavigationTest {
     fun `선택한 도전이 더 이상 유효하지 않으면 현재 단계 유지로 돌아간다`() {
         val reader = FakeTodayRunPlanReader(maximumStagePlan(atMaximum = false))
         show(reader)
-        openStageStart()
+        openRecommendedStart()
         composeRule.onNodeWithTag("stage_selection_stage_label").assertTextContains("도전 스테이지")
         composeRule.runOnIdle {
             reader.publish(maximumStagePlan())
@@ -347,6 +372,12 @@ class StageHomeNavigationTest {
     // 홈 출발은 섬 노드를 눌러 연 단계 시트 안에 있다.
     private fun openSheet(nodeTag: String) {
         composeRule.onNodeWithTag(nodeTag).performClick()
+        composeRule.waitForIdle()
+    }
+
+    // 선택 없이 여는 진입(알림 등). 오늘의 기본 선택으로 열리므로 도전이 추천이면 도전 준비다.
+    private fun openRecommendedStart() {
+        composeRule.runOnUiThread { navController.navigate(LearnRunRoutes.stageRunStart()) }
         composeRule.waitForIdle()
     }
 
