@@ -427,6 +427,6 @@ private fun RunMapGpsWeakPreview() {
 @Composable
 private fun RunMapGpsLostPreview() {
     PreviewScreen {
-        RunMap(meters = 2060, dot = RunMapDot.LOST, contentDescription = "지도. 반환 코스 2.1km", tag = "지금 16:10", modifier = previewModifier)
+        RunMap(meters = 2060, dot = RunMapDot.LOST, contentDescription = "지도. 반환 코스 2.1km", tag = "16:10에서 멈춤", modifier = previewModifier)
     }
 }

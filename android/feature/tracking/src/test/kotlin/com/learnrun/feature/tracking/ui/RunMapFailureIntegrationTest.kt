@@ -148,18 +148,26 @@ class RunMapFailureIntegrationTest {
         compose.onNodeWithContentDescription("GPS가 끊겼어요", substring = true).assertExists()
     }
 
-    // S15P31E104-602: GPS가 끊겨도 움직인 시간은 계속 늘므로 말풍선은 평소처럼 "지금 01:01"이고 "멈춤"을 붙이지 않는다.
+    // S15P31E104-602: 끊긴 동안 움직인 시간은 계속 늘지만 말풍선 "MM:SS에서 멈춤"은 끊긴 순간의 값에 고정한다.
     @Test
-    fun `GPS가 끊겨도 지도 말풍선은 지금 움직인 시간을 보인다`() {
+    fun `GPS가 끊기면 말풍선은 끊긴 순간의 움직인 시간에 고정하고 돌아오면 지금 시간을 보인다`() {
+        val lost = current.copy(gpsState = LiveGpsState.LOST, headingDegrees = null)
         uiState =
             RunUiState(
-                snapshot = snapshot.copy(signalLost = true),
+                snapshot = snapshot.copy(signalLost = true, movingMs = 61_000, signalLostAtMovingMs = 61_000),
                 route = route,
-                routeCurrent = current.copy(gpsState = LiveGpsState.LOST, headingDegrees = null),
+                routeCurrent = lost,
             )
         show(kakao = null)
+        compose.onNodeWithText("01:01에서 멈춤").assertExists()
 
-        compose.onNodeWithText("지금 01:01").assertExists()
+        // 39초 더 달려 움직인 시간은 01:40이 됐어도 말풍선은 그대로다.
+        uiState = uiState.copy(snapshot = snapshot.copy(signalLost = true, movingMs = 100_000, signalLostAtMovingMs = 61_000))
+        compose.onNodeWithText("01:01에서 멈춤").assertExists()
+        compose.onNodeWithText("01:40에서 멈춤").assertDoesNotExist()
+
+        uiState = uiState.copy(snapshot = snapshot.copy(movingMs = 104_000), routeCurrent = current)
+        compose.onNodeWithText("지금 01:44").assertExists()
         compose.onNodeWithText("멈춤", substring = true).assertDoesNotExist()
     }
 }

@@ -85,6 +85,34 @@ class RunEngineSignalGapTest {
         }
 
     @Test
+    fun `신호 불량이 열린 순간의 움직인 시간을 끊긴 동안 고정해 싣고 돌아오면 비운다`() =
+        runTest(UnconfinedTestDispatcher()) {
+            val tunnel =
+                TrackReplaySource.legs(
+                    ReplayStream.SIGNAL_WAIT_30S,
+                    listOf(TrackReplaySource.Leg(180, run, 90.0)),
+                    gapSeconds = 60 until 120,
+                )
+            val h = EngineHarness(TrackingStarts.maintenance25Min(), backgroundScope)
+            h.engine.begin()
+            val frozen = mutableMapOf<Long, Long?>()
+            val moving = mutableMapOf<Long, Long>()
+            h.replay(tunnel) { second ->
+                val snapshot = requireNotNull(h.holder.snapshot.value)
+                frozen[second] = snapshot.signalLostAtMovingMs
+                moving[second] = snapshot.movingMs
+            }
+
+            // 마지막 점이 59초라 70초 tick에 신호 불량이 열린다. 그때까지 움직인 시간은 69초다.
+            val lostSeconds = frozen.filterValues { it != null }.keys
+            assertEquals(69_000L, frozen.getValue(lostSeconds.min()))
+            assertEquals(setOf(69_000L), lostSeconds.map { frozen.getValue(it) }.toSet())
+            assertTrue(moving.getValue(lostSeconds.max()) > 100_000L)
+            assertEquals(null, frozen.getValue(179))
+            assertEquals(null, frozen.getValue(60))
+        }
+
+    @Test
     fun `끊긴 앞뒤의 선 점 둘이 공백까지 멈춤으로 확정하지 않는다`() =
         runTest(UnconfinedTestDispatcher()) {
             // 신호 불량(10초)이 열리기 전의 짧은 공백. 예전에는 68초에 61초부터의 멈춤으로 확정했다가 다시 달리면 풀렸다.

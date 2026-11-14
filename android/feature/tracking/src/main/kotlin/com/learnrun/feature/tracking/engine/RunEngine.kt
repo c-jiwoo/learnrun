@@ -202,6 +202,9 @@ class RunEngine(
     private var publishedCurrent: LiveRouteCurrent? = null
 
     private var lastFix: LocationFix? = null
+
+    // 신호 불량이 열린 순간의 움직인 시간. 끊긴 동안 지도 말풍선에 고정해 보인다(S15P31E104-602).
+    private var signalLostAtMovingMs: Long? = null
     private var lastMotion: MotionDetector.Result? = null
     private var emaSpeed: Double? = null
     private var baroOffset: Double? = null
@@ -698,10 +701,12 @@ class RunEngine(
                 interruptPace()
                 breakHeadwind(wallAt(event.sinceNanos))
                 openSegment(TrackSegmentKind.SIGNAL_LOST, wallAt(event.sinceNanos))
+                signalLostAtMovingMs = movingMs
                 emitAndDecide(RunEvent.SignalLost)
             }
 
             is LocationFilter.SignalEvent.Recovered -> {
+                signalLostAtMovingMs = null
                 closeSegment(TrackSegmentKind.SIGNAL_LOST, wallAt(event.atNanos))
                 emitAndDecide(RunEvent.SignalRecovered)
             }
@@ -1322,6 +1327,7 @@ class RunEngine(
                 stoppedForMs = stoppedForMs(lastTickNanos),
                 pausedForMs = pausedAt?.let { Duration.between(it, wallAt(lastTickNanos)).toMillis().coerceAtLeast(0) } ?: 0,
                 signalLost = filter.signalLost,
+                signalLostAtMovingMs = signalLostAtMovingMs?.takeIf { filter.signalLost },
                 elapsedMs = elapsedMs,
                 movingMs = movingMs,
                 distanceMeters = distanceMeters,

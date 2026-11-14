@@ -342,7 +342,7 @@ private fun LiveRouteTrackLostPreview() {
             route = previewRoute(withGap = true),
             dot = RunMapDot.LOST,
             contentDescription = "지도. 지금까지 1.2km",
-            tag = "지금 12:06",
+            tag = "12:06에서 멈춤",
             showHeading = false,
             modifier = Modifier.fillMaxWidth().height(LearnRunTheme.sizes.mapPreview),
         )
