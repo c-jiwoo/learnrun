@@ -1,5 +1,8 @@
 package com.learnrun.feature.assessment
 
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
@@ -96,6 +99,35 @@ class InvalidAndReassessFlowTest {
         composeRule.onNodeWithText("다음").assertDoesNotExist()
         composeRule.onNodeWithTag(InvalidResultTestTags.RETRY).performScrollTo().performClick()
         assertEquals(1, retried)
+    }
+
+    // S15P31E104-576: 이유는 제목 한 줄이고 그 아래 설명 문단은 없다. 모든 무효 사유에 같다(FR-017 개정).
+    @Test
+    fun invalidHasNoExplanationParagraphUnderTitle() {
+        val cases =
+            listOf(
+                InvalidReason.SHORT_MOVING_TIME to InvalidTip.RUN_LONGER,
+                InvalidReason.SHORT_DISTANCE to InvalidTip.RUN_FARTHER,
+                InvalidReason.POOR_GPS to InvalidTip.OPEN_SKY,
+                InvalidReason.PERMISSION_REVOKED to InvalidTip.ENABLE_PERMISSION,
+            )
+        var state by mutableStateOf(
+            AssessmentResultUiState.Invalid(
+                cases.first().first,
+                InvalidAdvice(1, cases.first().first, emphasis = false, tip = cases.first().second),
+            ),
+        )
+        composeRule.setContent {
+            LearnRunTheme(darkTheme = false) {
+                AssessmentResultScreen(state = state, onExertionSelected = {}, onNext = {}, onRetry = {}, onRetrySave = {})
+            }
+        }
+        cases.forEach { (reason, tip) ->
+            composeRule.runOnIdle { state = AssessmentResultUiState.Invalid(reason, InvalidAdvice(1, reason, emphasis = false, tip = tip)) }
+            composeRule.onNodeWithText("이 기록으로는 시작 스테이지를 정하지 않아요", substring = true).assertDoesNotExist()
+            composeRule.onNodeWithText("실력을 잴 수", substring = true).assertDoesNotExist()
+            composeRule.onNodeWithText("믿기 어려워요", substring = true).assertDoesNotExist()
+        }
     }
 
     @Test

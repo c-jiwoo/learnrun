@@ -154,11 +154,6 @@
     <!-- 무효 측정 설명과 다시 잴 때 팁(217) -->
     <string name="assessment_invalid_jumps">위치가 튄 곳 %1$d번</string>
     <string name="assessment_invalid_map_jumps">지도 위 측정 기록. 강변 물가 길을 따라 달렸는데 위치가 %1$d번 강 건너와 주택가로 튀어 있어요</string>
-    <string name="assessment_invalid_detail_poor_gps">위치가 자주 튀어서 거리와 페이스를 믿기 어려워요. 이 기록으로는 시작 스테이지를 정하지 않아요.</string>
-    <string name="assessment_invalid_detail_short_time">10분은 달려야 실력을 잴 수 있어요. 이 기록으로는 시작 스테이지를 정하지 않아요.</string>
-    <string name="assessment_invalid_detail_short_distance">300m는 달려야 실력을 잴 수 있어요. 이 기록으로는 시작 스테이지를 정하지 않아요.</string>
-    <string name="assessment_invalid_detail_permission">위치를 받지 못해 거리와 페이스를 잴 수 없었어요. 이 기록으로는 시작 스테이지를 정하지 않아요.</string>
-    <string name="assessment_invalid_detail_unknown">기록이 모자라 실력을 잴 수 없었어요. 이 기록으로는 시작 스테이지를 정하지 않아요.</string>
     <string name="assessment_invalid_tips_title">다시 잴 때는 이렇게 해 보세요</string>
     <string name="assessment_invalid_tip_gps_fix">GPS를 찾았다는 표시가 뜬 뒤 출발해요</string>
     <string name="assessment_invalid_tip_phone_close">휴대폰은 가방보다 몸에 가까이 두세요</string>
