@@ -57,6 +57,22 @@ public abstract class ApiIntegrationTest {
     return createAccount(UUID.randomUUID());
   }
 
+  /** 닉네임은 겹칠 수 없다(019 FR-002). 테스트의 첫 계정은 {@code 러너}이고 그다음부터 {@code 러너2}, {@code 러너3}…이다. */
+  private String nextNickname() {
+    Integer count = jdbc.queryForObject("SELECT count(*) FROM users", Integer.class);
+    for (int n = count == null ? 0 : count; ; n++) {
+      String candidate = n == 0 ? "러너" : "러너" + (n + 1);
+      Boolean taken =
+          jdbc.queryForObject(
+              "SELECT EXISTS (SELECT 1 FROM users WHERE nickname_key = lower(?))",
+              Boolean.class,
+              candidate);
+      if (!Boolean.TRUE.equals(taken)) {
+        return candidate;
+      }
+    }
+  }
+
   /** 기기에서 만든 id(사용자 id에서 만든 사다리 id 등)를 그대로 재생할 때 같은 사용자 id로 계정을 만든다. */
   protected TestAccount createAccount(UUID userId) {
     UUID sessionId = UUID.randomUUID();
@@ -64,9 +80,10 @@ public abstract class ApiIntegrationTest {
     jdbc.update(
         """
         INSERT INTO users (id, provider, provider_subject, nickname, created_at, status, age_verified_at, age_verified_on, account_hint)
-        VALUES (?, 'GOOGLE', ?, '러너', ?, 'ACTIVE', ?, ?, ?)""",
+        VALUES (?, 'GOOGLE', ?, ?, ?, 'ACTIVE', ?, ?, ?)""",
         userId,
         "google-" + userId,
+        nextNickname(),
         now.atOffset(ZoneOffset.UTC),
         now.atOffset(ZoneOffset.UTC),
         LocalDate.now(ZoneOffset.UTC),

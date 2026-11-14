@@ -49,7 +49,7 @@ import com.learnrun.feature.engagement.settings.ALL_DAYS
 import com.learnrun.feature.engagement.settings.ReminderDayChips
 import com.learnrun.feature.engagement.settings.ReminderEveryDayChip
 import com.learnrun.feature.engagement.settings.ReminderTimeButton
-import com.learnrun.feature.engagement.settings.ReminderTimePickerDialog
+import com.learnrun.feature.engagement.settings.ReminderTimeSheet
 import com.learnrun.core.designsystem.R as DesignR
 
 object RunReminderPromptTestTags {
@@ -111,7 +111,7 @@ fun RunReminderPrompt(
         }
     }
     if (pickingTime) {
-        ReminderTimePickerDialog(
+        ReminderTimeSheet(
             initial = state.time,
             onConfirm = {
                 pickingTime = false

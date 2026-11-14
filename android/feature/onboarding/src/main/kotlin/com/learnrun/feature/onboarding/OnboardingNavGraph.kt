@@ -1,5 +1,6 @@
 package com.learnrun.feature.onboarding
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -41,14 +42,18 @@ object OnboardingTestTags {
  * 온보딩 graph(contracts/android-interfaces.md 내비게이션 계약). feature 모듈끼리 참조하지 않으므로 012 알림 안내는
  * [reminderContent] slot으로 받고(기본은 테스트용 [ReminderScreen]), 완료 뒤 다음 화면(001 권한 → 배터리 → 005)은 [onCompleted]로 앱에 맡긴다.
  * 앱 `LearnRunNavHost.kt`에 등록하는 일은 001 T154다.
+ *
+ * 각 단계의 화면 안 뒤로 키와 시스템 뒤로가기는 같은 곳(앞 단계)으로 간다(019 FR-010). 첫 단계(EXPERIENCE)는 앞 단계가 없어
+ * [onExit]으로 앱에 맡긴다. null이면 첫 단계에는 뒤로 키를 두지 않고 시스템 뒤로가기도 가로채지 않는다.
  */
 fun NavGraphBuilder.onboardingGraph(
     navController: NavController,
     onCompleted: () -> Unit,
-    // 012 알림 화면이 붙기 전까지는 Figma 210 테스트용 화면을 그린다.
+    // 012 알림 화면이 붙기 전까지는 Figma 210 테스트용 화면을 그린다. 뒤로 키는 [ReminderRoute]가 그린다.
     reminderContent: @Composable (onDone: () -> Unit, onSkip: () -> Unit) -> Unit = { onDone, onSkip ->
-        ReminderScreen(onDone = onDone, onSkip = onSkip, onBack = { navController.popBackStack() })
+        ReminderScreen(onDone = onDone, onSkip = onSkip)
     },
+    onExit: (() -> Unit)? = null,
 ) {
     navigation(startDestination = OnboardingRoutes.RESUME, route = OnboardingRoutes.GRAPH) {
         composable(OnboardingRoutes.RESUME) {
@@ -63,11 +68,15 @@ fun NavGraphBuilder.onboardingGraph(
         }
         OnboardingRoutes.STEPS.forEach { step ->
             composable(OnboardingRoutes.step(step)) {
+                val onBack: (() -> Unit)? =
+                    if (step == OnboardingRoutes.STEPS.first()) onExit else ({ navController.backFromStep(step) })
+                if (onBack != null) BackHandler(onBack = onBack)
                 when (step) {
                     OnboardingStep.EXPERIENCE -> {
                         ExperienceRoute(
                             hiltViewModel(),
                             onNext = { navController.navigate(OnboardingRoutes.step(OnboardingStep.RUN_ANSWER)) },
+                            onBack = onBack,
                         )
                     }
 
@@ -75,7 +84,7 @@ fun NavGraphBuilder.onboardingGraph(
                         RunAnswerRoute(
                             hiltViewModel(),
                             onNext = { navController.navigate(OnboardingRoutes.step(OnboardingStep.GOAL)) },
-                            onBack = { navController.popBackStack() },
+                            onBack = onBack,
                         )
                     }
 
@@ -83,7 +92,7 @@ fun NavGraphBuilder.onboardingGraph(
                         GoalRoute(
                             hiltViewModel(),
                             onNext = { navController.navigate(OnboardingRoutes.step(OnboardingStep.WEEKLY_FREQUENCY)) },
-                            onBack = { navController.popBackStack() },
+                            onBack = onBack,
                         )
                     }
 
@@ -91,7 +100,7 @@ fun NavGraphBuilder.onboardingGraph(
                         FrequencyRoute(
                             hiltViewModel(),
                             onNext = { navController.navigate(OnboardingRoutes.step(OnboardingStep.REMINDER)) },
-                            onBack = { navController.popBackStack() },
+                            onBack = onBack,
                         )
                     }
 
@@ -101,6 +110,7 @@ fun NavGraphBuilder.onboardingGraph(
                             reminderContent,
                             onCompleted,
                             onMissingStep = { missing -> navController.navigate(OnboardingRoutes.step(missing)) },
+                            onBack = onBack,
                         )
                     }
 
@@ -110,6 +120,22 @@ fun NavGraphBuilder.onboardingGraph(
                 }
             }
         }
+    }
+}
+
+/**
+ * 앞 단계로 돌아간다. 이어 하기([OnboardingRoutes.RESUME])로 중간 단계에 바로 들어왔으면 뒤에 앞 단계가 쌓여 있지 않으므로
+ * 앞 단계 화면을 새로 연다. 그냥 popBackStack()을 부르면 온보딩 graph가 비어 빈 화면이 된다.
+ */
+internal fun NavController.backFromStep(step: OnboardingStep) {
+    val steps = OnboardingRoutes.STEPS
+    val index = steps.indexOf(step)
+    if (index <= 0) return
+    val previous = OnboardingRoutes.step(steps[index - 1])
+    if (previousBackStackEntry?.destination?.route == previous) {
+        popBackStack()
+    } else {
+        navigate(previous) { popUpTo(OnboardingRoutes.step(step)) { inclusive = true } }
     }
 }
 

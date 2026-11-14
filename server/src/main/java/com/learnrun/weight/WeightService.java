@@ -40,6 +40,9 @@ public class WeightService {
           "source",
           "entryPoint",
           "externalRecordId");
+  // 직접 입력 진입 지점. PROFILE은 019 FR-018(V53, 011 계약 1.1.0)에서 더했다.
+  private static final Set<String> MANUAL_ENTRY_POINTS =
+      Set.of("RECORDS", "ONBOARDING", "GOAL_CHANGE", "PROFILE");
   private final JdbcTemplate jdbc;
   private final MutationLedger ledger;
   private final ObjectMapper mapper;
@@ -211,7 +214,7 @@ public class WeightService {
           || weight.compareTo(BigDecimal.valueOf(30)) < 0
           || weight.compareTo(BigDecimal.valueOf(200)) > 0
           || !(source.equals("MANUAL")
-                  && Set.of("RECORDS", "ONBOARDING", "GOAL_CHANGE").contains(entry)
+                  && MANUAL_ENTRY_POINTS.contains(entry)
                   && external == null
                   && weight.scale() <= 1
               || source.equals("HEALTH_CONNECT")

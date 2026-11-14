@@ -39,6 +39,8 @@ data class WeightInputState(
     val time: String,
     val zone: ZoneId,
     val kg: String = "",
+    // 날짜 휠의 마지막 날(미래 날짜를 고르지 않게 한다). 열 때의 기기 날짜다.
+    val today: LocalDate = LocalDate.parse(date),
     val dateError: WeightInputError? = null,
     val timeError: WeightInputError? = null,
     val kgError: WeightInputError? = null,

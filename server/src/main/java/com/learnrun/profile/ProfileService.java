@@ -5,9 +5,11 @@ import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.node.ObjectNode;
 import com.learnrun.auth.AgePolicy;
+import com.learnrun.auth.NicknameRegistry;
 import com.learnrun.auth.Nicknames;
 import com.learnrun.onboarding.GoalInputPolicy;
 import com.learnrun.onboarding.GoalViolation;
+import com.learnrun.profile.avatar.AvatarService;
 import com.learnrun.shared.error.BusinessRuleException;
 import com.learnrun.shared.error.ValidationException;
 import com.learnrun.shared.model.Axis;
@@ -93,6 +95,7 @@ public class ProfileService {
   private final ChangeLogService changeLog;
   private final Clock clock;
   private final GoalInputPolicy goalInputPolicy;
+  private final NicknameRegistry nicknames;
 
   @Transactional(readOnly = true)
   public ProfileView get(UUID userId) {
@@ -169,7 +172,10 @@ public class ProfileService {
                 now,
                 userId));
     if (changes.containsKey("nickname")) {
-      jdbc.update("UPDATE users SET nickname = ? WHERE id = ?", merged.nickname(), userId);
+      nicknames.requireAvailable(merged.nickname(), userId);
+      nicknames.guard(
+          () ->
+              jdbc.update("UPDATE users SET nickname = ? WHERE id = ?", merged.nickname(), userId));
     }
     changeLog.append(userId, ChangeEntityType.PROFILE, userId, revision, now.toInstant());
     return load(userId);
@@ -179,8 +185,10 @@ public class ProfileService {
     return jdbc
         .query(
             """
-            SELECT u.id, u.nickname, u.created_at, u.deletion_requested_at, u.status, u.data_reset_at, p.*
+            SELECT u.id, u.nickname, u.created_at, u.deletion_requested_at, u.status, u.data_reset_at,
+                a.etag AS avatar_etag, p.*
             FROM users u JOIN user_profiles p ON p.user_id = u.id
+            LEFT JOIN user_avatars a ON a.user_id = u.id
             WHERE u.id = ?
             """,
             (rs, rowNum) -> view(rs),
@@ -203,7 +211,8 @@ public class ProfileService {
             rs.getObject("created_at", OffsetDateTime.class).toInstant(),
             deletionRequestedAt == null ? null : deletionRequestedAt.toInstant(),
             rs.getString("status"),
-            dataResetAt == null ? null : dataResetAt.toInstant());
+            dataResetAt == null ? null : dataResetAt.toInstant(),
+            AvatarService.url(rs.getString("avatar_etag")));
     List<Integer> days =
         Arrays.stream((Object[]) rs.getArray("notification_days").getArray())
             .map(it -> ((Number) it).intValue())

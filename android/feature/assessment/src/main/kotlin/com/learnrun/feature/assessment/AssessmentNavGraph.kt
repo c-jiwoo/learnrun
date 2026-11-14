@@ -69,6 +69,8 @@ class AssessmentNavigation(
     val toLevel: ((runId: Id) -> Unit)? = null,
     // 004 다음 목표 대기 중 재측정 → 004 다음 목표 정하기(측정 id를 넘긴다). null이면 [onFinished]로 돌아간다.
     val toNextGoal: ((measurementId: Id) -> Unit)? = null,
+    // 결과·수준 안내 화면을 그냥 닫을 때(닫기 키·시스템 뒤로가기) → 스테이지 홈(019 FR-011). null이면 [onFinished]를 쓴다.
+    val onClose: (() -> Unit)? = null,
 )
 
 /**
@@ -94,6 +96,7 @@ fun NavGraphBuilder.assessmentGraph(
                 onFinished = navigation.onFinished,
                 onLevel = { navigation.toLevel?.invoke(runId) ?: navigation.onFinished() },
                 onNextGoal = { measurementId -> navigation.toNextGoal?.invoke(measurementId) ?: navigation.onFinished() },
+                onClose = navigation.onClose ?: navigation.onFinished,
             )
         }
     }
@@ -122,6 +125,7 @@ fun NavGraphBuilder.assessmentGraph(
             ReassessmentLevelRoute(
                 viewModel = viewModel(key = "assessment-level-$runId") { ReassessmentLevelViewModel(repository, runId) },
                 onConfirm = navigation.onFinished,
+                onClose = navigation.onClose ?: navigation.onFinished,
             )
         }
     }

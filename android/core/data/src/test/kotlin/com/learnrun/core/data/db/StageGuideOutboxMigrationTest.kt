@@ -44,7 +44,7 @@ class StageGuideOutboxMigrationTest {
                     .addMigrations(*LearnRunMigrations.ALL)
                     .build()
             try {
-                assertEquals(28, database.openHelper.writableDatabase.version)
+                assertEquals(29, database.openHelper.writableDatabase.version)
                 assertEquals(
                     setOf("other-rejected-guide", "revision-conflict-guide", "pending-guide", "rejected-ladder"),
                     database

@@ -39,6 +39,8 @@ import com.learnrun.feature.onboarding.goal.withFixedGoalProfile
 import com.learnrun.feature.onboarding.goal.withRecordMinutes
 import com.learnrun.feature.onboarding.goal.withRecordMs
 import com.learnrun.feature.onboarding.goal.withRecordSeconds
+import com.learnrun.feature.onboarding.goal.withSnappedDistance
+import com.learnrun.feature.onboarding.goal.withSnappedDuration
 import com.learnrun.feature.onboarding.goal.withTargetDistance
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -227,6 +229,11 @@ class GoalSettingsViewModel
         fun changeRecordMinutes(text: String) = editGoal { it.withRecordMinutes(text) }
 
         fun changeRecordSeconds(text: String) = editGoal { it.withRecordSeconds(text) }
+
+        /** 칸에서 초점이 빠지면 단위를 맞춘다. 온보딩 목표 화면과 같다(019 research R19). */
+        fun snapDuration() = editGoal { it.withSnappedDuration() }
+
+        fun snapDistance() = editGoal { it.withSnappedDistance() }
 
         /** 추천값은 사용자가 고를 때만 목표 기록에 넣는다. 목표 기록은 분 단위라 쉬운 쪽(올림)으로 맞춘다(FR-008). */
         fun useRecordSuggestion() {

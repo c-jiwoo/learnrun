@@ -1,5 +1,6 @@
 package com.learnrun.feature.assessment.result
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -14,6 +15,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Text
 import androidx.compose.material3.VerticalDivider
@@ -30,6 +32,7 @@ import com.learnrun.core.designsystem.component.LearnRunCard
 import com.learnrun.core.designsystem.component.LearnRunChoiceKey
 import com.learnrun.core.designsystem.component.LearnRunChoiceKeys
 import com.learnrun.core.designsystem.component.LearnRunKeycapButton
+import com.learnrun.core.designsystem.component.LearnRunRoundIconButton
 import com.learnrun.core.designsystem.component.LearnRunTag
 import com.learnrun.core.designsystem.component.diorama.CityIslandScene
 import com.learnrun.core.designsystem.component.diorama.CityIslandSceneKind
@@ -52,6 +55,7 @@ import com.learnrun.core.designsystem.R as DesignR
 
 object AssessmentResultTestTags {
     const val NEXT = "assessment_result_next"
+    const val CLOSE = "assessment_result_close"
     const val RETRY_MEASURE = "assessment_result_retry_measure"
 
     fun exertion(level: Int) = "assessment_result_exertion_$level"
@@ -66,7 +70,8 @@ private const val SUSTAINED_WEIGHT = 1.2f
 /**
  * 결과 화면 route. 체감 강도까지 저장하면 [onProposal]로 첫 여정·새 여정 제안 화면에 보낸다. 재측정이 지금 여정 1단계 이상이면
  * [onLevel]로 수준 안내에 보내고, 004 다음 목표 대기 중이면 [onNextGoal]로 그 측정을 넘긴다. 수준을 낼 여정이 없으면 [onFinished]로 돌아간다.
- * 무효면 [onRetry]로 다시 잰다.
+ * 무효면 [onRetry]로 다시 잰다. 왼쪽 위 닫기 키와 시스템 뒤로가기는 [onClose]로 홈에 보낸다(019 FR-011).
+ * 첫 실행 흐름에서는 이 화면 뒤에 쌓인 화면이 없어 뒤로가기를 그냥 두면 앱이 백그라운드로 내려간다.
  */
 @Composable
 fun AssessmentResultRoute(
@@ -77,7 +82,9 @@ fun AssessmentResultRoute(
     onFinished: () -> Unit = {},
     onLevel: () -> Unit = onFinished,
     onNextGoal: (measurementId: Id) -> Unit = { onFinished() },
+    onClose: () -> Unit = onFinished,
 ) {
+    BackHandler(onBack = onClose)
     val state by viewModel.state.collectAsStateWithLifecycle()
     val proposal by viewModel.proposal.collectAsStateWithLifecycle()
     val finished by viewModel.finished.collectAsStateWithLifecycle()
@@ -93,6 +100,7 @@ fun AssessmentResultRoute(
         onNext = viewModel::onNext,
         onRetry = onRetry,
         onRetrySave = viewModel::retryInvalidSave,
+        onClose = onClose,
         routeMap = routeMap,
     )
 }
@@ -119,10 +127,16 @@ fun AssessmentResultScreen(
         }
 
         AssessmentResultUiState.Missing -> {
-            Box(modifier = modifier.fillMaxSize().background(LearnRunTheme.colors.screen)) {
+            Column(
+                modifier = modifier.fillMaxSize().background(LearnRunTheme.colors.screen).safeDrawingPadding(),
+                verticalArrangement = Arrangement.spacedBy(LearnRunTheme.spacing.lg),
+            ) {
+                if (onClose != null) {
+                    ResultCloseKey(onClose, Modifier.padding(start = LearnRunTheme.spacing.xl, top = LearnRunTheme.spacing.xl))
+                }
                 Text(
                     text = stringResource(R.string.assessment_result_missing),
-                    modifier = Modifier.padding(LearnRunTheme.spacing.xl),
+                    modifier = Modifier.padding(horizontal = LearnRunTheme.spacing.xl),
                     style = LearnRunTheme.typography.body,
                     color = LearnRunTheme.colors.textPrimary,
                 )
@@ -130,7 +144,7 @@ fun AssessmentResultScreen(
         }
 
         is AssessmentResultUiState.Valid -> {
-            ValidResult(state, onExertionSelected, onNext, onRetry, modifier)
+            ValidResult(state, onExertionSelected, onNext, onRetry, modifier, onClose)
         }
 
         is AssessmentResultUiState.Invalid -> {
@@ -152,6 +166,7 @@ private fun ValidResult(
     onNext: () -> Unit,
     onRetry: () -> Unit,
     modifier: Modifier,
+    onClose: (() -> Unit)?,
 ) {
     val time = LocalTimeFormatter.current
     val colors = LearnRunTheme.colors
@@ -185,7 +200,9 @@ private fun ValidResult(
             Row(
                 modifier = Modifier.fillMaxWidth().padding(horizontal = spacing.xl).padding(top = assessmentTopBarGap()),
                 verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(spacing.md),
             ) {
+                if (onClose != null) ResultCloseKey(onClose)
                 LearnRunTag(
                     text =
                         stringResource(
@@ -287,6 +304,20 @@ private fun ValidResult(
             }
         }
     }
+}
+
+/** 결과 화면을 그냥 닫는 왼쪽 위 키. 무효 결과의 닫기 키와 같은 모양이다. */
+@Composable
+private fun ResultCloseKey(
+    onClose: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    LearnRunRoundIconButton(
+        icon = DesignR.drawable.ic_lucide_x,
+        contentDescription = stringResource(R.string.assessment_close),
+        onClick = onClose,
+        modifier = modifier.testTag(AssessmentResultTestTags.CLOSE),
+    )
 }
 
 /** 버틴 시간으로 만든 제목. 1분 미만은 초, 딱 떨어지면 "동안", 남으면 "넘게"라고 쓴다. */

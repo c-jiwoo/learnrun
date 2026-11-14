@@ -54,7 +54,7 @@ fun NotificationSettingsRoute(
         modifier = modifier,
     )
     if (pickingTime) {
-        ReminderTimePickerDialog(
+        ReminderTimeSheet(
             initial = state.time,
             onConfirm = {
                 pickingTime = false

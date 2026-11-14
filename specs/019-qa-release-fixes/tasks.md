@@ -45,15 +45,15 @@ Epic: S15P31E104-551
 
 **Independent Test**: quickstart Q1.
 
-- [ ] T008 [US1] 서버 V50 닉네임 정리 마이그레이션(허용 밖 글자 삭제, 2자 미만 `러너`, 겹침 숫자 붙이기, `nickname_key` 유일 인덱스, 글자 CHECK)과 마이그레이션 테스트 (server/src/main/resources/db/migration/V50__nickname_rules.sql, server/src/test/java/com/learnrun/auth/)
-- [ ] T009 [US1] 서버 `Nicknames.normalize` 글자 규칙, 가입·프로필 수정의 유일 위반을 409 `NICKNAME_TAKEN`으로, `GET /api/v1/nicknames/availability`(인증 없음, IP당 분당 30회) 추가와 통합 테스트 (server/src/main/java/com/learnrun/auth/Nicknames.java, SignupService.java, server/src/main/java/com/learnrun/profile/ProfileService.java, server/src/main/java/com/learnrun/auth/NicknameController.java)
-- [ ] T010 [US1] 001 계약 1.8.0(닉네임 pattern, availability, 409 `NICKNAME_TAKEN`)과 `OpenApiContractValidatorTest` 버전, 001 spec FR-002·data-model "중복 허용" 개정 표시 (specs/001-foundation/contracts/openapi.yaml, specs/001-foundation/spec.md, specs/001-foundation/data-model.md, server/src/test/java/com/learnrun/support/OpenApiContractValidatorTest.java)
-- [ ] T011 [US1] 앱 `User` 닉네임 규칙(`CHARSET`·`TAKEN` 오류)과 availability API·repository, 가입·프로필 닉네임 칸에 T004 필터와 0.5초 debounce 중복 확인 (android/core/domain/src/main/kotlin/com/learnrun/core/domain/model/User.kt, android/core/data/src/main/kotlin/com/learnrun/core/data/network/FoundationApi.kt, android/feature/foundation/src/main/kotlin/com/learnrun/feature/foundation/signup/, android/feature/foundation/src/main/kotlin/com/learnrun/feature/foundation/account/)
-- [ ] T012 [US1] 가입 생년월일 단계와 프로필 `BodyCard`의 키·몸무게 칸을 T005 휠 시트로 교체 (android/feature/foundation/src/main/kotlin/com/learnrun/feature/foundation/signup/SignupScreen.kt, account/AccountScreens.kt)
-- [ ] T013 [US1] 온보딩·목표 설정 입력: 시간 120 초과·자릿수 차단, 기록 줄이기 거리 "필수" 태그, 단위 맞춤(포커스 해제), 다음 버튼은 필수 누락만 잠금, 테스트 (android/feature/onboarding/src/main/kotlin/com/learnrun/feature/onboarding/goal/GoalScreen.kt, GoalViewModel.kt, android/app/src/main/kotlin/com/learnrun/app/settings/GoalSettingsScreen.kt)
-- [ ] T014 [US1] 알림 시간(설정·온보딩)을 T006 시간 시트로 교체, 012 spec FR-020·021 개정 표시 (android/feature/engagement/src/main/kotlin/com/learnrun/feature/engagement/settings/ReminderControls.kt, specs/012-streak-xp-notifications/spec.md)
-- [ ] T015 [US1] 011 체중 기록 입력 창의 체중을 T005 휠로, 날짜·시각을 선택기로 교체 (android/feature/records/src/main/kotlin/com/learnrun/feature/records/weight/WeightInputDialog.kt, WeightViewModel.kt)
-- [ ] T016 [US1] 친구 코드 칸에 T004 필터(8자, A-Z0-9), 남은 입력 칸 전수 점검 결과를 qa.md에 기록 (android/feature/friends/src/main/kotlin/com/learnrun/feature/friends/add/, specs/019-qa-release-fixes/checklists/qa.md)
+- [x] T008 [US1] 서버 V52 닉네임 정리 마이그레이션(허용 밖 글자 삭제, 2자 미만 `러너`, 겹침 숫자 붙이기, `nickname_key` 유일 인덱스, 글자 CHECK)과 마이그레이션 테스트 (server/src/main/resources/db/migration/V52__nickname_rules.sql, server/src/test/java/com/learnrun/auth/)
+- [x] T009 [US1] 서버 `Nicknames.normalize` 글자 규칙, 가입·프로필 수정의 유일 위반을 409 `NICKNAME_TAKEN`으로, `GET /api/v1/nicknames/availability`(인증 없음, IP당 분당 30회) 추가와 통합 테스트 (server/src/main/java/com/learnrun/auth/Nicknames.java, SignupService.java, server/src/main/java/com/learnrun/profile/ProfileService.java, server/src/main/java/com/learnrun/auth/NicknameController.java)
+- [x] T010 [US1] 001 계약 1.8.0(닉네임 pattern, availability, 409 `NICKNAME_TAKEN`)과 `OpenApiContractValidatorTest` 버전, 001 spec FR-002·data-model "중복 허용" 개정 표시 (specs/001-foundation/contracts/openapi.yaml, specs/001-foundation/spec.md, specs/001-foundation/data-model.md, server/src/test/java/com/learnrun/support/OpenApiContractValidatorTest.java)
+- [x] T011 [US1] 앱 `User` 닉네임 규칙(`CHARSET`·`TAKEN` 오류)과 availability API·repository, 가입·프로필 닉네임 칸에 T004 필터와 0.5초 debounce 중복 확인 (android/core/domain/src/main/kotlin/com/learnrun/core/domain/model/User.kt, android/core/data/src/main/kotlin/com/learnrun/core/data/network/FoundationApi.kt, android/feature/foundation/src/main/kotlin/com/learnrun/feature/foundation/signup/, android/feature/foundation/src/main/kotlin/com/learnrun/feature/foundation/account/)
+- [x] T012 [US1] 가입 생년월일 단계와 프로필 `BodyCard`의 키·몸무게 칸을 T005 휠 시트로 교체 (android/feature/foundation/src/main/kotlin/com/learnrun/feature/foundation/signup/SignupScreen.kt, account/AccountScreens.kt)
+- [x] T013 [US1] 온보딩·목표 설정 입력: 시간 120 초과·자릿수 차단, 기록 줄이기 거리 "필수" 태그, 단위 맞춤(포커스 해제), 다음 버튼은 필수 누락만 잠금, 테스트 (android/feature/onboarding/src/main/kotlin/com/learnrun/feature/onboarding/goal/GoalScreen.kt, GoalViewModel.kt, android/app/src/main/kotlin/com/learnrun/app/settings/GoalSettingsScreen.kt)
+- [x] T014 [US1] 알림 시간(설정·온보딩)을 T006 시간 시트로 교체, 012 spec FR-020·021 개정 표시 (android/feature/engagement/src/main/kotlin/com/learnrun/feature/engagement/settings/ReminderControls.kt, specs/012-streak-xp-notifications/spec.md)
+- [x] T015 [US1] 011 체중 기록 입력 창의 체중을 T005 휠로, 날짜·시각을 선택기로 교체 (android/feature/records/src/main/kotlin/com/learnrun/feature/records/weight/WeightInputDialog.kt, WeightViewModel.kt)
+- [x] T016 [US1] 친구 코드 칸에 T004 필터(8자, A-Z0-9), 남은 입력 칸 전수 점검 결과를 qa.md에 기록 (android/feature/friends/src/main/kotlin/com/learnrun/feature/friends/add/, specs/019-qa-release-fixes/checklists/qa.md)
 
 ---
 
@@ -76,11 +76,11 @@ Epic: S15P31E104-551
 
 **Independent Test**: quickstart Q3.
 
-- [ ] T021 [US3] 첫 측정 결과(유효·무효)·재측정 단계 화면에 `onClose`/뒤로가기와 `BackHandler`, 홈으로 이동 (android/feature/assessment/src/main/kotlin/com/learnrun/feature/assessment/result/AssessmentResultScreen.kt, level/ReassessmentLevelScreen.kt, navigation/AssessmentNavGraph.kt)
-- [ ] T022 [US3] 권한 안내·배터리 안내(첫 흐름·설정)·온보딩 EXPERIENCE에 뒤로가기 연결 (android/app/src/main/kotlin/com/learnrun/app/navigation/LearnRunNavHost.kt, android/feature/onboarding/src/main/kotlin/com/learnrun/feature/onboarding/)
-- [ ] T023 [US3] 설정 > 개인정보 처리방침 화면(`LearnRunSettingsPage(onBack)`, 초안 본문 문자열) 추가 (android/app/src/main/kotlin/com/learnrun/app/settings/PrivacyPolicyScreen.kt, android/app/src/main/res/values/strings.xml)
-- [ ] T024 [US3] 첫 측정·재측정 run 종료 때 RUN에서 바로 첫 측정 결과로 이동, Scaffold `containerColor` 지정으로 검은 깜빡임 제거 (android/app/src/main/kotlin/com/learnrun/app/navigation/LearnRunNavHost.kt, android/feature/report/src/main/kotlin/com/learnrun/feature/report/navigation/ReportNavigation.kt)
-- [ ] T025 [US3] 가입 409 `SIGNUP_REQUIRED` 때 credential·challenge 보관, 동의 단계에서 재사용(10분 지나면만 새로 받기), 테스트 (android/core/data/src/main/kotlin/com/learnrun/core/data/auth/AuthRepositoryImpl.kt, android/feature/foundation/src/main/kotlin/com/learnrun/feature/foundation/signup/SignupViewModel.kt)
+- [x] T021 [US3] 첫 측정 결과(유효·무효)·재측정 단계 화면에 `onClose`/뒤로가기와 `BackHandler`, 홈으로 이동 (android/feature/assessment/src/main/kotlin/com/learnrun/feature/assessment/result/AssessmentResultScreen.kt, level/ReassessmentLevelScreen.kt, navigation/AssessmentNavGraph.kt)
+- [x] T022 [US3] 권한 안내·배터리 안내(첫 흐름·설정)·온보딩 EXPERIENCE 뒤로가기 정리. EXPERIENCE는 홈으로 보내도 온보딩 게이트가 되돌리므로 가입 LOGIN처럼 뒤로 키 없이 시스템 뒤로가기로 앱을 닫는 예외로 둔다. P1 화면 목록에서 더 찾은 온보딩 REMINDER(012 `RunReminderPrompt`에 뒤로 키 없음) 뒤로 키, 가입 NICKNAME·BIRTH_DATE·CONSENT 단계 `BackHandler`(화면 안 뒤로 키와 같은 앞 단계)도 같이 단다 (android/app/src/main/kotlin/com/learnrun/app/navigation/LearnRunNavHost.kt, android/feature/onboarding/src/main/kotlin/com/learnrun/feature/onboarding/, android/feature/foundation/src/main/kotlin/com/learnrun/feature/foundation/signup/SignupScreen.kt)
+- [x] T023 [US3] 설정 > 개인정보 처리방침 화면(`LearnRunSettingsPage(onBack)`, 초안 본문 문자열) 추가. 본문은 초안이라 출시 전에 법무 검토 본문과 개인정보 보호 담당·문의처를 받아 문자열을 바꾸고 문의 절을 더해야 한다(확정 전까지 문의 절은 숨김, research R18) (android/app/src/main/kotlin/com/learnrun/app/settings/PrivacyPolicyScreen.kt, android/app/src/main/res/values/strings.xml)
+- [x] T024 [US3] 첫 측정·재측정 run 종료 때 RUN에서 바로 첫 측정 결과로 이동, Scaffold `containerColor` 지정으로 검은 깜빡임 제거 (android/app/src/main/kotlin/com/learnrun/app/navigation/LearnRunNavHost.kt, android/feature/report/src/main/kotlin/com/learnrun/feature/report/navigation/ReportNavigation.kt)
+- [x] T025 [US3] 가입 409 `SIGNUP_REQUIRED` 때 credential·challenge 보관, 동의 단계에서 재사용(10분 지나면만 새로 받기), 테스트 (android/core/data/src/main/kotlin/com/learnrun/core/data/auth/AuthRepositoryImpl.kt, android/feature/foundation/src/main/kotlin/com/learnrun/feature/foundation/signup/SignupViewModel.kt)
 
 ---
 
@@ -102,15 +102,19 @@ Epic: S15P31E104-551
 
 **Independent Test**: quickstart Q5.
 
-- [ ] T029 [US5] 서버 V52 `weight_records.entry_point`에 `PROFILE`, 011 계약 1.1.0, 앱 `WeightEntryPoint.PROFILE` (server/src/main/resources/db/migration/, server/src/main/java/com/learnrun/weight/WeightService.java, specs/011-my-records/contracts/openapi.yaml, android/core/domain/src/main/kotlin/com/learnrun/core/domain/records/RecordsModels.kt)
-- [ ] T030 [US5] 프로필 `BodyCard`에 체중 줄(휠) 추가, 저장 때 011 체중 기록 한 건, 001 spec FR-005a 개정 표시 (android/feature/foundation/src/main/kotlin/com/learnrun/feature/foundation/account/, specs/001-foundation/spec.md)
-- [ ] T031 [US5] 서버 V51 `user_avatars`, `PUT/DELETE /me/avatar`, `GET /users/{id}/avatar`(본인·친구·요청 상대, ETag·304, 탈퇴 대기 404), `UserView`·`ProfileView` `avatarUrl`, multipart 한도, 통합 테스트 (server/src/main/java/com/learnrun/profile/avatar/, server/src/main/resources/application.yml)
-- [ ] T032 [US5] 001 계약 1.8.0에 사진 API·`avatarUrl` 추가(U1에서 올린 버전에 덧붙임) (specs/001-foundation/contracts/openapi.yaml)
-- [ ] T033 [US5] 앱 사진 선택(PickVisualMedia)·정사각 512px JPEG 변환·업로드·삭제, 아바타 이미지 로더와 캐시, `LearnRunAvatar`에 이미지 받기, Room 28 (android/core/data/src/main/kotlin/com/learnrun/core/data/avatar/, android/core/designsystem/src/main/kotlin/com/learnrun/core/designsystem/component/LearnRunSettingsPage.kt, android/feature/foundation/src/main/kotlin/com/learnrun/feature/foundation/account/)
+> 2026-11-13 범위 축소: 친구 기능 제거(팀 결정)로 프로필 사진은 본인 계정에만 저장·표시한다. 같은 계정으로 다른 기기에서 로그인하면 같은 사진이 보이는 것은 유지한다. Flyway는 V51 친구 표 삭제(dev), V52 U1 닉네임 다음이라 체중 진입 지점 V53, 사진 V54다. Room은 dev의 친구 표 삭제가 28을 써서 사진 열은 29다.
+
+- [x] T029 [US5] 서버 V53 `weight_records.entry_point`에 `PROFILE`, 011 계약 1.1.0, 앱 `WeightEntryPoint.PROFILE` (server/src/main/resources/db/migration/, server/src/main/java/com/learnrun/weight/WeightService.java, specs/011-my-records/contracts/openapi.yaml, android/core/domain/src/main/kotlin/com/learnrun/core/domain/records/RecordsModels.kt)
+- [x] T030 [US5] 프로필 `BodyCard`에 체중 줄(휠) 추가, 저장 때 011 체중 기록 한 건, 001 spec FR-005a 개정 표시 (android/feature/foundation/src/main/kotlin/com/learnrun/feature/foundation/account/, specs/001-foundation/spec.md)
+- [x] T031 [US5] 서버 V54 `user_avatars`, `PUT/DELETE/GET /me/avatar`(본인 전용, ETag·304, JPEG 바이트 본문 512KB 한도는 컨트롤러에서 확인), `UserView` `avatarUrl`, 기록 초기화는 사진을 남김, 통합 테스트 (server/src/main/java/com/learnrun/profile/avatar/, server/src/test/java/com/learnrun/profile/avatar/). 2026-11-13 범위 축소: 친구 기능 제거로 `GET /users/{id}/avatar`(친구·요청 상대 허용)는 만들지 않는다. V51은 dev 친구 표 삭제, V52는 U1 닉네임, V53은 T029가 써서 V54다
+- [x] T032 [US5] 001 계약 1.8.0에 본인 사진 API(`PUT·DELETE·GET /me/avatar`)·`User.avatarUrl` 추가(U1에서 올린 버전에 덧붙임) (specs/001-foundation/contracts/openapi.yaml)
+- [x] T033 [US5] 앱 사진 선택(PickVisualMedia)·정사각 512px JPEG 변환·업로드·삭제, 아바타 이미지 로더와 캐시, `LearnRunAvatar`에 이미지 받기, Room 29(`users.avatar_url`, 28은 dev 친구 표 삭제), 프로필·설정 계정 카드에 본인 사진 표시, 프로필을 열 때 사진 주소 다시 받기 (android/core/data/src/main/kotlin/com/learnrun/core/data/avatar/, android/core/designsystem/src/main/kotlin/com/learnrun/core/designsystem/component/LearnRunSettingsPage.kt, android/feature/foundation/src/main/kotlin/com/learnrun/feature/foundation/account/, android/app/src/main/kotlin/com/learnrun/app/settings/)
 
 ---
 
 ## Phase 8: User Story 6 - 친구 요청이 바로 보이고 두 번 보내지 않는다 (Priority: P2) (S15P31E104-559)
+
+> **보류: 친구 기능 제거(팀 결정, 2026-11-13)**. 친구 기능을 앱에서 빼는 작업은 다른 팀원이 진행 중이다. 아래 task는 하지 않고 기록으로만 남긴다.
 
 **Goal**: QA-16·17.
 
@@ -165,7 +169,7 @@ Epic: S15P31E104-551
 ## Dependencies & Execution Order
 
 - P1 → P2 → U1·U3·U5. U2·U4·U7·U8은 P1만 끝나면 바로 시작한다.
-- U5의 T032는 U1의 T010(001 1.8.0) 뒤. U6의 T037은 U5의 T031 뒤.
+- U5의 T032는 U1의 T010(001 1.8.0) 뒤. ~~U6의 T037은 U5의 T031 뒤.~~ U6은 보류: 친구 기능 제거(팀 결정, 2026-11-13).
 - `LearnRunNavHost.kt`를 고치는 P2(T007)·U3(T022·T024)는 차례로 머지한다. `AccountScreens.kt`를 고치는 U1(T011·T012)·U5(T030·T033)도 차례로 머지한다.
 - 서버 마이그레이션 번호는 머지 순서대로 다음 빈 번호로 고친다.
 

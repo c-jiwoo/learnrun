@@ -1,5 +1,6 @@
 package com.learnrun.app.settings
 
+import android.graphics.BitmapFactory
 import androidx.annotation.DrawableRes
 import androidx.annotation.StringRes
 import androidx.compose.foundation.clickable
@@ -18,11 +19,13 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
@@ -209,8 +212,11 @@ private fun ProfileCard(
         contentPadding = PaddingValues(start = spacing.sm, end = spacing.lg, top = spacing.sm, bottom = spacing.sm),
     ) {
         Row(horizontalArrangement = Arrangement.spacedBy(spacing.md), verticalAlignment = Alignment.CenterVertically) {
+            val avatar = values.avatar
+            val image = remember(avatar) { avatar?.let { BitmapFactory.decodeByteArray(it.bytes, 0, it.bytes.size)?.asImageBitmap() } }
             LearnRunAvatar(
                 initial = nickname.take(1),
+                image = image,
                 modifier = Modifier.padding(start = spacing.sm, top = spacing.xxs, bottom = spacing.sm),
             )
             Column(Modifier.weight(1f)) {
@@ -265,30 +271,17 @@ private fun LinkRow(
     divider: Boolean,
     onClick: () -> Unit,
 ) {
-    val colors = LearnRunTheme.colors
-    val external = item == SettingsItem.PRIVACY_POLICY
     LearnRunSettingsRow(
         title = stringResource(item.title),
         description = item.description(values),
         divider = divider,
-        // 바깥 문서로 가는 행은 꺾쇠 대신 바깥 링크 표시를 둔다.
-        onClick = onClick.takeUnless { external },
-        modifier =
-            Modifier
-                .then(if (external) Modifier.clickable(role = Role.Button, onClick = onClick) else Modifier)
-                .testTag(SettingsTestTags.item(item)),
+        // 개인정보 처리방침도 앱 안 화면(019 FR-012)이라 다른 행처럼 꺾쇠를 둔다.
+        onClick = onClick,
+        modifier = Modifier.testTag(SettingsTestTags.item(item)),
         trailing = {
             val value = item.value(values)
             if (value != null) {
                 Text(text = value.first, style = LearnRunTheme.typography.bodySmall, color = value.second)
-            }
-            if (external) {
-                Icon(
-                    painter = painterResource(DesignR.drawable.ic_lucide_external_link),
-                    contentDescription = null,
-                    tint = colors.textSecondary,
-                    modifier = Modifier.size(LearnRunTheme.sizes.iconSmall),
-                )
             }
         },
     )

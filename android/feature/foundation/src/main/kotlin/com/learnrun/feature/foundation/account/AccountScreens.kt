@@ -1,6 +1,10 @@
 package com.learnrun.feature.foundation.account
 
+import android.graphics.BitmapFactory
 import androidx.activity.compose.BackHandler
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.PickVisualMediaRequest
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.annotation.DrawableRes
 import androidx.annotation.StringRes
 import androidx.compose.foundation.background
@@ -31,12 +35,16 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
@@ -69,18 +77,36 @@ import com.learnrun.core.designsystem.component.diorama.SettingsObject
 import com.learnrun.core.designsystem.component.diorama.SettingsObjectKind
 import com.learnrun.core.designsystem.component.floating
 import com.learnrun.core.designsystem.theme.LearnRunTheme
+import com.learnrun.core.domain.input.TextInputFilter
 import com.learnrun.core.domain.model.Sex
 import com.learnrun.core.domain.model.User
 import com.learnrun.core.domain.port.UnsyncedPolicy
 import com.learnrun.feature.foundation.R
 import com.learnrun.feature.foundation.signup.BodyError
+import com.learnrun.feature.foundation.signup.BodyWheel
+import com.learnrun.feature.foundation.signup.BodyWheelSheet
+import com.learnrun.feature.foundation.signup.NicknameCheck
+import com.learnrun.feature.foundation.signup.NicknameLine
+import com.learnrun.feature.foundation.signup.NicknameLineText
+import com.learnrun.feature.foundation.signup.formatBodyNumber
+import com.learnrun.feature.foundation.signup.nicknameErrorText
+import com.learnrun.feature.foundation.signup.nicknameFilter
+import com.learnrun.feature.foundation.signup.nicknameLine
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import com.learnrun.core.designsystem.R as DesignR
 
 object AccountTestTags {
     const val NICKNAME_FIELD = "account_nickname_field"
     const val NICKNAME_SAVE = "account_nickname_save"
     const val NICKNAME_SAVED = "account_nickname_saved"
+    const val NICKNAME_STATUS = "account_nickname_status"
     const val HEIGHT_FIELD = "account_height_field"
+    const val WEIGHT_FIELD = "account_weight_field"
+    const val AVATAR = "account_avatar"
+    const val AVATAR_PICK = "account_avatar_pick"
+    const val AVATAR_DELETE = "account_avatar_delete"
     const val BODY_SAVE = "account_body_save"
     const val BODY_SAVED = "account_body_saved"
 
@@ -111,6 +137,7 @@ private val deletionFacts =
  * 닉네임은 키보드 완료나 "저장"으로 저장한다. 로그아웃·기록 초기화·계정 삭제 확인은 이 화면 위 시트로 올린다.
  * 기록 초기화를 마치면 [onDataReset]을 한 번 부른다. app이 온보딩 첫 화면으로 보낸다.
  * 닉네임·단계·체중은 [AccountViewModel]이 받은 계정 값이다. 값이 없으면(측정 전 단계, 체중 기록 없음) 그 자리를 비운다.
+ * 체중은 2026-11-06에 기록 탭으로 옮겼다가 019 FR-018로 다시 둔다. 저장하면 011 체중 기록에 한 건이 남는다.
  * 개인 정보는 카드 아래 "저장"을 눌러야 저장한다.
  */
 @Composable
@@ -133,12 +160,19 @@ fun ProfileScreen(
         backContentDescription = stringResource(R.string.profile_back),
         modifier = modifier,
         overlay = {
+            AvatarSheet(state, viewModel)
             LogoutSheets(state, viewModel)
             DataResetSheets(state, viewModel)
             DeletionSheets(state, viewModel)
         },
     ) {
-        AvatarHeader(nickname = state.nickname, stage = state.account.stage)
+        AvatarHeader(
+            nickname = state.nickname,
+            stage = state.account.stage,
+            image = state.avatar,
+            enabled = !state.avatarBusy,
+            onClick = viewModel::openAvatarMenu,
+        )
         NicknameCard(state, viewModel)
         BodyCard(state, viewModel)
         LearnRunSettingsCard {
@@ -183,13 +217,20 @@ fun ProfileScreen(
         }
     }
     ProblemDialog(state.problem.takeIf { state.logoutDialog == null }, onDismiss = viewModel::dismissProblem)
+    AvatarProblemDialog(state.avatarProblem, onDismiss = viewModel::dismissAvatarProblem)
 }
 
-/** 머리 소품 자리의 아바타 키캡. 단계가 있으면 오른쪽 위에 지형·단계 알약을 붙이고 아래에 바닥 그림자를 깐다. */
+/**
+ * 머리 소품 자리의 아바타 키캡. 단계가 있으면 오른쪽 위에 지형·단계 알약을 붙이고 아래에 바닥 그림자를 깐다.
+ * 프로필 사진이 있으면 사진을 보이고, 누르면 사진 고르기·지우기 시트를 연다(019 FR-019).
+ */
 @Composable
 private fun AvatarHeader(
     nickname: String,
     stage: Int?,
+    image: AvatarImage?,
+    enabled: Boolean,
+    onClick: () -> Unit,
 ) {
     val sizes = LearnRunTheme.sizes
     val spacing = LearnRunTheme.spacing
@@ -198,7 +239,14 @@ private fun AvatarHeader(
         // 시안은 아바타가 칸 가운데보다 조금 위, 조금 오른쪽에 있다(다른 설정 화면 머리 소품과 같은 쪽).
         Column(Modifier.padding(bottom = spacing.xxl).offset(x = spacing.xxs), horizontalAlignment = Alignment.CenterHorizontally) {
             Box(Modifier.floating()) {
-                LearnRunAvatar(initial = nickname.take(1), modifier = Modifier.padding(top = spacing.lg))
+                val bitmap = remember(image) { image?.let { BitmapFactory.decodeByteArray(it.bytes, 0, it.bytes.size)?.asImageBitmap() } }
+                LearnRunAvatar(
+                    initial = nickname.take(1),
+                    image = bitmap,
+                    onClick = onClick.takeIf { enabled },
+                    onClickLabel = stringResource(R.string.profile_avatar_change),
+                    modifier = Modifier.padding(top = spacing.lg).testTag(AccountTestTags.AVATAR),
+                )
                 if (stage != null) {
                     LearnRunPill(
                         text = stringResource(R.string.profile_place, LearnRunTheme.zones.forStage(stage).name, stage),
@@ -244,7 +292,8 @@ private fun NicknameCard(
                 null
             },
     ) {
-        val errorText = stringResource(R.string.signup_nickname_error_length)
+        val errorText = state.nicknameError?.let { stringResource(nicknameErrorText(it)) }
+        val filter = remember(viewModel) { nicknameFilter(viewModel::onNicknameCharsRejected) }
         InsetField(
             value = state.nickname,
             onValueChange = viewModel::onNicknameChange,
@@ -254,31 +303,33 @@ private fun NicknameCard(
                     state.nickname.codePointCount(0, state.nickname.length),
                     User.NICKNAME_LENGTH.last,
                 ),
-            isError = state.nicknameError != null,
+            isError = state.nicknameError != null || state.nicknameCheck == NicknameCheck.TAKEN,
+            inputFilter = filter,
             onDone = viewModel::saveNickname,
             modifier =
                 Modifier
                     .testTag(AccountTestTags.NICKNAME_FIELD)
-                    .semantics { if (state.nicknameError != null) error(errorText) },
+                    .semantics { if (errorText != null) error(errorText) },
         )
-        val (help, color, tag) =
-            when {
-                state.nicknameError != null -> Triple(R.string.signup_nickname_error_length, colors.cautionText, null)
-                state.nicknameSaved -> Triple(R.string.account_nickname_saved, colors.successText, AccountTestTags.NICKNAME_SAVED)
-                else -> Triple(R.string.account_nickname_help, colors.textSecondary, null)
+        val line =
+            if (state.nicknameError == null && state.nicknameSaved) {
+                NicknameLine(R.string.account_nickname_saved, colors.successText, AccountTestTags.NICKNAME_SAVED)
+            } else {
+                nicknameLine(
+                    error = state.nicknameError,
+                    check = state.nicknameCheck,
+                    charsetHint = state.nicknameCharsetHint,
+                    help = R.string.account_nickname_help,
+                    statusTag = AccountTestTags.NICKNAME_STATUS,
+                )
             }
-        Text(
-            text = stringResource(help),
-            style = LearnRunTheme.typography.caption,
-            color = color,
-            modifier = Modifier.padding(top = spacing.sm).then(if (tag != null) Modifier.testTag(tag) else Modifier),
-        )
+        NicknameLineText(line, Modifier.padding(top = spacing.sm))
     }
 }
 
 /**
  * 개인 정보(체중·키·성별, 001 FR-005a와 같은 칸). 저장된 값과 다른 칸이 있을 때만 "저장"이 켜지고, 바뀐 칸만 저장한다.
- * 체중은 최근 체중 기록을 보여 주고 출처(직접 입력·Health Connect)를 알약으로 붙인다. 체중 기록은 지울 수 없어 비워도 바꾸지 않는다.
+ * 체중은 프로필 현재 체중을 보여 주고, 바꿔 저장하면 011 체중 기록에 한 건을 남긴다(019 FR-018). 체중 기록은 지울 수 없어 비우는 칸은 없다.
  */
 @Composable
 private fun BodyCard(
@@ -288,13 +339,39 @@ private fun BodyCard(
     val colors = LearnRunTheme.colors
     val spacing = LearnRunTheme.spacing
     val dirty = state.body != state.account.bodyForm()
-    // 체중 칸과 출처 알약은 기록 > 칼로리·체중으로 옮겼다(2026-11-06).
+    // 체중·키는 직접 치지 않고 휠로만 고른다(019 FR-004). 가입과 같은 시트다.
+    var picking by rememberSaveable { mutableStateOf<BodyWheel?>(null) }
+    picking?.let { wheel ->
+        BodyWheelSheet(
+            wheel = wheel,
+            current = if (wheel == BodyWheel.WEIGHT) state.body.weightKg else state.body.heightCm,
+            onConfirm = { value ->
+                if (wheel == BodyWheel.WEIGHT) {
+                    viewModel.onWeightChange(formatBodyNumber(value))
+                } else {
+                    viewModel.onHeightChange(formatBodyNumber(value))
+                }
+                picking = null
+            },
+            onDismiss = { picking = null },
+        )
+    }
     ProfileFieldCard(label = stringResource(R.string.profile_body_title), trailing = null) {
         Column(verticalArrangement = Arrangement.spacedBy(spacing.md)) {
-            BodyNumberField(
+            BodyPickerField(
+                label = R.string.profile_weight,
+                value = state.body.weightKg,
+                onClick = { picking = BodyWheel.WEIGHT },
+                suffix = R.string.profile_weight_unit,
+                isError = BodyError.WEIGHT in state.bodyErrors,
+                tag = AccountTestTags.WEIGHT_FIELD,
+                modifier = Modifier.fillMaxWidth(),
+            )
+            if (BodyError.WEIGHT in state.bodyErrors) BodyMessage(R.string.signup_body_weight_error, colors.cautionText)
+            BodyPickerField(
                 label = R.string.profile_height,
                 value = state.body.heightCm,
-                onValueChange = viewModel::onHeightChange,
+                onClick = { picking = BodyWheel.HEIGHT },
                 suffix = R.string.profile_height_unit,
                 isError = BodyError.HEIGHT in state.bodyErrors,
                 tag = AccountTestTags.HEIGHT_FIELD,
@@ -333,32 +410,48 @@ private fun BodyCard(
     }
 }
 
-/** 개인 정보 숫자 칸. 위에 칸 이름, 오목한 칸 오른쪽에 단위를 보인다. */
+/** 개인 정보 숫자 칸. 위에 칸 이름, 오목한 칸 오른쪽에 단위를 보인다. 누르면 휠 시트가 열린다. 값이 없으면 "선택 안 함"이다. */
 @Composable
-private fun BodyNumberField(
+private fun BodyPickerField(
     @StringRes label: Int,
     value: String,
-    onValueChange: (String) -> Unit,
+    onClick: () -> Unit,
     @StringRes suffix: Int,
     isError: Boolean,
     tag: String,
     modifier: Modifier = Modifier,
 ) {
+    val colors = LearnRunTheme.colors
+    val spacing = LearnRunTheme.spacing
     val labelText = stringResource(label)
-    Column(modifier, verticalArrangement = Arrangement.spacedBy(LearnRunTheme.spacing.xs)) {
+    Column(modifier, verticalArrangement = Arrangement.spacedBy(spacing.xs)) {
         Text(
             text = labelText,
             style = LearnRunTheme.typography.label,
-            color = LearnRunTheme.colors.textSecondary,
+            color = colors.textSecondary,
         )
-        InsetField(
-            value = value,
-            onValueChange = onValueChange,
-            suffix = stringResource(suffix),
-            numeric = true,
-            isError = isError,
-            modifier = Modifier.testTag(tag).semantics { if (isError) error(labelText) },
-        )
+        Row(
+            modifier =
+                Modifier
+                    .fillMaxWidth()
+                    .heightIn(min = LearnRunTheme.sizes.field)
+                    .clip(LearnRunTheme.shapes.inset)
+                    .background(if (isError) colors.warningBackground else colors.field)
+                    .clickable(role = Role.Button, onClick = onClick)
+                    .testTag(tag)
+                    .semantics { if (isError) error(labelText) }
+                    .padding(horizontal = spacing.lg),
+            horizontalArrangement = Arrangement.spacedBy(spacing.sm),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text(
+                text = value.ifEmpty { stringResource(R.string.signup_body_unset) },
+                style = if (value.isEmpty()) LearnRunTheme.typography.title else LearnRunTheme.typography.numberMedium,
+                color = if (value.isEmpty()) colors.textDisabled else colors.textPrimary,
+                modifier = Modifier.weight(1f),
+            )
+            Text(text = stringResource(suffix), style = LearnRunTheme.typography.label, color = colors.textSecondary)
+        }
     }
 }
 
@@ -404,7 +497,10 @@ private fun ProfileFieldCard(
     }
 }
 
-/** 원본 `.fld`. 오목한 회색 칸에 글자를 쓰고 오른쪽에 글자 수·단위를 보인다. [numeric]이면 숫자 글꼴이다. */
+/**
+ * 원본 `.fld`. 오목한 회색 칸에 글자를 쓰고 오른쪽에 글자 수·단위를 보인다. [numeric]이면 숫자 글꼴이다.
+ * [inputFilter]는 `InputFilters`의 칸별 규칙이고, null을 돌려주면 이번 입력을 버린다.
+ */
 @Composable
 private fun InsetField(
     value: String,
@@ -413,6 +509,7 @@ private fun InsetField(
     modifier: Modifier = Modifier,
     isError: Boolean = false,
     numeric: Boolean = false,
+    inputFilter: TextInputFilter? = null,
     onDone: (() -> Unit)? = null,
 ) {
     val colors = LearnRunTheme.colors
@@ -422,7 +519,11 @@ private fun InsetField(
         (if (numeric) LearnRunTheme.typography.numberMedium else LearnRunTheme.typography.title).copy(color = colors.textPrimary)
     BasicTextField(
         value = value,
-        onValueChange = onValueChange,
+        // LearnRunTextField와 같이 필터가 null을 돌려주면 이번 입력을 버린다(019 research R1).
+        onValueChange = { new ->
+            val accepted = if (inputFilter == null) new else inputFilter(value, new)
+            if (accepted != null && accepted != value) onValueChange(accepted)
+        },
         singleLine = true,
         textStyle = style,
         cursorBrush = SolidColor(colors.primaryText),
@@ -481,6 +582,74 @@ private fun ActionRow(
                 modifier = Modifier.size(LearnRunTheme.sizes.icon),
             )
         },
+    )
+}
+
+/**
+ * 프로필 사진 고르기·지우기(019 FR-019). 시스템 사진 선택기(PickVisualMedia)라 사진 접근 권한을 묻지 않는다.
+ * 고른 사진은 기기에서 정사각형 512px JPEG로 줄인 뒤 올린다.
+ */
+@Composable
+private fun AvatarSheet(
+    state: AccountUiState,
+    viewModel: AccountViewModel,
+) {
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    val picker =
+        rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri ->
+            if (uri == null) return@rememberLauncherForActivityResult
+            scope.launch {
+                val jpeg = withContext(Dispatchers.Default) { AvatarImageEncoder.encode(context, uri) }
+                if (jpeg == null) viewModel.onAvatarUnreadable() else viewModel.uploadAvatar(jpeg)
+            }
+        }
+    AccountSheet(visible = state.avatarMenu, onDismiss = viewModel::dismissAvatarMenu) {
+        SheetTitle(R.string.profile_avatar_title)
+        SheetMessage(R.string.profile_avatar_message)
+        SheetButtons {
+            LearnRunKeycapButton(
+                text = stringResource(R.string.profile_avatar_pick),
+                onClick = {
+                    viewModel.dismissAvatarMenu()
+                    picker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
+                },
+                enabled = !state.avatarBusy,
+                modifier = Modifier.testTag(AccountTestTags.AVATAR_PICK),
+            )
+            if (state.account.avatarUrl != null) {
+                LearnRunCautionButton(
+                    text = stringResource(R.string.profile_avatar_delete),
+                    onClick = viewModel::deleteAvatar,
+                    modifier = Modifier.fillMaxWidth().testTag(AccountTestTags.AVATAR_DELETE),
+                )
+            }
+            LearnRunKeycapButton(
+                text = stringResource(R.string.account_cancel),
+                onClick = viewModel::dismissAvatarMenu,
+                style = LearnRunKeycapStyle.SECONDARY,
+            )
+        }
+    }
+}
+
+@Composable
+private fun AvatarProblemDialog(
+    problem: AvatarProblem?,
+    onDismiss: () -> Unit,
+) {
+    val message =
+        when (problem ?: return) {
+            AvatarProblem.OFFLINE -> R.string.profile_avatar_problem_offline
+            AvatarProblem.TOO_LARGE -> R.string.profile_avatar_problem_too_large
+            AvatarProblem.UNREADABLE -> R.string.profile_avatar_problem_unreadable
+            AvatarProblem.FAILED -> R.string.profile_avatar_problem_failed
+        }
+    LearnRunAlertDialog(
+        title = stringResource(R.string.profile_avatar_problem_title),
+        message = stringResource(message),
+        confirmText = stringResource(R.string.account_ok),
+        onConfirm = onDismiss,
     )
 }
 
@@ -777,6 +946,7 @@ private fun ProblemDialog(
     val message =
         when (problem ?: return) {
             AccountProblem.OFFLINE -> R.string.account_problem_offline
+            AccountProblem.NICKNAME_UNCHECKED -> R.string.account_problem_nickname_unchecked
             AccountProblem.SERVER_UNAVAILABLE -> R.string.account_problem_server
             AccountProblem.UNKNOWN -> R.string.account_problem_unknown
         }

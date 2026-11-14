@@ -276,7 +276,7 @@ class RunSessionControllerImpl
                 }
 
                 is DomainResult.Success -> {
-                    if (plan.reason != FinishReason.START_FAILED) holder.markFinished(plan.session.runId)
+                    if (plan.reason != FinishReason.START_FAILED) holder.markFinished(plan.session.runId, plan.session.kind)
                     clearRecovery()
                 }
             }
