@@ -74,6 +74,7 @@ import com.learnrun.core.domain.tracking.RecoveryDecision
 import com.learnrun.core.domain.tracking.Remaining
 import com.learnrun.core.domain.tracking.RunSessionSnapshot
 import com.learnrun.core.domain.tracking.RunSessionState
+import com.learnrun.core.domain.tracking.paceGapSeconds
 import com.learnrun.core.domain.watch.WatchStatus
 import com.learnrun.core.map.KakaoMapAvailability
 import com.learnrun.feature.tracking.R
@@ -83,7 +84,6 @@ import com.learnrun.feature.tracking.ui.map.LiveRouteMapArgs
 import com.learnrun.feature.tracking.ui.map.kakaoRunMapRenderer
 import java.util.Locale
 import kotlin.math.ceil
-import kotlin.math.roundToInt
 import kotlin.math.roundToLong
 import com.learnrun.core.designsystem.R as DesignR
 
@@ -752,11 +752,10 @@ private fun PaceCard(
 private fun paceGap(snapshot: RunSessionSnapshot): String? {
     val target = snapshot.targetPace ?: return null
     val pace = snapshot.currentPaceSecPerKm ?: return null
-    return when (snapshot.paceState) {
-        PaceState.FAST -> stringResource(R.string.run_pace_slow_down, (target.fastSecPerKm - pace).roundToInt().coerceAtLeast(1))
-        PaceState.SLOW -> stringResource(R.string.run_pace_speed_up, (pace - target.slowSecPerKm).roundToInt().coerceAtLeast(1))
-        else -> null
-    }
+    // 확정 상태(10초 연속)와 지금 페이스가 어긋나면 차이를 말하지 않는다. 범위 안인데 "1초 늦춰요"가 나오지 않게 한다(S15P31E104-574).
+    val gap = paceGapSeconds(pace, target, snapshot.paceState)?.toInt() ?: return null
+    // 차이가 있으면 상태는 빠름·느림 중 하나다.
+    return stringResource(if (snapshot.paceState == PaceState.FAST) R.string.run_pace_slow_down else R.string.run_pace_speed_up, gap)
 }
 
 internal class Stat(
@@ -1021,6 +1020,7 @@ private fun ControlDock(
                 holdMillis = TrackingTokens.FINISH_HOLD_MS,
                 onHoldComplete = onFinish,
                 enabled = snapshot.state != RunSessionState.FINISHING,
+                releaseHint = stringResource(R.string.run_finish_hold_hint),
                 modifier = Modifier.testTag(RunScreenTags.FINISH),
             )
         }

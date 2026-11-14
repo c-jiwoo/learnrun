@@ -12,6 +12,7 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import com.learnrun.core.designsystem.theme.LearnRunTheme
 import com.learnrun.core.domain.model.Id
+import com.learnrun.core.domain.model.run.RunKind
 import com.learnrun.core.domain.records.RecordDetail
 import com.learnrun.core.domain.report.card.CardContent
 import com.learnrun.core.domain.report.card.CardKind
@@ -22,6 +23,7 @@ import com.learnrun.feature.records.album.AlbumDayState
 import com.learnrun.feature.records.album.AlbumRun
 import com.learnrun.feature.records.album.OriginalCardViewer
 import com.learnrun.feature.records.album.runTitle
+import kotlinx.coroutines.Dispatchers
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Rule
@@ -107,6 +109,22 @@ class AlbumDaySheetTest {
         compose.onNodeWithContentDescription("카드 없음").assertExists()
     }
 
+    // S15P31E104-595: 기록 도전은 선택 스테이지에 당시 현재 스테이지가 들어 있다. 러닝 줄은 기록 상세 제목처럼 도전 대상 스테이지를 쓴다.
+    @Test fun `challenge run row uses the challenge target stage like the record detail title`() {
+        val challenge =
+            base.copy(
+                runId = Id(UUID.randomUUID()),
+                kind = RunKind.CHALLENGE,
+                startConditions = base.startConditions.copy(currentStageNumber = 1, selectedStageNumber = 1, challengeStageNumber = 2),
+            )
+        compose.setContent { LearnRunTheme { AlbumDaySheet(AlbumDayState(date, listOf(run(challenge))), {}, {}, {}) } }
+        compose.waitForIdle()
+
+        assertEquals("스테이지 2 · ${kindText(RunKind.CHALLENGE)}", runTitle(challenge))
+        compose.onNodeWithText(runTitle(challenge)).assertExists()
+        compose.onAllNodesWithText("스테이지 1 · ${kindText(RunKind.CHALLENGE)}").assertCountEquals(0)
+    }
+
     @Test fun `two runs page with next and previous keys and run row follows the current card`() {
         val first = detail(stage = 3, meters = 2_000.0)
         val second = detail(stage = 4, meters = 5_500.0)
@@ -170,6 +188,7 @@ class AlbumDaySheetTest {
                     onDismiss = { dismissed++ },
                     subtitle = "11월 9일 월요일 · 러닝 2",
                     onDetail = { details++ },
+                    readDispatcher = Dispatchers.Unconfined,
                 )
             }
         }
@@ -188,7 +207,7 @@ class AlbumDaySheetTest {
     @Test fun `viewer without a file hides save and detail when there is no run`() {
         val only = detail(stage = 2, meters = 4_000.0)
         val missing = card(only.runId, CardKind.AUTO)
-        compose.setContent { LearnRunTheme { OriginalCardViewer(missing, onDismiss = {}) } }
+        compose.setContent { LearnRunTheme { OriginalCardViewer(missing, onDismiss = {}, readDispatcher = Dispatchers.Unconfined) } }
         compose.waitUntil(5_000) { compose.onAllNodesWithText("앨범을 불러오고 있어요").fetchSemanticsNodes().isEmpty() }
 
         compose.onNodeWithText("자동 카드").assertIsDisplayed()

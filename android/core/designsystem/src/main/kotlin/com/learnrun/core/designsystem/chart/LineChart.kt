@@ -94,7 +94,8 @@ fun LineChart(
         empty = points.isEmpty(),
         xRange = xRange,
         yRange = yRange,
-        xLabels = axisTicks(xRange).map { it to xAxis.formatter(it) },
+        // 눈금 셋이 같은 글자가 되면 한 번만 그린다. 막대 차트의 막대 라벨은 같아도 모두 그린다(S15P31E104-585).
+        xLabels = axisTicks(xRange).map { it to xAxis.formatter(it) }.withoutRepeatedText(),
         yAxis = yAxis,
         chartSemantics = { plot ->
             val geometry = cache.geometry(plot)

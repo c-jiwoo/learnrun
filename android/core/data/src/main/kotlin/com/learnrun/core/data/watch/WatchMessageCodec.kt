@@ -18,6 +18,7 @@ import com.learnrun.core.domain.watch.WatchLivePacket
 import com.learnrun.core.domain.watch.WatchMessage
 import com.learnrun.core.domain.watch.WatchPacketAck
 import com.learnrun.core.domain.watch.WatchPrepAck
+import com.learnrun.core.domain.watch.WatchPrepCancel
 import com.learnrun.core.domain.watch.WatchPrepEnvelope
 import com.learnrun.core.domain.watch.WatchRecordAckResult
 import com.learnrun.core.domain.watch.WatchRunCommand
@@ -104,6 +105,14 @@ object WatchMessageCodec {
         @SerialName("prepAck")
         data class PrepAck(
             val runId: String,
+            override val protocolVersion: String,
+        ) : WireMessage
+
+        // 1.3 준비 취소(S15P31E104-598). runId가 없으면 보관한 준비를 모두 거둔다.
+        @Serializable
+        @SerialName("prepCancel")
+        data class PrepCancel(
+            val runId: String? = null,
             override val protocolVersion: String,
         ) : WireMessage
 
@@ -245,6 +254,10 @@ object WatchMessageCodec {
                 WireMessage.PrepAck(runId.toString(), protocolVersion)
             }
 
+            is WatchPrepCancel -> {
+                WireMessage.PrepCancel(runId?.toString(), protocolVersion)
+            }
+
             is WatchRunCommand -> {
                 WireMessage.RunCommand(runId.toString(), commandSeq, type, protocolVersion, maxHeartRateBpm)
             }
@@ -334,6 +347,10 @@ object WatchMessageCodec {
 
             is WireMessage.PrepAck -> {
                 WatchPrepAck(id(runId), protocolVersion)
+            }
+
+            is WireMessage.PrepCancel -> {
+                WatchPrepCancel(runId?.let(::id), protocolVersion)
             }
 
             is WireMessage.RunCommand -> {

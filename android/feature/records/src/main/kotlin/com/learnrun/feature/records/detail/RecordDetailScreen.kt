@@ -41,6 +41,7 @@ import com.learnrun.core.designsystem.component.LearnRunTag
 import com.learnrun.core.designsystem.component.LearnRunTagTone
 import com.learnrun.core.designsystem.component.LearnRunTextButton
 import com.learnrun.core.designsystem.component.LearnRunTimeSummary
+import com.learnrun.core.designsystem.component.LocalNavIslandInset
 import com.learnrun.core.designsystem.component.diorama.Island
 import com.learnrun.core.designsystem.component.floating
 import com.learnrun.core.designsystem.theme.LearnRunTheme
@@ -149,7 +150,7 @@ fun RecordDetailScreen(
     slots: RecordDetailSlots = RecordDetailSlots(),
 ) {
     val detail = state.detail
-    val stage = detail?.startConditions?.let { it.selectedStageNumber ?: it.currentStageNumber }
+    val stage = detail?.let(::titleStageNumber)
     val spacing = LearnRunTheme.spacing
     Column(
         modifier =
@@ -158,7 +159,8 @@ fun RecordDetailScreen(
                 .recordsSky(recordsZone(stage), fromTop = true)
                 .verticalScroll(rememberScrollState())
                 .padding(horizontal = spacing.screenHorizontal)
-                .padding(bottom = spacing.xxl)
+                // 하단 메뉴 아일랜드가 본문 위에 떠 있으므로 마지막 내용이 아일랜드에 가리지 않게 그 높이만큼 더 띄운다.
+                .padding(bottom = spacing.xxl + LocalNavIslandInset.current)
                 .testTag(RecordDetailTestTags.SCREEN),
         verticalArrangement = Arrangement.spacedBy(spacing.section),
     ) {
@@ -364,7 +366,7 @@ private fun HeaderCard(detail: RecordDetail) {
     val start = detail.startConditions
     val spacing = LearnRunTheme.spacing
     val colors = LearnRunTheme.colors
-    val stage = start.selectedStageNumber ?: start.currentStageNumber
+    val stage = titleStageNumber(detail)
     LearnRunCard(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(spacing.xs)) {
         Text(
             "${recordStartedAtText(detail.startedAt, start.zoneId)} · ${recordsZone(stage).name} 지형",
@@ -623,3 +625,12 @@ private fun endReasonText(reason: TrackingEndReason): Int =
         TrackingEndReason.SAFETY_LIMIT -> DesignR.string.run_end_safety
         TrackingEndReason.START_FAILED -> DesignR.string.run_end_start_failed
     }
+
+/**
+ * 제목·지형에 쓰는 스테이지. 기록 도전은 선택 스테이지에 당시 현재 스테이지가 들어 있어(004 SelectionPolicy) 도전 대상 스테이지를 쓴다.
+ * 결과 화면과 같은 번호다(S15P31E104-595, QA 5차 F65). "당시 현재 · 선택 · 도전 대상" 줄은 저장값 그대로 보인다.
+ */
+internal fun titleStageNumber(detail: RecordDetail): Int? {
+    val start = detail.startConditions
+    return start.challengeStageNumber?.takeIf { detail.kind == RunKind.CHALLENGE } ?: start.selectedStageNumber ?: start.currentStageNumber
+}

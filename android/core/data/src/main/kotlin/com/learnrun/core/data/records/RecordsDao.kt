@@ -31,6 +31,20 @@ internal const val ALBUM_RUNS_QUERY = """
     ORDER BY start_local_date DESC, started_at ASC, id ASC
 """
 
+/**
+ * 거리·횟수 집계에 넣는 run 조건(별칭 `r`). 무효로 판정된 측정은 기록 목록에는 남기고 누적 거리·이정표·최근 7일 집계에서 뺀다(S15P31E104-579).
+ * 집계 쿼리는 이 조건 하나를 같이 써서 기준이 어긋나지 않게 한다.
+ */
+internal const val COUNTS_TOWARD_TOTALS = """
+    NOT EXISTS (SELECT 1 FROM measurement_results mr WHERE mr.run_id = r.id AND mr.user_id = r.user_id AND mr.valid = 0)
+"""
+
+// 최근 7일 요약에 넣을 run의 WHERE 조건(별칭 `r`). 정렬은 쓰는 쪽에서 붙인다.
+internal const val SEVEN_DAY_RUNS = """
+    r.user_id = :userId AND r.ended_at IS NOT NULL AND r.start_local_date BETWEEN :from AND :to
+    AND $COUNTS_TOWARD_TOTALS
+"""
+
 data class AlbumRunRow(
     val id: String,
     val localDate: LocalDate,
@@ -87,7 +101,11 @@ data class RecordListRow(
             ),
             promoted = run.judgement.promotionApplied,
             journeyKind = run.start.journeyKind,
-            stageNumber = run.start.selectedStageNumber ?: run.start.currentStageNumber,
+            // 기록 도전은 선택 스테이지에 당시 현재 스테이지가 들어 있다. 제목은 도전한 스테이지로 보인다(S15P31E104-595).
+            stageNumber =
+                run.start.challengeStageNumber?.takeIf { run.kind == RunKind.CHALLENGE }
+                    ?: run.start.selectedStageNumber
+                    ?: run.start.currentStageNumber,
             zoneId = run.start.zoneId,
         )
 }
@@ -132,10 +150,9 @@ interface RecordsDao {
     )
     fun observeGrowthRuns(userId: String): Flow<List<GrowthRunRow>>
 
+    // 무효 측정은 기록 목록에는 남기고 최근 7일 횟수·평균에서는 뺀다(S15P31E104-579).
     @Transaction
-    @Query(
-        "SELECT * FROM runs WHERE user_id = :userId AND ended_at IS NOT NULL AND start_local_date BETWEEN :from AND :to ORDER BY started_at, id",
-    )
+    @Query("SELECT r.* FROM runs r WHERE $SEVEN_DAY_RUNS ORDER BY r.started_at, r.id")
     fun observeSevenDayRuns(
         userId: String,
         from: LocalDate,
@@ -143,9 +160,7 @@ interface RecordsDao {
     ): Flow<List<SevenDayRunRow>>
 
     @Transaction
-    @Query(
-        "SELECT * FROM runs WHERE user_id = :userId AND ended_at IS NOT NULL AND start_local_date BETWEEN :from AND :to ORDER BY started_at, id",
-    )
+    @Query("SELECT r.* FROM runs r WHERE $SEVEN_DAY_RUNS ORDER BY r.started_at, r.id")
     suspend fun getSevenDayRuns(
         userId: String,
         from: LocalDate,
