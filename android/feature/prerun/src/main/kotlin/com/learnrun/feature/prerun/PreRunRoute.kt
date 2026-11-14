@@ -68,6 +68,8 @@ fun PreRunDestination(
     modifier: Modifier = Modifier,
     onPermission: (PermissionCardKind) -> Unit = {},
     onWatchSettings: () -> Unit = {},
+    // 워치 측정 권한 때문에 워치 방식이 잠겼을 때 그 자리에서 워치 앱을 열어 권한을 묻는다(013 FR-003, S15P31E104-597).
+    onRequestWatchPermission: () -> Unit = onWatchSettings,
     // 워치로 보낸 뒤 "홈으로". 알림으로 들어왔어도 스테이지 홈으로 가도록 app이 뒤로 가기와 따로 넘긴다.
     onHome: () -> Unit = onBack,
 ) {
@@ -99,6 +101,7 @@ fun PreRunDestination(
         onRunMode = viewModel::onRunMode,
         onPhonePosition = viewModel::onPhonePosition,
         onWatchSettings = onWatchSettings,
+        onRequestWatchPermission = onRequestWatchPermission,
         watchSent = watchSent,
         mapLocation = mapLocation,
         onHome = onHome,

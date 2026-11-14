@@ -46,6 +46,8 @@ fun RunModeSummary(
     onPosition: (PhonePosition) -> Unit,
     onSettings: () -> Unit,
     modifier: Modifier = Modifier,
+    // 워치 측정 권한이 없어 잠겼으면 설정으로 보내지 않고 그 자리에서 워치 앱을 열어 묻는다(013 FR-003, S15P31E104-597).
+    onRequestWatchPermission: () -> Unit = onSettings,
 ) {
     val colors = LearnRunTheme.colors
     val spacing = LearnRunTheme.spacing
@@ -110,7 +112,9 @@ fun RunModeSummary(
                     RunModeLock.WATCH_NOT_CONNECTED -> null
                 }
             key?.let { LockNotice(PreRunPhrases.text(it)) }
-            if (reason in setOf(RunModeLock.WATCH_PERMISSION, RunModeLock.WATCH_DISCONNECTED)) {
+            if (reason == RunModeLock.WATCH_PERMISSION) {
+                LearnRunTextLink("워치에서 허용하기", onRequestWatchPermission, Modifier.testTag("prerun_watch_permission"))
+            } else if (reason == RunModeLock.WATCH_DISCONNECTED) {
                 LearnRunTextLink("설정으로 가기", onSettings, Modifier.testTag("prerun_watch_settings"))
             }
         }
