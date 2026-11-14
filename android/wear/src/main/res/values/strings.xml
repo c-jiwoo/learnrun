@@ -25,7 +25,7 @@
     <string name="run_average_pace_label">평균 페이스</string>
     <string name="run_heart_label">심박</string>
     <string name="run_pace_waiting">페이스 확인 중</string>
-    <string name="run_start_failed_title">워치 측정을 시작하지\n못했어요</string>
+    <string name="run_start_failed_title">워치 측정을 시작하지 못했어요</string>
     <string name="run_start_failed_permission">워치의 심박·운동 권한을 확인해 주세요</string>
     <string name="run_start_failed_preparation">기존 워치 측정이나 준비 상태를 정리하지 못했어요</string>
     <string name="run_start_failed_callback">센서 데이터 수신을 준비하지 못했어요</string>
