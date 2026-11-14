@@ -86,6 +86,7 @@ import com.learnrun.app.settings.visibleSettingsItems
 import com.learnrun.core.designsystem.component.LearnRunNavIsland
 import com.learnrun.core.designsystem.component.LearnRunNavItem
 import com.learnrun.core.designsystem.component.LearnRunTextButton
+import com.learnrun.core.designsystem.component.LearnRunTopBar
 import com.learnrun.core.designsystem.component.LocalNavIslandInset
 import com.learnrun.core.designsystem.component.LocalTabReselect
 import com.learnrun.core.designsystem.theme.LearnRunSpacing
@@ -323,6 +324,7 @@ object NavigationTestTags {
     const val STAGE_HOME = "stage_home"
     const val RECORDS_HOME = "records_home"
     const val PLACEHOLDER = "destination_placeholder"
+    const val PLACEHOLDER_BACK = "destination_placeholder_back"
     const val NEXT_GOAL = "next_goal_route"
 
     fun tab(destination: TopLevelDestination) = "bottom_tab_${destination.name}"
@@ -611,7 +613,10 @@ fun LearnRunNavHost(
                 )
             } else {
                 composable(LearnRunRoutes.ONBOARDING) {
-                    DestinationPlaceholder(title = stringResource(R.string.onboarding_placeholder_title))
+                    DestinationPlaceholder(
+                        title = stringResource(R.string.onboarding_placeholder_title),
+                        onBack = { navController.popBackOrStageHome() },
+                    )
                 }
             }
             composable(LearnRunRoutes.STAGE) {
@@ -781,7 +786,10 @@ fun LearnRunNavHost(
                                 detail(RecordDetailSlots(routeMap = detailRouteMap, fatigue = detailFatigue))
                             }
                         } else {
-                            DestinationPlaceholder(title = stringResource(R.string.records_home_title))
+                            DestinationPlaceholder(
+                                title = stringResource(R.string.records_home_title),
+                                onBack = { navController.popBackOrStageHome() },
+                            )
                         }
                     }
                 },
@@ -795,7 +803,10 @@ fun LearnRunNavHost(
                             GrowthRoute(model, onBack = { navController.popBackStack() })
                         }
                     } else {
-                        DestinationPlaceholder(title = stringResource(R.string.records_home_title))
+                        DestinationPlaceholder(
+                            title = stringResource(R.string.records_home_title),
+                            onBack = { navController.popBackOrStageHome() },
+                        )
                     }
                 },
                 albumScreen = { rawMonth ->
@@ -826,7 +837,10 @@ fun LearnRunNavHost(
                             )
                         }
                     } else {
-                        DestinationPlaceholder(title = stringResource(R.string.records_home_title))
+                        DestinationPlaceholder(
+                            title = stringResource(R.string.records_home_title),
+                            onBack = { navController.popBackOrStageHome() },
+                        )
                     }
                 },
                 weightScreen = {
@@ -839,13 +853,11 @@ fun LearnRunNavHost(
                             WeightRoute(model) { navController.popBackStack() }
                         }
                     } else {
-                        Column {
-                            LearnRunTextButton(
-                                stringResource(com.learnrun.feature.records.R.string.album_back),
-                                { navController.popBackStack() },
-                            )
-                            DestinationPlaceholder(title = stringResource(com.learnrun.feature.records.R.string.weight_unavailable))
-                        }
+                        // 자리 표시 화면이 뒤로 키를 그리므로 따로 버튼을 두지 않는다.
+                        DestinationPlaceholder(
+                            title = stringResource(com.learnrun.feature.records.R.string.weight_unavailable),
+                            onBack = { navController.popBackOrStageHome() },
+                        )
                     }
                 },
                 weeklyListScreen = {
@@ -869,7 +881,10 @@ fun LearnRunNavHost(
                             )
                         }
                     } else {
-                        DestinationPlaceholder(title = stringResource(R.string.records_home_title))
+                        DestinationPlaceholder(
+                            title = stringResource(R.string.records_home_title),
+                            onBack = { navController.popBackOrStageHome() },
+                        )
                     }
                 },
                 weeklyDetailScreen = { rawWeek ->
@@ -887,7 +902,10 @@ fun LearnRunNavHost(
                             )
                         }
                     } else {
-                        DestinationPlaceholder(title = stringResource(R.string.records_home_title))
+                        DestinationPlaceholder(
+                            title = stringResource(R.string.records_home_title),
+                            onBack = { navController.popBackOrStageHome() },
+                        )
                     }
                 },
             )
@@ -921,7 +939,10 @@ fun LearnRunNavHost(
                         },
                     )
                 } else {
-                    DestinationPlaceholder(title = stringResource(R.string.settings_item_permission))
+                    DestinationPlaceholder(
+                        title = stringResource(R.string.settings_item_permission),
+                        onBack = { navController.popBackOrStageHome() },
+                    )
                 }
             }
             composable(LearnRunRoutes.BATTERY_GUIDE) {
@@ -937,7 +958,10 @@ fun LearnRunNavHost(
                         },
                     )
                 } else {
-                    DestinationPlaceholder(title = stringResource(R.string.settings_item_battery))
+                    DestinationPlaceholder(
+                        title = stringResource(R.string.settings_item_battery),
+                        onBack = { navController.popBackOrStageHome() },
+                    )
                 }
             }
             // 기존 호출의 run-start는 첫 측정 준비로 이어 준다.
@@ -1032,7 +1056,7 @@ fun LearnRunNavHost(
                                     launchSingleTop = true
                                 }
                             },
-                            onBack = { navController.popBackOrStage() },
+                            onBack = { navController.popBackOrStageHome() },
                             onHome = { navController.goStageHome() },
                             onSetNextGoal = { navController.navigate(LearnRunRoutes.nextGoal()) },
                             modifier = Modifier.testTag("run_start_stage"),
@@ -1064,7 +1088,7 @@ fun LearnRunNavHost(
                         }
                     NextGoalRoute(
                         viewModel = nextGoalViewModel,
-                        onBack = { navController.popBackOrStage() },
+                        onBack = { navController.popBackOrStageHome() },
                         onReassess = { navController.navigate(AssessmentRoutes.REASSESS) },
                         onStarted = { navController.goStageHome() },
                         modifier = Modifier.testTag(NavigationTestTags.NEXT_GOAL),
@@ -1073,6 +1097,7 @@ fun LearnRunNavHost(
                     DestinationPlaceholder(
                         title = stringResource(com.learnrun.feature.stage.R.string.next_goal_title),
                         tag = NavigationTestTags.NEXT_GOAL,
+                        onBack = { navController.popBackOrStageHome() },
                     )
                 }
             }
@@ -1101,7 +1126,7 @@ fun LearnRunNavHost(
                             launchSingleTop = true
                         }
                     },
-                    onBack = { navController.popBackOrStage() },
+                    onBack = { navController.popBackOrStageHome() },
                     onHome = { navController.goStageHome() },
                     onSetNextGoal = { navController.navigate(LearnRunRoutes.nextGoal()) },
                     modifier = Modifier.testTag("run_start_assessment_first"),
@@ -1132,7 +1157,7 @@ fun LearnRunNavHost(
                             launchSingleTop = true
                         }
                     },
-                    onBack = { navController.popBackOrStage() },
+                    onBack = { navController.popBackOrStageHome() },
                     onHome = { navController.goStageHome() },
                     onSetNextGoal = { navController.navigate(LearnRunRoutes.nextGoal()) },
                     modifier = Modifier.testTag("run_start_assessment_reassessment"),
@@ -1155,7 +1180,7 @@ fun LearnRunNavHost(
                         },
                     )
                 } else {
-                    DestinationPlaceholder(title = stringResource(R.string.run_title))
+                    DestinationPlaceholder(title = stringResource(R.string.run_title), onBack = { navController.popBackOrStageHome() })
                 }
             }
             // 009 결과 화면. resultScreen이 없으면(화면 뼈대 테스트) 009 자리 표시 화면이다.
@@ -1263,7 +1288,7 @@ fun LearnRunNavHost(
                         }
 
                         permissionStateProvider == null -> {
-                            DestinationPlaceholder(title = stringResource(item.title))
+                            DestinationPlaceholder(title = stringResource(item.title), onBack = { navController.popBackOrStageHome() })
                         }
 
                         // 권한 상태 안의 "기록이 끊겨요"도 설정 목록의 같은 항목 route로 보낸다.
@@ -1293,7 +1318,7 @@ fun LearnRunNavHost(
                         }
 
                         else -> {
-                            DestinationPlaceholder(title = stringResource(item.title))
+                            DestinationPlaceholder(title = stringResource(item.title), onBack = { navController.popBackOrStageHome() })
                         }
                     }
                 }
@@ -1747,31 +1772,47 @@ private fun LockedStageHome(
     }
 }
 
-// 담당 feature가 화면을 만들기 전까지 쓰는 자리 표시 화면.
+// 담당 feature가 화면을 만들기 전까지 쓰는 자리 표시 화면. [onBack]을 주면 위에 뒤로 키를 두고 시스템 뒤로가기도 같은 곳으로 보낸다
+// (019 FR-010, 막다른 화면 금지). 하단 탭 첫 화면 자리 표시(기록·친구 홈)만 [onBack] 없이 쓴다.
 @Composable
 private fun DestinationPlaceholder(
     title: String,
     modifier: Modifier = Modifier,
     tag: String = NavigationTestTags.PLACEHOLDER,
+    onBack: (() -> Unit)? = null,
 ) {
+    if (onBack != null) BackHandler(onBack = onBack)
     Column(
-        modifier = modifier.fillMaxSize().padding(LearnRunSpacing.screenHorizontal).testTag(tag),
+        modifier = modifier.fillMaxSize().statusBarsPadding().testTag(tag),
         verticalArrangement = Arrangement.spacedBy(LearnRunSpacing.element),
     ) {
-        Text(text = title, style = MaterialTheme.typography.headlineMedium)
-        Text(
-            text = stringResource(R.string.destination_placeholder_message),
-            style = MaterialTheme.typography.bodyLarge,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
+        if (onBack != null) {
+            LearnRunTopBar(
+                title = title,
+                onBack = onBack,
+                backButtonModifier = Modifier.testTag(NavigationTestTags.PLACEHOLDER_BACK),
+            )
+        }
+        Column(
+            modifier = Modifier.padding(LearnRunSpacing.screenHorizontal),
+            verticalArrangement = Arrangement.spacedBy(LearnRunSpacing.element),
+        ) {
+            if (onBack == null) Text(text = title, style = MaterialTheme.typography.headlineMedium)
+            Text(
+                text = stringResource(R.string.destination_placeholder_message),
+                style = MaterialTheme.typography.bodyLarge,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
     }
 }
 
 /**
- * 시작 화면(005)의 뒤로. 첫 실행 흐름(가입 → 온보딩 → 권한 → 배터리 안내 → 측정 모드)은 앞 화면을 모두 지우고 오므로
- * 뒤에 화면이 없을 수 있다. 그때 popBackStack()만 부르면 백스택이 비어 버리므로 스테이지 홈으로 보낸다.
+ * 하단 탭 없는 화면의 공용 뒤로(019 FR-010). 첫 실행 흐름(가입 → 온보딩 → 권한 → 배터리 안내 → 측정 모드)이나 알림으로 연 화면은
+ * 앞 화면을 모두 지우고 오므로 뒤에 화면이 없을 수 있다. 그때 popBackStack()만 부르면 백스택이 비어 버리므로 스테이지 홈으로 보낸다.
+ * 화면 안 뒤로 키와 `BackHandler`가 같이 이 함수를 불러 두 길이 같은 곳으로 가게 한다.
  */
-internal fun NavController.popBackOrStage() {
+internal fun NavController.popBackOrStageHome() {
     if (previousBackStackEntry != null) {
         popBackStack()
     } else {

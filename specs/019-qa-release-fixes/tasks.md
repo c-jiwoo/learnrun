@@ -31,11 +31,11 @@ Epic: S15P31E104-551
 
 **Purpose**: US1·US3·US5가 같이 쓰는 입력 칸·휠 피커·뒤로가기 규칙. 끝나야 US1·US3·US5를 시작한다.
 
-- [ ] T003 `core/domain`에 `InputFilters`(닉네임·정수 범위·소수 범위·자릿수·대문자 코드 필터, 조합 중 한글 자모 통과)와 단위 테스트 (android/core/domain/src/main/kotlin/com/learnrun/core/domain/input/InputFilters.kt, android/core/domain/src/test/kotlin/com/learnrun/core/domain/input/InputFiltersTest.kt)
-- [ ] T004 `LearnRunTextField`에 `maxLength`·`inputFilter`·글자 수 표시 파라미터 추가(필터가 거부하면 이전 값 유지), 상태별 `@Preview`와 Compose 테스트 (android/core/designsystem/src/main/kotlin/com/learnrun/core/designsystem/component/LearnRunTextField.kt, android/core/designsystem/src/test/)
-- [ ] T005 [P] `LearnRunWheelPicker`(snap fling, 5줄, 접근성 늘리기·줄이기 동작)와 `LearnRunNumberWheelSheet`(정수·소수 두 열, 단위, 범위 끝 고정) 추가, `@Preview`·테스트 (android/core/designsystem/src/main/kotlin/com/learnrun/core/designsystem/component/LearnRunWheelPicker.kt, LearnRunNumberWheelSheet.kt)
-- [ ] T006 [P] `LearnRunTimeWheel`(오전/오후·시·분)과 `LearnRunTimeInputSheet`("휠 / 직접 입력" 탭, 직접 입력은 T003 필터) 추가, `@Preview`·테스트 (android/core/designsystem/src/main/kotlin/com/learnrun/core/designsystem/component/LearnRunTimeInputSheet.kt)
-- [ ] T007 `DestinationPlaceholder`에 `LearnRunTopBar` 뒤로가기 추가, 뒤에 쌓인 화면이 없으면 홈으로 가는 `popBackOrStageHome()` 공용 함수 추가 (android/app/src/main/kotlin/com/learnrun/app/navigation/LearnRunNavHost.kt)
+- [x] T003 `core/domain`에 `InputFilters`(닉네임·정수 범위·소수 범위·자릿수·대문자 코드 필터, 조합 중 한글 자모 통과)와 단위 테스트 (android/core/domain/src/main/kotlin/com/learnrun/core/domain/input/InputFilters.kt, android/core/domain/src/test/kotlin/com/learnrun/core/domain/input/InputFiltersTest.kt)
+- [x] T004 `LearnRunTextField`에 `maxLength`·`inputFilter`·글자 수 표시 파라미터 추가(필터가 거부하면 이전 값 유지), 상태별 `@Preview`와 Compose 테스트 (android/core/designsystem/src/main/kotlin/com/learnrun/core/designsystem/component/LearnRunTextField.kt, android/core/designsystem/src/test/)
+- [x] T005 [P] `LearnRunWheelPicker`(snap fling, 5줄, 접근성 늘리기·줄이기 동작)와 `LearnRunNumberWheelSheet`(정수·소수 두 열, 단위, 범위 끝 고정) 추가, `@Preview`·테스트 (android/core/designsystem/src/main/kotlin/com/learnrun/core/designsystem/component/LearnRunWheelPicker.kt, LearnRunNumberWheelSheet.kt)
+- [x] T006 [P] `LearnRunTimeWheel`(오전/오후·시·분)과 `LearnRunTimeInputSheet`("휠 / 직접 입력" 탭, 직접 입력은 T003 필터) 추가, `@Preview`·테스트 (android/core/designsystem/src/main/kotlin/com/learnrun/core/designsystem/component/LearnRunTimeInputSheet.kt)
+- [x] T007 `DestinationPlaceholder`에 `LearnRunTopBar` 뒤로가기 추가, 뒤에 쌓인 화면이 없으면 홈으로 가는 `popBackOrStageHome()` 공용 함수 추가 (android/app/src/main/kotlin/com/learnrun/app/navigation/LearnRunNavHost.kt)
 
 ---
 
