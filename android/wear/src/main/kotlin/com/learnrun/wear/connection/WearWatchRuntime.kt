@@ -133,6 +133,7 @@ class WearWatchRuntime private constructor(
             onStartAckDelivered = phoneWatchDisplay::startAckDelivered,
             onDeleteAccount = deletion::handle,
             onAccountState = { runController.onAccountState(it.ownerId) },
+            onPrepCancel = { runController.cancelPrep(it.runId) },
             onRecordAck = { ack ->
                 transfer.onAck(ack)
                 runController.onTransferred()

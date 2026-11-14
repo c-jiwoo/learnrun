@@ -129,8 +129,8 @@ Epic: S15P31E104-551
 
 **Independent Test**: quickstart Q7.
 
-- [ ] T038 [P] [US7] `WindForecast.Loaded`에 `fetchedAt`·`stale`, 저장소가 보관본·실패 때 `stale`, 날씨 카드 "N분 전 기준 · 오프라인", 없으면 "인터넷에 연결되면 날씨를 보여 드려요", 005 spec FR-027 개정 표시 (android/core/domain/src/main/kotlin/com/learnrun/core/domain/prerun/model/WindForecast.kt, android/core/data/src/main/kotlin/com/learnrun/core/data/weather/WeatherRepositoryImpl.kt, android/feature/prerun/src/main/kotlin/com/learnrun/feature/prerun/section/WeatherSection.kt, specs/005-pre-run-checkin/spec.md)
-- [ ] T039 [P] [US7] GPS 문구 research R16대로 교체, 위치 꺼짐 "켜기" 버튼, 005 spec FR-018~020 개정 표시 (android/core/domain/src/main/kotlin/com/learnrun/core/domain/prerun/PreRunPhrases.kt, android/feature/prerun/src/main/res/values/strings.xml, android/feature/prerun/src/main/kotlin/com/learnrun/feature/prerun/section/GpsStartBar.kt)
+- [x] T038 [P] [US7] `WindForecast.Loaded`에 `fetchedAt`·`stale`, 저장소가 보관본·실패 때 `stale`, 날씨 카드 "N분 전 기준 · 오프라인", 없으면 "인터넷에 연결되면 날씨를 보여 드려요", 005 spec FR-027 개정 표시 (android/core/domain/src/main/kotlin/com/learnrun/core/domain/prerun/model/WindForecast.kt, android/core/data/src/main/kotlin/com/learnrun/core/data/weather/WeatherRepositoryImpl.kt, android/feature/prerun/src/main/kotlin/com/learnrun/feature/prerun/section/WeatherSection.kt, specs/005-pre-run-checkin/spec.md)
+- [x] T039 [P] [US7] GPS 문구 research R16대로 교체, 위치 꺼짐 "켜기" 버튼, 005 spec FR-018~020 개정 표시 (android/core/domain/src/main/kotlin/com/learnrun/core/domain/prerun/PreRunPhrases.kt, android/feature/prerun/src/main/res/values/strings.xml, android/feature/prerun/src/main/kotlin/com/learnrun/feature/prerun/section/GpsStartBar.kt)
 
 ---
 

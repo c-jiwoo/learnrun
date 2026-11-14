@@ -1,7 +1,9 @@
 package com.learnrun.app.health
 
+import android.graphics.Color
 import android.os.Bundle
 import androidx.activity.ComponentActivity
+import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.annotation.StringRes
@@ -31,7 +33,11 @@ import com.learnrun.core.designsystem.theme.LearnRunTheme
  */
 class HealthPermissionRationaleActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
-        enableEdgeToEdge()
+        // 앱은 라이트로 고정이라(S15P31E104-578) 기기 다크 모드에서도 시스템 바 아이콘을 어둡게 그린다.
+        enableEdgeToEdge(
+            statusBarStyle = SystemBarStyle.light(Color.TRANSPARENT, Color.TRANSPARENT),
+            navigationBarStyle = SystemBarStyle.light(Color.TRANSPARENT, Color.TRANSPARENT),
+        )
         super.onCreate(savedInstanceState)
         setContent {
             LearnRunTheme {

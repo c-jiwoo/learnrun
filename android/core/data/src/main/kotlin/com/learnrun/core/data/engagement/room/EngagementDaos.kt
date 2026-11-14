@@ -34,6 +34,18 @@ interface XpAwardDao {
         week: LocalDate,
     ): Flow<List<XpAwardEntity>>
 
+    /** 같은 날(run 시작 지역 날짜) 다른 측정에 이미 측정 XP가 있는지. 측정 XP는 하루 1회다(S15P31E104-580). */
+    @Query(
+        "SELECT EXISTS (SELECT 1 FROM xp_awards a JOIN runs r ON r.id = a.run_id AND r.user_id = a.user_id " +
+            "WHERE a.user_id = :userId AND a.run_kind = 'ASSESSMENT' AND a.amount > 0 AND a.run_id != :runId " +
+            "AND r.start_local_date = :localDate)",
+    )
+    suspend fun hasAssessmentAwardOn(
+        userId: String,
+        localDate: LocalDate,
+        runId: String,
+    ): Boolean
+
     /** 같은 run 행이 있으면 무시한다(FR-004). */
     @Insert(onConflict = OnConflictStrategy.IGNORE)
     suspend fun insertIfAbsent(award: XpAwardEntity): Long

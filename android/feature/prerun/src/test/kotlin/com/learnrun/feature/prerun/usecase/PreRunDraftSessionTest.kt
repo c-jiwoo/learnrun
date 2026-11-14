@@ -209,6 +209,21 @@ class PreRunDraftSessionTest {
             assertNull(draft.selectionChallengeTarget)
         }
 
+    // S15P31E104-594: 홈의 현재 스테이지 시트에서 들어오면 남은 도전 초안이 있어도 현재 스테이지 기록 유지로 연다.
+    @Test
+    fun `현재 스테이지 기록 유지로 들어오면 남은 도전 초안을 기록 유지로 바꾼다`() =
+        runTest {
+            PreRunDraftSession(owner, PreRunRoute.stage(challengeTarget = 8), repository, clock, ids).open()
+
+            val fromSheet = PreRunDraftSession(owner, PreRunRoute.stage(currentMaintenance = true), repository, clock, ids)
+            fromSheet.open()
+
+            val draft = fromSheet.draft.value!!
+            assertEquals(RunKind.MAINTENANCE, draft.selectionKind)
+            assertNull(draft.selectionLowerStage)
+            assertNull(draft.selectionChallengeTarget)
+        }
+
     @Test
     fun `단계 없이 들어오면 예전에 고른 지난 단계도 남기지 않는다`() =
         runTest {

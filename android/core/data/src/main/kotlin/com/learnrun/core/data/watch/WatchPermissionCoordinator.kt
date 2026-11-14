@@ -32,12 +32,14 @@ data class WatchSetup(
 /**
  * 워치 연결·해제와 권한 읽기를 묶는 use case(013 US1·US5, FR-004).
  *
- * - 연결을 누르면 기기 연결 의도를 켜고, 상태가 처음 CONNECTED가 되면 001 프로필 `watchConnected`를 true로 남긴다.
- * - 해제하면 연결 의도를 끄고 프로필을 false로 바꾼다. 이미 저장된 심박은 지우지 않는다(US1-3).
+ * - 페어링된 워치는 자동으로 연결 의도를 켠다(2026-11-14, S15P31E104-597). 설정에서 직접 끊었으면 켜지 않는다.
+ *   상태가 처음 CONNECTED가 되면 001 프로필 `watchConnected`를 true로 남긴다.
+ * - 해제하면 직접 끊음을 남기고 연결 의도를 끄며 프로필을 false로 바꾼다. 이미 저장된 심박은 지우지 않는다(US1-3).
+ * - 설정의 연결 버튼은 직접 끊은 사용자가 다시 연결할 때 쓴다.
  * - 워치 측정 권한은 워치 앱이 Data Layer로 알린 값을, Health Connect 권한은 phone에서 따로 읽는다.
- * - 연결 의도는 그것을 만든 계정과 함께 저장한다. 로그인한 계정이 다르거나 앱을 다시 설치해 의도가 없으면
- *   그 계정 프로필의 연결 이력으로 맞춘다. 다른 계정의 의도가 이 계정 프로필에 쓰이지 않고, 재설치 뒤에는 권한만 다시 묻는다(US5-5).
- * - 연결 확인은 연결 의도가 있을 때만 폴링 없이 지켜본다. 워치를 쓰지 않는 사용자는 Data Layer를 읽지 않는다.
+ * - 연결 의도는 그것을 만든 계정과 함께 저장한다. 로그인한 계정이 다르거나 앱을 다시 설치해 의도가 없으면 그 계정으로 새로 맞추고
+ *   자동 연결한다. 다른 계정의 의도가 이 계정 프로필에 쓰이지 않고, 재설치 뒤에는 권한만 다시 묻는다(US5-5).
+ * - 연결 확인은 연결 의도가 있을 때만 폴링 없이 지켜본다. 직접 끊은 사용자는 Data Layer를 읽지 않는다.
  */
 class WatchPermissionCoordinator(
     private val connection: PhoneWatchConnection,
@@ -63,7 +65,9 @@ class WatchPermissionCoordinator(
             .onEach { profile ->
                 val owner = profile.userId.toString()
                 // 연결 의도가 생기면 WatchAvailabilityObserver가 구독하며 워치 보고(측정 권한)를 새로 읽는다.
-                if (links.current.owner != owner) links.setLinked(profile.watchConnected, owner)
+                // 페어링된 워치는 자동으로 연결로 본다(S15P31E104-597). 계정이 바뀌거나 재설치면 새로 맞추고, 같은 계정이면 직접
+                // 끊지 않은 한 켠다. 프로필 watchConnected는 "연결된 적이 있음" 기록이라 끊음과 구분하지 못해 여기서는 읽지 않는다.
+                if (links.current.owner != owner) links.adopt(owner) else links.autoLink()
             }.launchIn(scope)
         scope.launch { healthConnect.refresh() }
         // 연결됐는데 이력이 아직 false일 때만 한 번 남긴다. 연결 의도가 없으면 상태를 구독하지 않는다.
@@ -92,8 +96,7 @@ class WatchPermissionCoordinator(
     /** 설정의 "갤럭시 워치 연결". 지금 로그인한 계정의 의도로 남기고, 설치·권한 단계는 상태의 이유로 안내한다. */
     fun connect() {
         scope.launch {
-            links.setLinked(
-                true,
+            links.linkByUser(
                 profiles
                     .observe()
                     .first()
@@ -105,7 +108,7 @@ class WatchPermissionCoordinator(
     }
 
     suspend fun disconnect(): DomainResult<UserProfile> {
-        links.setLinked(false)
+        links.unlinkByUser()
         return profiles.patch(ProfilePatch(watchConnected = Patch.Set(false)))
     }
 

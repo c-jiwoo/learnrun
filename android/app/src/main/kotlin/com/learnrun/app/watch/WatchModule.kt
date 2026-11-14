@@ -30,6 +30,7 @@ import com.learnrun.core.data.watch.WatchLatencyTrace
 import com.learnrun.core.data.watch.WatchLinkStore
 import com.learnrun.core.data.watch.WatchLiveDataSource
 import com.learnrun.core.data.watch.WatchPermissionCoordinator
+import com.learnrun.core.data.watch.WatchPrepCanceller
 import com.learnrun.core.data.watch.WatchRecordImporter
 import com.learnrun.core.data.watch.WatchRemoteLauncher
 import com.learnrun.core.data.watch.WatchRetryCollector
@@ -146,9 +147,14 @@ abstract class WatchModule {
             links: WatchLinkStore,
             healthConnect: HealthConnectPermissionStore,
             profiles: ProfileRepository,
+            channel: GmsWatchMessageChannel,
         ): WatchPermissionCoordinator =
             WatchPermissionCoordinator(connection, links, healthConnect, profiles, CoroutineScope(SupervisorJob() + Dispatchers.Default))
-                .also { it.start() }
+                .also {
+                    it.start()
+                    // 연결을 끊으면 워치에 남은 "워치만" 준비값을 거두게 한다(S15P31E104-598).
+                    WatchPrepCanceller(links, channel, CoroutineScope(SupervisorJob() + Dispatchers.Default)).start()
+                }
 
         @Provides
         @Singleton

@@ -18,6 +18,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
@@ -53,14 +54,17 @@ import com.learnrun.core.designsystem.component.LearnRunStatusPillTone
 import com.learnrun.core.designsystem.component.LearnRunTextButton
 import com.learnrun.core.designsystem.component.LearnRunTextLink
 import com.learnrun.core.designsystem.component.LocalNavIslandInset
+import com.learnrun.core.designsystem.component.ScrollToTopOnTabReselect
 import com.learnrun.core.designsystem.component.diorama.MiniIslandTile
 import com.learnrun.core.designsystem.component.diorama.SettingsKey
 import com.learnrun.core.designsystem.theme.LearnRunTheme
 import com.learnrun.core.domain.model.Id
 import com.learnrun.core.domain.model.run.RunKind
+import com.learnrun.core.domain.records.AlbumDayCell
 import com.learnrun.core.domain.records.RecordListItem
 import com.learnrun.core.domain.stage.model.StageReadiness
 import com.learnrun.feature.records.R
+import com.learnrun.feature.records.album.AlbumThumbnail
 import com.learnrun.feature.records.assessmentText
 import com.learnrun.feature.records.distance.CumulativeDistanceCard
 import com.learnrun.feature.records.distance.CumulativeDistanceLifecycle
@@ -173,7 +177,10 @@ fun RecordsListScreen(
     val shownRuns = minOf(records.itemCount, visibleRuns)
     // 다음 page는 펼친 끝 행을 그릴 때 Paging이 미리 불러오므로, 불러온 기록이 펼친 개수보다 많을 때만 "더보기"를 둔다.
     val hasMoreRuns = records.itemCount > visibleRuns
+    val listState = rememberLazyListState()
+    ScrollToTopOnTabReselect(listState)
     LazyColumn(
+        state = listState,
         modifier = modifier.fillMaxSize().recordsSky(zone, fromTop = false).testTag("records_home"),
         contentPadding =
             PaddingValues(
@@ -193,7 +200,7 @@ fun RecordsListScreen(
             spaced { RecordsShortcuts(onOpenGrowth, onOpenWeight, onOpenWeeklyReport) }
         }
         if (onOpenAlbum != null && records.itemCount > 0) {
-            spaced { AlbumEntryCard(records, entry?.currentStageNumber, onOpenAlbum) }
+            spaced { AlbumEntryCard(records, entry?.currentStageNumber, onOpenAlbum, state.album) }
         }
         when {
             state.failed -> spaced { RecordsMessage("기록 안내를 불러오지 못했어요. 화면을 다시 열어 주세요") }
@@ -256,20 +263,21 @@ private fun LazyListScope.recordRows(
     }
     items(count = count, key = records.itemKey { it.runId.toString() }) { index ->
         val record = records[index]
-        LearnRunCardSegment(LearnRunCardSegmentPosition.MIDDLE, Modifier.fillMaxWidth()) {
+        // "더보기"가 없으면 마지막 줄을 아래 조각에 넣는다. 빈 아래 조각은 낮아 모서리가 덜 둥글게 그려지기 때문이다.
+        val last = !hasMore && index == count - 1
+        LearnRunCardSegment(if (last) LearnRunCardSegmentPosition.BOTTOM else LearnRunCardSegmentPosition.MIDDLE, Modifier.fillMaxWidth()) {
             HorizontalDivider(color = LearnRunTheme.colors.line)
             record?.let { RecordRow(it) { onOpenDetail(it.runId) } }
+            if (last) Box(Modifier.height(LearnRunTheme.spacing.sm))
         }
     }
-    item(key = "records_rows_bottom") {
-        LearnRunCardSegment(LearnRunCardSegmentPosition.BOTTOM, Modifier.fillMaxWidth()) {
-            if (hasMore) {
+    if (hasMore) {
+        item(key = "records_rows_bottom") {
+            LearnRunCardSegment(LearnRunCardSegmentPosition.BOTTOM, Modifier.fillMaxWidth()) {
                 HorizontalDivider(color = LearnRunTheme.colors.line)
                 Box(Modifier.fillMaxWidth().padding(vertical = LearnRunTheme.spacing.xs), contentAlignment = Alignment.Center) {
                     LearnRunTextLink("더보기", onMore, Modifier.testTag("records_more"))
                 }
-            } else {
-                Box(Modifier.height(LearnRunTheme.spacing.sm))
             }
         }
     }
@@ -334,12 +342,16 @@ fun RecordBadge(
     LearnRunStatusPill(text, tone = tone, small = true)
 }
 
-/** 앨범으로 가는 카드. 최근 기록 날짜 네 개를 지형 섬 타일로 미리 보인다. */
+/**
+ * 앨범으로 가는 카드. [album](가장 최근 달의 최신 칸)이 있으면 러닝 앨범 칸과 같은 그림(사진 카드의 사진, 없으면 스테이지 섬)으로
+ * 미리 보이고, 아직 못 읽었으면 최근 기록 날짜를 지형 섬 타일로 보인다.
+ */
 @Composable
 private fun AlbumEntryCard(
     records: LazyPagingItems<RecordListItem>,
     stage: Int?,
     onOpenAlbum: () -> Unit,
+    album: List<AlbumDayCell> = emptyList(),
 ) {
     val spacing = LearnRunTheme.spacing
     val recent =
@@ -351,7 +363,7 @@ private fun AlbumEntryCard(
     LearnRunCard(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(spacing.md)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text(
-                recent.firstOrNull()?.let { "앨범 · ${it.monthValue}월" } ?: "앨범",
+                (album.firstOrNull()?.localDate ?: recent.firstOrNull())?.let { "앨범 · ${it.monthValue}월" } ?: "앨범",
                 style = LearnRunTheme.typography.title,
                 color = LearnRunTheme.colors.textPrimary,
                 modifier = Modifier.weight(1f),
@@ -369,9 +381,19 @@ private fun AlbumEntryCard(
         }
         Row(horizontalArrangement = Arrangement.spacedBy(spacing.sm)) {
             repeat(ALBUM_PREVIEW) { index ->
-                val date = recent.getOrNull(index)
+                val cell = album.getOrNull(index)
+                val date = if (album.isEmpty()) recent.getOrNull(index) else cell?.localDate
                 Box(Modifier.weight(1f).aspectRatio(1f)) {
-                    if (date != null) {
+                    if (cell != null) {
+                        AlbumThumbnail(cell, Modifier.fillMaxSize().clip(LearnRunTheme.shapes.inset).clickable(onClick = onOpenAlbum))
+                        // 날짜 표시는 원래 섬 타일과 같은 모양(숫자만)을 그대로 쓴다.
+                        Text(
+                            cell.localDate.dayOfMonth.toString(),
+                            style = LearnRunTheme.typography.numberSmall,
+                            color = LearnRunTheme.colors.textPrimary,
+                            modifier = Modifier.padding(spacing.xs),
+                        )
+                    } else if (date != null) {
                         MiniIslandTile(zoneIndex, Modifier.fillMaxSize().clip(LearnRunTheme.shapes.inset).clickable(onClick = onOpenAlbum))
                         Text(
                             date.dayOfMonth.toString(),

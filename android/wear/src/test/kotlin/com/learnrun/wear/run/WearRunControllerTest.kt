@@ -859,4 +859,55 @@ class WearRunControllerTest {
 
         override fun isScreenVisible(): Boolean = visible
     }
+
+    // S15P31E104-598: 휴대폰이 워치 연결을 끊으면 보관한 준비값과 준비 화면을 지운다(QA 5차 F62).
+    @Test
+    fun `휴대폰이 준비를 취소하면 준비값과 준비 화면을 지우고 대기 화면으로 돌아간다`() =
+        runTest {
+            prepStore.saved = envelope()
+            val controller = controller(device())
+            controller.refresh()
+            runCurrent()
+            assertTrue(controller.state.value is WearRunUiState.Ready)
+
+            controller.cancelPrep(null)
+            runCurrent()
+
+            assertNull(prepStore.saved)
+            assertTrue(controller.state.value is WearRunUiState.NoPrep)
+        }
+
+    @Test
+    fun `다른 기록의 준비 취소는 지금 준비를 지우지 않는다`() =
+        runTest {
+            prepStore.saved = envelope()
+            val controller = controller(device())
+            controller.refresh()
+            runCurrent()
+
+            controller.cancelPrep(Id(UUID.fromString("0a6b1d4e-2f8c-4e71-8c55-3b9d00000598")))
+            runCurrent()
+
+            assertTrue(prepStore.saved != null)
+            assertTrue(controller.state.value is WearRunUiState.Ready)
+        }
+
+    @Test
+    fun `달리는 중에는 준비 취소를 무시한다`() =
+        runTest {
+            prepStore.saved = envelope()
+            val device = device()
+            val controller = controller(device)
+            controller.refresh()
+            runCurrent()
+            device.gps.value = WearGpsState.READY
+            runCurrent()
+            assertTrue(controller.start() is DomainResult.Success)
+
+            controller.cancelPrep(null)
+
+            assertTrue(controller.isRunning)
+            assertTrue(prepStore.saved != null)
+            controller.finish()
+        }
 }

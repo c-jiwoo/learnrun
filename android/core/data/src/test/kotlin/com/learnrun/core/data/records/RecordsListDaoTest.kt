@@ -236,12 +236,19 @@ class RecordsListDaoTest {
                             selectedStageNumber = null,
                         ),
                 )
-            listOf(extend, legacy).forEach { account.db.runDao().upsertAggregate(it.toAggregate()) }
+            // S15P31E104-595: 기록 도전은 선택 스테이지가 당시 현재 스테이지다. 목록 번호는 도전 대상 스테이지다.
+            val challenge =
+                extend.copy(
+                    id = Id(UUID(0, 23)),
+                    start = extend.start.copy(currentStageNumber = 1, selectedStageNumber = 1, challengeStageNumber = 2),
+                )
+            listOf(extend, legacy, challenge).forEach { account.db.runDao().upsertAggregate(it.toAggregate()) }
             val items = page().map { it.toDomain() }.associateBy { it.runId }
             assertEquals(JourneyKind.EXTEND, items.getValue(extend.id).journeyKind)
             assertEquals(3, items.getValue(extend.id).stageNumber)
             assertNull(items.getValue(legacy.id).journeyKind)
             assertEquals(4, items.getValue(legacy.id).stageNumber)
+            assertEquals(2, items.getValue(challenge.id).stageNumber)
         }
 
     private suspend fun page(): List<RecordListRow> {

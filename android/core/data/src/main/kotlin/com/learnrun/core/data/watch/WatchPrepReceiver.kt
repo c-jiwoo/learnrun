@@ -7,6 +7,7 @@ import com.learnrun.core.domain.common.flatMap
 import com.learnrun.core.domain.common.map
 import com.learnrun.core.domain.common.validationFailure
 import com.learnrun.core.domain.model.Id
+import com.learnrun.core.domain.model.RunId
 import com.learnrun.core.domain.watch.WatchPrepAck
 import com.learnrun.core.domain.watch.WatchPrepEnvelope
 import kotlinx.coroutines.sync.Mutex
@@ -33,6 +34,24 @@ class WatchPrepReceiver(
 
     /** 다른 달리기 방식으로 출발하면 이전 WATCH 준비를 다시 사용하지 않는다. 실제 달리기 기록은 지우지 않는다. */
     suspend fun invalidate(): DomainResult<Unit> = mutex.withLock { store.clear() }
+
+    /**
+     * 휴대폰의 준비 취소(S15P31E104-598). [runId]가 있으면 보관한 준비가 그 기록일 때만, 없으면 무엇이든 지운다.
+     * 지웠으면 true, 지울 것이 없거나 다른 기록이면 false다.
+     */
+    suspend fun cancel(runId: RunId?): DomainResult<Boolean> =
+        mutex.withLock {
+            val stored =
+                when (val read = store.read()) {
+                    is DomainResult.Failure -> return@withLock read
+                    is DomainResult.Success -> read.value
+                } ?: return@withLock DomainResult.Success(false)
+            if (runId != null && stored.snapshot.runId != runId) return@withLock DomainResult.Success(false)
+            when (val cleared = store.clear()) {
+                is DomainResult.Failure -> cleared
+                is DomainResult.Success -> DomainResult.Success(true)
+            }
+        }
 
     /**
      * phone 계정이 [owner]로 바뀌었을 때 다른 계정이 보낸 준비값을 지운다(S15P31E104-415). 지웠으면 true다.

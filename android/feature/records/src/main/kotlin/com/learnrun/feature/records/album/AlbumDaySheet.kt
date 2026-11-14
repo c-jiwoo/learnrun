@@ -49,6 +49,7 @@ import com.learnrun.core.domain.report.card.CardKind
 import com.learnrun.core.domain.report.card.RecordCard
 import com.learnrun.feature.records.R
 import com.learnrun.feature.records.RecordStat
+import com.learnrun.feature.records.detail.titleStageNumber
 import com.learnrun.feature.records.durationText
 import com.learnrun.feature.records.kindText
 import com.learnrun.feature.records.verdictTextRes
@@ -74,10 +75,10 @@ private const val METERS_PER_KM = 1000.0
 /** 사진 카드가 있으면 사진 카드, 없으면 자동 카드. 카드가 없으면 null이다. */
 internal fun AlbumRun.card(): RecordCard? = cards.firstOrNull { it.kind == CardKind.PHOTO } ?: cards.firstOrNull()
 
-/** 러닝 줄 제목. 측정은 "측정", 그 밖에는 "스테이지 N · 기록 유지"처럼 쓴다. */
+/** 러닝 줄 제목. 측정은 "측정", 그 밖에는 "스테이지 N · 기록 유지"처럼 쓴다. 번호는 기록 상세 제목과 같다(기록 도전은 도전 대상, S15P31E104-595). */
 internal fun runTitle(detail: RecordDetail?): String {
     if (detail == null) return ""
-    val stage = detail.startConditions.selectedStageNumber
+    val stage = titleStageNumber(detail)
     return if (detail.kind == RunKind.ASSESSMENT || stage == null) kindText(detail.kind) else "스테이지 $stage · ${kindText(detail.kind)}"
 }
 
@@ -98,7 +99,8 @@ fun AlbumDaySheet(
     onOriginal: (RecordCard) -> Unit,
 ) {
     val spacing = LearnRunTheme.spacing
-    LearnRunModalSheet(onDismissRequest = onDismiss) {
+    // 끌어내리거나 뒤로 가기를 누르면 반쯤 펼친 상태에서 멈추지 않고 바로 닫는다.
+    LearnRunModalSheet(onDismissRequest = onDismiss, skipPartiallyExpanded = true) {
         val runs = state.runs
         Row(verticalAlignment = Alignment.Top) {
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(spacing.xxs)) {
@@ -203,6 +205,8 @@ private fun DayCard(
     val colors = LearnRunTheme.colors
     val shape = LearnRunTheme.shapes.choice
     val card = run.card()
+    // 하늘·섬은 기록 상세 지형과 같은 스테이지다. 기록 도전은 도전 대상 스테이지다(S15P31E104-595).
+    val stage = run.detail?.let(::titleStageNumber) ?: 1
     val context = LocalContext.current
     val image by produceState<Bitmap?>(null, card?.id) {
         value = card?.let { withContext(Dispatchers.IO) { readOriginalCard(context.filesDir, it) } }
@@ -221,7 +225,7 @@ private fun DayCard(
             .aspectRatio(CARD_RATIO)
             .keycap(shape, colors.cardLip, LearnRunTheme.elevation.option)
             .clip(shape)
-            .background(LearnRunTheme.zones.forStage(run.detail?.startConditions?.selectedStageNumber ?: 1).skyBrush())
+            .background(LearnRunTheme.zones.forStage(stage).skyBrush())
             .then(if (onOpen != null) Modifier.clickable(onClick = onOpen) else Modifier)
             .semantics { contentDescription = label }
             .testTag("album_day_card_$position"),
@@ -231,7 +235,7 @@ private fun DayCard(
             Image(bitmap.asImageBitmap(), contentDescription = null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
         } else {
             Island(
-                stage = run.detail?.startConditions?.selectedStageNumber ?: 1,
+                stage = stage,
                 detail = IslandDetail.FULL,
                 modifier = Modifier.fillMaxWidth(ISLAND_WIDTH_FRACTION).aspectRatio(ISLAND_RATIO).align(BiasAlignment(0f, ISLAND_BIAS_Y)),
             )

@@ -50,11 +50,20 @@ object ShortRunPolicy {
     ): Boolean =
         when {
             tracking.inProgress -> false
-            kind == RunKind.ASSESSMENT -> false
             tracking.trackingEndReason == TrackingEndReason.START_FAILED -> false
             tracking.completed == true -> false
-            else -> tracking.movingMs < belowMovingMs
+            else -> discardsBeforeGoal(kind, tracking.movingMs, belowMovingMs)
         }
+
+    /**
+     * 목표 전에 지금 끝내면 [shouldDiscard]가 지우는지. 006 종료 확인 카드가 저장 여부 안내에 쓴다(S15P31E104-575).
+     * 달리는 중에는 시작 실패·목표 달성 예외에 걸리지 않으므로 종목과 이동 시간만 본다.
+     */
+    fun discardsBeforeGoal(
+        kind: RunKind,
+        movingMs: Long,
+        belowMovingMs: Long = DISCARD_BELOW_MOVING_MS,
+    ): Boolean = kind != RunKind.ASSESSMENT && movingMs < belowMovingMs
 
     /** 워밍업과 같은 3분. 사용자 결정(2026-11-06)으로 008 워밍업 제외 시간을 그대로 쓴다. */
     val DISCARD_BELOW_MOVING_MS: Long = FatigueRulesJson.WARMUP_EXCLUDE_MS
