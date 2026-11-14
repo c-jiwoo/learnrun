@@ -21,11 +21,14 @@ import com.learnrun.feature.prerun.section.PreRunMapSlot
 sealed interface PreRunEntry {
     /**
      * 스테이지 홈·알림(012)에서 진입. [challengeTarget]은 홈에서 고른 기록 도전 단계(004 FR-019), [lowerStage]는 홈에서 고른 지난 단계다(004 FR-028).
-     * 둘 다 null이면 현재 스테이지 기록 유지(오늘의 기본 선택)다. 시작 화면에서는 스테이지도 기록 도전도 새로 고르지 않는다(2026-11-06).
+     * [currentMaintenance]는 홈의 현재 스테이지 시트에서 "기록 유지"를 고른 것이다. 셋 다 없으면(알림 등) 오늘의 기본 선택을 쓴다. 도전이 추천인 주에는
+     * 그것이 다음 스테이지 기록 도전이라, 현재 스테이지 시트는 [currentMaintenance]로 기록 유지를 꼭 넘긴다(S15P31E104-594).
+     * 시작 화면에서는 스테이지도 기록 도전도 새로 고르지 않는다(2026-11-06).
      */
     data class Stage(
         val challengeTarget: Int? = null,
         val lowerStage: Int? = null,
+        val currentMaintenance: Boolean = false,
     ) : PreRunEntry
 
     /** 003 잠금 화면(FIRST)·재측정(REASSESSMENT)에서 진입. */
@@ -38,7 +41,8 @@ object PreRunRoute {
     fun stage(
         challengeTarget: Int? = null,
         lowerStage: Int? = null,
-    ): PreRunEntry = PreRunEntry.Stage(challengeTarget, lowerStage)
+        currentMaintenance: Boolean = false,
+    ): PreRunEntry = PreRunEntry.Stage(challengeTarget, lowerStage, currentMaintenance)
 
     fun assessment(type: MeasurementType): PreRunEntry = PreRunEntry.Assessment(type)
 }
@@ -64,6 +68,8 @@ fun PreRunDestination(
     modifier: Modifier = Modifier,
     onPermission: (PermissionCardKind) -> Unit = {},
     onWatchSettings: () -> Unit = {},
+    // 워치 측정 권한 때문에 워치 방식이 잠겼을 때 그 자리에서 워치 앱을 열어 권한을 묻는다(013 FR-003, S15P31E104-597).
+    onRequestWatchPermission: () -> Unit = onWatchSettings,
     // 워치로 보낸 뒤 "홈으로". 알림으로 들어왔어도 스테이지 홈으로 가도록 app이 뒤로 가기와 따로 넘긴다.
     onHome: () -> Unit = onBack,
 ) {
@@ -95,6 +101,7 @@ fun PreRunDestination(
         onRunMode = viewModel::onRunMode,
         onPhonePosition = viewModel::onPhonePosition,
         onWatchSettings = onWatchSettings,
+        onRequestWatchPermission = onRequestWatchPermission,
         watchSent = watchSent,
         mapLocation = mapLocation,
         onHome = onHome,

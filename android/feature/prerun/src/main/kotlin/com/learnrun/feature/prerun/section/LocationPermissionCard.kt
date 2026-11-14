@@ -1,9 +1,11 @@
 package com.learnrun.feature.prerun.section
 
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.tooling.preview.Preview
@@ -20,32 +22,25 @@ fun LocationPermissionCard(
     onResolve: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    LearnRunCard(modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(LearnRunTheme.spacing.xs)) {
-        Text(
-            stringResource(
-                if (kind ==
-                    PermissionCardKind.PERMISSION
-                ) {
-                    R.string.prerun_permission_required
-                } else {
-                    R.string.prerun_location_off
-                },
-            ),
-            style = LearnRunTheme.typography.label,
-            color = LearnRunTheme.colors.textPrimary,
-        )
-        LearnRunTextLink(
-            stringResource(
-                if (kind ==
-                    PermissionCardKind.PERMISSION
-                ) {
-                    R.string.prerun_allow_location
-                } else {
-                    R.string.prerun_open_location_settings
-                },
-            ),
-            onResolve,
-        )
+    val permission = kind == PermissionCardKind.PERMISSION
+    LearnRunCard(modifier.fillMaxWidth()) {
+        // "위치가 꺼져 있어요 · [켜기]"(019 FR-025). 권한이 없으면 권한을 다시 묻고, 기기 위치가 꺼졌으면 위치 설정으로 보낸다.
+        Row(
+            Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(LearnRunTheme.spacing.md),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text(
+                stringResource(if (permission) R.string.prerun_permission_required else R.string.prerun_location_off),
+                Modifier.weight(1f),
+                style = LearnRunTheme.typography.label,
+                color = LearnRunTheme.colors.textPrimary,
+            )
+            LearnRunTextLink(
+                stringResource(if (permission) R.string.prerun_allow_location else R.string.prerun_open_location_settings),
+                onResolve,
+            )
+        }
     }
 }
 

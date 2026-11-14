@@ -47,6 +47,7 @@ import com.learnrun.core.designsystem.component.LearnRunSettingsGroupHeader
 import com.learnrun.core.designsystem.component.LearnRunSettingsRow
 import com.learnrun.core.designsystem.component.LearnRunSwitch
 import com.learnrun.core.designsystem.component.LocalNavIslandInset
+import com.learnrun.core.designsystem.component.ScrollToTopOnTabReselect
 import com.learnrun.core.designsystem.component.StaggeredColumn
 import com.learnrun.core.designsystem.component.diorama.SettingsKeyTone
 import com.learnrun.core.designsystem.component.settingsBackdrop
@@ -137,13 +138,15 @@ fun SettingsScreen(
                 ),
         )
     val items = visibleSettingsItems().groupBy { it.group }
-    // 항목 수가 적어 LazyColumn 대신 모두 그린다.
+    // 항목 수가 적어 LazyColumn 대신 모두 그린다. 설정 탭을 다시 누르면 맨 위로 올린다.
+    val scroll = rememberScrollState()
+    ScrollToTopOnTabReselect(scroll)
     Column(
         modifier =
             modifier
                 .fillMaxSize()
                 .settingsBackdrop()
-                .verticalScroll(rememberScrollState())
+                .verticalScroll(scroll)
                 .padding(horizontal = spacing.screenHorizontal)
                 .padding(top = spacing.xxl + spacing.xl + spacing.sm, bottom = spacing.xxl + LocalNavIslandInset.current),
     ) {

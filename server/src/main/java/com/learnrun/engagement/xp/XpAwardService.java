@@ -39,7 +39,7 @@ public class XpAwardService {
     List<Map<String, Object>> rows =
         jdbc.queryForList(
             """
-            SELECT r.kind, r.completed, r.judgement_status, r.belonging_week,
+            SELECT r.kind, r.completed, r.judgement_status, r.belonging_week, r.local_date,
                    coalesce((r.judgement ->> 'promotionApplied')::boolean, false) AS promotion_applied,
                    m.end_reason
             FROM runs r LEFT JOIN measurement_results m ON m.run_id = r.id AND m.user_id = r.user_id
@@ -57,6 +57,15 @@ public class XpAwardService {
                 Boolean.TRUE.equals(row.get("promotion_applied")),
                 (String) row.get("end_reason")));
     if (lines.isEmpty()) return false;
+    // 측정 XP는 하루(run 시작 지역 날짜) 1회다. 무효 측정을 반복해 XP를 쌓지 못하게 한다. 앱 XpAwardWriter와 같은
+    // 규칙이다(S15P31E104-580).
+    // 같은 날 두 측정이 동시에 들어와도 하나만 받게, 확인과 적립을 사용자·날짜 단위 잠금 안에서 한다(트랜잭션이 끝나면 풀린다).
+    if ("ASSESSMENT".equals(row.get("kind"))) {
+      long lockKey = (userId + "|xp-assessment|" + row.get("local_date")).hashCode();
+      jdbc.queryForObject(
+          "SELECT 1 FROM (SELECT pg_advisory_xact_lock(?)) AS locked", Integer.class, lockKey);
+      if (hasAssessmentAwardOn(userId, runId)) return false;
+    }
     Instant now = clock.instant();
     int amount = lines.get().stream().mapToInt(XpLine::amount).sum();
     return jdbc.update(
@@ -91,7 +100,12 @@ public class XpAwardService {
               AND NOT EXISTS (SELECT 1 FROM xp_awards x WHERE x.user_id = r.user_id AND x.run_id = r.id)
               AND ((r.kind <> 'ASSESSMENT' AND r.completed IS TRUE AND r.judgement_status <> 'PENDING')
                    OR (r.kind = 'ASSESSMENT'
-                       AND EXISTS (SELECT 1 FROM measurement_results m WHERE m.run_id = r.id AND m.user_id = r.user_id)))""",
+                       AND EXISTS (SELECT 1 FROM measurement_results m WHERE m.run_id = r.id AND m.user_id = r.user_id)
+                       -- 같은 날 다른 측정이 이미 받았으면 하루 1회 규칙으로 막힌 run이라 조회마다 다시 시도하지 않는다.
+                       AND NOT EXISTS (
+                         SELECT 1 FROM xp_awards a JOIN runs o ON o.id = a.run_id AND o.user_id = a.user_id
+                         WHERE a.user_id = r.user_id AND a.run_kind = 'ASSESSMENT' AND a.amount > 0
+                           AND o.local_date = r.local_date)))""",
             UUID.class,
             userId);
     candidates.forEach(runId -> awardForRun(userId, runId));
@@ -99,6 +113,23 @@ public class XpAwardService {
 
   public String ruleVersion() {
     return rules.version();
+  }
+
+  /** 이 측정 run과 같은 날(runs.local_date)에 다른 측정이 이미 측정 XP를 받았는지. */
+  private boolean hasAssessmentAwardOn(UUID userId, UUID runId) {
+    return Boolean.TRUE.equals(
+        jdbc.queryForObject(
+            """
+            SELECT EXISTS (
+              SELECT 1 FROM xp_awards a
+              JOIN runs other ON other.id = a.run_id AND other.user_id = a.user_id
+              JOIN runs this_run ON this_run.id = ? AND this_run.user_id = ?
+              WHERE a.user_id = ? AND a.run_kind = 'ASSESSMENT' AND a.amount > 0
+                AND a.run_id <> this_run.id AND other.local_date = this_run.local_date)""",
+            Boolean.class,
+            runId,
+            userId,
+            userId));
   }
 
   private String json(List<XpLine> lines) {

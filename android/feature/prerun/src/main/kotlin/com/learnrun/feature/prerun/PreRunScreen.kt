@@ -79,6 +79,7 @@ fun PreRunScreen(
     onRunMode: (RunMode) -> Unit = {},
     onPhonePosition: (PhonePosition) -> Unit = {},
     onWatchSettings: () -> Unit = {},
+    onRequestWatchPermission: () -> Unit = onWatchSettings,
     watchSent: Boolean = false,
     mapLocation: LocationFix? = null,
     onHome: () -> Unit = onBack,
@@ -142,6 +143,7 @@ fun PreRunScreen(
                     onRunMode,
                     onPhonePosition,
                     onWatchSettings,
+                    onRequestWatchPermission,
                 )
                 GpsStartBar(
                     state.gps,
@@ -182,6 +184,7 @@ private fun ScrollContent(
     onRunMode: (RunMode) -> Unit,
     onPhonePosition: (PhonePosition) -> Unit,
     onWatchSettings: () -> Unit,
+    onRequestWatchPermission: () -> Unit,
 ) {
     val spacing = LearnRunTheme.spacing
     val stage = state.screenMode == PreRunScreenMode.STAGE
@@ -223,6 +226,7 @@ private fun ScrollContent(
                 onPhonePosition,
                 onWatchSettings,
                 Modifier.testTag(PreRunTestTags.RUN_MODE),
+                onRequestWatchPermission = onRequestWatchPermission,
             )
             if (state.watchBatteryLow) {
                 LearnRunTag(

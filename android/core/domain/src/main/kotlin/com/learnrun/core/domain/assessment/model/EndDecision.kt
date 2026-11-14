@@ -1,5 +1,6 @@
 package com.learnrun.core.domain.assessment.model
 
+import com.learnrun.core.domain.assessment.AssessmentRules
 import com.learnrun.core.domain.model.stage.MeasurementEndReason
 
 /** [com.learnrun.core.domain.assessment.AssessmentEndPolicy] 결과. */
@@ -30,7 +31,17 @@ data class AssessmentHudState(
     val currentPaceSecPerKm: Double?,
     val remaining: Remaining,
     val stopEndsInMs: Long? = null,
-) : com.learnrun.core.domain.tracking.PolicyView
+    // 측정 판정(FR-002·009)이 쓰는 이동 시간. 화면 타이머([movingMs])와 몇 초 다를 수 있어, 일찍 끝낼 때 확인 여부는 둘 중 작은 값으로 본다(S15P31E104-575).
+    val judgedMovingMs: Long = movingMs,
+) : com.learnrun.core.domain.tracking.PolicyView {
+    /** 지금 끝내면 이동 시간·거리 기준(FR-009)으로 무효가 되는지. */
+    val wouldBeInvalid: Boolean
+        get() = minOf(movingMs, judgedMovingMs) < AssessmentRules.MIN_MOVING_MS || distanceMeters < AssessmentRules.MIN_DISTANCE_METERS
+
+    /** 이동 10분까지 남은 시간. 이미 넘었으면 0이다. */
+    val movingShortByMs: Long
+        get() = (AssessmentRules.MIN_MOVING_MS - minOf(movingMs, judgedMovingMs)).coerceAtLeast(0)
+}
 
 /**
  * 목표까지 남은 값. 목표가 없으면 안전 상한까지 남은 시간이고, 목표에 닿았지만 이동 10분 전이면 이동 10분까지 남은 시간이다(FR-004).

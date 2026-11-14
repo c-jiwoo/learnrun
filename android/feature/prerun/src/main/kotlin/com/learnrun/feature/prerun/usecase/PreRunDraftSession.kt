@@ -84,6 +84,11 @@ class PreRunDraftSession(
                 draft.copy(selectionKind = RunKind.MAINTENANCE, selectionLowerStage = stage.lowerStage, selectionChallengeTarget = null)
             }
 
+            // 홈의 현재 스테이지 시트는 기록 유지를 고른 것이다. 오늘 기본 선택이 도전이어도 기록 유지로 연다(S15P31E104-594).
+            stage.currentMaintenance -> {
+                draft.copy(selectionKind = RunKind.MAINTENANCE, selectionLowerStage = null, selectionChallengeTarget = null)
+            }
+
             else -> {
                 draft.copy(selectionKind = null, selectionLowerStage = null, selectionChallengeTarget = null)
             }

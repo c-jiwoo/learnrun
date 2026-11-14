@@ -23,15 +23,17 @@ fun rememberBatterySettingsLauncher(): BatterySettingsLauncher {
 }
 
 /**
- * 앞에서부터 열 수 있는 화면을 연다. 제조사 ROM이 화면을 빼 둔 경우를 위해 앱 정보·설정 첫 화면을 뒤에 둔다.
+ * 앞에서부터 열 수 있는 화면을 연다. 제조사 ROM이 화면을 빼 둔 경우를 위해 최적화 목록·설정 첫 화면을 뒤에 둔다.
+ * 배터리 최적화는 런런 앱 정보부터 연다. 최적화 목록은 전체 앱이 나와 사용자가 런런을 직접 찾아야 하고, 앱 정보에서는
+ * 배터리 > '제한 없음'만 고르면 된다(안내 단계와 같은 길, S15P31E104-601).
  * 직접 제외 요청(ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS)은 Play 정책 확인 전이라 쓰지 않는다(research 9절).
  */
 internal fun settingsActions(target: BatterySettingsTarget): List<String> =
     when (target) {
         BatterySettingsTarget.BATTERY_OPTIMIZATION -> {
             listOf(
-                Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS,
                 Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+                Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS,
                 Settings.ACTION_SETTINGS,
             )
         }

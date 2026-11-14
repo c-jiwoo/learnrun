@@ -170,7 +170,8 @@ fun StageHomeScreen(
     val current = plan.current()
     val flags = weekFlags ?: HomeDemo.weekFlags
     val shownProgress = progress ?: HomeDemo.progress
-    var sheetStage by rememberSaveable(current) { mutableStateOf<Int?>(null) }
+    // 준비 화면에서 뒤로 돌아오면 고른 단계 시트를 그대로 보인다. 러닝을 마쳐 계획이 바뀌면(version 증가) 지난 시트를 다시 열지 않는다(S15P31E104-573).
+    var sheetStage by rememberSaveable(current, plan.version) { mutableStateOf<Int?>(null) }
     var mapOpen by rememberSaveable { mutableStateOf(false) }
     var offlineDismissed by rememberSaveable { mutableStateOf(false) }
     val card = homeCardKind(plan)

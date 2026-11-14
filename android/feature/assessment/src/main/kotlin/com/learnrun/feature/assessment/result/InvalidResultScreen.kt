@@ -124,13 +124,9 @@ fun InvalidResultScreen(
             }
         }
         Column(modifier = Modifier.padding(horizontal = spacing.xxl).enterUp()) {
+            // 이유는 제목 한 줄로 충분하다. 어차피 이어 달릴 수 없어 설명 문단은 두지 않고, 해결 방법은 아래 카드가 맡는다
+            // (S15P31E104-576, 사용자 결정 2026-11-13).
             Text(text = reason, style = LearnRunTheme.typography.headlineLarge, color = colors.textPrimary)
-            Spacer(Modifier.height(spacing.xxs + spacing.xs))
-            Text(
-                text = stringResource(detailText(state.reason)),
-                style = LearnRunTheme.typography.bodySmall,
-                color = colors.textSecondary,
-            )
             if (state.saveFailed) {
                 Spacer(Modifier.height(spacing.sm))
                 Text(
@@ -294,15 +290,6 @@ private fun reasonText(reason: InvalidReason?): Int =
         InvalidReason.SHORT_MOVING_TIME -> R.string.assessment_invalid_reason_short_time
         InvalidReason.SHORT_DISTANCE -> R.string.assessment_invalid_reason_short_distance
         null -> R.string.assessment_invalid_reason_unknown
-    }
-
-private fun detailText(reason: InvalidReason?): Int =
-    when (reason) {
-        InvalidReason.PERMISSION_REVOKED -> R.string.assessment_invalid_detail_permission
-        InvalidReason.POOR_GPS -> R.string.assessment_invalid_detail_poor_gps
-        InvalidReason.SHORT_MOVING_TIME -> R.string.assessment_invalid_detail_short_time
-        InvalidReason.SHORT_DISTANCE -> R.string.assessment_invalid_detail_short_distance
-        null -> R.string.assessment_invalid_detail_unknown
     }
 
 private fun tipText(
