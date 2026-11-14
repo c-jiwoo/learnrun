@@ -14,11 +14,11 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.performSemanticsAction
-import androidx.compose.ui.test.performTextReplacement
 import androidx.navigation.NavHostController
 import androidx.navigation.compose.rememberNavController
 import androidx.paging.PagingData
 import com.learnrun.app.navigation.LearnRunNavHost
+import com.learnrun.core.designsystem.component.LearnRunNumberWheelTestTags
 import com.learnrun.core.designsystem.theme.LearnRunTheme
 import com.learnrun.core.domain.common.Clock
 import com.learnrun.core.domain.common.DomainResult
@@ -211,10 +211,12 @@ class WeightNavigationTest {
         compose.onNodeWithText("830 kcal · 추정").assertIsDisplayed()
         compose.onNodeWithTag("weight_toggle").performClick()
         compose.onNodeWithText("체중 기록").performScrollTo().performClick()
-        // 하이파이 입력칸은 test tag가 입력 노드 자체에 붙는다.
-        compose.onNodeWithTag("weight_kg").performTextReplacement("70.2")
+        // 체중은 휠로만 고른다(019 FR-004). 값이 없으면 휠이 65.0kg에서 시작한다.
+        compose.onNodeWithTag("weight_kg").performSemanticsAction(SemanticsActions.OnClick)
+        compose.waitForIdle()
+        compose.onNodeWithTag(LearnRunNumberWheelTestTags.CONFIRM).performSemanticsAction(SemanticsActions.OnClick)
         compose.onNodeWithText("저장").performClick()
-        compose.runOnIdle { assertEquals(70.2, inputs.single().weightKg, 0.0) }
+        compose.runOnIdle { assertEquals(65.0, inputs.single().weightKg, 0.0) }
         compose.onNodeWithText("체중 기록").performScrollTo().performClick()
         compose.runOnIdle { account = Id(UUID.randomUUID()) }
         compose.onNodeWithTag("weight_kg").assertDoesNotExist()
