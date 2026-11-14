@@ -50,7 +50,7 @@ class FriendsRemovalMigrationTest {
                     .build()
             try {
                 val db = database.openHelper.writableDatabase
-                assertEquals(28, db.version)
+                assertEquals(29, db.version)
                 REMOVED_TABLES.forEach { table ->
                     db.query("SELECT name FROM sqlite_master WHERE type = 'table' AND name = ?", arrayOf(table)).use {
                         assertFalse(table, it.moveToFirst())
