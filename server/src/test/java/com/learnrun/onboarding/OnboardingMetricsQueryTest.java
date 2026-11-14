@@ -63,7 +63,7 @@ class OnboardingMetricsQueryTest extends EmbeddedPostgresSpringTest {
     jdbc.update(
         """
         INSERT INTO users (id, provider, provider_subject, nickname, created_at, status, age_verified_at, age_verified_on, account_hint)
-        VALUES (?, 'GOOGLE', ?, '지표러너', ?, 'ACTIVE', ?, ?, ?)""",
+        VALUES (?, 'GOOGLE', ?, '지표러너' || left(md5(random()::text), 6), ?, 'ACTIVE', ?, ?, ?)""",
         userId,
         userId.toString(),
         now,

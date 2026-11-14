@@ -94,27 +94,61 @@ fun LearnRunNumberWheelSheet(
     confirmText: String = stringResource(R.string.number_wheel_confirm),
 ) {
     LearnRunSheet(visible = visible, onDismissRequest = onDismissRequest, modifier = modifier) {
-        // 열릴 때마다 새로 시작하도록 시트 내용 안에서 기억한다. 시트가 닫히면 내용이 composition에서 빠진다.
-        // 열린 채로 value·범위가 바뀌면(값을 늦게 불러온 경우) 굴리던 값을 버리고 새 값에서 다시 시작한다.
-        var draft by rememberSaveable(value, min, max) { mutableIntStateOf(TenthRange(min, max).clamp(value.toTenths())) }
-        Column {
-            Text(text = title, style = LearnRunTheme.typography.headlineSmall, color = LearnRunTheme.colors.textPrimary)
-            Spacer(Modifier.height(LearnRunTheme.spacing.lg))
-            LearnRunNumberWheel(
-                value = draft.fromTenths(),
-                onValueChange = { draft = it.toTenths() },
-                min = min,
-                max = max,
-                unit = unit,
-                label = title,
-            )
-            Spacer(Modifier.height(LearnRunTheme.spacing.xl))
-            LearnRunKeycapButton(
-                text = confirmText,
-                onClick = { onConfirm(draft.fromTenths()) },
-                modifier = Modifier.fillMaxWidth().testTag(LearnRunNumberWheelTestTags.CONFIRM),
-            )
-        }
+        NumberWheelPanel(title, value, min, max, unit, onConfirm, confirmText)
+    }
+}
+
+/**
+ * 창 위에 띄우는 [LearnRunNumberWheelSheet]. 스크롤 화면 안이나 대화 창 위처럼 화면 전체 레이어를 둘 수 없는 곳에서 조건문으로 넣고 뺀다.
+ * 고르는 동안의 값은 시트 안에만 두고 [onConfirm]으로만 내보낸다.
+ */
+@Composable
+fun LearnRunNumberWheelModalSheet(
+    title: String,
+    value: Double,
+    min: Double,
+    max: Double,
+    unit: String,
+    onConfirm: (Double) -> Unit,
+    onDismissRequest: () -> Unit,
+    modifier: Modifier = Modifier,
+    confirmText: String = stringResource(R.string.number_wheel_confirm),
+) {
+    LearnRunModalSheet(onDismissRequest = onDismissRequest, modifier = modifier) {
+        NumberWheelPanel(title, value, min, max, unit, onConfirm, confirmText)
+    }
+}
+
+@Composable
+private fun NumberWheelPanel(
+    title: String,
+    value: Double,
+    min: Double,
+    max: Double,
+    unit: String,
+    onConfirm: (Double) -> Unit,
+    confirmText: String,
+) {
+    // 열릴 때마다 새로 시작하도록 시트 내용 안에서 기억한다. 시트가 닫히면 내용이 composition에서 빠진다.
+    // 열린 채로 value·범위가 바뀌면(값을 늦게 불러온 경우) 굴리던 값을 버리고 새 값에서 다시 시작한다.
+    var draft by rememberSaveable(value, min, max) { mutableIntStateOf(TenthRange(min, max).clamp(value.toTenths())) }
+    Column {
+        Text(text = title, style = LearnRunTheme.typography.headlineSmall, color = LearnRunTheme.colors.textPrimary)
+        Spacer(Modifier.height(LearnRunTheme.spacing.lg))
+        LearnRunNumberWheel(
+            value = draft.fromTenths(),
+            onValueChange = { draft = it.toTenths() },
+            min = min,
+            max = max,
+            unit = unit,
+            label = title,
+        )
+        Spacer(Modifier.height(LearnRunTheme.spacing.xl))
+        LearnRunKeycapButton(
+            text = confirmText,
+            onClick = { onConfirm(draft.fromTenths()) },
+            modifier = Modifier.fillMaxWidth().testTag(LearnRunNumberWheelTestTags.CONFIRM),
+        )
     }
 }
 

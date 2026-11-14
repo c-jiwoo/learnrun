@@ -12,7 +12,9 @@ import com.learnrun.core.domain.common.DomainResult
 import com.learnrun.core.domain.common.map
 import com.learnrun.core.domain.model.Id
 import com.learnrun.core.domain.model.consent.ConsentKind
+import com.learnrun.core.domain.port.NicknameChecker
 import com.learnrun.core.domain.port.Patch
+import com.learnrun.core.domain.port.ProfileAvatarRepository
 import com.learnrun.core.domain.port.ProfilePatch
 import com.learnrun.core.domain.port.ProfileRepository
 import com.learnrun.core.domain.port.SyncCoordinator
@@ -57,6 +59,8 @@ class FoundationDependencies
         private val weights: WeightRecordRepository,
         private val todayPlan: TodayRunPlanReader,
         private val clock: Clock,
+        val nicknames: NicknameChecker,
+        val avatars: ProfileAvatarRepository,
     ) {
         /**
          * 가입 때 받은 신체 정보(001 FR-005a)를 저장한다. 체중은 011 체중 기록 경로(ONBOARDING)로 넣어 프로필 현재 체중도 같이 바뀌게 하고,
@@ -80,26 +84,37 @@ class FoundationDependencies
         /** 프로필 화면이 보여 주는 지금 계정 값. 하나를 아직 못 읽어도 나머지는 먼저 보이도록 각각 null로 시작한다. */
         val account: Flow<AccountSnapshot> =
             combine(
-                auth
-                    .observeCurrentUser()
-                    .map { it?.nickname }
-                    .orNullOnStart(),
+                auth.observeCurrentUser().orNullOnStart(),
                 todayPlan
                     .observe()
                     .map { it.currentStageNumber }
                     .orNullOnStart(),
                 profiles.observe().orNullOnStart(),
-            ) { nickname, stage, profile ->
-                AccountSnapshot(nickname = nickname, stage = stage, heightCm = profile?.heightCm, sex = profile?.sex)
+            ) { user, stage, profile ->
+                AccountSnapshot(
+                    nickname = user?.nickname,
+                    avatarUrl = user?.avatarUrl,
+                    stage = stage,
+                    heightCm = profile?.heightCm,
+                    sex = profile?.sex,
+                    weightKg = profile?.currentWeightKg,
+                )
             }
 
-        /** 프로필 개인 정보 저장. 키·성별만 프로필에 넣는다. 체중은 011 기록 > 칼로리·체중에서만 받는다(2026-11-06). */
+        /**
+         * 프로필 개인 정보 저장. 키·성별은 프로필에 넣고, 체중은 011 체중 기록(진입 지점 PROFILE)으로 남겨 프로필 현재 체중도 같이 바뀌게 한다
+         * (019 FR-018). 체중을 먼저 쓰고 실패하면 키·성별은 저장하지 않는다.
+         */
         val profileBody =
             ProfileBodyWriter { change ->
-                if (change.isEmpty) {
-                    DomainResult.Success(Unit)
-                } else {
-                    profiles.patch(ProfilePatch(heightCm = change.heightCm, sex = change.sex)).map { }
+                val weight =
+                    change.weightKg?.let { kg ->
+                        weights.addManual(ManualWeightInput(clock.now(), clock.zoneId(), kg), WeightEntryPoint.PROFILE).map { }
+                    } ?: DomainResult.Success(Unit)
+                when {
+                    weight is DomainResult.Failure -> weight
+                    change.heightCm == Patch.Keep && change.sex == Patch.Keep -> DomainResult.Success(Unit)
+                    else -> profiles.patch(ProfilePatch(heightCm = change.heightCm, sex = change.sex)).map { }
                 }
             }
 
@@ -172,6 +187,7 @@ fun SignupDestination(
                 dependencies.credentialRequester,
                 dependencies.consentDocuments,
                 bodyWriter = dependencies.signupBody,
+                nicknames = dependencies.nicknames,
             )
         }
     SignupRoute(viewModel = viewModel, onFinished = { onFinished(it == SignupResult.SIGNED_UP) })
@@ -195,7 +211,9 @@ fun AccountDestination(
                 dependencies.profiles,
                 dependencies.sync,
                 dependencies.account,
-                dependencies.profileBody,
+                nicknames = dependencies.nicknames,
+                avatars = dependencies.avatars,
+                bodyWriter = dependencies.profileBody,
             )
         }
     if (item == SettingsItem.PROFILE) ProfileScreen(viewModel, onBack = onBack, onDataReset = onDataReset)

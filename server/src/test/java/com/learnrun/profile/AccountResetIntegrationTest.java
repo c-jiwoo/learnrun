@@ -36,13 +36,19 @@ class AccountResetIntegrationTest extends EmbeddedPostgresSpringTest {
   /** 사용자를 가리키는 열 이름. */
   private static final List<String> ACCOUNT_COLUMNS = List.of("user_id", "target_user_id");
 
-  /** 초기화 뒤에도 남는 표(spec FR-031 "남김"). user_profiles는 기본값 행 하나로 다시 만든다. */
+  /**
+   * 초기화 뒤에도 남는 표(spec FR-031 "남김"). user_profiles는 기본값 행 하나로 다시 만든다. nickname_migration_v52_backup은
+   * 닉네임(계정 정보)을 V52에서 바꾼 기록이라 초기화 대상이 아니고, 탈퇴하면 FK로 지워진다.
+   */
   private static final Set<String> KEPT =
       Set.of(
+          "public.nickname_migration_v52_backup",
           "public.consent_records",
           "public.auth_sessions",
           "public.deletion_challenges",
           "public.admin_audit_log",
+          // 019 FR-021: 프로필 사진은 닉네임처럼 남긴다.
+          "public.user_avatars",
           "public.user_profiles");
 
   private static final Instant AT = START.minus(Duration.ofHours(2));
@@ -121,6 +127,7 @@ class AccountResetIntegrationTest extends EmbeddedPostgresSpringTest {
                         owner)))
             .toInstant());
     assertEquals(consentsBefore, count("consent_records", owner));
+    assertEquals(1, count("user_avatars", owner));
     assertEquals(
         1,
         jdbc.queryForObject(
@@ -432,6 +439,11 @@ class AccountResetIntegrationTest extends EmbeddedPostgresSpringTest {
         "INSERT INTO onboarding_progress (user_id, last_saved_step, started_at, updated_at) VALUES (?, 'GOAL', ?, ?)",
         owner,
         at,
+        at);
+    jdbc.update(
+        "INSERT INTO user_avatars (user_id, content_type, bytes, etag, updated_at) VALUES (?, 'image/jpeg', ?, '0123456789abcdef', ?)",
+        owner,
+        new byte[] {(byte) 0xFF, (byte) 0xD8, (byte) 0xFF},
         at);
     jdbc.update(
         "UPDATE user_profiles SET experience = 'NEW', axis = 'DURATION', weekly_frequency = 3, current_weight_kg = 60, birth_year = 1990, weekly_report_notification_receive = false, revision = 4 WHERE user_id = ?",

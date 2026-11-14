@@ -130,9 +130,10 @@ import com.learnrun.core.data.weeklyreport.WeeklyReportEntity
  * - 26: 018 T120 feedback_results에 결과 수준 안내 이유의 안내 단계 recommendation_basis_level_stage 열 추가(nullable, AutoMigration).
  * - 27: 018 T131 feedback_results에 첫 측정 배치 요약 표시 placement 열 추가(기본 0, AutoMigration).
  * - 28: 014 친구 기능 제거. 친구 캐시 표와 user_profiles의 친구 알림 열을 지운다(AutoMigration + [FriendsRemovalMigrationSpec]).
+ * - 29: 019 FR-019 users에 본인 프로필 사진 주소 avatar_url 열 추가(nullable 열만 늘어 AutoMigration).
  */
 @Database(
-    version = 28,
+    version = 29,
     exportSchema = true,
     views = [CompletedRecordView::class],
     autoMigrations = [
@@ -155,6 +156,7 @@ import com.learnrun.core.data.weeklyreport.WeeklyReportEntity
         AutoMigration(from = 25, to = 26),
         AutoMigration(from = 26, to = 27),
         AutoMigration(from = 27, to = 28, spec = FriendsRemovalMigrationSpec::class),
+        AutoMigration(from = 28, to = 29),
     ],
     entities = [
         UserEntity::class,

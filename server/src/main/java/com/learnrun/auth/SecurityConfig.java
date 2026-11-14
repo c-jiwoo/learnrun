@@ -54,7 +54,8 @@ public class SecurityConfig {
                         API + "/auth/google",
                         API + "/auth/refresh")
                     .permitAll()
-                    .requestMatchers(HttpMethod.GET, API + "/consent-documents")
+                    .requestMatchers(
+                        HttpMethod.GET, API + "/consent-documents", API + "/nicknames/availability")
                     .permitAll()
                     .requestMatchers("/error")
                     .permitAll()

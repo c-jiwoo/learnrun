@@ -22,7 +22,19 @@ data class SettingsSummary(
     // 018 주간 리포트 알림 켜짐(프로필 값)과 알림 권한이 없어 받을 수 없는지. null이면 아직 읽지 못했다.
     val weeklyReportOn: Boolean? = null,
     val weeklyReportBlocked: Boolean? = null,
+    // 019 FR-019 본인 프로필 사진. 없거나 아직 받지 못했으면 첫 글자 아바타를 그린다.
+    val avatar: SettingsAvatar? = null,
 )
+
+/** 계정 카드에 그릴 프로필 사진. 같은 주소면 같은 사진이라 [url]로만 비교한다. */
+class SettingsAvatar(
+    val url: String,
+    val bytes: ByteArray,
+) {
+    override fun equals(other: Any?): Boolean = other is SettingsAvatar && other.url == url
+
+    override fun hashCode(): Int = url.hashCode()
+}
 
 /**
  * 설정 메인 운동 목표 행 값. 프로필 목표를 시간 고정·거리 고정 두 종류로 맞춘 것이다(002 Session 2026-11-09).

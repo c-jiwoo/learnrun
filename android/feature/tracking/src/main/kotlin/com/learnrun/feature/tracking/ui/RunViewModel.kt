@@ -112,6 +112,9 @@ class RunViewModel
             viewModelScope.launch { controller.checkRecovery() }
         }
 
+        /** 끝난 측정 run이면 true다. 종료를 알린 쪽(엔진·크래시 복구)이 kind를 같이 남긴다. [onFinishedShown] 전에 읽는다(019 FR-013). */
+        fun isAssessmentRun(runId: RunId): Boolean = reader.isFinishedAssessment(runId)
+
         fun onFinishedShown(runId: RunId) = reader.consumeFinished(runId)
 
         fun onDiscardedShown(runId: RunId) = reader.consumeDiscarded(runId)

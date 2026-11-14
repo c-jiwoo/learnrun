@@ -15,6 +15,7 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipeUp
 import com.learnrun.app.R
+import com.learnrun.app.settings.PrivacyPolicyTestTags
 import com.learnrun.app.settings.SettingsItem
 import com.learnrun.app.settings.SettingsTestTags
 import com.learnrun.core.designsystem.theme.LearnRunTheme
@@ -188,8 +189,28 @@ class NavigationShellTest {
         setShell()
 
         composeRule.onNodeWithTag(NavigationTestTags.tab(TopLevelDestination.SETTINGS)).performClick()
-        composeRule.scrollAboveNavIsland(SettingsTestTags.item(SettingsItem.PRIVACY_POLICY)).performClick()
+        composeRule.scrollAboveNavIsland(SettingsTestTags.item(SettingsItem.CONSENT)).performClick()
         composeRule.onNodeWithTag(NavigationTestTags.PLACEHOLDER_BACK).performClick()
+
+        composeRule.onNodeWithTag(NavigationTestTags.tab(TopLevelDestination.SETTINGS)).assertIsSelected()
+    }
+
+    // 019 FR-012: 개인정보 처리방침은 앱 안 화면에서 본문을 보여 주고, 뒤로 키·시스템 뒤로가기 모두 설정으로 돌아간다.
+    @Test
+    fun `개인정보 처리방침은 뒤로 키가 있는 화면에서 본문을 보여 준다`() {
+        setShell()
+
+        composeRule.onNodeWithTag(NavigationTestTags.tab(TopLevelDestination.SETTINGS)).performClick()
+        composeRule.scrollAboveNavIsland(SettingsTestTags.item(SettingsItem.PRIVACY_POLICY)).performClick()
+        composeRule.onNodeWithTag(PrivacyPolicyTestTags.SCREEN).assertIsDisplayed()
+        composeRule.onNodeWithText("시행일", substring = true).assertIsDisplayed()
+        composeRule.onNodeWithTag(PrivacyPolicyTestTags.BACK).performClick()
+
+        composeRule.onNodeWithTag(NavigationTestTags.tab(TopLevelDestination.SETTINGS)).assertIsSelected()
+
+        composeRule.scrollAboveNavIsland(SettingsTestTags.item(SettingsItem.PRIVACY_POLICY)).performClick()
+        composeRule.onNodeWithTag(PrivacyPolicyTestTags.SCREEN).assertIsDisplayed()
+        composeRule.activityRule.scenario.onActivity { it.onBackPressedDispatcher.onBackPressed() }
 
         composeRule.onNodeWithTag(NavigationTestTags.tab(TopLevelDestination.SETTINGS)).assertIsSelected()
     }

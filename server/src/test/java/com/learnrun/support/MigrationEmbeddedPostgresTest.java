@@ -207,7 +207,7 @@ class MigrationEmbeddedPostgresTest {
     jdbc.update(
         """
         INSERT INTO users (id, provider, provider_subject, nickname, created_at, status, age_verified_at, age_verified_on%s)
-        VALUES (?, 'GOOGLE', ?, '러너', now(), 'ACTIVE', now(), CURRENT_DATE%s)"""
+        VALUES (?, 'GOOGLE', ?, '러너' || left(md5(random()::text), 8), now(), 'ACTIVE', now(), CURRENT_DATE%s)"""
             .formatted(columns, values),
         id,
         "sub-" + id);

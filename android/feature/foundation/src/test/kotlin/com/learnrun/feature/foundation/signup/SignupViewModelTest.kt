@@ -10,6 +10,8 @@ import com.learnrun.core.domain.port.AuthRepository
 import com.learnrun.core.domain.port.DeletionChallenge
 import com.learnrun.core.domain.port.DeletionReceipt
 import com.learnrun.core.domain.port.GoogleCredential
+import com.learnrun.core.domain.port.NicknameAvailability
+import com.learnrun.core.domain.port.NicknameChecker
 import com.learnrun.core.domain.port.Session
 import com.learnrun.core.domain.port.SignupConsent
 import com.learnrun.core.domain.port.SignupInput
@@ -87,12 +89,72 @@ class SignupViewModelTest {
         vm.submitNickname()
         assertEquals(NicknameError.LENGTH, vm.state.value.nicknameError)
 
-        // 고치기 시작하면 오류를 지운다.
+        // 고치기 시작하면 오류를 지운다. 가운데 공백은 허용하지 않는 글자다(019 FR-002).
         vm.onNicknameChange("  러너   01 ")
         assertNull(vm.state.value.nicknameError)
         vm.submitNickname()
+        assertEquals(NicknameError.CHARSET, vm.state.value.nicknameError)
+
+        // 입력 중에 통과시킨 홑자모는 저장 전에 막는다.
+        vm.onNicknameChange("러ㄴ")
+        vm.submitNickname()
+        assertEquals(NicknameError.CHARSET, vm.state.value.nicknameError)
+
+        vm.onNicknameChange("  러너01 ")
+        vm.submitNickname()
         assertEquals(SignupStep.BIRTH_DATE, vm.state.value.step)
-        assertEquals("러너 01", vm.state.value.nickname)
+        assertEquals("러너01", vm.state.value.nickname)
+    }
+
+    @Test
+    fun `다른 사람이 쓰는 닉네임이면 넘어가지 않고, 확인하지 못하면 넘어간다`() {
+        var answer: DomainResult<NicknameAvailability> = DomainResult.Success(NicknameAvailability.TAKEN)
+        val vm = SignupViewModel(auth, credentials, documents, FIXED_CLOCK, nicknames = NicknameChecker { answer })
+        vm.signInWithGoogle()
+
+        vm.onNicknameChange("러너01")
+        vm.submitNickname()
+        assertEquals(NicknameError.TAKEN, vm.state.value.nicknameError)
+        assertEquals(SignupStep.NICKNAME, vm.state.value.step)
+
+        answer = DomainResult.Failure(DomainError.Offline)
+        vm.submitNickname()
+        assertEquals(SignupStep.BIRTH_DATE, vm.state.value.step)
+    }
+
+    @Test
+    fun `가입 요청이 409 NICKNAME_TAKEN이면 닉네임 단계로 돌아간다`() {
+        val vm = viewModel()
+        vm.toConsentStep()
+        vm.setAiFeedbackAgreed(true)
+        auth.nextFailure = DomainError.Conflict("NICKNAME_TAKEN")
+
+        vm.submitConsent()
+
+        assertEquals(SignupStep.NICKNAME, vm.state.value.step)
+        assertEquals(NicknameError.TAKEN, vm.state.value.nicknameError)
+    }
+
+    @Test
+    fun `가입 요청이 닉네임 검증 오류면 닉네임 규칙에 맞는 오류를 보여 준다`() {
+        val vm = viewModel()
+        vm.toConsentStep()
+        vm.setAiFeedbackAgreed(true)
+        auth.nextFailure = DomainError.Validation("VALIDATION_FAILED", "signup.nickname")
+
+        vm.submitConsent()
+
+        // 앱 규칙으로는 맞는 값이면 서버 길이 규칙에 걸린 것으로 본다.
+        assertEquals(SignupStep.NICKNAME, vm.state.value.step)
+        assertEquals(NicknameError.LENGTH, vm.state.value.nicknameError)
+
+        // 보낸 닉네임이 허용 밖 글자를 담고 있으면 글자 규칙 오류를 보여 준다.
+        vm.onNicknameChange("러ㄴ")
+        auth.nextFailure = DomainError.Validation("VALIDATION_FAILED", "signup.nickname")
+        vm.submitConsent()
+
+        assertEquals(SignupStep.NICKNAME, vm.state.value.step)
+        assertEquals(NicknameError.CHARSET, vm.state.value.nicknameError)
     }
 
     @Test
@@ -163,15 +225,16 @@ class SignupViewModelTest {
     }
 
     @Test
-    fun `가입 확정은 새 Google credential로 두 동의를 따로 보낸다`() {
+    fun `가입 확정은 로그인에서 받은 credential을 다시 써서 두 동의를 따로 보낸다`() {
         val vm = viewModel()
         vm.toConsentStep()
         vm.setAiFeedbackAgreed(true)
 
         vm.submitConsent()
 
-        assertEquals(2, credentials.requests)
-        assertEquals("token-2", auth.credentials.last().idToken)
+        // 019 FR-014: 계정 선택 창은 로그인 때 한 번만 뜬다.
+        assertEquals(1, credentials.requests)
+        assertEquals("token-1", auth.credentials.last().idToken)
         assertEquals(
             SignupInput(
                 nickname = "러너01",
@@ -185,6 +248,63 @@ class SignupViewModelTest {
             auth.signIns.last(),
         )
         assertEquals(SignupResult.SIGNED_UP, vm.state.value.finished)
+    }
+
+    @Test
+    fun `보관한 challenge가 만료됐으면 그때만 credential을 새로 받는다`() {
+        val vm = viewModel()
+        vm.toConsentStep()
+        vm.setAiFeedbackAgreed(true)
+        auth.nextFailure = DomainError.Validation("REQUIRED", "challengeId")
+
+        vm.submitConsent()
+
+        assertEquals(2, credentials.requests)
+        assertEquals(listOf("token-1", "token-1", "token-2"), auth.credentials.map { it.idToken })
+        assertEquals(SignupResult.SIGNED_UP, vm.state.value.finished)
+    }
+
+    @Test
+    fun `서버가 보관한 challenge를 거절하면 credential을 새로 받아 다시 보낸다`() {
+        val vm = viewModel()
+        vm.toConsentStep()
+        vm.setAiFeedbackAgreed(true)
+        auth.nextFailure = DomainError.Unauthenticated
+
+        vm.submitConsent()
+
+        assertEquals(2, credentials.requests)
+        assertEquals("token-2", auth.credentials.last().idToken)
+        assertEquals(SignupResult.SIGNED_UP, vm.state.value.finished)
+    }
+
+    @Test
+    fun `가입 확정 실패 뒤 다시 누르면 같은 credential을 다시 쓴다`() {
+        val vm = viewModel()
+        vm.toConsentStep()
+        vm.setAiFeedbackAgreed(true)
+        auth.nextFailure = DomainError.Offline
+
+        vm.submitConsent()
+        assertEquals(SignupProblem.OFFLINE, vm.state.value.problem)
+        vm.retry()
+
+        assertEquals(1, credentials.requests)
+        assertEquals(SignupResult.SIGNED_UP, vm.state.value.finished)
+    }
+
+    @Test
+    fun `가입을 취소하고 다시 로그인하면 credential을 새로 받는다`() {
+        val vm = viewModel()
+        vm.toConsentStep()
+        vm.cancelSignup()
+
+        vm.toConsentStep()
+        vm.setAiFeedbackAgreed(true)
+        vm.submitConsent()
+
+        assertEquals(2, credentials.requests)
+        assertEquals("token-2", auth.credentials.last().idToken)
     }
 
     @Test

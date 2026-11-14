@@ -129,6 +129,7 @@ enum class RunPanel {
 /**
  * app 모듈이 쓰는 달리기 화면 진입점. [onFinished]로 009 결과 화면에 runId를 넘기고, 워밍업 3분을 못 채워 저장하지 않은 run은 [onDiscarded]로 알린다.
  * [assessmentSlot]은 003 측정 정보와 단일 탭 종료를 연결하며, 다른 feature 모듈을 직접 참조하지 않는다.
+ * 측정 run이 끝나면 [onAssessmentFinished]가 있을 때 그쪽으로 넘긴다. app은 009 결과를 거치지 않고 003 측정 결과로 바로 간다(019 FR-013).
  */
 @Composable
 fun RunRoute(
@@ -138,6 +139,7 @@ fun RunRoute(
     onDiscarded: () -> Unit = {},
     policySlot: @Composable (PolicyView) -> Unit = {},
     assessmentSlot: (@Composable (AssessmentHudState, onStop: () -> Unit) -> Unit)? = null,
+    onAssessmentFinished: ((RunId) -> Unit)? = null,
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     val context = LocalContext.current
@@ -145,7 +147,8 @@ fun RunRoute(
     val kakaoMap: KakaoRunMapRenderer? = remember { kakaoRunMapRenderer.takeIf { KakaoMapAvailability.current() } }
     LaunchedEffect(viewModel) {
         viewModel.finished.collect {
-            onFinished(it)
+            val toAssessment = onAssessmentFinished?.takeIf { _ -> viewModel.isAssessmentRun(it) }
+            if (toAssessment != null) toAssessment(it) else onFinished(it)
             viewModel.onFinishedShown(it)
         }
     }

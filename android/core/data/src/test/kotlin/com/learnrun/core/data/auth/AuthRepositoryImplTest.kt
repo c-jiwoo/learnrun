@@ -11,6 +11,7 @@ import com.learnrun.core.data.db.mapper.toDomain
 import com.learnrun.core.data.network.FoundationApi
 import com.learnrun.core.data.network.NetworkJson
 import com.learnrun.core.data.network.dto.AuthChallengeDto
+import com.learnrun.core.data.network.dto.AvatarSavedDto
 import com.learnrun.core.data.network.dto.BatchItemResultDto
 import com.learnrun.core.data.network.dto.BatchResultDto
 import com.learnrun.core.data.network.dto.ConsentCreateDto
@@ -27,6 +28,7 @@ import com.learnrun.core.data.network.dto.ErrorDto
 import com.learnrun.core.data.network.dto.FoundationMutationDto
 import com.learnrun.core.data.network.dto.FoundationStateDto
 import com.learnrun.core.data.network.dto.GoogleSignInDto
+import com.learnrun.core.data.network.dto.NicknameAvailabilityDto
 import com.learnrun.core.data.network.dto.ProfileDto
 import com.learnrun.core.data.network.dto.ProfileFieldsDto
 import com.learnrun.core.data.network.dto.ProfilePatchDto
@@ -84,6 +86,8 @@ import kotlinx.coroutines.withTimeout
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.Protocol
 import okhttp3.Request
+import okhttp3.RequestBody
+import okhttp3.ResponseBody
 import okhttp3.ResponseBody.Companion.toResponseBody
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -201,6 +205,7 @@ class AuthRepositoryImplTest {
                         },
                     ),
                 resetMarkers = resetMarkers,
+                clock = clock,
             )
     }
 
@@ -276,6 +281,68 @@ class AuthRepositoryImplTest {
 
             assertEquals(Session(USER_A, HINT_A), signIn(signup = signupInput(aiAgreed = true)).getOrNull())
             assertEquals("러너01", api.lastSignIn?.signup?.nickname)
+        }
+
+    // 019 FR-014: 409 SIGNUP_REQUIRED면 서버 트랜잭션이 롤백돼 challenge가 남는다. 계정 선택 창을 다시 띄우지 않고 같은 credential로 가입한다.
+    @Test
+    fun `SIGNUP_REQUIRED 뒤 같은 credential과 challenge로 가입을 확정한다`() =
+        runTest {
+            api.signupRequired = true
+            val credential = auth.requestGoogleCredential().getOrNull()!!
+            assertEquals(DomainError.Conflict(AuthRepositoryImpl.SIGNUP_REQUIRED), auth.signIn(credential, null).errorOrNull())
+
+            assertEquals(Session(USER_A, HINT_A), auth.signIn(credential, signupInput(aiAgreed = true)).getOrNull())
+
+            assertEquals(1, api.calls.count { it == "createAuthChallenge" })
+            assertEquals(CHALLENGE_ID, api.lastSignIn?.challengeId)
+            assertNotNull(api.lastSignIn?.signup)
+        }
+
+    @Test
+    fun `가입을 마친 challenge와 SIGNUP_REQUIRED가 아닌 응답을 받은 challenge는 다시 쓰지 않는다`() =
+        runTest {
+            api.signupRequired = true
+            val credential = auth.requestGoogleCredential().getOrNull()!!
+            auth.signIn(credential, null)
+            auth.signIn(credential, signupInput(aiAgreed = true))
+            val calls = api.calls.count { it == "signInGoogle" }
+
+            assertEquals(
+                DomainError.Validation("REQUIRED", AuthRepositoryImpl.CHALLENGE_FIELD),
+                auth.signIn(credential, signupInput(aiAgreed = true)).errorOrNull(),
+            )
+            assertEquals(calls, api.calls.count { it == "signInGoogle" })
+        }
+
+    @Test
+    fun `가입 확정이 네트워크 오류로 실패해도 challenge를 남겨 같은 credential로 다시 보낸다`() =
+        runTest {
+            api.signupRequired = true
+            val credential = auth.requestGoogleCredential().getOrNull()!!
+            auth.signIn(credential, null)
+            api.offline = true
+            assertEquals(DomainError.Offline, auth.signIn(credential, signupInput(aiAgreed = true)).errorOrNull())
+
+            api.offline = false
+            assertEquals(Session(USER_A, HINT_A), auth.signIn(credential, signupInput(aiAgreed = true)).getOrNull())
+            assertEquals(1, api.calls.count { it == "createAuthChallenge" })
+        }
+
+    @Test
+    fun `만료된 challenge는 서버에 보내지 않고 credential을 새로 받으라고 알린다`() =
+        runTest {
+            api.signupRequired = true
+            val credential = auth.requestGoogleCredential().getOrNull()!!
+            auth.signIn(credential, null)
+            val calls = api.calls.count { it == "signInGoogle" }
+            // 대역 challenge는 5분 뒤 만료된다.
+            clock.advance(Duration.ofMinutes(5))
+
+            assertEquals(
+                DomainError.Validation("REQUIRED", AuthRepositoryImpl.CHALLENGE_FIELD),
+                auth.signIn(credential, signupInput(aiAgreed = true)).errorOrNull(),
+            )
+            assertEquals(calls, api.calls.count { it == "signInGoogle" })
         }
 
     @Test
@@ -990,6 +1057,15 @@ class AuthRepositoryImplTest {
             call("getConsentDocuments") {
                 Response.success(listOf(ConsentDocumentDto("AI_FEEDBACK", "v1", RunFixtures.START, true, "AI 피드백 동의")))
             }
+
+        override suspend fun getNicknameAvailability(nickname: String): Response<NicknameAvailabilityDto> =
+            call("getNicknameAvailability") { Response.success(NicknameAvailabilityDto(available = true)) }
+
+        override suspend fun putAvatar(jpeg: RequestBody): Response<AvatarSavedDto> = throw UnsupportedOperationException("putAvatar")
+
+        override suspend fun deleteAvatar(): Response<Unit> = throw UnsupportedOperationException("deleteAvatar")
+
+        override suspend fun getAvatar(url: String): Response<ResponseBody> = throw UnsupportedOperationException("getAvatar")
 
         override suspend fun getConsents(): Response<ConsentViewDto> =
             call("getConsents") {

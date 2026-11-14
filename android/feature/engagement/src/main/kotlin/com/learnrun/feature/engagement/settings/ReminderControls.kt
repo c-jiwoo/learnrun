@@ -10,13 +10,8 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.selection.toggleable
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
-import androidx.compose.material3.TimePicker
-import androidx.compose.material3.rememberTimePickerState
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -28,8 +23,10 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.withStyle
+import com.learnrun.core.designsystem.component.LearnRunTimeInputModalSheet
 import com.learnrun.core.designsystem.component.LearnRunToggleKey
 import com.learnrun.core.designsystem.theme.LearnRunTheme
+import com.learnrun.core.domain.input.InputFilters
 import com.learnrun.feature.engagement.R
 import java.time.DayOfWeek
 import java.time.LocalTime
@@ -160,25 +157,22 @@ internal fun ReminderEveryDayChip(
     )
 }
 
-/** 시간 선택기. 확인을 눌러야 값이 바뀐다. */
-@OptIn(ExperimentalMaterial3Api::class)
+/**
+ * 알림 시간 시트. "휠 / 직접 입력" 두 탭에서 고르고, 확인을 눌러야 값이 바뀐다(019 FR-006, 012 FR-020·021 보완).
+ * 직접 입력은 시 1~12, 분 00~59 밖의 숫자가 들어가지 않는다. 설정과 온보딩 알림 화면이 같이 쓴다.
+ */
 @Composable
-internal fun ReminderTimePickerDialog(
+internal fun ReminderTimeSheet(
     initial: LocalTime,
     onConfirm: (LocalTime) -> Unit,
     onDismiss: () -> Unit,
 ) {
-    val state = rememberTimePickerState(initialHour = initial.hour, initialMinute = initial.minute, is24Hour = false)
-    AlertDialog(
+    LearnRunTimeInputModalSheet(
+        title = stringResource(R.string.engagement_reminder_time_title),
+        initial = initial,
+        onConfirm = onConfirm,
         onDismissRequest = onDismiss,
-        confirmButton = {
-            TextButton(onClick = { onConfirm(LocalTime.of(state.hour, state.minute)) }) {
-                Text(stringResource(R.string.engagement_reminder_time_confirm))
-            }
-        },
-        dismissButton = {
-            TextButton(onClick = onDismiss) { Text(stringResource(R.string.engagement_reminder_time_cancel)) }
-        },
-        text = { TimePicker(state = state) },
+        hourFilter = InputFilters.hour12,
+        minuteFilter = InputFilters.minute,
     )
 }

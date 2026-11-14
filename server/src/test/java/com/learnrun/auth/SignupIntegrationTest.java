@@ -32,6 +32,7 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.slf4j.LoggerFactory;
 import org.springframework.test.web.servlet.MvcResult;
+import org.springframework.test.web.servlet.request.MockMvcRequestBuilders;
 
 /** T084: 가입·로그인을 실제 PostgreSQL(embedded)에서 확인한다. 시각은 서울 2026-11-02 12:00으로 고정한다. */
 class SignupIntegrationTest extends EmbeddedPostgresSpringTest {
@@ -185,7 +186,8 @@ class SignupIntegrationTest extends EmbeddedPostgresSpringTest {
   void accountHintStable() {
     JsonNode first = signedUp("google-hint", signup());
     JsonNode second = json(signIn("google-hint", null));
-    JsonNode other = signedUp("google-other", signup());
+    JsonNode other =
+        signedUp("google-other", signup("다른러너", "1990-03-07", true, false, AI_CONSENT_VERSION));
 
     assertEquals(first.get("accountHint").asText(), second.get("accountHint").asText());
     assertEquals(
@@ -196,28 +198,32 @@ class SignupIntegrationTest extends EmbeddedPostgresSpringTest {
   }
 
   @Test
-  @DisplayName("닉네임은 공백을 정리하고 NFC로 저장한다")
+  @DisplayName("닉네임은 양끝 공백을 지우고 NFC로 저장한다")
   void nicknameNormalized() {
     String decomposed = Normalizer.normalize("러너", Normalizer.Form.NFD);
 
-    JsonNode pair =
-        signedUp(
+    // 계약 pattern(1.8.0)에는 어긋나는 요청이라 요청 검증 없이 보낸다. 서버는 정리해서 받는다.
+    MvcResult result =
+        signInUnchecked(
             newSubject(),
-            signup("  " + decomposed + "   킴 ", "1990-03-07", true, false, AI_CONSENT_VERSION));
+            signup("  " + decomposed + "킴 ", "1990-03-07", true, false, AI_CONSENT_VERSION));
+    assertEquals(200, result.getResponse().getStatus());
+    JsonNode pair = json(result);
 
     String stored =
         jdbc.queryForObject(
             "SELECT nickname FROM users WHERE id = ?",
             String.class,
             UUID.fromString(pair.get("userId").asText()));
-    assertEquals("러너 킴", stored);
+    assertEquals("러너킴", stored);
   }
 
   @Test
   @DisplayName("정리한 닉네임이 2자 미만이면 400이다")
   void shortNicknameRejected() {
     MvcResult result =
-        signIn("google-short", signup(" 가  ", "1990-03-07", true, false, AI_CONSENT_VERSION));
+        signInUnchecked(
+            "google-short", signup(" 가  ", "1990-03-07", true, false, AI_CONSENT_VERSION));
 
     assertEquals(400, result.getResponse().getStatus());
     assertEquals(0, count("users"));
@@ -305,6 +311,18 @@ class SignupIntegrationTest extends EmbeddedPostgresSpringTest {
 
   private Map<String, Object> signupBorn(String birthDate) {
     return signup("러너", birthDate, true, false, AI_CONSENT_VERSION);
+  }
+
+  /** 계약 pattern(1.8.0)에 어긋나는 signup도 보내 볼 수 있게 요청 검증 없이 부른다. */
+  private MvcResult signInUnchecked(String subject, Map<String, Object> signup) {
+    JsonNode challenge = createChallenge();
+    Map<String, Object> body = new LinkedHashMap<>();
+    body.put("challengeId", challenge.get("challengeId").asText());
+    body.put(
+        "idToken",
+        TestGoogleTokens.idToken(subject, challenge.get("nonce").asText(), clock.instant()));
+    body.put("signup", signup);
+    return call(MockMvcRequestBuilders.post(API + "/auth/google"), body, null, false);
   }
 
   private static String newSubject() {

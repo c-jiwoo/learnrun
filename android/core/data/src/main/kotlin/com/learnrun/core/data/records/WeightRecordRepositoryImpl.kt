@@ -178,6 +178,7 @@ class WeightRecordRepositoryImpl
 
         private companion object {
             val WEIGHT_RANGE = 30.0..200.0
-            val MANUAL_ENTRY_POINTS = setOf(WeightEntryPoint.ONBOARDING, WeightEntryPoint.GOAL_CHANGE, WeightEntryPoint.RECORDS)
+            val MANUAL_ENTRY_POINTS =
+                setOf(WeightEntryPoint.ONBOARDING, WeightEntryPoint.GOAL_CHANGE, WeightEntryPoint.RECORDS, WeightEntryPoint.PROFILE)
         }
     }

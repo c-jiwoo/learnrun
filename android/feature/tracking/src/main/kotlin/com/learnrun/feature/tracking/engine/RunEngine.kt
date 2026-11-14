@@ -850,7 +850,11 @@ class RunEngine(
             withContext(NonCancellable) {
                 // 시작 실패는 시작한 쪽이 실패로 받는다. 결과 화면으로 보내지 않는다.
                 if (reason != FinishReason.START_FAILED) {
-                    if (discardIfTooShort(tracking)) holder.markDiscarded(context.runId) else holder.markFinished(context.runId)
+                    if (discardIfTooShort(tracking)) {
+                        holder.markDiscarded(context.runId)
+                    } else {
+                        holder.markFinished(context.runId, context.kind)
+                    }
                 }
                 holder.clear()
             }

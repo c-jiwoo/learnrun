@@ -132,4 +132,11 @@
     <string name="time_minute_label">분</string>
     <string name="time_tab_wheel">휠</string>
     <string name="time_tab_typing">직접 입력</string>
+    <!-- 날짜 휠(LearnRunDateWheel) -->
+    <string name="date_year_item">%1$d년</string>
+    <string name="date_month_item">%1$d월</string>
+    <string name="date_day_item">%1$d일</string>
+    <string name="date_year_label">연도</string>
+    <string name="date_month_label">월</string>
+    <string name="date_day_label">일</string>
 </resources>

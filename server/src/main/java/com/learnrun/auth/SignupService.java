@@ -37,6 +37,7 @@ public class SignupService {
   private final AgePolicy agePolicy;
   private final ConsentDocumentService consentDocuments;
   private final SessionService sessions;
+  private final NicknameRegistry nicknames;
 
   @Transactional
   public TokenPair signIn(GoogleSignInRequest request) {
@@ -95,20 +96,23 @@ public class SignupService {
     List<SignupConsentRequest> agreed = checkConsents(signup.consents());
     OffsetDateTime now = age.verifiedAt().atOffset(ZoneOffset.UTC);
     UUID userId = UUID.randomUUID();
+    // 닉네임이 겹치면 유일 제약 위반을 409 NICKNAME_TAKEN으로 돌려준다. 트랜잭션이 롤백돼 같은 challenge로 다시 가입할 수 있다.
     int inserted =
-        jdbc.update(
-            """
-            INSERT INTO users (id, provider, provider_subject, nickname, created_at, status, age_verified_at, age_verified_on, account_hint)
-            VALUES (?, 'GOOGLE', ?, ?, ?, 'ACTIVE', ?, ?, ?)
-            ON CONFLICT ON CONSTRAINT users_provider_subject_key DO NOTHING
-            """,
-            userId,
-            subject,
-            nickname,
-            now,
-            now,
-            age.verifiedOn(),
-            newAccountHint());
+        nicknames.guard(
+            () ->
+                jdbc.update(
+                    """
+                    INSERT INTO users (id, provider, provider_subject, nickname, created_at, status, age_verified_at, age_verified_on, account_hint)
+                    VALUES (?, 'GOOGLE', ?, ?, ?, 'ACTIVE', ?, ?, ?)
+                    ON CONFLICT ON CONSTRAINT users_provider_subject_key DO NOTHING
+                    """,
+                    userId,
+                    subject,
+                    nickname,
+                    now,
+                    now,
+                    age.verifiedOn(),
+                    newAccountHint()));
     if (inserted == 0) {
       return null;
     }

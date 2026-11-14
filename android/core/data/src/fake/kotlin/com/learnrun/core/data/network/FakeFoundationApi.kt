@@ -3,6 +3,7 @@
 package com.learnrun.core.data.network
 
 import com.learnrun.core.data.network.dto.AuthChallengeDto
+import com.learnrun.core.data.network.dto.AvatarSavedDto
 import com.learnrun.core.data.network.dto.BatchItemResultDto
 import com.learnrun.core.data.network.dto.BatchResultDto
 import com.learnrun.core.data.network.dto.ConsentCreateDto
@@ -21,6 +22,7 @@ import com.learnrun.core.data.network.dto.FoundationStateDto
 import com.learnrun.core.data.network.dto.GoogleSignInDto
 import com.learnrun.core.data.network.dto.InstantSerializer
 import com.learnrun.core.data.network.dto.JudgementDto
+import com.learnrun.core.data.network.dto.NicknameAvailabilityDto
 import com.learnrun.core.data.network.dto.ProfileDto
 import com.learnrun.core.data.network.dto.ProfileFieldsDto
 import com.learnrun.core.data.network.dto.ProfilePatchDto
@@ -40,6 +42,7 @@ import com.learnrun.core.data.network.dto.UserDto
 import com.learnrun.core.data.network.dto.UuidSerializer
 import com.learnrun.core.domain.common.Clock
 import com.learnrun.core.domain.common.SystemClock
+import com.learnrun.core.domain.model.User
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.UseSerializers
 import kotlinx.serialization.json.JsonObject
@@ -51,7 +54,10 @@ import kotlinx.serialization.json.jsonPrimitive
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.Protocol
 import okhttp3.Request
+import okhttp3.RequestBody
+import okhttp3.ResponseBody
 import okhttp3.ResponseBody.Companion.toResponseBody
+import okio.Buffer
 import retrofit2.Response
 import java.net.SocketTimeoutException
 import java.time.Duration
@@ -92,6 +98,10 @@ class FakeFoundationApi(
         GET_PROFILE,
         PATCH_PROFILE,
         GET_CONSENT_DOCUMENTS,
+        GET_NICKNAME_AVAILABILITY,
+        PUT_AVATAR,
+        DELETE_AVATAR,
+        GET_AVATAR,
         GET_CONSENTS,
         RECORD_CONSENT,
         WITHDRAW_CONSENT,
@@ -135,6 +145,9 @@ class FakeFoundationApi(
         )
     private val consents = mutableListOf<ConsentRecordDto>()
 
+    // 다른 계정이 쓰는 닉네임(소문자). 서버처럼 영문 대소문자를 무시하고 겹침을 본다. 데모에서 겹침을 바로 볼 수 있게 하나를 넣어 둔다.
+    private val takenNicknames = mutableSetOf(TAKEN_DEMO_NICKNAME.lowercase())
+
     private var user = UserDto(userId, "GOOGLE", "러너", Instant.EPOCH, null, "ACTIVE")
     private var profile =
         ProfileDto(
@@ -162,6 +175,9 @@ class FakeFoundationApi(
 
     /** 신규 가입 흐름을 재현한다. signup 없이 로그인하면 409 SIGNUP_REQUIRED. */
     fun requireSignup() = synchronized(lock) { accountExists = false }
+
+    /** 다른 계정이 [nicknames]를 쓰고 있는 상황. 가입·프로필 저장은 409 NICKNAME_TAKEN, 중복 확인은 TAKEN이다. */
+    fun takeNicknames(vararg nicknames: String) = synchronized(lock) { nicknames.forEach { takenNicknames += it.lowercase() } }
 
     fun rejectRuns(vararg runIds: UUID) = synchronized(lock) { rejectedRunIds += runIds }
 
@@ -210,6 +226,7 @@ class FakeFoundationApi(
                     val signup = requireNotNull(body.signup)
                     val ai = signup.consents.firstOrNull { it.kind == "AI_FEEDBACK" }
                     if (ai?.agreed != true) return@call error(422, "CONSENT_REQUIRED")
+                    if (signup.nickname.lowercase() in takenNicknames) return@call error(409, "NICKNAME_TAKEN", field = "nickname")
                     accountExists = true
                     user = user.copy(nickname = signup.nickname, createdAt = clock.now())
                     profile = profile.copy(fields = profile.fields.copy(nickname = signup.nickname))
@@ -301,6 +318,10 @@ class FakeFoundationApi(
             if ("weeklyFrequency" in body.fields && foundation.stage != null) {
                 return@call error(422, "RESERVATION_REQUIRED", field = "weeklyFrequency")
             }
+            val nickname = body.fields["nickname"]?.jsonPrimitive?.content
+            if (nickname != null && nickname.lowercase() in takenNicknames) {
+                return@call error(409, "NICKNAME_TAKEN", field = "nickname")
+            }
             val current = json.encodeToJsonElement(ProfileFieldsDto.serializer(), profile.fields).jsonObject
             // 서버처럼 watchConnected는 fields가 아니라 Profile에 반영한다.
             val watchConnected = body.fields[WATCH_CONNECTED]?.jsonPrimitive?.boolean ?: profile.watchConnected
@@ -312,8 +333,46 @@ class FakeFoundationApi(
             Response.success(ProfileViewDto(user, profile))
         }
 
+    // 사진 바이트는 기기 저장소에 두지 않는다. 앱을 다시 켜면 주소만 남고 받기는 404라 이니셜로 보인다.
+    private var avatarBytes: ByteArray? = null
+
+    override suspend fun putAvatar(jpeg: RequestBody): Response<AvatarSavedDto> =
+        call(Endpoint.PUT_AVATAR) {
+            val bytes = Buffer().also { jpeg.writeTo(it) }.readByteArray()
+            if (bytes.size > AVATAR_MAX_BYTES) return@call error(413, "AVATAR_TOO_LARGE")
+            avatarBytes = bytes
+            val url = "/api/v1/me/avatar?v=${bytes.contentHashCode().toUInt().toString(16)}"
+            user = user.copy(avatarUrl = url)
+            Response.success(AvatarSavedDto(url))
+        }
+
+    override suspend fun deleteAvatar(): Response<Unit> =
+        call(Endpoint.DELETE_AVATAR) {
+            avatarBytes = null
+            user = user.copy(avatarUrl = null)
+            Response.success(204, Unit)
+        }
+
+    override suspend fun getAvatar(url: String): Response<ResponseBody> =
+        call(Endpoint.GET_AVATAR) {
+            val bytes = avatarBytes?.takeIf { url == user.avatarUrl } ?: return@call error(404, "NOT_FOUND")
+            Response.success(bytes.toResponseBody("image/jpeg".toMediaType()))
+        }
+
     override suspend fun getConsentDocuments(): Response<List<ConsentDocumentDto>> =
         call(Endpoint.GET_CONSENT_DOCUMENTS, auth = false) { Response.success(documents.values.toList()) }
+
+    override suspend fun getNicknameAvailability(nickname: String): Response<NicknameAvailabilityDto> =
+        call(Endpoint.GET_NICKNAME_AVAILABILITY, auth = false) {
+            val normalized = User.normalizeNickname(nickname)
+            val body =
+                when {
+                    !User.NICKNAME_PATTERN.matches(normalized) -> NicknameAvailabilityDto(available = false, reason = "INVALID")
+                    normalized.lowercase() in takenNicknames -> NicknameAvailabilityDto(available = false, reason = "TAKEN")
+                    else -> NicknameAvailabilityDto(available = true)
+                }
+            Response.success(body)
+        }
 
     override suspend fun getConsents(): Response<ConsentViewDto> = call(Endpoint.GET_CONSENTS) { Response.success(consentView()) }
 
@@ -675,10 +734,13 @@ class FakeFoundationApi(
         val appliedMutations: Map<UUID, BatchItemResultDto>,
     )
 
-    private companion object {
-        const val STORE_NAME = FakeServerStore.FOUNDATION
+    companion object {
+        /** fake 서버에서 다른 계정이 쓰고 있는 닉네임. 가입·프로필에서 겹침 안내를 바로 볼 수 있다. */
+        const val TAKEN_DEMO_NICKNAME = "달리는러너"
 
-        fun defaultProfileFields(nickname: String) =
+        private const val STORE_NAME = FakeServerStore.FOUNDATION
+
+        private fun defaultProfileFields(nickname: String) =
             ProfileFieldsDto(
                 nickname = nickname,
                 experience = null,
@@ -695,18 +757,21 @@ class FakeFoundationApi(
                 notificationDays = emptyList(),
             )
 
-        val READS =
+        private const val AVATAR_MAX_BYTES = 512 * 1024
+
+        private val READS =
             setOf(
                 Endpoint.CREATE_AUTH_CHALLENGE,
                 Endpoint.GET_PROFILE,
+                Endpoint.GET_AVATAR,
                 Endpoint.GET_CONSENT_DOCUMENTS,
                 Endpoint.GET_CONSENTS,
                 Endpoint.LIST_RUNS,
                 Endpoint.GET_FOUNDATION,
             )
-        const val MAX_BATCH = 100
-        const val WATCH_CONNECTED = "watchConnected"
-        val JSON = "application/json".toMediaType()
-        val json = NetworkJson.json
+        private const val MAX_BATCH = 100
+        private const val WATCH_CONNECTED = "watchConnected"
+        private val JSON = "application/json".toMediaType()
+        private val json = NetworkJson.json
     }
 }

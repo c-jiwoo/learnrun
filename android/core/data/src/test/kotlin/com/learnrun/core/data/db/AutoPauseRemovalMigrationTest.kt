@@ -45,7 +45,7 @@ class AutoPauseRemovalMigrationTest {
                     .build()
             try {
                 val db = database.openHelper.writableDatabase
-                assertEquals(28, db.version)
+                assertEquals(29, db.version)
                 AutoPauseRemovalFixture.assertVersion23(db)
 
                 // Room이 바뀐 행을 그대로 읽는다. 일시정지 시각은 그대로고 종류만 MANUAL이다.

@@ -3,16 +3,17 @@ package com.learnrun.feature.records
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertTextContains
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
-import androidx.compose.ui.test.performTextReplacement
 import androidx.lifecycle.ViewModelStore
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.learnrun.core.designsystem.chart.ChartSemantics
+import com.learnrun.core.designsystem.component.LearnRunNumberWheelTestTags
 import com.learnrun.core.designsystem.theme.LearnRunTheme
 import com.learnrun.core.domain.common.Clock
 import com.learnrun.core.domain.common.DomainResult
@@ -195,11 +196,13 @@ class WeightScreenTest {
         compose.onNodeWithText("체중을 입력하거나 설정에서 워치를 연결해 주세요").performScrollTo().assertIsDisplayed()
         compose.onNodeWithText("비교할 기록이 부족해요").performScrollTo().assertIsDisplayed()
         compose.onNodeWithText("체중 기록").performScrollTo().performClick()
-        compose.onNodeWithTag("weight_kg").performTextReplacement("70.25")
+        // 체중을 고르지 않고 저장하면 막는다. 체중은 휠로만 고른다(019 FR-004).
         compose.onNodeWithText("저장").performClick()
         compose.onNodeWithText("30~200kg 범위에서 0.1kg 단위로 입력해 주세요").assertIsDisplayed()
         compose.runOnIdle { assertEquals(0, writes) }
-        compose.onNodeWithTag("weight_kg").performTextReplacement("70.2")
+        compose.onNodeWithTag("weight_kg").performClick()
+        compose.onNodeWithTag(LearnRunNumberWheelTestTags.CONFIRM).performClick()
+        compose.onNodeWithTag("weight_kg").assertTextContains("65.0")
         compose.onNodeWithText("저장").performClick()
         compose.runOnIdle { assertEquals(1, writes) }
         compose.onNodeWithTag("weight_kg").assertDoesNotExist()

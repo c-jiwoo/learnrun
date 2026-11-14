@@ -52,58 +52,136 @@ class GoalViewModelTest {
     private fun GoalViewModel.violations() = state.value.violations
 
     @Test
-    fun `시간 칸은 세 자리까지만 받아 아주 큰 수도 범위 밖으로 막는다`() =
+    fun `시간 칸은 120을 넘는 값과 네 번째 자리를 받지 않는다`() =
         runTest {
             val viewModel = viewModel()
 
-            viewModel.changeDuration("12345678901234567890")
-            viewModel.submit()
+            listOf("9", "99", "999").forEach(viewModel::changeDuration)
+            assertEquals("99", viewModel.state.value.durationMinutes)
 
-            assertEquals("123", viewModel.state.value.durationMinutes)
-            assertEquals(listOf(GoalViolation(GoalValidationCode.DURATION_OUT_OF_RANGE, "goal.durationMs")), viewModel.violations())
-            assertEquals(emptyList<OnboardingStepInput>(), onboarding.saved)
+            viewModel.changeDuration("")
+            listOf("1", "12", "125").forEach(viewModel::changeDuration)
+            assertEquals("12", viewModel.state.value.durationMinutes)
+
+            viewModel.changeDuration("120")
+            viewModel.changeDuration("1200")
+            viewModel.changeDuration("12345678901234567890")
+            assertEquals("120", viewModel.state.value.durationMinutes)
         }
 
     @Test
-    fun `거리 칸에 점만 있으면 비운 값으로 보지 않는다`() =
+    fun `시간 칸에서 초점이 빠지면 5분 단위와 10~120분으로 맞춘다`() =
+        runTest {
+            val viewModel = viewModel()
+
+            viewModel.changeDuration("33")
+            viewModel.snapDuration()
+            assertEquals("35", viewModel.state.value.durationMinutes)
+
+            viewModel.changeDuration("3")
+            viewModel.snapDuration()
+            assertEquals("10", viewModel.state.value.durationMinutes)
+
+            viewModel.changeDuration("118")
+            viewModel.snapDuration()
+            assertEquals("120", viewModel.state.value.durationMinutes)
+            viewModel.submit()
+
+            val saved = onboarding.saved.single() as OnboardingStepInput.GoalAnswer
+            assertEquals(Patch.Set(Goal(Axis.DURATION, durationMs = 120L * 60_000)), saved.goal.goal)
+        }
+
+    @Test
+    fun `거리 칸은 42_195km를 넘는 값을 받지 않고 초점이 빠지면 0_5km 단위로 맞춘다`() =
+        runTest {
+            val viewModel = viewModel(Experience.CURRENT)
+
+            listOf("4", "43").forEach(viewModel::changeDistance)
+            assertEquals("4", viewModel.state.value.distanceKm)
+
+            listOf("2", "2.", "2.3").forEach(viewModel::changeDistance)
+            viewModel.snapDistance()
+            assertEquals("2.5", viewModel.state.value.distanceKm)
+
+            viewModel.changeDistance("0.2")
+            viewModel.snapDistance()
+            assertEquals("1", viewModel.state.value.distanceKm)
+
+            // 하프·풀은 프리셋과 같은 값이라 그대로 둔다.
+            viewModel.changeDistance("21.0975")
+            viewModel.snapDistance()
+            assertEquals("21.0975", viewModel.state.value.distanceKm)
+        }
+
+    @Test
+    fun `목표 기록만 넣으면 고정 거리가 필수가 되고 비어 있는 동안 다음을 잠근다`() =
+        runTest {
+            val viewModel = viewModel(Experience.CURRENT)
+            assertEquals(emptySet<GoalRequiredField>(), viewModel.state.value.requiredFields())
+            assertNull(viewModel.state.value.missingRequired())
+
+            viewModel.changeRecordMinutes("28")
+            assertEquals(setOf(GoalRequiredField.DISTANCE), viewModel.state.value.requiredFields())
+            assertEquals(GoalRequiredField.DISTANCE, viewModel.state.value.missingRequired())
+
+            viewModel.choosePreset(5_000.0)
+            assertNull(viewModel.state.value.missingRequired())
+        }
+
+    @Test
+    fun `목표 거리만 넣으면 고정 시간이 필수가 된다`() =
+        runTest {
+            val viewModel = viewModel()
+
+            viewModel.changeTargetDistance("5")
+            assertEquals(GoalRequiredField.DURATION, viewModel.state.value.missingRequired())
+
+            viewModel.changeDuration("30")
+            assertNull(viewModel.state.value.missingRequired())
+        }
+
+    @Test
+    fun `거리 칸은 점으로 시작하는 값과 점 두 개를 받지 않는다`() =
         runTest {
             val viewModel = viewModel(Experience.CURRENT)
 
             viewModel.changeDistance(".")
-            viewModel.submit()
+            assertEquals("", viewModel.state.value.distanceKm)
 
-            assertEquals(listOf(GoalViolation(GoalValidationCode.DISTANCE_OUT_OF_RANGE, "goal.distanceMeters")), viewModel.violations())
-            assertEquals(emptyList<OnboardingStepInput>(), onboarding.saved)
+            listOf("5", "5.", "5..").forEach(viewModel::changeDistance)
+            assertEquals("5.", viewModel.state.value.distanceKm)
         }
 
     @Test
-    fun `기록 분 칸은 세 자리까지만 받아 곱셈이 넘치지 않는다`() =
+    fun `기록 분 칸은 632분을 넘는 값과 네 번째 자리를 받지 않는다`() =
         runTest {
             val viewModel = viewModel()
             viewModel.selectAxis(Axis.DISTANCE)
             viewModel.choosePreset(5_000.0)
 
-            viewModel.changeRecordMinutes("153722867280912930")
+            listOf("1", "15", "153", "1537").forEach(viewModel::changeRecordMinutes)
+            assertEquals("153", viewModel.state.value.recordMinutes)
             viewModel.submit()
 
-            assertEquals("153", viewModel.state.value.recordMinutes)
             assertEquals(listOf(GoalViolation(GoalValidationCode.TARGET_TIME_OUT_OF_RANGE, "goal.targetTimeMs")), viewModel.violations())
             assertEquals(emptyList<OnboardingStepInput>(), onboarding.saved)
+
+            viewModel.changeRecordMinutes("")
+            listOf("6", "63", "633").forEach(viewModel::changeRecordMinutes)
+            assertEquals("63", viewModel.state.value.recordMinutes)
         }
 
     @Test
-    fun `기록 초가 59를 넘으면 받지 않는다`() =
+    fun `기록 초는 59를 넘는 값을 받지 않는다`() =
         runTest {
             val viewModel = viewModel()
             viewModel.selectAxis(Axis.DISTANCE)
             viewModel.choosePreset(5_000.0)
 
             viewModel.changeRecordMinutes("30")
-            viewModel.changeRecordSeconds("75")
-            viewModel.submit()
+            listOf("7", "75").forEach(viewModel::changeRecordSeconds)
 
-            assertEquals(listOf(GoalViolation(GoalValidationCode.TARGET_TIME_OUT_OF_RANGE, "goal.targetTimeMs")), viewModel.violations())
-            assertEquals(emptyList<OnboardingStepInput>(), onboarding.saved)
+            assertEquals("7", viewModel.state.value.recordSeconds)
         }
 
     @Test
@@ -175,7 +253,7 @@ class GoalViewModelTest {
         runTest {
             val viewModel = viewModel()
 
-            viewModel.changeTargetDistance("12.345")
+            listOf("1", "12", "12.", "12.3", "12.34").forEach(viewModel::changeTargetDistance)
 
             assertEquals("12.3", viewModel.state.value.targetDistanceKm)
         }
