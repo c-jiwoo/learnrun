@@ -14,7 +14,9 @@ import com.learnrun.core.domain.watch.WatchCommandAck
 import com.learnrun.core.domain.watch.WatchCommandResult
 import com.learnrun.core.domain.watch.WatchLivePacket
 import com.learnrun.core.domain.watch.WatchPacketAck
+import com.learnrun.core.domain.watch.WatchPrepCancel
 import com.learnrun.core.domain.watch.WatchPrepEnvelope
+import com.learnrun.core.domain.watch.WatchProtocol
 import com.learnrun.core.domain.watch.WatchRecordAckResult
 import com.learnrun.core.domain.watch.WatchRunCommand
 import com.learnrun.core.domain.watch.WatchRunCommandType
@@ -58,7 +60,7 @@ class WatchMessageCodecTest {
             encoded.replace("\"seq\":10", "\"seq\":0"),
             encoded.replace("PAUSED", "FINISHING"),
             encoded.replace("\"elapsedMs\":60000", "\"elapsedMs\":-1"),
-            encoded.replace("\"protocolVersion\":\"1.2\"", "\"protocolVersion\":\"9.0\""),
+            encoded.replace("\"protocolVersion\":\"${WatchProtocol.VERSION}\"", "\"protocolVersion\":\"9.0\""),
         )) {
             assertNull(WatchMessageCodec.decode(invalid.toByteArray()))
         }
@@ -176,5 +178,15 @@ class WatchMessageCodecTest {
         assertFalse(WatchMessageCodec.encode(command)!!.decodeToString().contains("runId"))
         val old = """{"type":"deleteAccount","deletionRequestId":"$id","protocolVersion":"2.0"}""".toByteArray()
         assertEquals(DeleteAccountData(id, "2.0"), WatchMessageCodec.decode(old))
+    }
+
+    // S15P31E104-598: 준비 취소는 runId가 있든 없든 왕복한다.
+    @Test
+    fun `준비 취소는 runId가 있든 없든 왕복한다`() {
+        val any = WatchPrepCancel()
+        val one = WatchPrepCancel(WatchScenarios.RUN_ID)
+
+        assertEquals(any, WatchMessageCodec.decode(WatchMessageCodec.encode(any)!!))
+        assertEquals(one, WatchMessageCodec.decode(WatchMessageCodec.encode(one)!!))
     }
 }

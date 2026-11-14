@@ -80,6 +80,25 @@ class ObservePreRunStateSkeletonTest {
             }
         }
 
+    // S15P31E104-594: 도전이 오늘 기본 선택이어도 홈의 현재 스테이지 시트(기록 유지)에서 들어오면 초안 없이도 기록 유지를 고른다.
+    @Test
+    fun `도전이 기본 선택이어도 현재 스테이지 기록 유지로 들어오면 기록 유지를 고른다`() =
+        runTest {
+            val challengeDefault = plan.copy(defaultKind = RunSlotKind.CHALLENGE, defaultSelection = RunSelection(RunSlotKind.CHALLENGE))
+            val observeChallengeDefault = ObservePreRunState(FakeTodayRunPlanReader(challengeDefault))
+
+            observeChallengeDefault(PreRunRoute.stage(), selection).test {
+                assertEquals(RunSelection(RunSlotKind.CHALLENGE), awaitItem().selection)
+                cancelAndIgnoreRemainingEvents()
+            }
+            observeChallengeDefault(PreRunRoute.stage(currentMaintenance = true), selection).test {
+                val state = awaitItem()
+                assertEquals(RunSelection(RunSlotKind.MAINTENANCE), state.selection)
+                assertEquals(5, state.resolvedTarget?.selectedStageNumber)
+                cancelAndIgnoreRemainingEvents()
+            }
+        }
+
     @Test
     fun `측정 진입은 계획 없이 측정 모드로 열린다`() =
         runTest {

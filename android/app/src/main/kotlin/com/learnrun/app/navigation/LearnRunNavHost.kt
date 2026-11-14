@@ -12,6 +12,7 @@ import androidx.compose.animation.AnimatedContentTransitionScope
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.ExitTransition
+import androidx.compose.animation.core.MutableTransitionState
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.slideInVertically
 import androidx.compose.foundation.layout.Arrangement
@@ -35,6 +36,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
@@ -66,7 +68,6 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.NavBackStackEntry
 import androidx.navigation.NavController
 import androidx.navigation.NavDestination.Companion.hierarchy
-import androidx.navigation.NavGraph.Companion.findStartDestination
 import androidx.navigation.NavHostController
 import androidx.navigation.NavType
 import androidx.navigation.compose.DefaultNavTransitions
@@ -88,6 +89,7 @@ import com.learnrun.core.designsystem.component.LearnRunNavItem
 import com.learnrun.core.designsystem.component.LearnRunTextButton
 import com.learnrun.core.designsystem.component.LearnRunTopBar
 import com.learnrun.core.designsystem.component.LocalNavIslandInset
+import com.learnrun.core.designsystem.component.LocalTabReselect
 import com.learnrun.core.designsystem.theme.LearnRunSpacing
 import com.learnrun.core.designsystem.theme.LearnRunTheme
 import com.learnrun.core.designsystem.theme.WhiteGlassTheme
@@ -192,6 +194,7 @@ import com.learnrun.feature.stage.usecase.StartNextJourney
 import com.learnrun.feature.tracking.settings.VoiceGuidanceSettings
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.filter
@@ -222,11 +225,15 @@ object LearnRunRoutes {
     const val RUN_START = "run-start"
 
     // 스테이지 모드 출발 준비(005). challenge는 홈에서 고른 기록 도전 단계, lower는 홈에서 고른 지난 단계다(004 FR-019·FR-028).
-    // 둘 다 없으면 현재 스테이지 기록 유지(오늘의 기본 선택)다. 시작 화면에서는 스테이지를 바꾸지 않는다(2026-11-06).
+    // maintenance는 홈의 현재 스테이지 시트에서 기록 유지를 고른 것이다. 셋 다 없으면(알림 등) 오늘의 기본 선택이고, 도전이 추천인 주에는
+    // 그것이 다음 스테이지 기록 도전이라 현재 스테이지 시트는 maintenance를 꼭 넘긴다(S15P31E104-594). 시작 화면에서는 스테이지를 바꾸지 않는다(2026-11-06).
     const val STAGE_RUN_CHALLENGE = "challenge"
     const val STAGE_RUN_LOWER = "lower"
+    const val STAGE_RUN_MAINTENANCE = "maintenance"
     private const val STAGE_RUN_START_PATH = "run-start/stage"
-    const val STAGE_RUN_START = "$STAGE_RUN_START_PATH?$STAGE_RUN_CHALLENGE={$STAGE_RUN_CHALLENGE}&$STAGE_RUN_LOWER={$STAGE_RUN_LOWER}"
+    const val STAGE_RUN_START =
+        "$STAGE_RUN_START_PATH?$STAGE_RUN_CHALLENGE={$STAGE_RUN_CHALLENGE}&$STAGE_RUN_LOWER={$STAGE_RUN_LOWER}" +
+            "&$STAGE_RUN_MAINTENANCE={$STAGE_RUN_MAINTENANCE}"
     const val FIRST_ASSESSMENT_START = "run-start/assessment/first"
 
     // 004 다음 목표 정하기(FR-039·FR-040). measurementId는 긴 휴식 뒤 003 실력 재기로 다시 잰 측정이다.
@@ -241,11 +248,13 @@ object LearnRunRoutes {
     fun stageRunStart(
         challengeTarget: Int? = null,
         lowerStage: Int? = null,
+        currentMaintenance: Boolean = false,
     ): String {
         val query =
             listOfNotNull(
                 challengeTarget?.let { "$STAGE_RUN_CHALLENGE=$it" },
                 lowerStage?.let { "$STAGE_RUN_LOWER=$it" },
+                "$STAGE_RUN_MAINTENANCE=true".takeIf { currentMaintenance },
             )
         return if (query.isEmpty()) STAGE_RUN_START_PATH else "$STAGE_RUN_START_PATH?${query.joinToString("&")}"
     }
@@ -396,6 +405,9 @@ fun LearnRunNavHost(
     homeProgress: (@Composable () -> HomeProgress)? = null,
     recordsHeader: (@Composable () -> Unit)? = null,
     watchSettings: (@Composable (onBack: () -> Unit) -> Unit)? = null,
+    // 러닝 준비에서 워치 측정 권한 때문에 워치 방식이 잠겼을 때 워치 앱을 열어 권한을 묻는다(013 FR-003, S15P31E104-597).
+    // 열었으면 true다. 없거나 false면 설정 워치 항목으로 간다.
+    requestWatchPermission: (suspend () -> Boolean)? = null,
     // 설정 메인의 계정 카드·행 값. null이면 값 없이(빈 칸으로) 그린다.
     settingsSummary: (@Composable () -> SettingsSummary)? = null,
     runRequested: Boolean = false,
@@ -542,6 +554,8 @@ fun LearnRunNavHost(
     val tabInset = if (underIsland) islandInset else 0.dp
     val layoutDirection = LocalLayoutDirection.current
     val tabSwitch = remember { TabSwitch() }
+    // 지금 탭을 다시 눌렀을 때 탭 첫 화면을 맨 위로 올리는 신호.
+    val tabReselect = remember { MutableSharedFlow<Unit>(extraBufferCapacity = 1) }
     DisposableEffect(navController) {
         val listener = NavController.OnDestinationChangedListener { _, destination, _ -> tabSwitch.onDestinationChanged(destination.route) }
         navController.addOnDestinationChangedListener(listener)
@@ -562,7 +576,13 @@ fun LearnRunNavHost(
         // 첫 실행 흐름·달리는 중·설정 하위 화면에서는 하단 탭을 숨긴다.
         bottomBar = {
             if (!hideBottomBar) {
-                LearnRunBottomBar(tabs = tabs, navController = navController, tabSwitch = tabSwitch, onMeasured = { islandInset = it })
+                LearnRunBottomBar(
+                    tabs = tabs,
+                    navController = navController,
+                    tabSwitch = tabSwitch,
+                    onMeasured = { islandInset = it },
+                    onReselectRoot = { tabReselect.tryEmit(Unit) },
+                )
             }
         },
     ) { innerPadding ->
@@ -615,7 +635,7 @@ fun LearnRunNavHost(
                 }
             }
             composable(LearnRunRoutes.STAGE) {
-                CompositionLocalProvider(LocalNavIslandInset provides tabInset) {
+                CompositionLocalProvider(LocalNavIslandInset provides tabInset, LocalTabReselect provides tabReselect) {
                     key(stageAccountId) {
                         val plan = todayPlan
                         val homeFailure = homeLoadState as? StageHomeLoadState.Error
@@ -631,7 +651,16 @@ fun LearnRunNavHost(
                                         onPending = { navController.navigate(AssessmentRoutes.pending(it)) },
                                     )
                                 },
-                                onStartRun = { lower -> navController.navigate(LearnRunRoutes.stageRunStart(lowerStage = lower)) },
+                                // 시트의 출발은 지난 단계(번호) 아니면 현재 스테이지 기록 유지(null)다. 현재 스테이지면 기록 유지를 명시한다(S15P31E104-594).
+                                onStartRun = { lower ->
+                                    navController.navigate(
+                                        LearnRunRoutes.stageRunStart(
+                                            lowerStage = lower,
+                                            currentMaintenance =
+                                                lower == null,
+                                        ),
+                                    )
+                                },
                                 onStartChallenge = { navController.navigate(LearnRunRoutes.stageRunStart(it)) },
                                 onSetNextGoal = { navController.navigate(LearnRunRoutes.nextGoal()) },
                                 isHomeVisible = signedIn && currentRoute == LearnRunRoutes.STAGE,
@@ -648,7 +677,7 @@ fun LearnRunNavHost(
             }
             recordsGraph(
                 listScreen = {
-                    CompositionLocalProvider(LocalNavIslandInset provides tabInset) {
+                    CompositionLocalProvider(LocalNavIslandInset provides tabInset, LocalTabReselect provides tabReselect) {
                         val account = stageAccountId
                         if (signedIn && account != null && records != null && recordsWeekly != null) {
                             key(account) {
@@ -896,7 +925,7 @@ fun LearnRunNavHost(
                 },
             )
             composable(LearnRunRoutes.SETTINGS) {
-                CompositionLocalProvider(LocalNavIslandInset provides tabInset) {
+                CompositionLocalProvider(LocalNavIslandInset provides tabInset, LocalTabReselect provides tabReselect) {
                     val voiceOn = voiceGuidance?.enabled?.collectAsStateWithLifecycle()
                     val scope = rememberCoroutineScope()
                     SettingsScreen(
@@ -976,10 +1005,16 @@ fun LearnRunNavHost(
                             nullable = true
                             defaultValue = null
                         },
+                        navArgument(LearnRunRoutes.STAGE_RUN_MAINTENANCE) {
+                            type = NavType.StringType
+                            nullable = true
+                            defaultValue = null
+                        },
                     ),
             ) { backStackEntry ->
                 val challengeTarget = backStackEntry.arguments?.getString(LearnRunRoutes.STAGE_RUN_CHALLENGE)?.toIntOrNull()
                 val lowerStage = backStackEntry.arguments?.getString(LearnRunRoutes.STAGE_RUN_LOWER)?.toIntOrNull()
+                val currentMaintenance = backStackEntry.arguments?.getString(LearnRunRoutes.STAGE_RUN_MAINTENANCE) == "true"
                 val plan = todayPlan
                 when {
                     plan == null -> {
@@ -1016,7 +1051,7 @@ fun LearnRunNavHost(
 
                     else -> {
                         PreRunStart(
-                            entry = PreRunRoute.stage(challengeTarget, lowerStage),
+                            entry = PreRunRoute.stage(challengeTarget, lowerStage, currentMaintenance),
                             reader = planReader,
                             profiles = profiles,
                             stages = stages,
@@ -1032,6 +1067,7 @@ fun LearnRunNavHost(
                             watchStatus = preRunWatchStatus,
                             watchSender = preRunWatchSender,
                             onWatchSettings = { navController.navigate(LearnRunRoutes.settingsItem(SettingsItem.WATCH)) },
+                            onRequestWatchPermission = requestWatchPermission,
                             onOpenRun = {
                                 navController.navigate(LearnRunRoutes.RUN) {
                                     popUpTo(LearnRunRoutes.STAGE_RUN_START) { inclusive = true }
@@ -1101,6 +1137,7 @@ fun LearnRunNavHost(
                     watchStatus = preRunWatchStatus,
                     watchSender = preRunWatchSender,
                     onWatchSettings = { navController.navigate(LearnRunRoutes.settingsItem(SettingsItem.WATCH)) },
+                    onRequestWatchPermission = requestWatchPermission,
                     onOpenRun = {
                         navController.navigate(LearnRunRoutes.RUN) {
                             popUpTo(LearnRunRoutes.FIRST_ASSESSMENT_START) { inclusive = true }
@@ -1131,6 +1168,7 @@ fun LearnRunNavHost(
                     watchStatus = preRunWatchStatus,
                     watchSender = preRunWatchSender,
                     onWatchSettings = { navController.navigate(LearnRunRoutes.settingsItem(SettingsItem.WATCH)) },
+                    onRequestWatchPermission = requestWatchPermission,
                     onOpenRun = {
                         navController.navigate(LearnRunRoutes.RUN) {
                             popUpTo(LearnRunRoutes.REASSESSMENT_START) { inclusive = true }
@@ -1237,7 +1275,7 @@ fun LearnRunNavHost(
                         },
                         onFinished = {
                             navController.navigate(LearnRunRoutes.STAGE) {
-                                popUpTo(navController.graph.findStartDestination().id)
+                                popUpTo(navController.homeRootId())
                                 launchSingleTop = true
                             }
                         },
@@ -1255,7 +1293,7 @@ fun LearnRunNavHost(
                         accountScreen != null && item.group == SettingsGroup.ACCOUNT -> {
                             accountScreen(item, onBack) {
                                 navController.navigate(LearnRunRoutes.ONBOARDING) {
-                                    popUpTo(navController.graph.findStartDestination().id) { inclusive = true }
+                                    popUpTo(navController.homeRootId()) { inclusive = true }
                                 }
                             }
                         }
@@ -1393,6 +1431,7 @@ private fun LearnRunBottomBar(
     navController: NavHostController,
     tabSwitch: TabSwitch,
     onMeasured: (Dp) -> Unit,
+    onReselectRoot: () -> Unit = {},
 ) {
     val density = LocalDensity.current
     val backStackEntry by navController.currentBackStackEntryAsState()
@@ -1418,15 +1457,28 @@ private fun LearnRunBottomBar(
     // 메뉴는 홈 위 레이어라 내려가는 동안 올라오는 시트 위에 겹쳐 보이므로, 숨길 때는 움직임 없이 바로 뺀다.
     val covered = StageHomeChrome.coversBottomBar && currentDestination?.route == LearnRunRoutes.STAGE
     val motion = LearnRunTheme.motion
+    // 메뉴가 없던 전체 화면(측정 수준 안내 등)에서 넘어오면 메뉴가 새로 생긴다. 이때도 아래에서 들어오게 하고,
+    // 다 들어오기 전에는 탭을 받지 않는다. 앞 화면의 넓은 하단 버튼을 연달아 누른 손가락이 바로 아래 '기록' 탭을
+    // 눌러 엉뚱한 탭으로 가지 않게 한다(S15P31E104-583).
+    val visibility = remember { MutableTransitionState(false) }
+    SideEffect { visibility.targetState = !covered }
     AnimatedVisibility(
-        visible = !covered,
+        visibleState = visibility,
         enter = slideInVertically(motion.enter.tween()) { it } + fadeIn(motion.enter.tween()),
         exit = ExitTransition.None,
     ) {
         LearnRunNavIsland(
             items = items,
             selectedIndex = selectedIndex,
-            onSelect = { index -> navController.selectTab(tabs[index], reselected = index == selectedIndex, tabSwitch = tabSwitch) },
+            onSelect = { index ->
+                // 메뉴가 다 들어오기 전 탭은 받지 않는다(S15P31E104-583).
+                if (visibility.isIdle && visibility.currentState) {
+                    val tab = tabs[index]
+                    // 이미 탭 첫 화면에서 같은 탭을 다시 누르면 맨 위로 올린다. 하위 화면이면 지금처럼 첫 화면으로 돌아간다.
+                    if (isRootReselect(index, selectedIndex, navController.currentDestination?.route, tab.rootRoute)) onReselectRoot()
+                    navController.selectTab(tab, reselected = index == selectedIndex, tabSwitch = tabSwitch)
+                }
+            },
             modifier =
                 Modifier
                     .onSizeChanged { onMeasured(with(density) { it.height.toDp() }) }
@@ -1458,6 +1510,15 @@ private class TabSwitch {
 }
 
 // 탭 첫 화면. 기록 탭은 nested graph라 graph route가 아니라 시작 화면 route다.
+
+/** 지금 탭의 첫 화면에서 같은 탭을 다시 눌렀을 때만 참이다. 하위 화면에서 누르면 첫 화면으로 돌아가므로 맨 위로 신호를 보내지 않는다. */
+internal fun isRootReselect(
+    index: Int,
+    selectedIndex: Int,
+    currentRoute: String?,
+    rootRoute: String,
+): Boolean = index == selectedIndex && currentRoute == rootRoute
+
 private val TopLevelDestination.rootRoute: String
     get() = if (this == TopLevelDestination.RECORDS) RecordsDestinations.LIST else route
 
@@ -1477,7 +1538,7 @@ private fun NavHostController.selectTab(
     if (currentDestination?.route == tab.rootRoute || popBackStack(tab.rootRoute, inclusive = false)) return
     // 첫 화면이 back stack에 없으면(링크로 하위 화면만 연 경우) 첫 화면을 새로 연다.
     navigate(tab.rootRoute) {
-        popUpTo(graph.findStartDestination().id)
+        popUpTo(homeRootId())
         launchSingleTop = true
     }
 }
@@ -1494,13 +1555,26 @@ internal fun NavController.clearSavedAccountStacks() {
 }
 
 /**
+ * 탭·홈 이동이 popUpTo로 비울 기준 화면. 홈(STAGE)이 back stack에 있으면 홈이고, 없으면 그래프 자체다.
+ * 그래프 시작 화면은 처음 그릴 때 로그인 여부로 정해진다. 앱을 켠 뒤 가입하면 시작 화면(가입)이 back stack에서 빠져
+ * popUpTo(시작 화면)가 무시되고, 탭을 오갈 때마다 화면이 쌓였다(S15P31E104-584).
+ * `currentBackStack`은 라이브러리 밖에서 쓸 수 없는 API(RestrictedApi)라, 공개 API인 [NavController.getBackStackEntry]로 찾는다.
+ */
+internal fun NavController.homeRootId(): Int =
+    try {
+        getBackStackEntry(LearnRunRoutes.STAGE).destination.id
+    } catch (_: IllegalArgumentException) {
+        graph.id
+    }
+
+/**
  * 하단 탭 이동. 다른 탭은 저장해 둔 화면을 되살린다.
  * 홈(STAGE)은 시작 화면이라 pop되지 않고, 그 위에 쌓였던 화면(009 결과 등)이 홈 id로 저장된다.
  * 홈 탭에서 그 상태를 되살리면 결과 화면이 다시 올라와 홈으로 갈 수 없으므로 홈은 되살리지 않는다.
  */
 internal fun NavController.navigateToTab(tab: TopLevelDestination) {
     navigate(tab.route) {
-        popUpTo(graph.findStartDestination().id) { saveState = true }
+        popUpTo(homeRootId()) { saveState = true }
         launchSingleTop = true
         restoreState = tab != TopLevelDestination.STAGE
     }
@@ -1586,7 +1660,9 @@ private fun PreRunStart(
     onHome: () -> Unit,
     onSetNextGoal: () -> Unit,
     modifier: Modifier = Modifier,
+    onRequestWatchPermission: (suspend () -> Boolean)? = null,
 ) {
+    val requestScope = rememberCoroutineScope()
     val profileFlow = remember(profiles) { profiles?.observe() ?: flowOf(null) }
     val stageFlow = remember(stages) { stages?.observe() ?: flowOf(null) }
     // production은 013의 실제 연결 상태를 주입한다. 테스트 등 port가 없는 진입만 미페어링으로 본다.
@@ -1691,6 +1767,15 @@ private fun PreRunStart(
             }
         },
         onWatchSettings = onWatchSettings,
+        // 워치 앱을 열지 못하면(워치가 막 끊겼거나 node를 못 찾음) 아무 반응 없이 두지 않고 설정 워치 항목으로 보낸다.
+        onRequestWatchPermission = {
+            val request = onRequestWatchPermission
+            if (request == null) {
+                onWatchSettings()
+            } else {
+                requestScope.launch { if (!request()) onWatchSettings() }
+            }
+        },
         onHome = { viewModel.leave(onHome) },
         modifier = modifier,
     )

@@ -128,8 +128,9 @@ class BatteryGuideViewModelTest {
         val actions = BatterySettingsTarget.entries.flatMap(::settingsActions)
 
         assertFalse(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS in actions)
+        // 전체 앱 목록 대신 런런 앱 정보를 먼저 연다(S15P31E104-601).
         assertEquals(
-            Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS,
+            Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
             settingsActions(BatterySettingsTarget.BATTERY_OPTIMIZATION).first(),
         )
         assertEquals(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, settingsActions(BatterySettingsTarget.APP_DETAILS).first())

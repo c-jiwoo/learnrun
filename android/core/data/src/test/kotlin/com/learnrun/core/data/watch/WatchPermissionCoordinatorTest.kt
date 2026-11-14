@@ -66,23 +66,41 @@ class WatchPermissionCoordinatorTest {
         client.reports = listOf(WatchDeviceReport(NODE, "SM-R960", 34, permission))
     }
 
+    // S15P31E104-597: 페어링된 워치와 워치 앱이 있으면 연결을 누르지 않아도 연결로 본다.
     @Test
-    fun `연결을 누르고 상태가 연결됨이 되면 프로필 연결 여부를 true로 남긴다`() =
+    fun `페어링된 워치는 연결을 누르지 않아도 연결됨이 되고 프로필 연결 여부를 true로 남긴다`() =
         runTest {
             pairedWatch()
             val coordinator = coordinator()
             coordinator.start()
 
             coordinator.observe().test {
-                assertEquals(WatchSetupIssue.NOT_LINKED, awaitUntilIssue { it == WatchSetupIssue.NOT_LINKED })
-                assertFalse(profiles.observe().first().watchConnected)
-
-                coordinator.connect()
                 awaitUntilIssue { it == null }
                 cancelAndIgnoreRemainingEvents()
             }
+            assertTrue(links.current.linked)
             // 프로필 저장은 backgroundScope에서 일어나므로 값이 바뀔 때까지 기다린다.
             assertTrue(profiles.observe().first { it.watchConnected }.watchConnected)
+        }
+
+    // 이전 버전은 연결을 누르지 않은 사용자를 linked=false로 저장했다. 직접 끊은 기록이 없으므로 다음 시작 때 자동 연결한다.
+    @Test
+    fun `이전 버전에서 연결하지 않은 같은 계정도 직접 끊은 기록이 없으면 자동 연결한다`() =
+        runTest {
+            pairedWatch()
+            links.setLinked(
+                false,
+                profiles
+                    .observe()
+                    .first()
+                    .userId
+                    .toString(),
+            )
+            coordinator().start()
+            runCurrent()
+
+            assertTrue(links.observe().first { it.linked }.linked)
+            assertFalse(links.current.userUnlinked)
         }
 
     @Test
@@ -102,12 +120,11 @@ class WatchPermissionCoordinatorTest {
         }
 
     @Test
-    fun `해제하면 연결 안 됨이 되고 프로필 연결 여부를 false로 바꾼다`() =
+    fun `해제하면 연결 안 됨이 되고 앱을 다시 켜도 자동 연결하지 않으며 연결을 누르면 다시 연결된다`() =
         runTest {
             pairedWatch()
             val coordinator = coordinator()
             coordinator.start()
-            coordinator.connect()
 
             coordinator.observe().test {
                 awaitUntilIssue { it == null }
@@ -118,6 +135,16 @@ class WatchPermissionCoordinatorTest {
             advanceUntilIdle()
             assertFalse(profiles.observe().first().watchConnected)
             assertFalse(links.current.linked)
+            assertTrue(links.current.userUnlinked)
+
+            // 앱을 다시 켠 것처럼 다시 시작해도 직접 끊은 사용자는 자동 연결하지 않는다.
+            coordinator().start()
+            runCurrent()
+            assertFalse(links.current.linked)
+
+            coordinator.connect()
+            assertTrue(links.observe().first { it.linked }.linked)
+            assertFalse(links.current.userUnlinked)
         }
 
     @Test
@@ -156,23 +183,56 @@ class WatchPermissionCoordinatorTest {
         }
 
     @Test
-    fun `다른 계정으로 바뀌면 이전 계정의 연결 의도를 쓰지 않는다`() =
+    fun `다른 계정으로 바뀌면 이전 계정이 끊은 기록을 쓰지 않고 새 계정으로 자동 연결한다`() =
         runTest {
             pairedWatch()
             val accounts = SwitchableProfiles(ACCOUNT_A)
             val coordinator = coordinator(accounts)
             coordinator.start()
-            coordinator.connect()
-            assertTrue(accounts.observe().first { it.watchConnected }.watchConnected)
+            accounts.observe().first { it.watchConnected }
+            coordinator.disconnect()
+            runCurrent()
+            assertTrue(links.current.userUnlinked)
 
             accounts.switchTo(ACCOUNT_B)
             runCurrent()
             advanceTimeBy(1_000)
             runCurrent()
 
-            assertFalse(links.current.linked)
+            assertTrue(links.current.linked)
+            assertFalse(links.current.userUnlinked)
             assertEquals(ACCOUNT_B.toString(), links.current.owner)
-            assertFalse(accounts.observe().first().watchConnected)
+        }
+
+    // 끊은 기록은 계정마다 남는다. A가 끊고 B를 거쳐 A로 돌아와도 A는 자동 연결하지 않는다.
+    @Test
+    fun `직접 끊은 계정은 다른 계정을 거쳐 돌아와도 자동 연결하지 않는다`() =
+        runTest {
+            pairedWatch()
+            val accounts = SwitchableProfiles(ACCOUNT_A)
+            val coordinator = coordinator(accounts)
+            coordinator.start()
+            accounts.observe().first { it.watchConnected }
+            coordinator.disconnect()
+            runCurrent()
+
+            accounts.switchTo(ACCOUNT_B)
+            runCurrent()
+            assertTrue(links.current.linked)
+            assertEquals(ACCOUNT_B.toString(), links.current.owner)
+
+            accounts.switchTo(ACCOUNT_A)
+            runCurrent()
+            advanceTimeBy(1_000)
+            runCurrent()
+
+            assertFalse(links.current.linked)
+            assertTrue(links.current.userUnlinked)
+            assertEquals(ACCOUNT_A.toString(), links.current.owner)
+
+            coordinator.connect()
+            assertTrue(links.observe().first { it.linked }.linked)
+            assertFalse(links.current.userUnlinked)
         }
 
     @Test
@@ -195,9 +255,17 @@ class WatchPermissionCoordinatorTest {
         }
 
     @Test
-    fun `연결 의도가 없으면 Data Layer를 읽지 않는다`() =
+    fun `직접 끊은 사용자는 Data Layer를 읽지 않는다`() =
         runTest {
             pairedWatch()
+            val owner =
+                profiles
+                    .observe()
+                    .first()
+                    .userId
+                    .toString()
+            links.linkByUser(owner)
+            links.unlinkByUser()
             coordinator().start()
 
             runCurrent()

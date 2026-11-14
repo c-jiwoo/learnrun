@@ -206,15 +206,15 @@ class OnboardingExternalIntegrationTest {
     private fun click(tag: String) = compose.onNodeWithTag(tag).performScrollTo().performClick()
 
     // 다음·건너뛰기는 스크롤 영역 밖 하단에 고정된 CTA라 스크롤 없이 터치한다.
-    // 로그인 상태로 시작하면 온보딩 게이트가 STAGE에서 온보딩으로 보내며 "온보딩을 마쳐요" 스낵바를 띄운다. 첫 실행 화면에서는 스낵바를
-    // 위쪽에 띄워 CTA를 가리지 않으므로(S15P31E104-374) 스낵바가 떠 있는 채로 누른다.
+    // 로그인 상태로 시작하면 온보딩 게이트가 STAGE에서 온보딩으로 보낸다. 앱을 켤 때는 이어 하기라 "온보딩을 마쳐요"를
+    // 띄우지 않는다(S15P31E104-591).
     // 건너뛰기 링크 폭이 4px로 잡히는 건 Robolectric 글꼴에 한글 글리프 폭이 거의 0이라서이고(다른 한글 텍스트도 같다), 터치는 중앙을 눌러 상관없다.
     private fun clickCta(tag: String) {
         compose.onNodeWithTag(tag).performClick()
     }
 
-    private fun assertGateMessageShown() {
-        compose.onNodeWithText(compose.activity.getString(R.string.onboarding_gate_message)).assertIsDisplayed()
+    private fun assertNoGateMessageAtLaunch() {
+        compose.onNodeWithText(compose.activity.getString(R.string.onboarding_gate_message)).assertDoesNotExist()
     }
 
     private fun awaitCompletion() {
@@ -258,8 +258,8 @@ class OnboardingExternalIntegrationTest {
 
     @Test fun `건너뛰기는 알림 저장과 권한 요청 없이 완료한다`() {
         show()
-        // 게이트 안내가 떠 있는 동안 눌러도 건너뛰기가 먹어야 한다(002 verification 3-4).
-        assertGateMessageShown()
+        // 앱을 켤 때 온보딩으로 돌려도 안내 스낵바 없이 바로 건너뛰기를 누를 수 있다(S15P31E104-591).
+        assertNoGateMessageAtLaunch()
         clickCta(RunReminderPromptTestTags.SKIP)
         awaitCompletion()
         runBlocking {
