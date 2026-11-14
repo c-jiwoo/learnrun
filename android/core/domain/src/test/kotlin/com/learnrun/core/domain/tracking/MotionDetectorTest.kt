@@ -135,6 +135,70 @@ class MotionDetectorTest {
         assertTrue(gap.none { it.stopped })
     }
 
+    // S15P31E104-602: 터널처럼 위치가 끊긴 앞뒤의 표본이 공백 전체를 멈춤·재개로 확정하지 않는다.
+    @Test
+    fun `공백 앞뒤의 느린 표본은 공백을 건너 멈춤으로 확정하지 않는다`() {
+        val detector = MotionDetector()
+        feed(detector, List(10) { run })
+        detector.update(10_000, still, null)
+        detector.update(11_000, still, null)
+        assertEquals(11_000L, detector.pendingStopSinceMs)
+
+        // 위치가 15초 끊긴다. 2초가 넘으면 확정 전 후보를 버린다.
+        val gap = (12 until 27).map { detector.update(it * 1_000L, null, null) }
+        assertTrue(gap.none { it.stopped })
+        assertNull(detector.pendingStopSinceMs)
+
+        // 끊긴 뒤 느린 표본은 처음부터 센다. 공백 전 시각으로 거슬러 멈추지 않고, 5초가 차야 멈춘다.
+        val after = (27 until 33).map { detector.update(it * 1_000L, still, null) }
+        assertEquals(4, after.indexOfFirst { it.transition != null })
+        assertEquals(Transition.Stopped(27_000), after[4].transition)
+    }
+
+    @Test
+    fun `공백 앞뒤의 빠른 표본은 공백을 건너 재개로 확정하지 않는다`() {
+        val detector = MotionDetector()
+        feed(detector, List(10) { run } + List(10) { still }) { 0.0 }
+        assertTrue(detector.stopped)
+        detector.update(20_000, run, null)
+        detector.update(21_000, run, null)
+        assertEquals(21_000L, detector.pendingResumeSinceMs)
+
+        val gap = (22 until 40).map { detector.update(it * 1_000L, null, null) }
+        assertTrue(gap.all { it.stopped })
+        assertTrue(gap.none { it.transition != null })
+        assertNull(detector.pendingResumeSinceMs)
+
+        // 끊긴 뒤 첫 빠른 값인 40초부터 3초째인 42초에 재개한다. 재개 시각은 공백 앞 21초가 아니다.
+        val after = (40 until 44).map { detector.update(it * 1_000L, run, null) }
+        assertEquals(2, after.indexOfFirst { it.transition != null })
+        assertEquals(Transition.Resumed(40_000), after[2].transition)
+    }
+
+    @Test
+    fun `위치 정확도가 20m를 넘는 점의 속도는 멈춤 판정에 쓰지 않는다`() {
+        val config = TrackingRuleConfig.DEFAULT
+        val fix = { accuracy: Double -> LocationFix(0, 37.5, 127.0, null, accuracy, speedMps = 0.0) }
+
+        assertEquals(0.0, config.motionSpeedMps(fix(config.maxAccuracyMeters)))
+        assertNull(config.motionSpeedMps(fix(config.maxAccuracyMeters + 1)))
+        assertNull(config.motionSpeedMps(fix(5.0).copy(speedAccuracyMps = config.maxSpeedAccuracyMps + 1)))
+    }
+
+    @Test
+    fun `속도 없는 초가 한 번이면 끊긴 것으로 보지 않는다`() {
+        val detector = MotionDetector()
+        feed(detector, List(10) { run })
+        detector.update(10_000, still, null)
+        detector.update(11_000, still, null)
+        detector.update(12_000, null, null)
+        assertEquals(11_000L, detector.pendingStopSinceMs)
+        detector.update(13_000, still, null)
+        detector.update(14_000, still, null)
+        val stop = detector.update(15_000, still, null)
+        assertEquals(Transition.Stopped(11_000), stop.transition)
+    }
+
     @Test
     fun `신호 대기 30초 재생에서 멈춤 1회와 재개 1회가 나온다`() {
         val track = TrackReplaySource.load(ReplayStream.SIGNAL_WAIT_30S)

@@ -521,8 +521,9 @@ private fun RunMapHeader(
                 stringResource(R.string.run_map_goal, clock(streak?.goalMs ?: snapshot.movingMs))
             }
 
+            // 끊긴 동안에도 움직인 시간은 늘므로 신호가 끊긴 순간의 값에 고정한다(S15P31E104-602).
             dot == RunMapDot.LOST -> {
-                stringResource(R.string.run_map_lost, moving)
+                stringResource(R.string.run_map_lost, clock(snapshot.signalLostAtMovingMs ?: snapshot.movingMs))
             }
 
             else -> {
