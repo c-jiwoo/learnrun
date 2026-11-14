@@ -97,20 +97,54 @@ def androidScope(List paths) {
     return mods
 }
 
+// 실행 작업과 JUnit 수집 경로를 같은 목록에서 만든다. 전체 검사도 현재 포함된 모듈만 보고 이전 모듈·변형은 제외한다.
+def androidTestTasks(List mods) {
+    def modules = mods
+    if (modules == null) {
+        def settings = readFile('android/settings.gradle.kts')
+        modules = (settings =~ /"(:[\w:-]+)"/).collect { match -> match[1] }
+        if (!modules) {
+            error 'Android 모듈 목록을 읽지 못해 테스트 범위를 정할 수 없다.'
+        }
+    }
+    modules.findAll { ![':benchmark', ':core:simulator'].contains(it) }.unique().collect { module ->
+        if ([':core:domain', ':core:fixtures'].contains(module)) {
+            return "${module}:test".toString()
+        }
+        def variant = [':app', ':wear', ':core:data'].contains(module) ? 'FakeDebug' : 'Debug'
+        "${module}:test${variant}UnitTest".toString()
+    }
+}
+
+def androidTestResults(List mods) {
+    androidTestTasks(mods).collect { task ->
+        def parts = task.tokenize(':')
+        def testTask = parts.remove(parts.size() - 1)
+        "android/${parts.join('/')}/build/test-results/${testTask}/TEST-*.xml"
+    }.join(',')
+}
+
+def publishAndroidTests() {
+    def results = androidTestResults(androidModules)
+    if (results) {
+        junit allowEmptyResults: true, testResults: results
+    }
+}
+
 // Android 검사를 가벼운 것부터 단계별 Gradle 실행으로 나눈다. 한 번에 돌리면 lint·Robolectric 테스트·컴파일이 겹쳐
 // 메모리 피크가 커진다. lint는 변형 하나(flavor가 있으면 fakeDebug)만 본다.
 def androidPhases(List mods) {
     if (mods == null) {
         return [
             ['코드 스타일', 'ktlintCheck checkCoachPhrases'],
-            ['단위 테스트', ':core:domain:test :core:fixtures:test testFakeDebugUnitTest testDebugUnitTest'],
+            ['단위 테스트', androidTestTasks(null).join(' ')],
             ['lint', 'lintFakeDebug lintDebug :core:domain:lintJvm :core:fixtures:lintJvm :core:simulator:lintJvm'],
             // src/debug는 fake·server가 같이 쓰는데 MR에서 serverDebug를 안 돌리면 dev push에서야 깨진다(S15P31E104-491).
             ['APK', ':app:assembleFakeDebug :wear:assembleFakeDebug :app:compileServerDebugKotlin'],
         ]
     }
     def style = []
-    def tests = []
+    def tests = androidTestTasks(mods)
     def lint = []
     def apk = []
     for (m in mods) {
@@ -121,7 +155,6 @@ def androidPhases(List mods) {
             continue
         }
         def variant = [':app', ':wear', ':core:data'].contains(m) ? 'FakeDebug' : 'Debug'
-        tests << "${m}:test${variant}UnitTest"
         lint << "${m}:lint${variant}"
         if (m == ':app' || m == ':wear') {
             apk << "${m}:assembleFakeDebug"
@@ -534,7 +567,7 @@ pipeline {
                                             // 노트북(22스레드, 컨테이너 16GB): 테스트 JVM을 모듈마다 4개, 동시에 최대 8개까지 띄운다.
                                             androidBuild('--max-workers=8 -Plearnrun.testForks=4')
                                         } finally {
-                                            junit allowEmptyResults: true, testResults: 'android/**/build/test-results/**/TEST-*.xml'
+                                            publishAndroidTests()
                                             stash name: 'android-log', includes: 'build-android.log', allowEmpty: true
                                         }
                                     }
@@ -550,7 +583,7 @@ pipeline {
                                 try {
                                     androidBuild('--max-workers=2 -Pkotlin.compiler.execution.strategy=in-process')
                                 } finally {
-                                    junit allowEmptyResults: true, testResults: 'android/**/build/test-results/**/TEST-*.xml'
+                                    publishAndroidTests()
                                     // 다음 Server 단계와 메모리가 겹치지 않게 idletimeout(10분)을 기다리지 않고 daemon을 바로 내린다.
                                     dir('android') {
                                         sh './gradlew --stop || true'
