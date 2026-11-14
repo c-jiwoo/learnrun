@@ -165,7 +165,13 @@ internal fun WearActionButton(
                 .background(background, CircleShape),
         colors = ButtonDefaults.buttonColors(containerColor = Color.Transparent, disabledContainerColor = Color.Transparent),
     ) {
-        WearLabel(label, WearScreenTokens.title, if (enabled) WearScreenTokens.text else WearScreenTokens.disabled)
+        // 버튼 안 줄은 글자 폭만큼만 잡혀 왼쪽에 붙었다. 줄을 버튼 폭만큼 채워 글자를 가운데에 둔다(S15P31E104-592).
+        WearLabel(
+            label,
+            WearScreenTokens.title,
+            if (enabled) WearScreenTokens.text else WearScreenTokens.disabled,
+            modifier = Modifier.fillMaxWidth(),
+        )
     }
 }
 

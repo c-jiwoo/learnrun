@@ -2,8 +2,10 @@ package com.learnrun.feature.tracking.engine
 
 import com.learnrun.core.domain.common.DomainError
 import com.learnrun.core.domain.common.DomainResult
+import com.learnrun.core.domain.model.RunId
 import com.learnrun.core.domain.model.RunMode
 import com.learnrun.core.domain.model.run.TrackingEndReason
+import com.learnrun.core.domain.report.DiscardOutcome
 import com.learnrun.core.domain.tracking.LocationAvailability
 import com.learnrun.core.domain.tracking.LocationFix
 import com.learnrun.core.domain.tracking.LocationUpdates
@@ -14,7 +16,9 @@ import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitCancellation
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.test.StandardTestDispatcher
@@ -91,6 +95,46 @@ class RunEngineRunnerTest {
                     .watchDisconnected,
             )
             runner.cancel()
+        }
+
+    // S15P31E104-582: 위치가 꺼져 끝난 짧은 기록을 지우는 사이 runner 루프가 닫혀도 지우기와 세션 정리를 끝까지 한다.
+    // 전에는 finished가 먼저 서서 루프가 자식(위치 상태 수집)을 취소했고, 지우기가 끊겨 '저장하고 있어요'에 머물렀다.
+    @Test
+    fun `위치가 꺼져 끝난 짧은 기록은 지우는 동안 runner가 닫혀도 지우고 세션을 정리한다`() =
+        runTest {
+            val availability = MutableSharedFlow<LocationAvailability>()
+            val discarded = mutableListOf<RunId>()
+            val h =
+                EngineHarness(TrackingStarts.maintenance25Min(), backgroundScope, discardShortRun = { runId ->
+                    // Room 트랜잭션이 엔진의 1초 tick보다 오래 걸리는 경우다.
+                    delay(3_000)
+                    discarded += runId
+                    DomainResult.Success(DiscardOutcome.DISCARDED)
+                })
+            val locations =
+                object : LocationUpdates {
+                    override fun fixes(onRegistered: () -> Unit): Flow<LocationFix> =
+                        flow {
+                            onRegistered()
+                            awaitCancellation()
+                        }
+
+                    override fun availability(): Flow<LocationAvailability> = availability
+                }
+            val runner = RunEngineRunner(h.engine, locations, emptyFlow(), h.clock, StandardTestDispatcher(testScheduler))
+            runner.launch(backgroundScope)
+            runCurrent()
+            runner.beginAfterLocationRegistered()
+            h.idle(30)
+
+            availability.emit(LocationAvailability.OFF)
+            advanceTimeBy(10_000)
+            runCurrent()
+
+            assertTrue(h.engine.finished)
+            assertEquals(listOf(TrackingStarts.RUN_ID), discarded)
+            assertEquals(TrackingStarts.RUN_ID, h.holder.discardedRun.value)
+            assertEquals(null, h.holder.snapshot.value)
         }
 
     @Test

@@ -22,6 +22,7 @@ import com.learnrun.core.fixtures.tracking.TrackReplaySource
 import com.learnrun.core.fixtures.tracking.TrackingStarts
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.runTest
@@ -112,6 +113,20 @@ class ShortRunHoldTest {
 
             assertEquals(null, w.harness.holder.discardedRun.value)
             assertEquals(TrackingStarts.RUN_ID, w.harness.holder.finishedRun.value)
+        }
+
+    // S15P31E104-582: 지우기는 취소되지 않는 구간에서 돈다. 멈춰도 기다림에 상한이 있어 결과 화면으로 넘어가고 세션을 정리한다.
+    @Test
+    fun `짧은 기록 지우기가 멈추면 시간 상한 뒤 결과 화면으로 보낸다`() =
+        runTest(UnconfinedTestDispatcher()) {
+            val w = wired(backgroundScope) { awaitCancellation() }
+            w.harness.replay(track, toSecond = 30)
+
+            assertEquals(DomainResult.Success(Unit), w.harness.engine.finish(FinishReason.USER))
+
+            assertEquals(null, w.harness.holder.discardedRun.value)
+            assertEquals(TrackingStarts.RUN_ID, w.harness.holder.finishedRun.value)
+            assertEquals(null, w.harness.holder.snapshot.value)
         }
 
     @Test

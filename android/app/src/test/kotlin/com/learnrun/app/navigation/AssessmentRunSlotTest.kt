@@ -114,7 +114,10 @@ class AssessmentRunSlotTest {
                 )
         }
         compose.onNodeWithText("10분까지 4분 더 달려요", substring = true).assertIsDisplayed()
+        // 이동 10분 전이라 확인 창을 거쳐 끝낸다(S15P31E104-575).
         compose.onNodeWithTag(AssessmentHudTestTags.STOP).performScrollTo().performClick()
+        assertEquals(0, finishes)
+        compose.onNodeWithText("끝내기").performClick()
         assertEquals(1, finishes)
         compose.runOnIdle { state = RunUiState(snapshot = snapshot.copy(state = RunSessionState.FINISHING)) }
         compose.onNodeWithTag(AssessmentHudTestTags.STOP).performScrollTo().performClick()
