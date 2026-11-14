@@ -12,6 +12,7 @@ import androidx.compose.animation.AnimatedContentTransitionScope
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.ExitTransition
+import androidx.compose.animation.core.MutableTransitionState
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.slideInVertically
 import androidx.compose.foundation.layout.Arrangement
@@ -35,6 +36,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
@@ -1374,8 +1376,13 @@ private fun LearnRunBottomBar(
     // 메뉴는 홈 위 레이어라 내려가는 동안 올라오는 시트 위에 겹쳐 보이므로, 숨길 때는 움직임 없이 바로 뺀다.
     val covered = StageHomeChrome.coversBottomBar && currentDestination?.route == LearnRunRoutes.STAGE
     val motion = LearnRunTheme.motion
+    // 메뉴가 없던 전체 화면(측정 수준 안내 등)에서 넘어오면 메뉴가 새로 생긴다. 이때도 아래에서 들어오게 하고,
+    // 다 들어오기 전에는 탭을 받지 않는다. 앞 화면의 넓은 하단 버튼을 연달아 누른 손가락이 바로 아래 '기록' 탭을
+    // 눌러 엉뚱한 탭으로 가지 않게 한다(S15P31E104-583).
+    val visibility = remember { MutableTransitionState(false) }
+    SideEffect { visibility.targetState = !covered }
     AnimatedVisibility(
-        visible = !covered,
+        visibleState = visibility,
         enter = slideInVertically(motion.enter.tween()) { it } + fadeIn(motion.enter.tween()),
         exit = ExitTransition.None,
     ) {
@@ -1383,10 +1390,13 @@ private fun LearnRunBottomBar(
             items = items,
             selectedIndex = selectedIndex,
             onSelect = { index ->
-                val tab = tabs[index]
-                // 이미 탭 첫 화면에서 같은 탭을 다시 누르면 맨 위로 올린다. 하위 화면이면 지금처럼 첫 화면으로 돌아간다.
-                if (isRootReselect(index, selectedIndex, navController.currentDestination?.route, tab.rootRoute)) onReselectRoot()
-                navController.selectTab(tab, reselected = index == selectedIndex, tabSwitch = tabSwitch)
+                // 메뉴가 다 들어오기 전 탭은 받지 않는다(S15P31E104-583).
+                if (visibility.isIdle && visibility.currentState) {
+                    val tab = tabs[index]
+                    // 이미 탭 첫 화면에서 같은 탭을 다시 누르면 맨 위로 올린다. 하위 화면이면 지금처럼 첫 화면으로 돌아간다.
+                    if (isRootReselect(index, selectedIndex, navController.currentDestination?.route, tab.rootRoute)) onReselectRoot()
+                    navController.selectTab(tab, reselected = index == selectedIndex, tabSwitch = tabSwitch)
+                }
             },
             modifier =
                 Modifier
