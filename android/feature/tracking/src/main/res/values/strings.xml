@@ -40,7 +40,6 @@
     <string name="run_map_now">지금 %1$s</string>
     <string name="run_map_paused">여기서 멈췄어요</string>
     <string name="run_map_goal">%1$s 달성</string>
-    <string name="run_map_lost">%1$s에서 멈춤</string>
     <string name="run_map_expand">아래로 당기면 지도를 크게 볼 수 있어요</string>
     <string name="run_map_locate">내 위치로 지도 옮기기</string>
     <string name="run_map_collapse">위로 올리면 러닝 화면으로 돌아가요</string>
@@ -58,7 +57,6 @@
     <string name="run_heart_rate_waiting">심박 · 최근 심박 없음</string>
     <string name="run_heart_rate_disconnected">심박 · 워치 연결 끊김</string>
     <string name="run_heart_rate_permission">심박 · 워치 권한 필요</string>
-    <string name="run_distance_paused">거리 · 멈춤</string>
     <string name="run_next_segment">다음 구간</string>
     <!-- 페이스 카드. 범위 밖이면 목표와의 차이를 초로 알려 준다. -->
     <string name="run_pace_target_range">목표 %1$s</string>

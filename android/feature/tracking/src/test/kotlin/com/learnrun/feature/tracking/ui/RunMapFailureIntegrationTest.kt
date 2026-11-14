@@ -8,6 +8,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import com.learnrun.core.designsystem.route.LiveRouteCurrentMark
 import com.learnrun.core.designsystem.route.LiveRouteMapData
@@ -145,5 +146,20 @@ class RunMapFailureIntegrationTest {
         show(kakao = null)
 
         compose.onNodeWithContentDescription("GPS가 끊겼어요", substring = true).assertExists()
+    }
+
+    // S15P31E104-602: GPS가 끊겨도 움직인 시간은 계속 늘므로 말풍선은 평소처럼 "지금 01:01"이고 "멈춤"을 붙이지 않는다.
+    @Test
+    fun `GPS가 끊겨도 지도 말풍선은 지금 움직인 시간을 보인다`() {
+        uiState =
+            RunUiState(
+                snapshot = snapshot.copy(signalLost = true),
+                route = route,
+                routeCurrent = current.copy(gpsState = LiveGpsState.LOST, headingDegrees = null),
+            )
+        show(kakao = null)
+
+        compose.onNodeWithText("지금 01:01").assertExists()
+        compose.onNodeWithText("멈춤", substring = true).assertDoesNotExist()
     }
 }

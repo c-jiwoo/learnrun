@@ -604,8 +604,11 @@ class RunEngine(
         }
     }
 
+    // 신호 불량 동안은 멈춤·재개를 새로 판정하지 않는다. 달리던 중이면 이동 시간도 그대로 센다(S15P31E104-602).
     private fun freshSpeed(nowNanos: Long): Double? =
-        lastFix?.takeIf { nowNanos - it.elapsedRealtimeNanos <= FRESH_FIX_NANOS }?.let(config::reliableSpeedMps)
+        lastFix
+            ?.takeIf { !filter.signalLost && nowNanos - it.elapsedRealtimeNanos <= FRESH_FIX_NANOS }
+            ?.let(config::motionSpeedMps)
 
     private fun onMoving(
         atNanos: Long,

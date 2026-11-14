@@ -58,7 +58,7 @@ class LiveRoutePrivacyTest {
             h.replay(TrackReplaySource.load(ReplayStream.TUNNEL_60S), toSecond = 200)
             val route = h.holder.liveRoute.value!!
             val data = LiveRouteMapper.map(route)
-            val args = LiveRouteMapArgs(data, RunMapDot.LOST, "12:06에서 멈춤", "지도. 지금까지 0.4km")
+            val args = LiveRouteMapArgs(data, RunMapDot.LOST, "지금 12:06", "지도. 지금까지 0.4km")
 
             compose.setContent {
                 LearnRunTheme {

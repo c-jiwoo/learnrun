@@ -373,7 +373,7 @@ private fun RunMapMarkersLostPreview() {
             dot = RunMapDot.LOST,
             me = Offset(180f, 150f),
             headingRadians = null,
-            tag = "12:06에서 멈춤",
+            tag = "지금 12:06",
             modifier = Modifier.fillMaxWidth().height(LearnRunTheme.sizes.mapPreview),
         )
     }

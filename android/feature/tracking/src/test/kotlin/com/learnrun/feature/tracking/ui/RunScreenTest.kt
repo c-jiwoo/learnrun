@@ -683,6 +683,16 @@ class RunScreenTest {
         compose.onAllNodesWithText("01:35", substring = true).assertCountEquals(0)
     }
 
+    // S15P31E104-602: GPS가 끊겨도 움직인 시간은 늘므로 거리 칸에 "멈춤"을 붙이지 않는다. 거리 값은 흐리게만 보인다.
+    @Test
+    fun `GPS가 끊겨도 거리 칸 이름에 멈춤을 붙이지 않는다`() {
+        show(RunUiState(running.copy(signalLost = true)))
+
+        compose.onAllNodesWithText("거리 · 멈춤").assertCountEquals(0)
+        compose.onAllNodesWithText("거리").assertCountEquals(1)
+        compose.onNodeWithTag(RunScreenTags.DISTANCE).assertTextEquals("1.23 km")
+    }
+
     @Test
     fun `일시정지하면 타이머는 움직인 시간에 멈추고 일시정지한 시간은 따로 보인다`() {
         show(RunUiState(untimed.copy(state = RunSessionState.PAUSED, pauseKind = PauseKind.MANUAL, pausedForMs = 34_000)))

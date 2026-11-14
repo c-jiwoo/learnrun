@@ -202,7 +202,7 @@ class WearRunEngine(
         val outcome = filter.accept(fix, stopped = motion.stopped)
         outcome.event?.let { onSignalEvent(it) }
         if (outcome.store) {
-            config.reliableSpeedMps(fix)?.let { latestSpeed = fix.elapsedRealtimeNanos to it }
+            config.motionSpeedMps(fix)?.let { latestSpeed = fix.elapsedRealtimeNanos to it }
             routePoints +=
                 RoutePoint(
                     routePoints.size,
@@ -290,7 +290,8 @@ class WearRunEngine(
             elapsedMs += dt
             movingMs += dt
             filter.tick(nowNanos)?.let { onSignalEvent(it) }
-            val speed = latestSpeed?.takeIf { nowNanos - it.first <= SPEED_FRESH_NANOS }?.second
+            // 신호 불량 동안은 멈춤·재개를 새로 판정하지 않는다(휴대폰과 같다, S15P31E104-602).
+            val speed = latestSpeed?.takeIf { !filter.signalLost && nowNanos - it.first <= SPEED_FRESH_NANOS }?.second
             val result = motion.update(nowNanos / NANOS_PER_MS, speed, null)
             when (val transition = result.transition) {
                 is MotionDetector.Transition.Stopped -> onStopped(transition.startedAtMs, nowNanos, previousTickNanos)

@@ -7,7 +7,8 @@ package com.learnrun.core.domain.tracking
  * - 멈춤: Doppler 속도 3점 중앙값 < 1.5km/h가 5초. 느려진 뒤 최근 5초에 3보 이상 걸었고 속도가 1km/h 이상이면 멈춤으로 보지 않는다(걷기 보호).
  *   속도가 1km/h 미만이면 걸음이 있어도 멈춤으로 센다. 제자리에서 휴대폰을 흔들면 걸음만 잡히기 때문이다(T186).
  * - 재개: 속도 ≥ 3km/h가 3초, 또는 3초 연속 걸음 + 속도 ≥ 1.5km/h.
- * 속도가 없는 초(위치 없음)는 판정을 바꾸지 않는다.
+ * 속도가 없는 초(위치 없음·신호 불량)는 판정을 바꾸지 않는다. 속도가 2초 넘게 끊기면 그 전 표본으로 쌓던 멈춤·재개 후보를 버린다.
+ * 끊긴 앞뒤의 느린 표본이 공백까지 멈춤으로, 빠른 표본이 공백까지 재개로 확정하지 않게 하기 위해서다(S15P31E104-602).
  */
 class MotionDetector(
     private val config: TrackingRuleConfig = TrackingRuleConfig.DEFAULT,
@@ -44,6 +45,7 @@ class MotionDetector(
     private var walkSinceMs: Long? = null
     private var stoppedSinceMs: Long? = null
     private var closedStoppedMs = 0L
+    private var lastSpeedAtMs: Long? = null
 
     val stopped: Boolean get() = stoppedSinceMs != null
 
@@ -65,6 +67,7 @@ class MotionDetector(
         totalSteps: Double?,
     ): Result {
         totalSteps?.let { recordSteps(elapsedMs, it) }
+        dropCandidatesAfterGap(elapsedMs)
         val transition = speedMps?.let { judge(elapsedMs, it) }
         return result(elapsedMs, transition)
     }
@@ -78,12 +81,25 @@ class MotionDetector(
         walkSinceMs = null
         stoppedSinceMs = null
         closedStoppedMs = totalStoppedMs
+        lastSpeedAtMs = null
+    }
+
+    // 멈춤 여부는 그대로 두고 확정 전 후보만 버린다. 공백 뒤에는 새 표본으로 처음부터 센다.
+    private fun dropCandidatesAfterGap(now: Long) {
+        val last = lastSpeedAtMs ?: return
+        if (now - last <= SPEED_GAP_MS) return
+        speeds.clear()
+        slowSinceMs = null
+        fastSinceMs = null
+        walkSinceMs = null
+        lastSpeedAtMs = null
     }
 
     private fun judge(
         now: Long,
         speed: Double,
     ): Transition? {
+        lastSpeedAtMs = now
         speeds.addLast(speed)
         while (speeds.size > SPEED_WINDOW) speeds.removeFirst()
         val median = speeds.sorted()[speeds.size / 2]
@@ -159,5 +175,8 @@ class MotionDetector(
     private companion object {
         const val SPEED_WINDOW = 3
         const val SECOND_MS = 1_000L
+
+        // 1초 tick에서 속도 없는 초가 한 번이면 이어 보고, 두 번 이어지면 끊긴 것으로 본다.
+        const val SPEED_GAP_MS = 2_000L
     }
 }

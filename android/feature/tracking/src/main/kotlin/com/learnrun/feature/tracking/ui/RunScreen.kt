@@ -518,10 +518,7 @@ private fun RunMapHeader(
                 stringResource(R.string.run_map_goal, clock(streak?.goalMs ?: snapshot.movingMs))
             }
 
-            dot == RunMapDot.LOST -> {
-                stringResource(R.string.run_map_lost, moving)
-            }
-
+            // GPS가 끊겨도 움직인 시간은 계속 늘므로 "멈춤"을 붙이지 않는다. 끊김은 회색 점이 보여 준다(S15P31E104-602).
             else -> {
                 stringResource(R.string.run_map_now, moving)
             }
@@ -780,7 +777,8 @@ private fun liveStats(
         add(Stat(stringResource(R.string.run_average_pace), paceText(snapshot.averagePaceSecPerKm), RunScreenTags.AVERAGE_PACE))
         add(
             Stat(
-                label = stringResource(if (gpsWeak) R.string.run_distance_paused else R.string.run_distance),
+                // GPS가 끊긴 동안은 거리를 메우지 않아 흐리게만 보인다. 시간은 계속 늘므로 "멈춤"을 붙이지 않는다(S15P31E104-602).
+                label = stringResource(R.string.run_distance),
                 value = "${km(snapshot.distanceMeters)} $unit",
                 tag = RunScreenTags.DISTANCE,
                 unit = unit,

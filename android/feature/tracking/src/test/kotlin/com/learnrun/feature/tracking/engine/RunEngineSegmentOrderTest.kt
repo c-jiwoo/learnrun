@@ -19,18 +19,22 @@ import org.junit.jupiter.api.Assertions.assertNull
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
 
-/** GPS 끊김을 늦게 판정해도 저장 구간의 번호·시간 순서와 이미 저장한 구간 내용이 유지되어야 한다. */
+/**
+ * GPS 끊김을 늦게 판정해도 저장 구간의 번호·시간 순서와 이미 저장한 구간 내용이 유지되어야 한다.
+ * 정확도 나쁜 점의 속도로 멈춤을 판정하던 때(S15P31E104-602 전)는 멈춤보다 이른 끊김이 뒤에 붙었다.
+ * 지금은 그 순서가 생기지 않아 역순 보정은 [TrackingSegmentsTest]가 보고, 여기서는 이미 저장한 시각 앞으로 소급한 끊김을 본다.
+ */
 @OptIn(ExperimentalCoroutinesApi::class)
 class RunEngineSegmentOrderTest {
     @Test
-    fun `이미 저장한 멈춤보다 이른 GPS 끊김을 추가해도 중간 저장과 종료가 성공한다`() =
+    fun `이미 저장한 멈춤 뒤에 저장 시각보다 이른 GPS 끊김을 추가해도 중간 저장과 종료가 성공한다`() =
         runTest(UnconfinedTestDispatcher()) {
             val (h, runs) = delayedSignalLoss(backgroundScope)
             val stored = runs.observe(h.context.runId).first()!!.tracking
-            assertEquals(listOf(TrackSegmentKind.SIGNAL_LOST, TrackSegmentKind.STOPPED_EXCLUDED), stored.segments.map { it.kind })
+            assertEquals(listOf(TrackSegmentKind.STOPPED_EXCLUDED, TrackSegmentKind.SIGNAL_LOST), stored.segments.map { it.kind })
             assertEquals(listOf(0, 1), stored.segments.map { it.seq })
-            assertEquals(h.context.startedAt.plusMillis(500), stored.segments[0].startedAt)
-            assertEquals(h.context.startedAt.plusSeconds(1), stored.segments[1].startedAt)
+            assertEquals(h.context.startedAt.plusSeconds(1), stored.segments[0].startedAt)
+            assertEquals(h.context.startedAt.plusMillis(5_500), stored.segments[1].startedAt)
             assertEquals(20_000L, stored.elapsedMs)
 
             h.store.failFinish = 1
@@ -56,7 +60,7 @@ class RunEngineSegmentOrderTest {
             assertEquals(DomainResult.Success(Unit), recovery.close(plan.session, plan.reason))
             val finished = runs.observe(h.context.runId).first()!!.tracking
             assertEquals(DomainResult.Success(finished), finished.validate())
-            assertEquals(listOf(TrackSegmentKind.SIGNAL_LOST, TrackSegmentKind.STOPPED_EXCLUDED), finished.segments.map { it.kind })
+            assertEquals(listOf(TrackSegmentKind.STOPPED_EXCLUDED, TrackSegmentKind.SIGNAL_LOST), finished.segments.map { it.kind })
             assertEquals(2, finished.segments.size)
             assertNull(h.store.row)
         }
@@ -71,8 +75,10 @@ class RunEngineSegmentOrderTest {
         h.engine.begin()
         for (second in 1..20) {
             clock.advanceTo(second * EngineHarness.SECOND)
-            // 정확도가 나쁜 점도 속도는 전달된다. 멈춤은 1초, GPS 불량은 0.5초로 소급하며 각각 5초·11초에 판정한다.
-            h.engine.onLocation(LocationFix(second * EngineHarness.SECOND - EngineHarness.SECOND / 2, 37.0, 127.0, null, 30.0, 0.0))
+            // 5초까지는 정확한 선 점이라 1초부터 멈춤으로 5초에 판정한다. 그 뒤는 정확도 나쁜 점만 와서
+            // 10초 중간 저장 뒤인 16초에 GPS 불량을 5.5초로 소급해 연다.
+            val accuracy = if (second <= 5) 5.0 else 30.0
+            h.engine.onLocation(LocationFix(second * EngineHarness.SECOND - EngineHarness.SECOND / 2, 37.0, 127.0, null, accuracy, 0.0))
             h.engine.tick()
             if (second == 10) {
                 val before =
