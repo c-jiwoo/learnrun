@@ -205,6 +205,10 @@ Epic: S15P31E104-166
 
 - [x] T066 [US1] 페어링된 지원 워치와 워치 앱이 있으면 사용자가 직접 끊지 않은 한 자동으로 연결로 본다. `WatchLinkStore`에 "사용자가 직접 끊음"(기본 false)을 더하고 연결 의도를 그 반대로 맞춘다. 설정 해제는 이 값을 참으로, 연결은 거짓으로 바꾼다. 로그인·재설치로 계정이 바뀌면 이 값을 거짓으로 두고 자동 연결한다. 러닝 시작 화면에서 워치 방식이 권한 때문에 잠기면 "설정으로 가기" 대신 그 자리에서 워치 앱을 열어 권한을 요청한다(FR-001·FR-003 개정, QA 5차 F57·F58) (`android/core/data/src/main/kotlin/com/learnrun/core/data/watch/`, `android/feature/prerun/`, `android/app/`, 관련 테스트) (S15P31E104-597)
 
+## 워치 준비 취소 (S15P31E104-598)
+
+- [x] T067 [US6] 휴대폰에서 워치 연결을 끊으면 워치에 보관된 "워치만" 준비값을 거두게 한다. `WatchPrepCancel`(프로토콜 1.3)과 Data Layer 코덱을 더하고, 휴대폰 `WatchPrepCanceller`가 연결 의도가 켜짐→꺼짐으로 바뀔 때 한 번 보내며, 워치 `WearRunController.cancelPrep`이 달리는 중이 아니면 준비값을 지우고 대기 화면으로 돌아간다(contracts/watch-prerun.md 2절, QA 5차 F62) (`android/core/domain/src/main/kotlin/com/learnrun/core/domain/watch/`, `android/core/data/src/main/kotlin/com/learnrun/core/data/watch/`, `android/wear/`, `android/app/`, 관련 테스트) (S15P31E104-598)
+
 ## Dependencies & Execution Order
 
 ### Phase 의존성

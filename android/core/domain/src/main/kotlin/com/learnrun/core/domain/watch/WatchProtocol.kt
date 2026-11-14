@@ -12,7 +12,8 @@ import com.learnrun.core.domain.model.RunId
  * 필드를 지우거나 의미를 바꾸면 major를, 읽지 않아도 되는 필드를 더하면 minor를 올린다.
  */
 object WatchProtocol {
-    const val VERSION = "1.2"
+    // 1.3: 준비 취소([WatchPrepCancel]) 추가(S15P31E104-598). 1.2 워치는 모르는 종류라 버린다.
+    const val VERSION = "1.3"
 
     private val FORMAT = Regex("^(\\d+)\\.(\\d+)$")
 
@@ -86,6 +87,15 @@ data class WatchCommandAck(
 /** 워치가 [WatchPrepEnvelope]를 보관했다는 응답. [WatchPrepSender] 성공의 근거다. */
 data class WatchPrepAck(
     val runId: RunId,
+    override val protocolVersion: String = WatchProtocol.VERSION,
+) : WatchMessage
+
+/**
+ * phone이 워치에 보관된 "워치만" 준비값을 거둔다(S15P31E104-598). 설정에서 워치 연결을 끊었을 때 보낸다.
+ * [runId]가 있으면 그 준비만, 없으면 지금 보관한 준비를 지운다. 워치는 달리는 중이면 무시한다. ACK는 없다(다시 보내도 결과가 같다).
+ */
+data class WatchPrepCancel(
+    val runId: RunId? = null,
     override val protocolVersion: String = WatchProtocol.VERSION,
 ) : WatchMessage
 

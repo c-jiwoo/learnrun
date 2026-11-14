@@ -334,6 +334,29 @@ class WearRunController(
             }
         }
 
+    /**
+     * 휴대폰이 워치 연결을 끊어 "워치만" 준비를 거둔다(S15P31E104-598, QA 5차 F62). 달리는 중·휴대폰+워치 측정 중이면 무시한다.
+     * [runId]가 있으면 그 준비일 때만 지운다. 지우면 준비 화면을 닫고 "휴대폰에서 달리기를 준비해 주세요" 대기 화면으로 돌아간다.
+     */
+    suspend fun cancelPrep(runId: RunId?) =
+        mutex.withLock {
+            if (engine != null || phoneWatchActive) return@withLock
+            when (val cancelled = prepReceiver.cancel(runId)) {
+                is DomainResult.Success -> {
+                    if (cancelled.value) {
+                        stopPreparing()
+                        recompute()
+                    }
+                }
+
+                // 저장소를 읽거나 지우지 못하면 로그를 남기고, 화면은 저장소에 남은 값 기준으로 다시 맞춘다.
+                is DomainResult.Failure -> {
+                    logger.warning("워치 준비 취소 실패: ${cancelled.error.javaClass.simpleName}")
+                    recompute()
+                }
+            }
+        }
+
     /** PHONE_WATCH 화면 뒤에 이전 WATCH 준비가 남지 않게 영구 준비값과 화면 상태를 함께 비운다. */
     suspend fun enterPhoneWatch(): DomainResult<Unit> =
         mutex.withLock {
