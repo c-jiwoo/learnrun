@@ -257,11 +257,12 @@
     <!-- 배터리 안내 (US3, FR-011). 직접 제외 요청은 쓰지 않고 설정 화면으로만 안내한다(research 9절). -->
     <string name="battery_guide_title">배터리 최적화에서\n런런을 빼 주세요</string>
     <string name="battery_guide_reason">최적화가 켜져 있으면 화면이 꺼진 뒤 휴대폰이 런런을 멈춰요. 그러면 기록이 중간에 끊겨요.</string>
-    <string name="battery_guide_step_1">설정에서 애플리케이션 &gt; 런런을 열어요</string>
+    <!-- '설정으로 가기'가 앱 정보를 바로 연다(S15P31E104-601). 설정 목록에서 직접 찾는 곳은 시스템에 보이는 이름 LearnRun으로 적는다(S15P31E104-613). -->
+    <string name="battery_guide_step_1">아래 ‘설정으로 가기’로 앱 정보를 열어요</string>
     <string name="battery_guide_step_2">배터리를 눌러요</string>
     <string name="battery_guide_step_3">‘제한 없음’을 골라요</string>
     <string name="battery_guide_open_settings">설정으로 가기</string>
-    <string name="battery_guide_samsung_note">%1$s 배터리 &gt; 백그라운드 사용 제한 &gt; %2$s에도 런런을 넣어 주세요. 빠뜨리면 달리는 도중 기록이 멈출 수 있어요.</string>
+    <string name="battery_guide_samsung_note">%1$s 배터리 &gt; 백그라운드 사용 제한 &gt; %2$s에도 LearnRun을 넣어 주세요. 빠뜨리면 달리는 도중 기록이 멈출 수 있어요.</string>
     <string name="battery_guide_samsung_lead">삼성 갤럭시라면</string>
     <string name="battery_guide_samsung_target">절전 예외 앱</string>
     <string name="battery_guide_open_app_details">앱 정보 열기</string>
