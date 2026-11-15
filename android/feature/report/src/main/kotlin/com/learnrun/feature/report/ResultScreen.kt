@@ -39,6 +39,7 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.text
 import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.learnrun.core.designsystem.chart.PaceFlowChart
 import com.learnrun.core.designsystem.chart.PaceFlowChartModel
@@ -52,6 +53,7 @@ import com.learnrun.core.designsystem.component.LearnRunSoftIconTile
 import com.learnrun.core.designsystem.component.LearnRunTag
 import com.learnrun.core.designsystem.component.LearnRunTagTone
 import com.learnrun.core.designsystem.component.LearnRunTimeSummary
+import com.learnrun.core.designsystem.component.LocalNavIslandInset
 import com.learnrun.core.designsystem.format.LocalTimeFormatter
 import com.learnrun.core.designsystem.route.RouteMapData
 import com.learnrun.core.designsystem.theme.LearnRunTheme
@@ -280,6 +282,7 @@ private fun ReadyContent(
     val spacing = LearnRunTheme.spacing
     val cardModifier = Modifier.padding(horizontal = spacing.screenHorizontal).fillMaxWidth()
     // 내용이 화면보다 짧으면 아래 키를 바닥에 붙이고, 길면 내용 뒤에 이어 스크롤한다.
+    val navIslandInset = LocalNavIslandInset.current
     BoxWithConstraints(modifier = modifier) {
         val viewport = maxHeight
         Column(
@@ -288,7 +291,8 @@ private fun ReadyContent(
                     .fillMaxSize()
                     .verticalScroll(rememberScrollState())
                     .heightIn(min = viewport)
-                    .navigationBarsPadding()
+                    // 하단 메뉴 아일랜드 아래까지 그릴 때는 아일랜드 높이(내비게이션 바 포함)만큼, 아니면 내비게이션 바만큼 띄운다.
+                    .then(if (navIslandInset > 0.dp) Modifier.padding(bottom = navIslandInset) else Modifier.navigationBarsPadding())
                     .padding(bottom = spacing.xxl),
         ) {
             Block(ResultBlock.HEADER) { HeaderBlock(state, onKeep, onDiscard) }

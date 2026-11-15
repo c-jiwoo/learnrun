@@ -28,6 +28,7 @@ import com.learnrun.core.designsystem.chart.LineChartSeries
 import com.learnrun.core.designsystem.component.LearnRunCard
 import com.learnrun.core.designsystem.component.LearnRunChoiceButton
 import com.learnrun.core.designsystem.component.LearnRunTextButton
+import com.learnrun.core.designsystem.component.LocalNavIslandInset
 import com.learnrun.core.designsystem.theme.LearnRunTheme
 import com.learnrun.core.domain.model.Axis
 import com.learnrun.core.domain.model.Goal
@@ -82,6 +83,8 @@ fun GrowthScreen(
             .background(LearnRunTheme.colors.screen)
             .verticalScroll(rememberScrollState())
             .padding(spacing.screenHorizontal)
+            // 하단 메뉴 아일랜드가 본문 위에 떠 있으므로 마지막 내용이 아일랜드에 가리지 않게 그 높이만큼 더 띄운다.
+            .padding(bottom = LocalNavIslandInset.current)
             .testTag("records_growth"),
         verticalArrangement = Arrangement.spacedBy(spacing.section),
     ) {
