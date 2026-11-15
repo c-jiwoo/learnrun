@@ -15,7 +15,24 @@ fun topicParticle(word: String): String {
     return if (batchim) "은" else "는"
 }
 
+/**
+ * [word] 뒤에 붙일 방향 조사("으로"/"로"). 받침이 없거나 ㄹ 받침이면 "로"다("28분으로", "30초로", "2km로").
+ * 숫자는 읽는 소리로 고르고(0·3·6은 "으로", 1·7·8은 ㄹ 받침이라 "로"), 영문 단위는 받침 없이 읽어 "로"를 쓴다.
+ */
+fun directionParticle(word: String): String {
+    val last = word.trimEnd().lastOrNull() ?: return "로"
+    val euro =
+        when {
+            last in HANGUL_FIRST..HANGUL_LAST -> (last - HANGUL_FIRST) % JONGSEONG_COUNT !in setOf(0, RIEUL_JONGSEONG)
+            last.isDigit() -> last in DIGITS_WITH_NON_RIEUL_BATCHIM
+            else -> false
+        }
+    return if (euro) "으로" else "로"
+}
+
 private const val HANGUL_FIRST = '가'
 private const val HANGUL_LAST = '힣'
 private const val JONGSEONG_COUNT = 28
+private const val RIEUL_JONGSEONG = 8
 private const val DIGITS_WITH_BATCHIM = "013678"
+private const val DIGITS_WITH_NON_RIEUL_BATCHIM = "036"

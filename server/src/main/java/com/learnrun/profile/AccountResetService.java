@@ -19,8 +19,9 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 /**
- * 기록 초기화(001 US7, FR-030~FR-035). 계정 삭제와 달리 계정 행·닉네임·나이 확인·동의 기록은 남기고 나머지 계정 데이터를 보관 기간 없이 바로 지운다.
- * 확인은 계정 삭제와 같은 일회성 token(deletion_challenges, purpose=DATA_RESET)으로 한다.
+ * 기록 초기화(001 US7, FR-030~FR-035). 계정 삭제와 달리 계정 행·닉네임·나이 확인·동의 기록·프로필 사진(user_avatars)과 프로필의 신체
+ * 정보(생년·키·성별·현재 체중)는 남기고 나머지 계정 데이터를 보관 기간 없이 바로 지운다. 확인은 계정 삭제와 같은 일회성 token(deletion_challenges,
+ * purpose=DATA_RESET)으로 한다.
  *
  * <p>지우는 표는 data-model 18절 표를 따른다. 사용자 소유 표가 새로 생기면 여기와 그 표, AccountResetIntegrationTest의 남김 목록을 같이
  * 고친다. 테스트가 계정 열이 있는 표를 모두 찾아 빠진 표를 알려 준다.
@@ -92,8 +93,8 @@ public class AccountResetService {
   }
 
   /**
-   * 두 번째 확인. token을 쓰고 계정 데이터를 지운 뒤 프로필을 가입 직후 기본값으로 되돌린다. [sessionId]가 속한 family만 남기고 다른 session은
-   * 폐기한다. 한 트랜잭션이라 실패하면 아무것도 지우지 않는다.
+   * 두 번째 확인. token을 쓰고 계정 데이터를 지운 뒤 프로필을 신체 정보만 남긴 가입 직후 기본값으로 되돌린다. [sessionId]가 속한 family만 남기고 다른
+   * session은 폐기한다. 한 트랜잭션이라 실패하면 아무것도 지우지 않는다.
    */
   @Transactional
   public DataResetReceipt confirm(UUID userId, UUID sessionId, String confirmationToken) {
@@ -123,9 +124,32 @@ public class AccountResetService {
     for (String table : USER_TABLES) {
       jdbc.update("DELETE FROM " + table + " WHERE user_id = ?", userId);
     }
-    // 가입 때와 같은 기본 행(SignupService). revision은 0부터 다시 센다.
+    // 가입 때와 같은 기본 행(SignupService)으로 다시 만들되, 가입 때만 받는 신체 정보(생년·키·성별)와 현재 체중은 옮겨 담는다
+    // (FR-031, S15P31E104-615). 온보딩에는 이 값을 다시 넣는 화면이 없다. revision은 0부터 다시 센다.
+    // 읽은 뒤 지우기 전에 프로필 PATCH가 끼어 옛 값으로 덮지 않게 행을 잠그고 읽는다.
+    Map<String, Object> body =
+        jdbc
+            .queryForList(
+                """
+                SELECT birth_year, height_cm, sex, current_weight_kg FROM user_profiles
+                WHERE user_id = ? FOR UPDATE
+                """,
+                userId)
+            .stream()
+            .findFirst()
+            .orElse(Map.of());
     jdbc.update("DELETE FROM user_profiles WHERE user_id = ?", userId);
-    jdbc.update("INSERT INTO user_profiles (user_id, updated_at) VALUES (?, ?)", userId, at);
+    jdbc.update(
+        """
+        INSERT INTO user_profiles (user_id, updated_at, birth_year, height_cm, sex, current_weight_kg)
+        VALUES (?, ?, ?, ?, ?, ?)
+        """,
+        userId,
+        at,
+        body.get("birth_year"),
+        body.get("height_cm"),
+        body.get("sex"),
+        body.get("current_weight_kg"));
 
     jdbc.update(
         """

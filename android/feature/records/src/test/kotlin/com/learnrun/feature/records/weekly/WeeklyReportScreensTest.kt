@@ -1,5 +1,6 @@
 package com.learnrun.feature.records.weekly
 
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -20,6 +21,7 @@ import com.learnrun.core.domain.weeklyreport.WeeklyGoal
 import com.learnrun.core.domain.weeklyreport.WeeklyGoalStatus
 import com.learnrun.core.domain.weeklyreport.WeeklyReport
 import com.learnrun.core.domain.weeklyreport.WeeklyReportListItem
+import com.learnrun.core.domain.weeklyreport.WeeklyReportRefresh
 import com.learnrun.core.fixtures.records.FakeWeeklyReportRepository
 import com.learnrun.core.fixtures.records.WeeklyReportScenario
 import com.learnrun.core.fixtures.records.WeeklyReportScenarios
@@ -214,6 +216,57 @@ class WeeklyReportScreensTest {
         }
     }
 
+    @OptIn(ExperimentalCoroutinesApi::class)
+    @Test
+    fun `푸시로 연 주 리포트가 서버에 없으면 불러오는 중에서 멈추지 않고 없다고 알린다`() {
+        Dispatchers.setMain(UnconfinedTestDispatcher())
+        try {
+            val week = WeeklyReportScenarios.WEEK
+            val model = WeeklyReportDetailViewModel(week, FakeWeeklyReportRepository())
+
+            assertEquals(WeeklyReportRefresh.MISSING, model.state.value.refresh)
+            compose.setContent { LearnRunTheme(darkTheme = false) { WeeklyReportDetailScreen(model.state.value, {}, {}, {}) } }
+            compose.onNodeWithText("이 주 리포트가 없어요").assertIsDisplayed()
+            compose.onAllNodesWithText("주간 리포트를 불러오는 중이에요").assertCountEquals(0)
+        } finally {
+            Dispatchers.resetMain()
+        }
+    }
+
+    @OptIn(ExperimentalCoroutinesApi::class)
+    @Test
+    fun `불러오지 못하면 다시 시도로 다시 조회하고 받으면 리포트를 보인다`() {
+        Dispatchers.setMain(UnconfinedTestDispatcher())
+        try {
+            val week = WeeklyReportScenarios.WEEK
+            val repository = FakeWeeklyReportRepository().apply { refreshResult = WeeklyReportRefresh.FAILED }
+            val model = WeeklyReportDetailViewModel(week, repository)
+            assertEquals(WeeklyReportRefresh.FAILED, model.state.value.refresh)
+
+            compose.setContent {
+                val live by model.state.collectAsState()
+                LearnRunTheme(darkTheme = false) { WeeklyReportDetailScreen(live, {}, {}, model::retry) }
+            }
+            compose.onNodeWithText("리포트를 불러오지 못했어요").assertIsDisplayed()
+
+            // 다시 시도를 누르면 한 번 더 조회한다. 그 뒤 리포트가 들어오면 실패 안내가 사라지고 리포트를 보인다.
+            compose.onNodeWithText("다시 시도").performClick()
+            compose.waitForIdle()
+            assertEquals(listOf(week, week), repository.refreshRequests)
+            repository.put(WeeklyReportScenarios.generate(WeeklyReportScenario.NORMAL, best, worst))
+            compose.waitForIdle()
+            compose.onAllNodesWithText("리포트를 불러오지 못했어요").assertCountEquals(0)
+            assertEquals(
+                week,
+                model.state.value.report
+                    ?.weekStart,
+            )
+            assertEquals(null, model.state.value.refresh)
+        } finally {
+            Dispatchers.resetMain()
+        }
+    }
+
     private fun showDetail(
         scenario: WeeklyReportScenario,
         onOpenRun: (RunId) -> Unit = {},
@@ -221,7 +274,7 @@ class WeeklyReportScreensTest {
         val report = WeeklyReportScenarios.generate(scenario, best, worst)
         compose.setContent {
             LearnRunTheme(darkTheme = false) {
-                WeeklyReportDetailScreen(WeeklyReportDetailState(report, loaded = true), {}, onOpenRun)
+                WeeklyReportDetailScreen(WeeklyReportDetailState(report, loaded = true), {}, onOpenRun, {})
             }
         }
     }
@@ -231,7 +284,7 @@ class WeeklyReportScreensTest {
     private fun showReport(report: () -> WeeklyReport) {
         compose.setContent {
             LearnRunTheme(darkTheme = false) {
-                WeeklyReportDetailScreen(WeeklyReportDetailState(report(), loaded = true), {}, {})
+                WeeklyReportDetailScreen(WeeklyReportDetailState(report(), loaded = true), {}, {}, {})
             }
         }
     }

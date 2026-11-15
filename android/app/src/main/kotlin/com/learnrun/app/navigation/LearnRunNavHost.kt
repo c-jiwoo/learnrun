@@ -192,6 +192,7 @@ import com.learnrun.feature.stage.usecase.MarkLowerStageSuggested
 import com.learnrun.feature.stage.usecase.PreviewNextJourney
 import com.learnrun.feature.stage.usecase.StartNextJourney
 import com.learnrun.feature.tracking.settings.VoiceGuidanceSettings
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableSharedFlow
@@ -469,6 +470,9 @@ fun LearnRunNavHost(
     openWeeklyReportSignal: OpenWeeklyReportSignal? = null,
     onWeeklyReportSignalHandled: () -> Unit = {},
     distanceMilestones: DistanceMilestoneRepository? = null,
+    // 001 FR-004 탈퇴를 마친 순간에만 true다. 가입 화면으로 돌아간 뒤 [onAccountDeletedNoticeShown]으로 내리고 스낵바로 한 번 알린다.
+    accountDeletedNotice: Boolean = false,
+    onAccountDeletedNoticeShown: () -> Unit = {},
 ) {
     // 계정 전환·로그아웃 때 캐시와 진행 중 명령을 함께 버린다. 다른 탭으로 이동할 때는 유지한다.
     val recordsOwner =
@@ -544,6 +548,16 @@ fun LearnRunNavHost(
     // 온보딩 graph 안의 단계는 상위 graph route로 판단한다.
     val hideBottomBar = currentDestination?.hierarchy?.any { LearnRunRoutes.hidesBottomBar(it.route) } == true
     val snackbarHostState = remember { SnackbarHostState() }
+    // 탈퇴 화면은 세션이 사라지면서 닫히므로 완료 안내는 여기서 띄운다. 띄우기 직전에 표시를 내려 한 번만 뜨게 한다.
+    // 표시를 내리면 이 effect가 다시 돌므로 스낵바는 화면 scope에서 띄운다. 회전 등으로 화면이 다시 만들어지면 안내는 사라진다.
+    val accountDeletedMessage = stringResource(R.string.account_deleted_notice)
+    val noticeScope = rememberCoroutineScope()
+    LaunchedEffect(accountDeletedNotice) {
+        if (accountDeletedNotice) {
+            onAccountDeletedNoticeShown()
+            noticeScope.launch { snackbarHostState.showSnackbar(accountDeletedMessage) }
+        }
+    }
     // 로그아웃 동안에는 null을 모아 이전 계정 값을 지운다. 다시 로그인하면 새 계정 값이 올 때까지 게이트가 돌지 않는다.
     val completedFlow = remember(onboardingCompleted, signedIn) { onboardingCompleted?.takeIf { signedIn } ?: flowOf(null) }
     val completed by completedFlow.collectAsStateWithLifecycle(initialValue = null)
@@ -1212,6 +1226,14 @@ fun LearnRunNavHost(
                 if (runScreen != null) {
                     val scope = rememberCoroutineScope()
                     val discardedMessage = stringResource(R.string.run_discarded_short)
+                    val backBlockedMessage = stringResource(R.string.run_back_blocked)
+                    // 달리는 중(일시정지 포함)에는 시스템 뒤로가기로 나가지 않는다. 실수로 나가면 기록이 끊기므로 화면 안 일시정지·종료로만
+                    // 나간다(019 QA 하단 탭 없는 화면 표). 누를 때만 짧게 안내하고, 연달아 눌러도 안내가 쌓이지 않게 앞 안내는 거둔다.
+                    var backBlockedHint by remember { mutableStateOf<Job?>(null) }
+                    BackHandler {
+                        backBlockedHint?.cancel()
+                        backBlockedHint = scope.launch { snackbarHostState.showSnackbar(backBlockedMessage) }
+                    }
                     runScreen(
                         { runId ->
                             navController.navigate(LearnRunRoutes.runResult(runId)) {
@@ -1298,9 +1320,7 @@ fun LearnRunNavHost(
                                 } else {
                                     MeasurementType.FIRST
                                 }
-                            navController.navigate(LearnRunRoutes.assessmentStart(type)) {
-                                popUpTo(AssessmentRoutes.REASSESS) { inclusive = true }
-                            }
+                            navController.navigateToMeasurementStart(type)
                         },
                         onFinished = {
                             navController.navigate(LearnRunRoutes.STAGE) {
@@ -1876,6 +1896,20 @@ internal fun NavController.popBackOrStageHome() {
         popBackStack()
     } else {
         goStageHome()
+    }
+}
+
+/**
+ * 측정 준비 화면으로 간다(003 다시 재기·재측정 진입). 재측정 진입 화면과 측정 결과 화면은 뒤로 가기에 남기지 않는다.
+ * 이미 측정 준비 화면이면 다시 가지 않는다. 결과 화면의 다시 재기를 빠르게 여러 번 누르면 첫 이동 뒤에도 결과 화면이 잠깐 남아
+ * 같은 준비 화면이 누른 만큼 쌓였다(019 QA, S20 울트라에서 10번 → 10개).
+ */
+internal fun NavController.navigateToMeasurementStart(type: MeasurementType) {
+    val current = currentDestination?.route
+    if (current == LearnRunRoutes.FIRST_ASSESSMENT_START || current == LearnRunRoutes.REASSESSMENT_START) return
+    navigate(LearnRunRoutes.assessmentStart(type)) {
+        popUpTo(if (current == AssessmentRoutes.RESULT) AssessmentRoutes.RESULT else AssessmentRoutes.REASSESS) { inclusive = true }
+        launchSingleTop = true
     }
 }
 

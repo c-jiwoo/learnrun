@@ -106,6 +106,16 @@ class AuthRepositoryImpl(
 
     val restoreStatus: StateFlow<RestoreStatus> = restoreState.asStateFlow()
 
+    // 탈퇴를 마쳤는데 화면이 아직 알리지 않았으면 true다. 탈퇴 화면은 세션이 사라지면서 닫히므로 app이 가입 화면에서 한 번 알린다.
+    private val deletionNotice = MutableStateFlow(false)
+
+    /** 탈퇴를 마친 순간에만 true가 된다. 화면은 안내를 띄우기 직전에 [onAccountDeletedNoticeShown]으로 내린다. */
+    val accountDeletedNotice: StateFlow<Boolean> = deletionNotice.asStateFlow()
+
+    fun onAccountDeletedNoticeShown() {
+        deletionNotice.value = false
+    }
+
     // 마지막으로 받은 Google token과 그 nonce를 발급한 challenge. 409 SIGNUP_REQUIRED면 서버 트랜잭션이 롤백돼 challenge가
     // 소모되지 않으므로 남겨 두고 가입 확정 때 다시 쓴다(019 FR-014). 그 밖의 응답을 받으면 버린다.
     @Volatile
@@ -295,6 +305,8 @@ class AuthRepositoryImpl(
                 }
             // 인증이 필요한 복원 요청보다 먼저 토큰을 둔다.
             tokenStore.save(StoredTokens(pair.accessToken, pair.refreshToken, session.userId, session.accountHint))
+            // 이전 계정의 탈퇴 안내를 아직 띄우지 못했으면 새 로그인 뒤에 띄우지 않는다.
+            deletionNotice.value = false
             // 다른 기기에서 기록을 초기화했으면(FR-034) 잠가 둔 이 계정 DB·outbox는 초기화 전 기록이다. 열기 전에 지운다.
             val resetAt = pair.dataResetAt
             val staleAfterReset = resetAt != null && resetMarkers.knownResetAt(session.userId) != resetAt
@@ -365,6 +377,7 @@ class AuthRepositoryImpl(
             }
             runDeletionHooks(userId)
             tokenStore.clear()
+            deletionNotice.value = true
             restoreState.value = RestoreStatus.Idle
             credentials.clearCredentialState()
             DomainResult.Success(receipt)

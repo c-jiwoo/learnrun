@@ -210,7 +210,7 @@ private fun ValidResult(
                         ),
                 )
                 Spacer(Modifier.weight(1f))
-                if (state.firstMeasurement) XpTag(AssessmentDemo.FIRST_MEASUREMENT_XP)
+                if (state.firstMeasurement && state.earnsXp) XpTag(AssessmentDemo.FIRST_MEASUREMENT_XP)
             }
         }
         Text(
