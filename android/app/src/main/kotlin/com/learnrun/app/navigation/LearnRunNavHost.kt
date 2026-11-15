@@ -192,6 +192,7 @@ import com.learnrun.feature.stage.usecase.MarkLowerStageSuggested
 import com.learnrun.feature.stage.usecase.PreviewNextJourney
 import com.learnrun.feature.stage.usecase.StartNextJourney
 import com.learnrun.feature.tracking.settings.VoiceGuidanceSettings
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableSharedFlow
@@ -1203,6 +1204,14 @@ fun LearnRunNavHost(
                 if (runScreen != null) {
                     val scope = rememberCoroutineScope()
                     val discardedMessage = stringResource(R.string.run_discarded_short)
+                    val backBlockedMessage = stringResource(R.string.run_back_blocked)
+                    // 달리는 중(일시정지 포함)에는 시스템 뒤로가기로 나가지 않는다. 실수로 나가면 기록이 끊기므로 화면 안 일시정지·종료로만
+                    // 나간다(019 QA 하단 탭 없는 화면 표). 누를 때만 짧게 안내하고, 연달아 눌러도 안내가 쌓이지 않게 앞 안내는 거둔다.
+                    var backBlockedHint by remember { mutableStateOf<Job?>(null) }
+                    BackHandler {
+                        backBlockedHint?.cancel()
+                        backBlockedHint = scope.launch { snackbarHostState.showSnackbar(backBlockedMessage) }
+                    }
                     runScreen(
                         { runId ->
                             navController.navigate(LearnRunRoutes.runResult(runId)) {
