@@ -85,7 +85,6 @@ import com.learnrun.core.designsystem.component.diorama.StageMascotMotion
 import com.learnrun.core.designsystem.theme.LearnRunDistanceScene
 import com.learnrun.core.designsystem.theme.LearnRunTheme
 import com.learnrun.feature.records.distance.scene.DistanceSceneLayout.Companion.H
-import com.learnrun.feature.records.distance.scene.DistanceSceneLayout.Companion.LABEL_ROW
 import com.learnrun.feature.records.distance.scene.DistanceSceneLayout.Companion.LABEL_WIDTH
 import com.learnrun.feature.records.distance.scene.DistanceSceneLayout.Companion.MASCOT
 import kotlinx.coroutines.delay
@@ -128,6 +127,7 @@ internal fun DistanceScene(
     val unit = LocalDensity.current.density
     val ink = remember(palette, colors.surface) { SceneInk(palette, colors.surface) }
     val textMeasurer = rememberTextMeasurer()
+    val labelRow = labelRowHeight(textMeasurer)
     val decay = rememberSplineBasedDecay<Float>()
     val fling = remember(state, decay) { SceneSnapFling(state, decay) }
 
@@ -155,7 +155,7 @@ internal fun DistanceScene(
         val viewport = constraints.maxWidth
         state.attachViewport(viewport)
         Box(Modifier.horizontalScroll(state.scroll, enabled = !state.celebrating, flingBehavior = fling)) {
-            Box(Modifier.size(layout.width.sceneDp, (H + LABEL_ROW).sceneDp)) {
+            Box(Modifier.size(layout.width.sceneDp, (H + labelRow).sceneDp)) {
                 Canvas(Modifier.size(layout.width.sceneDp, H.sceneDp)) { drawSceneBackground(layout, ink, unit) }
                 Canvas(Modifier.size(layout.width.sceneDp, H.sceneDp)) {
                     val x = state.mascotX
@@ -176,7 +176,7 @@ internal fun DistanceScene(
                 }
                 SceneMascot(state, reduced)
                 state.bursts.forEach { burst -> key(burst.id) { SceneBurst(state, burst, palette) } }
-                SceneLabels(state, texts, Modifier.offset(y = H.sceneDp))
+                SceneLabels(state, texts, labelRow, Modifier.offset(y = H.sceneDp))
             }
         }
         // 양 끝 가림: 왼쪽은 밝게, 오른쪽은 우주색으로 살짝 덮어 더 넘길 수 있음을 보인다.
@@ -196,7 +196,7 @@ internal fun DistanceScene(
             state = state,
             texts = texts,
             reduced = reduced,
-            modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = (LABEL_ROW + GOAL_ABOVE_LABELS).sceneDp),
+            modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = (labelRow + GOAL_ABOVE_LABELS).sceneDp),
         )
     }
 }
@@ -521,10 +521,24 @@ private fun SceneBurst(
 
 // ── 아래 이름 줄 ──
 
+// 이름·거리 두 줄을 지금 글꼴 크기로 재서 이름 줄 높이를 정한다. 시스템 글꼴을 키우면 줄이 같이 높아진다.
+@Composable
+private fun labelRowHeight(textMeasurer: TextMeasurer): Float {
+    val typography = LearnRunTheme.typography
+    val density = LocalDensity.current
+    return remember(textMeasurer, typography, density) {
+        val px =
+            textMeasurer.measure(LABEL_SAMPLE, typography.labelSmall, maxLines = 1).size.height +
+                textMeasurer.measure(LABEL_SAMPLE, typography.caption, maxLines = 1).size.height
+        labelRowHeight(px / density.density, LABEL_TOP)
+    }
+}
+
 @Composable
 private fun SceneLabels(
     state: DistanceSceneState,
     texts: SceneTexts,
+    rowHeight: Float,
     modifier: Modifier,
 ) {
     val layout = state.layout
@@ -532,7 +546,7 @@ private fun SceneLabels(
     val typography = LearnRunTheme.typography
     Box(
         modifier
-            .size(layout.width.sceneDp, LABEL_ROW.sceneDp)
+            .size(layout.width.sceneDp, rowHeight.sceneDp)
             .background(colors.surface),
     ) {
         layout.slots.forEach { slot ->
@@ -803,6 +817,9 @@ private const val RING_RADIUS = 32f
 private const val RING_STROKE = 3f
 
 private const val LABEL_TOP = 2f
+
+// 이름 줄 높이를 잴 때 쓰는 글자. 한글·숫자 높이가 같이 들어가게 한다.
+private const val LABEL_SAMPLE = "에펠탑 0.33km"
 private const val GOAL_ABOVE_LABELS = 10f
 private const val GOAL_MIN_WIDTH = 170f
 private const val GOAL_BAR = 4f
