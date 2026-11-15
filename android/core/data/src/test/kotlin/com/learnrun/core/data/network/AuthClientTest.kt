@@ -231,6 +231,23 @@ class AuthClientTest {
         }
 
     @Test
+    fun `닉네임 확인은 로그인했으면 토큰을 붙이고 가입 전처럼 토큰이 없으면 붙이지 않는다`() =
+        runTest {
+            val available = """{"available":true}"""
+            tokenStore.save(tokens)
+            server.enqueue(json(200, available))
+            api.getNicknameAvailability("Ryunyoung")
+            assertEquals("Bearer access-1", server.takeRequest().headers["Authorization"])
+
+            tokenStore.clear()
+            server.enqueue(json(200, available))
+            api.getNicknameAvailability("러너")
+            val signup = server.takeRequest()
+            assertNull(signup.headers["Authorization"])
+            assertNull(signup.headers[FoundationApi.NO_AUTH_HEADER])
+        }
+
+    @Test
     fun `401이면 refresh를 한 번 하고 새 토큰으로 다시 보낸다`() =
         runTest {
             tokenStore.save(tokens)

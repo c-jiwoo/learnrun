@@ -657,11 +657,16 @@ fun LearnRunNavHost(
                                 lockedContent = {
                                     AssessmentLockedSlot(
                                         assessment = assessment,
-                                        onStart = { navController.navigate(LearnRunRoutes.assessmentStart(MeasurementType.FIRST)) },
+                                        onStart = {
+                                            val route = LearnRunRoutes.assessmentStart(MeasurementType.FIRST)
+                                            navController.navigate(route) { launchSingleTop = true }
+                                        },
                                         onPending = { navController.navigate(AssessmentRoutes.pending(it)) },
                                     )
                                 },
                                 // 시트의 출발은 지난 단계(번호) 아니면 현재 스테이지 기록 유지(null)다. 현재 스테이지면 기록 유지를 명시한다(S15P31E104-594).
+                                // 홈에서 여는 화면은 launchSingleTop으로 연다. 버튼을 빠르게 두 번 누르면 같은 준비 화면이 두 번 쌓여
+                                // 뒤로가기를 두 번 눌러야 홈에 왔다(019 U9, 2026-11-15 S20 울트라).
                                 onStartRun = { lower ->
                                     navController.navigate(
                                         LearnRunRoutes.stageRunStart(
@@ -669,10 +674,10 @@ fun LearnRunNavHost(
                                             currentMaintenance =
                                                 lower == null,
                                         ),
-                                    )
+                                    ) { launchSingleTop = true }
                                 },
-                                onStartChallenge = { navController.navigate(LearnRunRoutes.stageRunStart(it)) },
-                                onSetNextGoal = { navController.navigate(LearnRunRoutes.nextGoal()) },
+                                onStartChallenge = { navController.navigate(LearnRunRoutes.stageRunStart(it)) { launchSingleTop = true } },
+                                onSetNextGoal = { navController.navigate(LearnRunRoutes.nextGoal()) { launchSingleTop = true } },
                                 isHomeVisible = signedIn && currentRoute == LearnRunRoutes.STAGE,
                                 onLowerStageSuggestionShown = { stageViewModel?.onLowerStageSuggestionShown(it) },
                                 modifier = Modifier.testTag(NavigationTestTags.STAGE_HOME),
