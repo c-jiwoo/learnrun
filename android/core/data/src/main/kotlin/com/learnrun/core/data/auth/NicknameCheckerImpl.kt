@@ -8,7 +8,7 @@ import com.learnrun.core.domain.port.NicknameAvailability
 import com.learnrun.core.domain.port.NicknameChecker
 import javax.inject.Inject
 
-/** 서버 `GET /nicknames/availability`로 닉네임 중복을 확인한다(019 FR-003). 토큰 없이 부르고 결과를 저장하지 않는다. */
+/** 서버 `GET /nicknames/availability`로 닉네임 중복을 확인한다(019 FR-003). 로그인했으면 토큰을 붙여 내 닉네임은 쓸 수 있다고 받고, 결과는 저장하지 않는다. */
 class NicknameCheckerImpl
     @Inject
     constructor(

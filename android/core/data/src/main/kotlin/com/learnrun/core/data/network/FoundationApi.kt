@@ -110,8 +110,8 @@ interface FoundationApi {
     @GET("consent-documents")
     suspend fun getConsentDocuments(): Response<List<ConsentDocumentDto>>
 
-    // 1.8.0. 가입 전에도 부르므로 토큰을 붙이지 않는다. 주소별 분당 30회다.
-    @Headers(NO_AUTH)
+    // 1.8.0. 주소별 분당 30회다. 가입 전에는 저장된 토큰이 없어 토큰 없이 나간다. 로그인한 뒤에는 토큰을 붙여야
+    // 서버가 내 지금 닉네임(대소문자만 바꾼 것 포함)을 이미 쓰는 이름으로 보지 않는다(019 U9, 2026-11-15 실기기).
     @GET("nicknames/availability")
     suspend fun getNicknameAvailability(
         @Query("nickname") nickname: String,
