@@ -104,8 +104,8 @@ object InRangeRatioCalculator {
         rules: JudgementWindowRules,
     ): InRangeRatio {
         val judged = series(windows, rules).filter { it.judged }
-        val fastLimit = targetPace.fastSecPerKm - rules.fastHintMarginSecPerKm - BOUNDARY_TOLERANCE
-        val slowLimit = targetPace.slowSecPerKm + rules.slowToleranceSecPerKm + BOUNDARY_TOLERANCE
+        val fastLimit = fastLimit(targetPace, rules)
+        val slowLimit = slowLimit(targetPace, rules)
         var inRange = 0L
         var judgedMs = 0L
         var fast = 0L
@@ -141,6 +141,32 @@ object InRangeRatioCalculator {
     }
 
     /** 깊이 가드 경계(초/km). 5분 이동 평균이 이보다 느리면 실패다. */
+    /**
+     * 판정 창 하나가 목표 범위에 비해 어땠는지. [calculate]와 같은 경계로 센다. 3분 평균이 느린 쪽 경계보다 느리면 [PaceTone.SLOW],
+     * 그 밖은 범위 안이고 그중 긴 이동 평균이 빠른 쪽 경계보다 빠르면 [PaceTone.FAST]다. 출발 구간이라 판정에서 뺀 창은 null이다.
+     */
+    fun tone(
+        item: JudgedWindow,
+        targetPace: PaceRange,
+        rules: JudgementWindowRules,
+    ): PaceTone? =
+        when {
+            !item.judged -> null
+            item.smoothedPaceSecPerKm > slowLimit(targetPace, rules) -> PaceTone.SLOW
+            item.longSmoothedPaceSecPerKm < fastLimit(targetPace, rules) -> PaceTone.FAST
+            else -> PaceTone.IN_RANGE
+        }
+
+    private fun fastLimit(
+        targetPace: PaceRange,
+        rules: JudgementWindowRules,
+    ): Double = targetPace.fastSecPerKm - rules.fastHintMarginSecPerKm - BOUNDARY_TOLERANCE
+
+    private fun slowLimit(
+        targetPace: PaceRange,
+        rules: JudgementWindowRules,
+    ): Double = targetPace.slowSecPerKm + rules.slowToleranceSecPerKm + BOUNDARY_TOLERANCE
+
     fun collapseLimit(
         targetPace: PaceRange,
         rules: JudgementWindowRules,
@@ -206,4 +232,11 @@ object InRangeRatioCalculator {
             moving / meters
         }
     }
+}
+
+/** 판정 창이 목표 범위에 비해 어땠는지. 범위 안 시간 비율과 같은 경계로 정한다. */
+enum class PaceTone {
+    SLOW,
+    IN_RANGE,
+    FAST,
 }

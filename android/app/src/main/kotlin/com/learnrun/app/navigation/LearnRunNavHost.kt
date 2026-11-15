@@ -124,6 +124,7 @@ import com.learnrun.core.domain.records.ResultSeenRepository
 import com.learnrun.core.domain.records.ViewOrigin
 import com.learnrun.core.domain.records.WeightPaceNoticeRepository
 import com.learnrun.core.domain.records.WeightRecordRepository
+import com.learnrun.core.domain.report.judge.PaceJudgementChart
 import com.learnrun.core.domain.stage.TodayRunPlanReader
 import com.learnrun.core.domain.stage.WeeklyRunGuideRepository
 import com.learnrun.core.domain.stage.model.StageReadiness
@@ -387,7 +388,7 @@ fun LearnRunNavHost(
     metricsScreen: (@Composable (runId: String, onBack: () -> Unit) -> Unit)? = null,
     // 011 기록 상세가 결과 화면(009)과 같이 보이는 자리(2026-11-06). null이면 그 카드를 그리지 않는다.
     // detailRouteMap: 저장 경로 지도. detailFatigue: 008 피로도 카드. detailRecordCard: 오늘의 한 장(사진 고르기·공유).
-    detailRouteMap: (@Composable (runId: Id, modifier: Modifier) -> Unit)? = null,
+    detailRouteMap: (@Composable (runId: Id, paceChart: PaceJudgementChart?, modifier: Modifier) -> Unit)? = null,
     detailFatigue: (@Composable (runId: Id) -> Unit)? = null,
     detailRecordCard: (
         @Composable (

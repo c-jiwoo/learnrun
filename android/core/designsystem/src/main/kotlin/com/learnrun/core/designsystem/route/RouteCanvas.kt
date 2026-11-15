@@ -17,6 +17,7 @@ import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
@@ -82,6 +83,7 @@ fun RouteCanvas(
     val breakColor = colors.gpsLost
     val startColor = colors.success
     val endColor = colors.primaryLip
+    val toneColors = routeToneColors()
     Canvas(
         modifier =
             container
@@ -107,17 +109,32 @@ fun RouteCanvas(
                 pathEffect = dash,
             )
         }
-        route.pieces.forEach { piece ->
+        // 1km 구간이 얹혀 있으면 구간 페이스 색으로, 없으면 경로 색 한 가지로 그린다.
+        val lines = route.sections.ifEmpty { route.pieces.map { RouteSection(it, RoutePaceTone.NONE) } }
+        lines.forEach { line ->
             val path = Path()
-            piece.forEachIndexed { index, point ->
+            line.points.forEachIndexed { index, point ->
                 val offset = projection.project(point)
                 if (index == 0) path.moveTo(offset.x, offset.y) else path.lineTo(offset.x, offset.y)
             }
-            drawPath(path, color = lineColor, style = Stroke(width = lineWidth, cap = StrokeCap.Round, join = StrokeJoin.Round))
+            val color = if (line.tone == RoutePaceTone.NONE) lineColor else toneColors.getValue(line.tone)
+            drawPath(path, color = color, style = Stroke(width = lineWidth, cap = StrokeCap.Round, join = StrokeJoin.Round))
         }
         route.start?.let { drawCircle(color = startColor, radius = markerRadius, center = projection.project(it)) }
         route.end?.let { drawCircle(color = endColor, radius = markerRadius, center = projection.project(it)) }
     }
+}
+
+/** 구간 페이스 색. DESIGN.md 페이스 토큰의 선 색이다(느림 주황·범위 안 파랑·빠름 분홍). */
+@Composable
+fun routeToneColors(): Map<RoutePaceTone, Color> {
+    val colors = LearnRunTheme.colors
+    return mapOf(
+        RoutePaceTone.SLOW to colors.paceSlow.line,
+        RoutePaceTone.IN_RANGE to colors.paceInRange.line,
+        RoutePaceTone.FAST to colors.paceFast.line,
+        RoutePaceTone.NONE to colors.gpsGood,
+    )
 }
 
 /** 위경도를 캔버스 좌표로 바꾼다. 경도는 위도 cos만큼 줄여 모양을 지키고, 가로세로 비율을 유지한 채 가운데에 놓는다. */

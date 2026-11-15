@@ -2,6 +2,7 @@ package com.learnrun.feature.report
 
 import com.learnrun.core.designsystem.chart.PaceFlowChartModel
 import com.learnrun.core.designsystem.route.RouteMapData
+import com.learnrun.core.designsystem.route.RoutePaceTone
 import com.learnrun.core.designsystem.route.RouteSample
 import com.learnrun.core.domain.model.Axis
 import com.learnrun.core.domain.model.PaceRange
@@ -24,7 +25,9 @@ import com.learnrun.core.domain.report.card.CardContent
 import com.learnrun.core.domain.report.card.CardContentBuilder
 import com.learnrun.core.domain.report.coaching.RecommendationReasonMatcher
 import com.learnrun.core.domain.report.coaching.ReportPhrases
+import com.learnrun.core.domain.report.judge.PaceJudgementChart
 import com.learnrun.core.domain.report.judge.PaceJudgementChartBuilder
+import com.learnrun.core.domain.report.judge.PaceTone
 import com.learnrun.core.domain.report.slot.AiFeedbackSlot
 import com.learnrun.core.domain.report.slot.AiFeedbackState
 import com.learnrun.core.domain.report.slot.FatigueSectionModel
@@ -34,6 +37,7 @@ import com.learnrun.core.domain.report.slot.XpBadge
 import com.learnrun.core.domain.watch.HeartRatePolicy
 import com.learnrun.feature.report.charts.toFlowModel
 import com.learnrun.feature.report.usecase.MilestoneForRun
+import java.time.Instant
 import kotlin.math.floor
 import kotlin.math.roundToInt
 
@@ -255,10 +259,12 @@ object ResultUiStateFactory {
         val runId = record.id.toString()
         if (record.kind == RunKind.ASSESSMENT) return ResultUiState.Assessment(runId)
         val shortRun = shortRunNotice(record, held, answer, rules)
+        // 페이스 흐름 그래프와 경로 색이 같은 판정 계산 하나를 나눠 쓴다.
+        val chart = judgementChart(record, rules)
         return ResultUiState.Ready(
             runId = runId,
             header = header(record, detail, shortRun, rules),
-            route = route(record.tracking),
+            route = route(record, chart),
             summary = summary(record),
             slots =
                 mapOf(
@@ -274,28 +280,28 @@ object ResultUiStateFactory {
             card = CardContentBuilder.build(record, comparisonText = null),
             hero = hero(record),
             heartRateSparse = HeartRatePolicy.hasSparseSamples(record.tracking.heartRateSamples.orEmpty()),
-            paceFlow = paceFlow(record, rules),
+            paceFlow = chart?.toFlowModel(),
         )
     }
 
     // 상태가 다시 나올 때마다(체감 강도·AI 피드백 등) 경로를 다시 훑지 않게 같은 기록이면 앞의 결과를 쓴다.
     @Volatile
-    private var lastPaceFlow: Pair<Any, PaceFlowChartModel?>? = null
+    private var lastChart: Pair<Any, PaceJudgementChart?>? = null
 
-    private fun paceFlow(
+    /** 판정 값이 있는 기록의 판정 그래프. 페이스 흐름 그래프와 경로 색의 원본이다. */
+    private fun judgementChart(
         record: RunRecord,
         rules: ReportRuleSet,
-    ): PaceFlowChartModel? {
+    ): PaceJudgementChart? {
         val report = record.report ?: return null
         if (report.inRangeTimeRatio == null) return null
         val key = listOf(record.id, record.start, record.tracking, report.elevationProfile, report.ruleVersion, rules)
-        lastPaceFlow?.let { (lastKey, model) -> if (lastKey == key) return model }
-        val model =
+        lastChart?.let { (lastKey, chart) -> if (lastKey == key) return chart }
+        val chart =
             PaceJudgementChartBuilder
                 .build(record.start, record.tracking, report.elevationProfile, ReportRules.from(rules), record.kind, report.ruleVersion)
-                ?.toFlowModel()
-        lastPaceFlow = key to model
-        return model
+        lastChart = key to chart
+        return chart
     }
 
     private fun hero(record: RunRecord): ResultHero {
@@ -492,15 +498,39 @@ object ResultUiStateFactory {
         )
     }
 
+    /**
+     * 기록 경로를 판정 기준 페이스 색까지 얹어 만든다. 색은 [chart]의 판정 창(3분 이동 평균, 범위 안 시간 비율과 같은 경계)을
+     * 경로 점 시각으로 찾아 칠하므로 지도·"목표 페이스를 지킨 시간"·페이스 흐름 그래프가 같은 내용을 말한다.
+     * [chart]가 없거나(측정·목표 범위 없음·판정 전) 판정에서 뺀 출발 구간은 기본 경로 색이다. 페이스를 저장하지 않고 매번 다시 계산한다.
+     */
+    fun route(
+        record: RunRecord,
+        chart: PaceJudgementChart?,
+    ): RouteMapData {
+        val toneAt = chart?.takeIf { it.spans.isNotEmpty() }?.let { c -> { at: Long -> routeTone(c.toneAt(Instant.ofEpochMilli(at))) } }
+        return route(record.tracking, toneAt)
+    }
+
+    private fun routeTone(tone: PaceTone?): RoutePaceTone =
+        when (tone) {
+            PaceTone.SLOW -> RoutePaceTone.SLOW
+            PaceTone.IN_RANGE -> RoutePaceTone.IN_RANGE
+            PaceTone.FAST -> RoutePaceTone.FAST
+            null -> RoutePaceTone.NONE
+        }
+
     /** 경로 점과 `SIGNAL_LOST` 구간으로 그릴 경로를 만든다. 열린 구간은 마지막 점까지로 본다. */
-    fun route(tracking: Tracking): RouteMapData {
+    fun route(
+        tracking: Tracking,
+        toneAt: ((atEpochMs: Long) -> RoutePaceTone)? = null,
+    ): RouteMapData {
         val points = tracking.routePoints
         val lastAt = points.maxOfOrNull { it.at.toEpochMilli() } ?: 0L
         val signalLost =
             tracking.segments
                 .filter { it.kind == TrackSegmentKind.SIGNAL_LOST }
                 .map { it.startedAt.toEpochMilli()..(it.endedAt?.toEpochMilli() ?: lastAt) }
-        return RouteMapData.from(points.map { RouteSample(it.latitude, it.longitude, it.at.toEpochMilli()) }, signalLost)
+        return RouteMapData.from(points.map { RouteSample(it.latitude, it.longitude, it.at.toEpochMilli()) }, signalLost, toneAt = toneAt)
     }
 
     private fun improvement(

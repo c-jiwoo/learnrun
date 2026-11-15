@@ -27,7 +27,7 @@ class PaceJudgementChartTest {
     private fun chart(paceAt: (Double) -> Double) = PaceJudgementChartBuilder.build(start, tracking(paceAt), elevation = null)
 
     @Test
-    fun `완만하게 처진 러닝은 출발 3분을 빼고 추세선이 느려지는 쪽으로 나온다`() {
+    fun `완만하게 처진 러닝은 출발 3분을 빼고 5분 평균 선을 함께 담는다`() {
         val chart = chart { m -> 438.0 + 28.0 * m / 30 }
 
         assertNotNull(chart)
@@ -38,11 +38,11 @@ class PaceJudgementChartTest {
         assertEquals(470.0, chart.slowLimitSecPerKm, 1e-9)
         assertEquals(495.0, chart.collapseLimitSecPerKm, 1e-9)
         assertFalse(chart.collapsed)
-        val trend = chart.trend!!
-        // 판정 구간(3~30분) 가운데 창 기준이라 시작 3.5분 ≈ 441.3, 끝 29.5분 ≈ 465.5다.
-        assertEquals(441.3, trend.startPaceSecPerKm, 1.0)
-        assertEquals(465.5, trend.endPaceSecPerKm, 1.0)
-        assertTrue(trend.slowdownRatio in 0.04..0.06)
+        assertNull(chart.collapseStartMinute)
+        assertTrue(chart.points.all { it.longPaceSecPerKm != null })
+        // 고르게 처지는 선이라 가운데 창의 3분·5분 평균이 거의 같다.
+        val middle = chart.points[15]
+        assertEquals(middle.paceSecPerKm, middle.longPaceSecPerKm!!, 1.0)
     }
 
     @Test
@@ -54,6 +54,9 @@ class PaceJudgementChartTest {
 
         assertTrue(chart.collapsed)
         assertEquals(false, result.passed)
+        // 5분 평균이 495초를 처음 넘는 판정 창의 분이다. 20분 뒤 7.5초씩 느려지므로 27분 언저리다.
+        val firstOver = chart.points.first { it.judged && it.longPaceSecPerKm!! > chart.collapseLimitSecPerKm }
+        assertEquals(firstOver.minute, chart.collapseStartMinute!!, 1e-9)
         assertTrue(chart.points.last().paceSecPerKm > chart.slowLimitSecPerKm)
     }
 
@@ -69,12 +72,28 @@ class PaceJudgementChartTest {
     }
 
     @Test
-    fun `짧은 판정 구간은 추세선 없이 그린다`() {
+    fun `경로 색 창의 느림 시간은 판정의 느린 시간과 같고 출발 구간은 색이 없다`() {
+        val paceAt = { m: Double -> if (m < 15) 450.0 else 480.0 }
+        val chart = chart(paceAt)!!
+        val result =
+            engine.evaluate(start, TrackingResult(tracking(paceAt)), fatigue = null, elevation = null, kind = RunKind.MAINTENANCE)
+
+        val slowMs = chart.spans.filter { it.tone == PaceTone.SLOW }.sumOf { it.endAt.toEpochMilli() - it.startAt.toEpochMilli() }
+        assertEquals(result.slowOutMs, slowMs)
+        assertNull(chart.spans.first().tone)
+        // 창 안의 시각은 그 창 상태, 첫 창 앞 시각은 null이다.
+        val lastSpan = chart.spans.last()
+        assertEquals(lastSpan.tone, chart.toneAt(lastSpan.startAt.plusMillis(1_000)))
+        assertNull(chart.toneAt(chart.spans.first().startAt.minusMillis(1_000)))
+    }
+
+    @Test
+    fun `짧은 판정 구간도 그린다`() {
         val route = ReportTracks.route(RUN_START, List(16) { Leg(30, 447.0) })
         val chart = PaceJudgementChartBuilder.build(start, ReportTracks.tracking(route).copy(completed = true), elevation = null)!!
 
         assertEquals(8, chart.points.size)
-        assertNull(chart.trend)
+        assertFalse(chart.collapsed)
     }
 
     @Test

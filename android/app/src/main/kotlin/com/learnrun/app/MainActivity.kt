@@ -294,7 +294,7 @@ class MainActivity : ComponentActivity() {
                                 metricsScreen = { _, onBack -> MetricDetailRoute(viewModel = hiltViewModel(), onBack = onBack) },
                                 assessmentRouteMap = { runId, mapModifier -> RecordedRouteMap(runs, runId, mapModifier) },
                                 // 011 기록 상세가 결과 화면과 같이 보이는 경로 지도·피로도(2026-11-06).
-                                detailRouteMap = { runId, mapModifier -> RecordedRouteMap(runs, runId, mapModifier) },
+                                detailRouteMap = { runId, paceChart, mapModifier -> RecordedRouteMap(runs, runId, mapModifier, paceChart) },
                                 detailFatigue = { runId -> RecordFatigueCard(runs, runId) },
                                 // 기록 상세에는 자동 기록 카드·오늘의 한 장·인증하기 영역을 두지 않는다(2026-11-13 사용자 결정). 카드는 결과 화면에서 만든다.
                                 voiceGuidance = voiceGuidance,
