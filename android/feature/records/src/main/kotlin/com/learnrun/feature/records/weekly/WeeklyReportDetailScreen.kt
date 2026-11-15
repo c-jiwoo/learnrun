@@ -40,6 +40,7 @@ import com.learnrun.core.designsystem.component.LearnRunStatusPill
 import com.learnrun.core.designsystem.component.LearnRunStatusPillTone
 import com.learnrun.core.designsystem.component.LearnRunTag
 import com.learnrun.core.designsystem.component.LearnRunTopBar
+import com.learnrun.core.designsystem.component.LocalNavIslandInset
 import com.learnrun.core.designsystem.theme.LearnRunTheme
 import com.learnrun.core.domain.model.RunId
 import com.learnrun.core.domain.model.run.RunKind
@@ -109,7 +110,8 @@ fun WeeklyReportDetailScreen(
             .fillMaxSize()
             .recordsSky(recordsZone(null), fromTop = true)
             .verticalScroll(rememberScrollState())
-            .padding(vertical = spacing.lg),
+            // 하단 메뉴 아일랜드가 본문 위에 떠 있으므로 마지막 내용이 아일랜드에 가리지 않게 그 높이만큼 더 띄운다.
+            .padding(top = spacing.lg, bottom = spacing.lg + LocalNavIslandInset.current),
         verticalArrangement = Arrangement.spacedBy(spacing.md),
     ) {
         LearnRunTopBar(title = stringResource(R.string.weekly_report_title), onBack = onBack)

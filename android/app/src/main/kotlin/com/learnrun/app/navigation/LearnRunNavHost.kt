@@ -301,7 +301,17 @@ object LearnRunRoutes {
     val UNDER_NAV_ISLAND = setOf(STAGE, RecordsDestinations.LIST, SETTINGS)
 
     // 탭 첫 화면처럼 아일랜드 아래까지 그리는 하위 화면. 아일랜드가 본문 위에 떠 있고 뒤로 본문이 이어서 보인다.
-    val SUB_UNDER_NAV_ISLAND = setOf(RecordsDestinations.DETAIL, ReportRoutes.METRICS)
+    val SUB_UNDER_NAV_ISLAND =
+        setOf(
+            RecordsDestinations.DETAIL,
+            RecordsDestinations.GROWTH,
+            RecordsDestinations.ALBUM,
+            RecordsDestinations.WEIGHT,
+            RecordsDestinations.WEEKLY,
+            RecordsDestinations.WEEKLY_DETAIL,
+            ReportRoutes.RESULT,
+            ReportRoutes.METRICS,
+        )
 
     fun drawsUnderNavIsland(route: String?): Boolean = route in UNDER_NAV_ISLAND || route in SUB_UNDER_NAV_ISLAND
 }
@@ -853,118 +863,130 @@ fun LearnRunNavHost(
                     }
                 },
                 growthScreen = {
-                    if (signedIn && stageAccountId != null && records != null) {
-                        key(stageAccountId) {
-                            val model =
-                                viewModel<GrowthViewModel>(recordsOwner, key = "records-growth") {
-                                    GrowthViewModel(records)
-                                }
-                            GrowthRoute(model, onBack = { navController.popBackStack() })
+                    CompositionLocalProvider(LocalNavIslandInset provides tabInset) {
+                        if (signedIn && stageAccountId != null && records != null) {
+                            key(stageAccountId) {
+                                val model =
+                                    viewModel<GrowthViewModel>(recordsOwner, key = "records-growth") {
+                                        GrowthViewModel(records)
+                                    }
+                                GrowthRoute(model, onBack = { navController.popBackStack() })
+                            }
+                        } else {
+                            DestinationPlaceholder(
+                                title = stringResource(R.string.records_home_title),
+                                onBack = { navController.popBackOrStageHome() },
+                            )
                         }
-                    } else {
-                        DestinationPlaceholder(
-                            title = stringResource(R.string.records_home_title),
-                            onBack = { navController.popBackOrStageHome() },
-                        )
                     }
                 },
                 albumScreen = { rawMonth ->
-                    val account = stageAccountId
-                    if (signedIn && account != null && records != null && albumCards != null) {
-                        key(recordsOwner) {
-                            val model =
-                                viewModel<com.learnrun.feature.records.album.AlbumViewModel>(
-                                    recordsOwner,
-                                    key = "records-album-$rawMonth",
-                                ) {
-                                    com.learnrun.feature.records.album.AlbumViewModel(
-                                        records,
-                                        albumCards,
-                                        preRunClock,
-                                        account,
-                                        runCatching {
-                                            java.time.YearMonth.parse(
-                                                rawMonth,
-                                            )
-                                        }.getOrElse { java.time.YearMonth.from(preRunClock.now().atZone(preRunClock.zoneId())) },
-                                    )
-                                }
-                            com.learnrun.feature.records.album.AlbumRoute(
-                                model,
-                                onBack = { navController.popBackStack() },
-                                onOpenDetail = { navController.navigate(RecordsDestinations.detail(it.toString())) },
+                    CompositionLocalProvider(LocalNavIslandInset provides tabInset) {
+                        val account = stageAccountId
+                        if (signedIn && account != null && records != null && albumCards != null) {
+                            key(recordsOwner) {
+                                val model =
+                                    viewModel<com.learnrun.feature.records.album.AlbumViewModel>(
+                                        recordsOwner,
+                                        key = "records-album-$rawMonth",
+                                    ) {
+                                        com.learnrun.feature.records.album.AlbumViewModel(
+                                            records,
+                                            albumCards,
+                                            preRunClock,
+                                            account,
+                                            runCatching {
+                                                java.time.YearMonth.parse(
+                                                    rawMonth,
+                                                )
+                                            }.getOrElse { java.time.YearMonth.from(preRunClock.now().atZone(preRunClock.zoneId())) },
+                                        )
+                                    }
+                                com.learnrun.feature.records.album.AlbumRoute(
+                                    model,
+                                    onBack = { navController.popBackStack() },
+                                    onOpenDetail = { navController.navigate(RecordsDestinations.detail(it.toString())) },
+                                )
+                            }
+                        } else {
+                            DestinationPlaceholder(
+                                title = stringResource(R.string.records_home_title),
+                                onBack = { navController.popBackOrStageHome() },
                             )
                         }
-                    } else {
-                        DestinationPlaceholder(
-                            title = stringResource(R.string.records_home_title),
-                            onBack = { navController.popBackOrStageHome() },
-                        )
                     }
                 },
                 weightScreen = {
-                    if (signedIn && stageAccountId != null && records != null && weightRecords != null && weightNotices != null) {
-                        key(recordsOwner) {
-                            val model =
-                                viewModel<WeightViewModel>(recordsOwner, key = "records-weight") {
-                                    WeightViewModel(records, weightRecords, weightNotices, preRunClock)
-                                }
-                            WeightRoute(model) { navController.popBackStack() }
+                    CompositionLocalProvider(LocalNavIslandInset provides tabInset) {
+                        if (signedIn && stageAccountId != null && records != null && weightRecords != null && weightNotices != null) {
+                            key(recordsOwner) {
+                                val model =
+                                    viewModel<WeightViewModel>(recordsOwner, key = "records-weight") {
+                                        WeightViewModel(records, weightRecords, weightNotices, preRunClock)
+                                    }
+                                WeightRoute(model) { navController.popBackStack() }
+                            }
+                        } else {
+                            // 자리 표시 화면이 뒤로 키를 그리므로 따로 버튼을 두지 않는다.
+                            DestinationPlaceholder(
+                                title = stringResource(com.learnrun.feature.records.R.string.weight_unavailable),
+                                onBack = { navController.popBackOrStageHome() },
+                            )
                         }
-                    } else {
-                        // 자리 표시 화면이 뒤로 키를 그리므로 따로 버튼을 두지 않는다.
-                        DestinationPlaceholder(
-                            title = stringResource(com.learnrun.feature.records.R.string.weight_unavailable),
-                            onBack = { navController.popBackOrStageHome() },
-                        )
                     }
                 },
                 weeklyListScreen = {
-                    if (signedIn && stageAccountId != null && weeklyReports != null) {
-                        key(stageAccountId) {
-                            val model =
-                                viewModel<WeeklyReportListViewModel>(recordsOwner, key = "records-weekly") {
-                                    WeeklyReportListViewModel(
-                                        weeklyReports,
-                                        weeklyConsents?.observeEffective()?.map { it.isGranted(ConsentKind.AI_FEEDBACK) }
-                                            ?: flowOf(true),
-                                    )
-                                }
-                            WeeklyReportListRoute(
-                                model,
-                                onBack = { navController.popBackStack() },
-                                onOpen = { navController.navigate(RecordsDestinations.weekly(it)) },
-                                consentNotice = {
-                                    AiFeedbackConsentNotice({ navController.navigate(LearnRunRoutes.settingsItem(SettingsItem.CONSENT)) })
-                                },
+                    CompositionLocalProvider(LocalNavIslandInset provides tabInset) {
+                        if (signedIn && stageAccountId != null && weeklyReports != null) {
+                            key(stageAccountId) {
+                                val model =
+                                    viewModel<WeeklyReportListViewModel>(recordsOwner, key = "records-weekly") {
+                                        WeeklyReportListViewModel(
+                                            weeklyReports,
+                                            weeklyConsents?.observeEffective()?.map { it.isGranted(ConsentKind.AI_FEEDBACK) }
+                                                ?: flowOf(true),
+                                        )
+                                    }
+                                WeeklyReportListRoute(
+                                    model,
+                                    onBack = { navController.popBackStack() },
+                                    onOpen = { navController.navigate(RecordsDestinations.weekly(it)) },
+                                    consentNotice = {
+                                        AiFeedbackConsentNotice(
+                                            { navController.navigate(LearnRunRoutes.settingsItem(SettingsItem.CONSENT)) },
+                                        )
+                                    },
+                                )
+                            }
+                        } else {
+                            DestinationPlaceholder(
+                                title = stringResource(R.string.records_home_title),
+                                onBack = { navController.popBackOrStageHome() },
                             )
                         }
-                    } else {
-                        DestinationPlaceholder(
-                            title = stringResource(R.string.records_home_title),
-                            onBack = { navController.popBackOrStageHome() },
-                        )
                     }
                 },
                 weeklyDetailScreen = { rawWeek ->
-                    val week = runCatching { LocalDate.parse(rawWeek) }.getOrNull()
-                    if (signedIn && stageAccountId != null && weeklyReports != null && week != null) {
-                        key(stageAccountId, week) {
-                            val model =
-                                viewModel<WeeklyReportDetailViewModel>(recordsOwner, key = "records-weekly-$week") {
-                                    WeeklyReportDetailViewModel(week, weeklyReports)
-                                }
-                            WeeklyReportDetailRoute(
-                                model,
-                                onBack = { navController.popBackStack() },
-                                onOpenRun = { navController.navigate(RecordsDestinations.detail(it.toString())) },
+                    CompositionLocalProvider(LocalNavIslandInset provides tabInset) {
+                        val week = runCatching { LocalDate.parse(rawWeek) }.getOrNull()
+                        if (signedIn && stageAccountId != null && weeklyReports != null && week != null) {
+                            key(stageAccountId, week) {
+                                val model =
+                                    viewModel<WeeklyReportDetailViewModel>(recordsOwner, key = "records-weekly-$week") {
+                                        WeeklyReportDetailViewModel(week, weeklyReports)
+                                    }
+                                WeeklyReportDetailRoute(
+                                    model,
+                                    onBack = { navController.popBackStack() },
+                                    onOpenRun = { navController.navigate(RecordsDestinations.detail(it.toString())) },
+                                )
+                            }
+                        } else {
+                            DestinationPlaceholder(
+                                title = stringResource(R.string.records_home_title),
+                                onBack = { navController.popBackOrStageHome() },
                             )
                         }
-                    } else {
-                        DestinationPlaceholder(
-                            title = stringResource(R.string.records_home_title),
-                            onBack = { navController.popBackOrStageHome() },
-                        )
                     }
                 },
             )
@@ -1269,14 +1291,16 @@ fun LearnRunNavHost(
                 resultScreen =
                     resultScreen?.let { screen ->
                         { runId ->
-                            LaunchedEffect(runId, recordsOwner, resultSeen) { markResultSeen(runId) }
-                            screen(
-                                runId,
-                                { navController.closeReport(runId, isAssessment = false, routes = reportExitRoutes) },
-                                { id -> navController.closeReport(id, isAssessment = true, routes = reportExitRoutes) },
-                                { navController.navigate(ReportRoutes.metrics(runId)) },
-                                { navController.navigate(LearnRunRoutes.settingsItem(SettingsItem.CONSENT)) },
-                            )
+                            CompositionLocalProvider(LocalNavIslandInset provides tabInset) {
+                                LaunchedEffect(runId, recordsOwner, resultSeen) { markResultSeen(runId) }
+                                screen(
+                                    runId,
+                                    { navController.closeReport(runId, isAssessment = false, routes = reportExitRoutes) },
+                                    { id -> navController.closeReport(id, isAssessment = true, routes = reportExitRoutes) },
+                                    { navController.navigate(ReportRoutes.metrics(runId)) },
+                                    { navController.navigate(LearnRunRoutes.settingsItem(SettingsItem.CONSENT)) },
+                                )
+                            }
                         }
                     },
                 metricsScreen =

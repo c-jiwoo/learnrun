@@ -36,6 +36,7 @@ import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.text
 import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.learnrun.core.designsystem.chart.ChartAxis
 import com.learnrun.core.designsystem.chart.ChartColor
@@ -313,14 +314,15 @@ private fun ReadyContent(
     val cardModifier = Modifier.padding(horizontal = spacing.screenHorizontal).fillMaxWidth()
     val short = state.header.shortRun != null
     var info by remember { mutableStateOf<ResultInfo?>(null) }
+    val navIslandInset = LocalNavIslandInset.current
     Column(
         modifier =
             modifier
                 .verticalScroll(rememberScrollState())
                 .statusBarsPadding()
-                .navigationBarsPadding()
-                // 기록 탭 아래 메뉴 아일랜드가 본문 위에 떠 있으면 그 높이만큼 더 띄운다.
-                .padding(bottom = spacing.xxl + LocalNavIslandInset.current),
+                // 하단 메뉴 아일랜드 아래까지 그릴 때는 아일랜드 높이(내비게이션 바 포함)만큼, 아니면 내비게이션 바만큼 띄운다.
+                .then(if (navIslandInset > 0.dp) Modifier.padding(bottom = navIslandInset) else Modifier.navigationBarsPadding())
+                .padding(bottom = spacing.xxl),
         verticalArrangement = Arrangement.spacedBy(spacing.xl),
     ) {
         TopBar(mode, onClose)
