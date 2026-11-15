@@ -1,6 +1,7 @@
 package com.learnrun.app.navigation
 
 import androidx.activity.ComponentActivity
+import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsSelected
@@ -133,6 +134,28 @@ class StageHomeNavigationTest {
         composeRule.runOnIdle { reader.publish(readyStagePlan(current = 6)) }
         composeRule.onNodeWithTag("stage_selection_stage").assertTextContains("6", substring = true)
         composeRule.onNodeWithTag("stage_selection_goal").assertTextContains("22", substring = true)
+    }
+
+    @Test
+    fun `출발 버튼을 빠르게 두 번 눌러도 준비 화면은 하나만 쌓여 뒤로가기 한 번에 홈으로 간다`() {
+        show(FakeTodayRunPlanReader(readyStagePlan()))
+        if (composeRule.onAllNodesWithTag("stage_start_run").fetchSemanticsNodes().isEmpty()) openSheet("stage_node_current")
+        val click =
+            composeRule
+                .onNodeWithTag("stage_start_run")
+                .fetchSemanticsNode()
+                .config[SemanticsActions.OnClick]
+                .action!!
+        // 같은 프레임 안에서 두 번 누른다. 첫 이동 뒤 홈이 아직 화면에 남아 있는 사이에 두 번째 누름이 들어온 경우다.
+        composeRule.runOnUiThread {
+            click()
+            click()
+        }
+        composeRule.runOnIdle {
+            assertEquals(LearnRunRoutes.STAGE_RUN_START, navController.currentDestination?.route)
+            navController.popBackStack()
+            assertEquals(LearnRunRoutes.STAGE, navController.currentDestination?.route)
+        }
     }
 
     @Test
