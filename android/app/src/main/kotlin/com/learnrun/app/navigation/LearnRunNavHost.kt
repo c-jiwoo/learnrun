@@ -1274,9 +1274,7 @@ fun LearnRunNavHost(
                                 } else {
                                     MeasurementType.FIRST
                                 }
-                            navController.navigate(LearnRunRoutes.assessmentStart(type)) {
-                                popUpTo(AssessmentRoutes.REASSESS) { inclusive = true }
-                            }
+                            navController.navigateToMeasurementStart(type)
                         },
                         onFinished = {
                             navController.navigate(LearnRunRoutes.STAGE) {
@@ -1852,6 +1850,20 @@ internal fun NavController.popBackOrStageHome() {
         popBackStack()
     } else {
         goStageHome()
+    }
+}
+
+/**
+ * 측정 준비 화면으로 간다(003 다시 재기·재측정 진입). 재측정 진입 화면과 측정 결과 화면은 뒤로 가기에 남기지 않는다.
+ * 이미 측정 준비 화면이면 다시 가지 않는다. 결과 화면의 다시 재기를 빠르게 여러 번 누르면 첫 이동 뒤에도 결과 화면이 잠깐 남아
+ * 같은 준비 화면이 누른 만큼 쌓였다(019 QA, S20 울트라에서 10번 → 10개).
+ */
+internal fun NavController.navigateToMeasurementStart(type: MeasurementType) {
+    val current = currentDestination?.route
+    if (current == LearnRunRoutes.FIRST_ASSESSMENT_START || current == LearnRunRoutes.REASSESSMENT_START) return
+    navigate(LearnRunRoutes.assessmentStart(type)) {
+        popUpTo(if (current == AssessmentRoutes.RESULT) AssessmentRoutes.RESULT else AssessmentRoutes.REASSESS) { inclusive = true }
+        launchSingleTop = true
     }
 }
 
