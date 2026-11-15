@@ -10,10 +10,17 @@ plugins {
     alias(libs.plugins.android.junit5)
 }
 
-// FCM(018 주간 리포트 알림). Firebase 프로젝트가 정해져 google-services.json을 넣기 전에는 플러그인을 적용하지 않는다.
-// 그동안 FirebaseApp이 초기화되지 않아 FCM token 등록·수신은 아무것도 하지 않고, 빌드·테스트는 그대로 돈다.
+// FCM(018 주간 리포트 알림). google-services.json(Firebase 프로젝트 learnrun-c2b93)이 있을 때만 플러그인을 적용한다.
+// 파일이 없으면 FirebaseApp이 초기화되지 않아 FCM token 등록·수신은 아무것도 하지 않고, 빌드·테스트는 그대로 돈다.
 if (file("google-services.json").exists()) {
     apply(plugin = "com.google.gms.google-services")
+    // Firebase에는 com.learnrun만 등록했다. fake flavor(com.learnrun.fake)는 서버에 붙지 않고 가짜 push 모듈을 써서
+    // FCM이 필요 없으므로 google-services 처리를 건너뛴다. 건너뛰지 않으면 맞는 client가 없어 빌드가 실패한다.
+    tasks.configureEach {
+        if (name.startsWith("process") && name.contains("Fake") && name.endsWith("GoogleServices")) {
+            enabled = false
+        }
+    }
 }
 
 android {

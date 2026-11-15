@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "1092257036664",
+    "project_id": "learnrun-c2b93",
+    "storage_bucket": "learnrun-c2b93.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:1092257036664:android:39336d3917e4d13541308d",
+        "android_client_info": {
+          "package_name": "com.learnrun"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyCwT2Mir8Cavm9r5t7NSnk2YPIcKRegK1Y"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
