@@ -123,14 +123,26 @@ class AssessmentRepositoryImpl(
         databases.write { db, userId ->
             loadRun(db, userId, runId).map { run ->
                 val saved = db.stageDao().getMeasurementByRun(runId.toString())?.toDomain()
+                val earnsXp = earnsAssessmentXp(db, run)
                 if (saved != null) {
-                    AssessmentOutcome(runId, saved.type, saved.storedComputation(), saved)
+                    AssessmentOutcome(runId, saved.type, saved.storedComputation(), saved, earnsXp)
                 } else {
                     val type = typeNow(db, userId)
-                    AssessmentOutcome(runId, type, compute(run, type), null)
+                    AssessmentOutcome(runId, type, compute(run, type), null, earnsXp)
                 }
             }
         }
+
+    // 유효 측정 XP는 체감 강도를 저장할 때 적립돼 결과 화면을 그릴 때는 아직 행이 없다. 이 run 행이 있으면 그 값을 보고,
+    // 없으면 XpAwardWriter와 같은 하루 1회 규칙으로 적립될지 본다(S15P31E104-588).
+    private suspend fun earnsAssessmentXp(
+        db: LearnRunDatabase,
+        run: RunRecord,
+    ): Boolean {
+        val userId = run.userId.toString()
+        db.xpAwardDao().byRun(userId, run.id.toString())?.let { return it.amount > 0 }
+        return !db.xpAwardDao().hasAssessmentAwardOn(userId, run.start.localDate, run.id.toString())
+    }
 
     override suspend fun saveInvalid(runId: RunId): DomainResult<MeasurementResult> =
         databases.write { db, userId ->

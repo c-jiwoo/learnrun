@@ -150,6 +150,7 @@ class AssessmentResultViewModel(
                 selectedExertion = outcome.saved?.perceivedExertion,
                 saving = false,
                 firstMeasurement = outcome.type == MeasurementType.FIRST,
+                earnsXp = outcome.earnsXp,
             )
     }
 }

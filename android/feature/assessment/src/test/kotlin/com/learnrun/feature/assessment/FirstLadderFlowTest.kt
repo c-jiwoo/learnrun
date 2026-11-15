@@ -68,6 +68,26 @@ class FirstLadderFlowTest {
         listOf("거뜬해요", "괜찮아요", "적당해요", "힘들어요", "한계예요").forEach {
             composeRule.onNodeWithText(it, substring = true).performScrollTo().assertIsDisplayed()
         }
+        composeRule.onNodeWithText("+10 XP").assertExists()
+    }
+
+    // S15P31E104-588: 같은 날 다른 측정이 측정 XP를 받았으면 적립되지 않는 "+10 XP"를 보이지 않는다.
+    @Test
+    fun resultHidesXpWhenMeasurementEarnsNone() {
+        composeRule.setContent {
+            LearnRunTheme(darkTheme = false) {
+                AssessmentResultScreen(
+                    state = valid.copy(earnsXp = false),
+                    onExertionSelected = {},
+                    onNext = {},
+                    onRetry = {},
+                    onRetrySave = {},
+                )
+            }
+        }
+
+        composeRule.onNodeWithText("20:00").assertIsDisplayed()
+        composeRule.onNodeWithText("+10 XP").assertDoesNotExist()
     }
 
     @Test

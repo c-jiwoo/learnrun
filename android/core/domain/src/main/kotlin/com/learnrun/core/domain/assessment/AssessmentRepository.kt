@@ -71,12 +71,16 @@ sealed interface PendingAssessment {
     ) : PendingAssessment
 }
 
-/** 결과 화면 값. [saved]가 있으면 [computation]은 그 저장값에서 온다. */
+/**
+ * 결과 화면 값. [saved]가 있으면 [computation]은 그 저장값에서 온다.
+ * [earnsXp]는 이 측정에 측정 XP가 들어가는지다. 측정 XP는 하루 1회라(S15P31E104-580) 같은 날 다른 측정이 이미 받았으면 false다.
+ */
 data class AssessmentOutcome(
     val runId: RunId,
     val type: MeasurementType,
     val computation: MeasurementComputation,
     val saved: MeasurementResult?,
+    val earnsXp: Boolean = true,
 )
 
 /**
