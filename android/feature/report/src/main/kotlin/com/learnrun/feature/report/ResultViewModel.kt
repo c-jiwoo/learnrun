@@ -14,11 +14,11 @@ import com.learnrun.core.domain.model.run.JudgementStatus
 import com.learnrun.core.domain.model.run.RunRecord
 import com.learnrun.core.domain.port.RunRepository
 import com.learnrun.core.domain.report.DiscardOutcome
+import com.learnrun.core.domain.report.PerceivedExertionRule
 import com.learnrun.core.domain.report.ReportDetail
 import com.learnrun.core.domain.report.ReportDetailRepository
 import com.learnrun.core.domain.report.ReportRuleSet
 import com.learnrun.core.domain.report.ReportRules
-import com.learnrun.core.domain.report.PerceivedExertionRule
 import com.learnrun.core.domain.report.ReportUpdateWriter
 import com.learnrun.core.domain.report.ResultLevelGuideSource
 import com.learnrun.core.domain.report.UploadHoldRepository

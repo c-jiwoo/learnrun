@@ -68,7 +68,12 @@ class StageGoalRowsTest {
         val base =
             ResultFixtures.record(
                 axis = Axis.DURATION,
-                tracking = ResultFixtures.tracking(distanceMeters = meters ?: 3_000.0, movingMs = if (completed) 1_800_000 else 1_450_000, completed = completed),
+                tracking =
+                    ResultFixtures.tracking(
+                        distanceMeters = meters ?: 3_000.0,
+                        movingMs = if (completed) 1_800_000 else 1_450_000,
+                        completed = completed,
+                    ),
             )
         val measurement = meters?.let { FixedTimeDistanceMeasurement(base.id, 1_800_000, it, STARTED_AT, STARTED_AT, "report-1.3.0") }
         return base.copy(

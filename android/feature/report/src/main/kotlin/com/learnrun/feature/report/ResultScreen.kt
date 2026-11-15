@@ -414,7 +414,10 @@ private fun KindCard(state: ResultUiState.Ready) {
             RunKind.CHALLENGE -> R.string.report_hero_kind_challenge
             else -> null
         }
-    LearnRunCard(modifier = Modifier.fillMaxWidth().testTag(ResultTestTags.KIND), verticalArrangement = Arrangement.spacedBy(LearnRunTheme.spacing.xs)) {
+    LearnRunCard(
+        modifier = Modifier.fillMaxWidth().testTag(ResultTestTags.KIND),
+        verticalArrangement = Arrangement.spacedBy(LearnRunTheme.spacing.xs),
+    ) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(LearnRunTheme.spacing.sm)) {
             kind?.let {
                 Text(
@@ -494,7 +497,11 @@ private fun RatioSection(state: ResultUiState.Ready) {
             verticalArrangement = Arrangement.spacedBy(spacing.xs),
         ) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(spacing.sm)) {
-                Text(text = stringResource(R.string.report_ratio_label), style = LearnRunTheme.typography.labelSmall, color = colors.textStrong)
+                Text(
+                    text = stringResource(R.string.report_ratio_label),
+                    style = LearnRunTheme.typography.labelSmall,
+                    color = colors.textStrong,
+                )
                 if (header.ratioFailReason) FailReasonTag()
             }
             Row(horizontalArrangement = Arrangement.spacedBy(spacing.sm)) {
@@ -601,7 +608,8 @@ private fun checkTexts(value: JudgeCheckValue): Pair<String, String?> {
         }
 
         is JudgeCheckValue.DistanceShort -> {
-            stringResource(R.string.report_check_distance_short, kilometers(value.actualMeters), shortKilometers(value.targetMeters)) to null
+            stringResource(R.string.report_check_distance_short, kilometers(value.actualMeters), shortKilometers(value.targetMeters)) to
+                null
         }
 
         is JudgeCheckValue.DurationShort -> {
@@ -724,7 +732,11 @@ private fun FatigueBlock(
     LearnRunCard(modifier = Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(spacing.sm)) {
         LearnRunInfoCardTitle(title = stringResource(R.string.report_fatigue_title), onInfo = onInfo)
         if (vitals == null) {
-            Text(stringResource(R.string.report_fatigue_watch_needed), style = LearnRunTheme.typography.bodySmall, color = colors.textSecondary)
+            Text(
+                stringResource(R.string.report_fatigue_watch_needed),
+                style = LearnRunTheme.typography.bodySmall,
+                color = colors.textSecondary,
+            )
             return@LearnRunCard
         }
         fatigueText(state.fatigue)?.let { Text(it, style = LearnRunTheme.typography.body, color = colors.textPrimary) }
@@ -807,7 +819,8 @@ private fun SummaryBlock(summary: ResultSummary) {
         }
         Row {
             StatCell(
-                summary.cadenceSpm?.let { numberWithUnit(stringResource(R.string.report_summary_cadence_value, it)) } ?: AnnotatedString(notMeasured),
+                summary.cadenceSpm?.let { numberWithUnit(stringResource(R.string.report_summary_cadence_value, it)) }
+                    ?: AnnotatedString(notMeasured),
                 stringResource(R.string.report_summary_cadence),
             )
             StatCell(
@@ -815,7 +828,8 @@ private fun SummaryBlock(summary: ResultSummary) {
                 stringResource(R.string.report_summary_steps),
             )
             StatCell(
-                summary.caloriesKcal?.let { numberWithUnit(stringResource(R.string.report_summary_calories_value, it)) } ?: AnnotatedString(notMeasured),
+                summary.caloriesKcal?.let { numberWithUnit(stringResource(R.string.report_summary_calories_value, it)) }
+                    ?: AnnotatedString(notMeasured),
                 stringResource(R.string.report_summary_calories),
             )
         }

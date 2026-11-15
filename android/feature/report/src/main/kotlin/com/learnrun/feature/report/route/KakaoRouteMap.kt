@@ -133,7 +133,10 @@ private fun KakaoMap.drawRoute(
         } else {
             route.sections.filter { it.points.size >= 2 }.map { section ->
                 val color = style.toneColors[section.tone] ?: style.lineColor
-                RouteLineSegment.from(section.points.map { it.toLatLng() }, RouteLineStyles.from(RouteLineStyle.from(style.lineWidthPx, color)))
+                RouteLineSegment.from(
+                    section.points.map { it.toLatLng() },
+                    RouteLineStyles.from(RouteLineStyle.from(style.lineWidthPx, color)),
+                )
             }
         }
     val segments =

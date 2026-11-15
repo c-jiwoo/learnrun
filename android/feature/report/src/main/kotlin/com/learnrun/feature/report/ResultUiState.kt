@@ -465,7 +465,12 @@ object ResultUiStateFactory {
         val late =
             chart
                 ?.takeIf { !pending && shortRun == null && it.smoothingMinutes > 1 }
-                ?.let { JudgeCheck(JudgeCheckKind.LATE_PACE, JudgeCheckValue.LatePace(it.collapseLimitSecPerKm, it.collapseStartMinute?.let(::floor)?.toInt())) }
+                ?.let {
+                    JudgeCheck(
+                        JudgeCheckKind.LATE_PACE,
+                        JudgeCheckValue.LatePace(it.collapseLimitSecPerKm, it.collapseStartMinute?.let(::floor)?.toInt()),
+                    )
+                }
         val rows = goalRows.map { it.first } + listOfNotNull(late)
         // 실패 이유: 완주 → 목표 페이스 유지 → 후반 페이스 → 목표 기준 순서로 처음 걸린 것 하나.
         var ratioFail = false
@@ -511,7 +516,13 @@ object ResultUiStateFactory {
                 val target = goal?.distanceMeters ?: record.start.targetDistanceMeters
                 val measured = report?.targetDistanceMeasurement
                 val distance =
-                    if (completed) JudgeCheckValue.Completed(distanceMeters = target) else JudgeCheckValue.DistanceShort(tracking.distanceMeters, target)
+                    if (completed) {
+                        JudgeCheckValue.Completed(
+                            distanceMeters = target,
+                        )
+                    } else {
+                        JudgeCheckValue.DistanceShort(tracking.distanceMeters, target)
+                    }
                 val time =
                     when {
                         measured != null -> JudgeCheckValue.TimeWithin(measured.movingMs, targetTimeMs(record))
@@ -534,7 +545,14 @@ object ResultUiStateFactory {
                         pending -> JudgeCheckValue.Calculating
                         else -> JudgeCheckValue.Unmeasured(fixedDurationMs = fixed)
                     }
-                val time = if (completed) JudgeCheckValue.Completed(durationMs = fixed) else JudgeCheckValue.DurationShort(tracking.movingMs, fixed)
+                val time =
+                    if (completed) {
+                        JudgeCheckValue.Completed(
+                            durationMs = fixed,
+                        )
+                    } else {
+                        JudgeCheckValue.DurationShort(tracking.movingMs, fixed)
+                    }
                 listOf(
                     JudgeCheck(JudgeCheckKind.GOAL_DISTANCE, distance) to Role.CRITERION,
                     JudgeCheck(JudgeCheckKind.GOAL_TIME, time) to Role.COMPLETION,
@@ -542,13 +560,26 @@ object ResultUiStateFactory {
             }
 
             goal?.durationMs != null -> {
-                val time = if (completed) JudgeCheckValue.Completed(durationMs = goal.durationMs) else JudgeCheckValue.DurationShort(tracking.movingMs, goal.durationMs)
+                val time =
+                    if (completed) {
+                        JudgeCheckValue.Completed(
+                            durationMs = goal.durationMs,
+                        )
+                    } else {
+                        JudgeCheckValue.DurationShort(tracking.movingMs, goal.durationMs)
+                    }
                 listOf(JudgeCheck(JudgeCheckKind.GOAL_TIME, time) to Role.COMPLETION)
             }
 
             goal?.distanceMeters != null -> {
                 val distance =
-                    if (completed) JudgeCheckValue.Completed(distanceMeters = goal.distanceMeters) else JudgeCheckValue.DistanceShort(tracking.distanceMeters, goal.distanceMeters)
+                    if (completed) {
+                        JudgeCheckValue.Completed(
+                            distanceMeters = goal.distanceMeters,
+                        )
+                    } else {
+                        JudgeCheckValue.DistanceShort(tracking.distanceMeters, goal.distanceMeters)
+                    }
                 listOf(JudgeCheck(JudgeCheckKind.GOAL_DISTANCE, distance) to Role.COMPLETION)
             }
 
@@ -568,11 +599,18 @@ object ResultUiStateFactory {
         val late = header.checks.firstOrNull { it.kind == JudgeCheckKind.LATE_PACE }
         val reason = header.checks.firstOrNull { it.failReason }
         return when {
-            late?.good == false -> PaceFlowLine(PaceFlowLine.Kind.LATE_SLOWED)
+            late?.good == false -> {
+                PaceFlowLine(PaceFlowLine.Kind.LATE_SLOWED)
+            }
+
             reason != null && reason.kind != JudgeCheckKind.LATE_PACE && reason.value !is JudgeCheckValue.Completed &&
-                (reason.value is JudgeCheckValue.TimeWithin || reason.value is JudgeCheckValue.DistanceAtLeast) ->
+                (reason.value is JudgeCheckValue.TimeWithin || reason.value is JudgeCheckValue.DistanceAtLeast) -> {
                 PaceFlowLine(if (extend) PaceFlowLine.Kind.DISTANCE_SHORT else PaceFlowLine.Kind.TIME_OVER)
-            else -> PaceFlowLine(PaceFlowLine.Kind.KEPT, header.ratioPercent)
+            }
+
+            else -> {
+                PaceFlowLine(PaceFlowLine.Kind.KEPT, header.ratioPercent)
+            }
         }
     }
 

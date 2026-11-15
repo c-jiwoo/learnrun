@@ -293,7 +293,12 @@ class ResultViewModelTest {
             assertEquals(Verdict.PASSED, vm.ready().header.verdict)
             assertEquals(88, vm.ready().header.ratioPercent)
             assertEquals(70, vm.ready().header.thresholdPercent)
-            assertTrue(vm.ready().header.checks.none { it.failReason })
+            assertTrue(
+                vm
+                    .ready()
+                    .header.checks
+                    .none { it.failReason },
+            )
             assertEquals(false, vm.ready().header.ratioFailReason)
         }
 

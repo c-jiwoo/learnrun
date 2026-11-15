@@ -171,8 +171,10 @@ class ResultScreenTest {
 
         composeRule.onNodeWithText("실패").assertExists()
         composeRule.onNodeWithText("3.20km · 5km를 못 채웠어요").assertExists()
-        composeRule.onNode(hasTestTag(ResultTestTags.FAIL_REASON) and hasAnyAncestor(hasTestTag(ResultTestTags.check(JudgeCheckKind.GOAL_DISTANCE))))
-            .assertExists()
+        composeRule
+            .onNode(
+                hasTestTag(ResultTestTags.FAIL_REASON) and hasAnyAncestor(hasTestTag(ResultTestTags.check(JudgeCheckKind.GOAL_DISTANCE))),
+            ).assertExists()
     }
 
     @Test
@@ -181,8 +183,10 @@ class ResultScreenTest {
 
         // 비율 문장이 화면 읽기용 한 문장으로 묶여 있어 태그는 합치지 않은 트리에서 찾는다.
         composeRule.onNodeWithTag(ResultTestTags.FAIL_REASON, useUnmergedTree = true).assertExists()
-        composeRule.onNode(hasTestTag(ResultTestTags.FAIL_REASON) and hasAnyAncestor(hasTestTag(ResultTestTags.check(JudgeCheckKind.GOAL_DISTANCE))))
-            .assertDoesNotExist()
+        composeRule
+            .onNode(
+                hasTestTag(ResultTestTags.FAIL_REASON) and hasAnyAncestor(hasTestTag(ResultTestTags.check(JudgeCheckKind.GOAL_DISTANCE))),
+            ).assertDoesNotExist()
     }
 
     @Test
@@ -203,8 +207,10 @@ class ResultScreenTest {
         composeRule.onNodeWithText("3.00km 완주").assertExists()
         composeRule.onNodeWithText("23:40 · 23:00 이내").assertExists()
         composeRule.onNodeWithText("목표보다 40초 느려요").assertExists()
-        composeRule.onNode(hasTestTag(ResultTestTags.FAIL_REASON) and hasAnyAncestor(hasTestTag(ResultTestTags.check(JudgeCheckKind.GOAL_TIME))))
-            .assertExists()
+        composeRule
+            .onNode(
+                hasTestTag(ResultTestTags.FAIL_REASON) and hasAnyAncestor(hasTestTag(ResultTestTags.check(JudgeCheckKind.GOAL_TIME))),
+            ).assertExists()
     }
 
     @Test
@@ -216,7 +222,15 @@ class ResultScreenTest {
                 goalSnapshot = base.goalSnapshot.copy(goal = Goal(Axis.DURATION, durationMs = 1_800_000, distanceMeters = 4_600.0)),
                 report =
                     report(passed = false).copy(
-                        fixedTimeDistanceMeasurement = FixedTimeDistanceMeasurement(base.id, 1_800_000, 4_500.0, STARTED_AT, STARTED_AT, "report-1.3.0"),
+                        fixedTimeDistanceMeasurement =
+                            FixedTimeDistanceMeasurement(
+                                base.id,
+                                1_800_000,
+                                4_500.0,
+                                STARTED_AT,
+                                STARTED_AT,
+                                "report-1.3.0",
+                            ),
                     ),
             )
         show(ready(run))
@@ -245,7 +259,8 @@ class ResultScreenTest {
     fun `심박_보충으로_결과_화면의_수집_간격_안내가_사라진다`() {
         val run = record()
 
-        fun sample(second: Long) = HeartRateSample(second.toInt(), run.startedAt.plusSeconds(second), 150, true, HeartRateSource.HEALTH_CONNECT)
+        fun sample(second: Long) =
+            HeartRateSample(second.toInt(), run.startedAt.plusSeconds(second), 150, true, HeartRateSource.HEALTH_CONNECT)
         val sparse = run.copy(tracking = run.tracking.copy(heartRateSamples = listOf(sample(0), sample(20))))
         val state = mutableStateOf(ready(sparse))
         composeRule.setContent {

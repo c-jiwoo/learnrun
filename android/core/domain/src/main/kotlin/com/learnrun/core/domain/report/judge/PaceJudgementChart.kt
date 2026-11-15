@@ -120,8 +120,20 @@ object PaceJudgementChartBuilder {
             collapseLimitSecPerKm = collapseLimit,
             startExcludedUntilMinute = excludedUntil,
             collapsed = series.filter { it.judged }.any { it.longSmoothedPaceSecPerKm > collapseLimit },
-            collapseStartMinute = placed.firstOrNull { (_, item) -> item.judged && item.longSmoothedPaceSecPerKm > collapseLimit }?.first?.minute,
-            spans = series.map { PaceJudgementChart.Span(it.window.startAt, it.window.endAt, InRangeRatioCalculator.tone(it, target, windowRules)) },
+            collapseStartMinute =
+                placed
+                    .firstOrNull { (_, item) ->
+                        item.judged && item.longSmoothedPaceSecPerKm > collapseLimit
+                    }?.first
+                    ?.minute,
+            spans =
+                series.map {
+                    PaceJudgementChart.Span(
+                        it.window.startAt,
+                        it.window.endAt,
+                        InRangeRatioCalculator.tone(it, target, windowRules),
+                    )
+                },
         )
     }
 

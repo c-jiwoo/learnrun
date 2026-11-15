@@ -278,7 +278,9 @@ private fun DetailContent(
     slots.routeMap?.let { routeMap ->
         LearnRunCard(Modifier.fillMaxWidth().testTag(RecordDetailTestTags.ROUTE), verticalArrangement = Arrangement.spacedBy(spacing.md)) {
             RecordsCardTitle("달린 경로", trailing = distanceText(detail.distanceMeters))
-            Box(Modifier.fillMaxWidth().clip(LearnRunTheme.shapes.inset)) { routeMap(detail.runId, detail.paceChart, Modifier.fillMaxWidth()) }
+            Box(
+                Modifier.fillMaxWidth().clip(LearnRunTheme.shapes.inset),
+            ) { routeMap(detail.runId, detail.paceChart, Modifier.fillMaxWidth()) }
         }
     }
     LearnRunCard(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(spacing.md)) {

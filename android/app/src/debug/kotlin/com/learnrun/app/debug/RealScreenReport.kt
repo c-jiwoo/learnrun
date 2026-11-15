@@ -36,10 +36,10 @@ import com.learnrun.core.domain.report.slot.ResultSlot
 import com.learnrun.core.domain.report.slot.XpBadge
 import com.learnrun.feature.report.FinalizeStatus
 import com.learnrun.feature.report.ImprovementLine
-import com.learnrun.feature.report.RecommendationLine
 import com.learnrun.feature.report.JudgeCheck
 import com.learnrun.feature.report.JudgeCheckKind
 import com.learnrun.feature.report.JudgeCheckValue
+import com.learnrun.feature.report.RecommendationLine
 import com.learnrun.feature.report.ResultHeader
 import com.learnrun.feature.report.ResultHero
 import com.learnrun.feature.report.ResultScreen

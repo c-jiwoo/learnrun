@@ -7,7 +7,15 @@ import org.junit.jupiter.api.Test
 // 경로 페이스 색. 점 시각으로 받은 상태가 바뀌는 자리에서 선을 나눈다.
 class RoutePaceSectionsTest {
     // 위도 0.001도 ≈ 111m. 1초 간격으로 북쪽으로 곧게 달린 점들.
-    private fun samples(count: Int) = (0 until count).map { RouteSample(latitude = 37.5 + it * 0.001, longitude = 127.0, atEpochMs = it * 1_000L) }
+    private fun samples(count: Int) =
+        (0 until count).map {
+            RouteSample(
+                latitude = 37.5 + it * 0.001,
+                longitude = 127.0,
+                atEpochMs =
+                    it * 1_000L,
+            )
+        }
 
     @Test
     fun `상태가 바뀌는 점에서 색 선이 나뉘고 이웃 선은 경계 점을 같이 쓴다`() {
@@ -23,8 +31,20 @@ class RoutePaceSectionsTest {
 
         assertEquals(listOf(RoutePaceTone.IN_RANGE, RoutePaceTone.SLOW, RoutePaceTone.FAST), route.sections.map { it.tone })
         assertEquals(route.sections[0].points.last(), route.sections[1].points.first())
-        assertEquals(route.start, route.sections.first().points.first())
-        assertEquals(route.end, route.sections.last().points.last())
+        assertEquals(
+            route.start,
+            route.sections
+                .first()
+                .points
+                .first(),
+        )
+        assertEquals(
+            route.end,
+            route.sections
+                .last()
+                .points
+                .last(),
+        )
         assertEquals(route.pointCount + 2, route.sections.sumOf { it.points.size })
     }
 

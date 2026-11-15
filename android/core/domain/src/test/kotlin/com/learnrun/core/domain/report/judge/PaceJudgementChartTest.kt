@@ -84,7 +84,14 @@ class PaceJudgementChartTest {
         // 창 안의 시각은 그 창 상태, 첫 창 앞 시각은 null이다.
         val lastSpan = chart.spans.last()
         assertEquals(lastSpan.tone, chart.toneAt(lastSpan.startAt.plusMillis(1_000)))
-        assertNull(chart.toneAt(chart.spans.first().startAt.minusMillis(1_000)))
+        assertNull(
+            chart.toneAt(
+                chart.spans
+                    .first()
+                    .startAt
+                    .minusMillis(1_000),
+            ),
+        )
     }
 
     @Test

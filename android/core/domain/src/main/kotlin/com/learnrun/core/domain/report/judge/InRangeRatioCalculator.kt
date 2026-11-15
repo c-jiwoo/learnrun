@@ -140,7 +140,6 @@ object InRangeRatioCalculator {
         return excluded.smoothed(rules, judged = false) + judged.smoothed(rules, judged = true)
     }
 
-    /** 깊이 가드 경계(초/km). 5분 이동 평균이 이보다 느리면 실패다. */
     /**
      * 판정 창 하나가 목표 범위에 비해 어땠는지. [calculate]와 같은 경계로 센다. 3분 평균이 느린 쪽 경계보다 느리면 [PaceTone.SLOW],
      * 그 밖은 범위 안이고 그중 긴 이동 평균이 빠른 쪽 경계보다 빠르면 [PaceTone.FAST]다. 출발 구간이라 판정에서 뺀 창은 null이다.
@@ -167,6 +166,7 @@ object InRangeRatioCalculator {
         rules: JudgementWindowRules,
     ): Double = targetPace.slowSecPerKm + rules.slowToleranceSecPerKm + BOUNDARY_TOLERANCE
 
+    /** 깊이 가드 경계(초/km). 5분 이동 평균이 이보다 느리면 실패다. */
     fun collapseLimit(
         targetPace: PaceRange,
         rules: JudgementWindowRules,
