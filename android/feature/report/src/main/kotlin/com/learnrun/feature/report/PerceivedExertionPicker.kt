@@ -21,18 +21,20 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.style.TextAlign
 import com.learnrun.core.designsystem.component.LearnRunCard
+import com.learnrun.core.designsystem.component.LearnRunInfoCardTitle
 import com.learnrun.core.designsystem.component.keycap
 import com.learnrun.core.designsystem.theme.LearnRunTheme
-import com.learnrun.feature.report.sections.SectionTitle
 
 object PerceivedExertionTestTags {
+    const val CHOSEN = "report_exertion_chosen"
+
     fun option(level: Int): String = "report_exertion_$level"
 }
 
 /**
  * 체감 강도 5단계(T051, FR-014). 거뜬해요(1)·괜찮아요(2)·적당해요(3)·힘들어요(4)·한계예요(5) 중 하나를 숫자 키로 고른다.
- * [selected]는 저장된 값이고, 고르면 [onSelect]로 값을 넘긴다. 저장과 다시 그리기는 부르는 쪽이 한다.
- * 결과 화면과 011 기록 상세가 같이 쓸 수 있게 상태를 갖지 않는다.
+ * 한 번 고르면 바꿀 수 없어(2026-11-16) [selected]가 있으면 키 대신 "3 · 적당해요"처럼 고른 값만 보인다.
+ * 고르면 [onSelect]로 값을 넘기고, 저장과 다시 그리기는 부르는 쪽이 한다. 결과 화면과 기록 상세가 같이 쓴다.
  */
 @Composable
 fun PerceivedExertionPicker(
@@ -41,7 +43,18 @@ fun PerceivedExertionPicker(
     modifier: Modifier = Modifier,
 ) {
     LearnRunCard(modifier = modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(LearnRunTheme.spacing.lg)) {
-        SectionTitle(stringResource(R.string.report_exertion_title))
+        val title = stringResource(R.string.report_exertion_card_title)
+        if (selected != null && selected in 1..EXERTION_LABELS.size) {
+            LearnRunInfoCardTitle(title = title)
+            Text(
+                text = stringResource(R.string.report_exertion_chosen, selected, stringResource(EXERTION_LABELS[selected - 1])),
+                style = LearnRunTheme.typography.body,
+                color = LearnRunTheme.colors.textPrimary,
+                modifier = Modifier.testTag(PerceivedExertionTestTags.CHOSEN),
+            )
+            return@LearnRunCard
+        }
+        LearnRunInfoCardTitle(title = title, trailing = stringResource(R.string.report_exertion_title))
         Row(
             modifier = Modifier.fillMaxWidth().selectableGroup(),
             horizontalArrangement = Arrangement.spacedBy(LearnRunTheme.spacing.sm),
@@ -51,7 +64,7 @@ fun PerceivedExertionPicker(
                 ExertionKey(
                     level = level,
                     label = stringResource(label),
-                    selected = selected == level,
+                    selected = false,
                     onSelect = { onSelect(level) },
                     modifier = Modifier.weight(1f),
                 )

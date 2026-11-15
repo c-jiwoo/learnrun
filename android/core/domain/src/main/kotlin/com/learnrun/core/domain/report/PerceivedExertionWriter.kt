@@ -31,12 +31,16 @@ object PerceivedExertionRule {
 
     const val RUN_NOT_FOUND = "RUN_NOT_FOUND"
 
+    /** 이미 고른 체감 강도를 다른 값으로 바꾸려 했다. 한 번 고르면 바꿀 수 없다(009 FR-014, 2026-11-16). */
+    const val ALREADY_CHOSEN = "PERCEIVED_EXERTION_ALREADY_CHOSEN"
+
     private const val FIELD = "perceivedExertion"
 
     /**
      * [record]의 report에서 체감 강도만 [level]로 바꾼 값. 이미 같은 값이면 저장할 것이 없어 Success(null)다.
      * 비율·통과·실측 기록·칼로리 같은 확정 값은 다시 계산하지 않는다(data-model 1절).
      * 측정 기록은 003이 `MeasurementResult`에 체감 강도를 받으므로 거절하고, 종료 처리가 report를 쓰기 전이면 거절한다.
+     * 이미 다른 값을 골랐으면 [ALREADY_CHOSEN]으로 거절한다(2026-11-16).
      */
     fun apply(
         record: RunRecord?,
@@ -46,6 +50,9 @@ object PerceivedExertionRule {
         if (record == null) return DomainResult.Failure(DomainError.Conflict(RUN_NOT_FOUND))
         if (record.kind == RunKind.ASSESSMENT) return validationFailure(ValidationCodes.NOT_ALLOWED, "kind")
         val report = record.report ?: return validationFailure(ValidationCodes.REQUIRED, "report")
-        return DomainResult.Success(if (report.perceivedExertion == level) null else report.copy(perceivedExertion = level))
+        val chosen = report.perceivedExertion
+        if (chosen == level) return DomainResult.Success(null)
+        if (chosen != null) return DomainResult.Failure(DomainError.Conflict(ALREADY_CHOSEN))
+        return DomainResult.Success(report.copy(perceivedExertion = level))
     }
 }

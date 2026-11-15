@@ -64,7 +64,8 @@ class PerceivedExertionWriterTest {
     fun `다른 경로가 바꾼 report 값은 그대로 두고 체감 강도만 바꾼다`() =
         runTest {
             finishedRun()
-            val first = RepositoryFixtures.report().report
+            // 아직 체감 강도를 고르지 않은 report다.
+            val first = RepositoryFixtures.report().report.copy(perceivedExertion = null)
             assertEquals(DomainResult.Success(Unit), runs.supplementReport(runId, ReportResult(first)))
             val stale = stored()
             // 다른 경로(예: U3 추천 재계산)가 report를 먼저 바꿨다.
@@ -84,7 +85,7 @@ class PerceivedExertionWriterTest {
         }
 
     @Test
-    fun `같은 값이면 쓰지 않는다`() =
+    fun `같은 값이면 쓰지 않고 다른 값으로 바꾸려 하면 거절한다`() =
         runTest {
             finishedRun()
             runs.supplementReport(runId, RepositoryFixtures.report())
@@ -105,9 +106,14 @@ class PerceivedExertionWriterTest {
             assertEquals(DomainResult.Success(Unit), writer.update(runId, 3))
             assertEquals(0, writes)
 
-            assertEquals(DomainResult.Success(Unit), writer.update(runId, 4))
-            assertEquals(1, writes)
-            assertEquals(4, stored().report!!.perceivedExertion)
+            // 한 번 고른 체감 강도는 바꿀 수 없다(009 FR-014, 2026-11-16).
+            assertEquals(
+                DomainResult.Failure(DomainError.Conflict(PerceivedExertionRule.ALREADY_CHOSEN)),
+                writer.update(runId, 4),
+            )
+            assertEquals(0, writes)
+            assertEquals(3, stored().report!!.perceivedExertion)
+            assertEquals(1, reportOutboxCount())
         }
 
     @Test

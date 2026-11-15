@@ -88,11 +88,12 @@ import com.learnrun.core.designsystem.R as DesignR
 /**
  * 다른 spec이 채우는 상세 화면 자리(2026-11-06). feature 모듈은 서로를 모르니 app이 넘긴다. 비어 있으면 그 카드는 빠진다.
  * - [routeMap]: 009 경로 지도. "달린 경로" 카드 안에 그린다. 경로가 없을 때의 안내는 지도가 맡는다.
+ *   상세가 이미 만든 판정 그래프([RecordDetail.paceChart])를 넘겨 지도가 같은 판정 기준으로 선 색을 칠한다.
  * - [fatigue]: 008 피로도 카드. 저장된 판정이 없는 기록이면 아무것도 그리지 않는다.
  * - [recordCard]: 009 오늘의 한 장 자동 카드 미리보기. [onShareCard]는 아래 "인증하기" 키로 카메라를 연다(009 T141).
  */
 class RecordDetailSlots(
-    val routeMap: (@Composable (runId: Id, modifier: Modifier) -> Unit)? = null,
+    val routeMap: (@Composable (runId: Id, paceChart: PaceJudgementChart?, modifier: Modifier) -> Unit)? = null,
     val fatigue: (@Composable (runId: Id) -> Unit)? = null,
     val recordCard: (@Composable () -> Unit)? = null,
     val onShareCard: (() -> Unit)? = null,
@@ -277,7 +278,9 @@ private fun DetailContent(
     slots.routeMap?.let { routeMap ->
         LearnRunCard(Modifier.fillMaxWidth().testTag(RecordDetailTestTags.ROUTE), verticalArrangement = Arrangement.spacedBy(spacing.md)) {
             RecordsCardTitle("달린 경로", trailing = distanceText(detail.distanceMeters))
-            Box(Modifier.fillMaxWidth().clip(LearnRunTheme.shapes.inset)) { routeMap(detail.runId, Modifier.fillMaxWidth()) }
+            Box(
+                Modifier.fillMaxWidth().clip(LearnRunTheme.shapes.inset),
+            ) { routeMap(detail.runId, detail.paceChart, Modifier.fillMaxWidth()) }
         }
     }
     LearnRunCard(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(spacing.md)) {
@@ -609,8 +612,6 @@ private fun PaceJudgementChart.toFlowModel(): PaceFlowChartModel =
         points = points.map { ChartPoint(it.minute, it.paceSecPerKm) },
         fastSecPerKm = fastSecPerKm,
         slowSecPerKm = slowSecPerKm,
-        startExcludedUntilMinute = startExcludedUntilMinute,
-        trend = trend?.let { PaceFlowChartModel.Trend(it.startMinute, it.startPaceSecPerKm, it.endMinute, it.endPaceSecPerKm) },
         smoothingMinutes = smoothingMinutes,
     )
 

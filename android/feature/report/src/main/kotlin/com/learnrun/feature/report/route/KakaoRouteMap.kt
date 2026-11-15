@@ -31,6 +31,8 @@ import com.kakao.vectormap.route.RouteLineStyle
 import com.kakao.vectormap.route.RouteLineStyles
 import com.learnrun.core.designsystem.route.RouteCoordinate
 import com.learnrun.core.designsystem.route.RouteMapData
+import com.learnrun.core.designsystem.route.RoutePaceTone
+import com.learnrun.core.designsystem.route.routeToneColors
 import com.learnrun.core.designsystem.theme.LearnRunTheme
 import com.learnrun.core.map.MapViewLifecycleEffect
 import com.learnrun.feature.report.R
@@ -43,6 +45,7 @@ object KakaoRouteMapTestTags {
 private data class KakaoRouteStyle(
     val lineWidthPx: Float,
     val lineColor: Int,
+    val toneColors: Map<RoutePaceTone, Int>,
     val breakColor: Int,
     val startTextColor: Int,
     val endTextColor: Int,
@@ -68,12 +71,14 @@ fun KakaoRouteMap(
     val currentOnMapError by rememberUpdatedState(onMapError)
     val colors = LearnRunTheme.colors
     val sizes = LearnRunTheme.sizes
+    val toneColors = routeToneColors()
     val density = LocalDensity.current
     val style =
         with(density) {
             KakaoRouteStyle(
                 lineWidthPx = sizes.routeLine.toPx(),
                 lineColor = colors.gpsGood.toArgb(),
+                toneColors = toneColors.mapValues { it.value.toArgb() },
                 breakColor = colors.gpsLost.toArgb(),
                 startTextColor = colors.successText.toArgb(),
                 endTextColor = colors.primaryText.toArgb(),
@@ -121,8 +126,21 @@ private fun KakaoMap.drawRoute(
     val lineStyles = RouteLineStyles.from(RouteLineStyle.from(style.lineWidthPx, style.lineColor))
     val breakStyles = RouteLineStyles.from(RouteLineStyle.from(style.lineWidthPx, style.breakColor))
     // 끊긴 구간은 선을 나눠 회색 선으로 잇는다. 이어진 조각은 경로 색이다.
+    // 1km 구간이 얹혀 있으면 구간 페이스 색 선으로 나눠 그린다.
+    val lines =
+        if (route.sections.isEmpty()) {
+            route.pieces.filter { it.size >= 2 }.map { piece -> RouteLineSegment.from(piece.map { it.toLatLng() }, lineStyles) }
+        } else {
+            route.sections.filter { it.points.size >= 2 }.map { section ->
+                val color = style.toneColors[section.tone] ?: style.lineColor
+                RouteLineSegment.from(
+                    section.points.map { it.toLatLng() },
+                    RouteLineStyles.from(RouteLineStyle.from(style.lineWidthPx, color)),
+                )
+            }
+        }
     val segments =
-        route.pieces.filter { it.size >= 2 }.map { piece -> RouteLineSegment.from(piece.map { it.toLatLng() }, lineStyles) } +
+        lines +
             route.breaks.map { gap -> RouteLineSegment.from(listOf(gap.from.toLatLng(), gap.to.toLatLng()), breakStyles) }
     if (segments.isNotEmpty()) routeLineManager?.layer?.addRouteLine(RouteLineOptions.from(segments))
 

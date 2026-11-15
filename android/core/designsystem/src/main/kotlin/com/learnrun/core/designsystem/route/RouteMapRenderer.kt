@@ -72,6 +72,7 @@ data class RouteBounds(
 class RouteMapData private constructor(
     val pieces: List<List<RouteCoordinate>>,
     val breaks: List<RouteBreak>,
+    val sections: List<RouteSection> = emptyList(),
 ) {
     val isEmpty: Boolean get() = pieces.isEmpty()
 
@@ -93,12 +94,14 @@ class RouteMapData private constructor(
             )
         }
 
-    override fun equals(other: Any?): Boolean = other is RouteMapData && pieces == other.pieces && breaks == other.breaks
+    override fun equals(other: Any?): Boolean =
+        other is RouteMapData && pieces == other.pieces && breaks == other.breaks && sections == other.sections
 
-    override fun hashCode(): Int = 31 * pieces.hashCode() + breaks.hashCode()
+    override fun hashCode(): Int = (31 * pieces.hashCode() + breaks.hashCode()) * 31 + sections.hashCode()
 
     // 점 개수만 남긴다. 좌표는 넣지 않는다.
-    override fun toString(): String = "RouteMapData(pieces=${pieces.size}, points=$pointCount, breaks=${breaks.size})"
+    override fun toString(): String =
+        "RouteMapData(pieces=${pieces.size}, points=$pointCount, breaks=${breaks.size}, sections=${sections.size})"
 
     companion object {
         /** 연속 점 시각 차가 이 값을 넘으면 끊긴 구간으로 본다(009 T042). */
@@ -114,24 +117,61 @@ class RouteMapData private constructor(
             samples: List<RouteSample>,
             signalLost: List<LongRange> = emptyList(),
             maxGapMs: Long = MAX_POINT_GAP_MS,
+            toneAt: ((atEpochMs: Long) -> RoutePaceTone)? = null,
         ): RouteMapData {
             if (samples.isEmpty()) return EMPTY
             val ordered = samples.sortedBy { it.atEpochMs }
             val pieces = mutableListOf<List<RouteCoordinate>>()
             var current = mutableListOf(ordered.first().coordinate())
+            // [toneAt]이 있으면 선분마다 끝점 시각의 상태로 색을 정하고, 상태가 바뀌는 점에서 선을 나눈다. 이웃 선은 경계 점을 같이 쓴다.
+            val sections = mutableListOf<RouteSection>()
+            var section = mutableListOf(ordered.first().coordinate())
+            var tone: RoutePaceTone? = null
             ordered.zipWithNext().forEach { (a, b) ->
                 val cut = b.atEpochMs - a.atEpochMs > maxGapMs || signalLost.any { a.atEpochMs < it.last && it.first < b.atEpochMs }
                 if (cut) {
                     pieces += current
                     current = mutableListOf()
+                    if (section.size >= 2) sections += RouteSection(section, tone ?: RoutePaceTone.NONE)
+                    section = mutableListOf(b.coordinate())
+                    tone = null
+                } else if (toneAt != null) {
+                    val next = toneAt(b.atEpochMs)
+                    val previous = tone
+                    if (previous != null && next != previous) {
+                        sections += RouteSection(section, previous)
+                        section = mutableListOf(a.coordinate())
+                    }
+                    tone = next
+                    section += b.coordinate()
                 }
                 current += b.coordinate()
             }
             pieces += current
+            if (toneAt != null && section.size >= 2) sections += RouteSection(section, tone ?: RoutePaceTone.NONE)
             val breaks = pieces.zipWithNext().map { (before, after) -> RouteBreak(before.last(), after.first()) }
-            return RouteMapData(pieces, breaks)
+            // 모든 선이 기본 색이면 구간 색이 없는 경로와 같게 둔다.
+            val colored = sections.takeIf { list -> list.any { it.tone != RoutePaceTone.NONE } }.orEmpty()
+            return RouteMapData(pieces, breaks, colored)
         }
 
         private fun RouteSample.coordinate() = RouteCoordinate(latitude, longitude)
     }
+}
+
+/** 그 자리 페이스가 목표 범위에 비해 어땠는지(판정 기준). 판정에서 뺀 출발 구간·목표 범위 없음은 [NONE]이고 기본 경로 색으로 그린다. */
+enum class RoutePaceTone {
+    SLOW,
+    IN_RANGE,
+    FAST,
+    NONE,
+}
+
+/** 한 가지 페이스 색으로 그릴 선. 끊긴 구간을 넘지 않는다. */
+@Immutable
+data class RouteSection(
+    val points: List<RouteCoordinate>,
+    val tone: RoutePaceTone,
+) {
+    override fun toString(): String = "RouteSection(points=${points.size}, tone=$tone)"
 }
