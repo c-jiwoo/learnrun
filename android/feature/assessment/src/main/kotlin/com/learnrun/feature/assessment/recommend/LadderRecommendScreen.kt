@@ -42,6 +42,7 @@ import com.learnrun.core.designsystem.component.diorama.ZoneEmblem
 import com.learnrun.core.designsystem.component.enterUp
 import com.learnrun.core.designsystem.component.floating
 import com.learnrun.core.designsystem.format.LocalTimeFormatter
+import com.learnrun.core.designsystem.format.directionParticle
 import com.learnrun.core.designsystem.format.topicParticle
 import com.learnrun.core.designsystem.theme.LearnRunTheme
 import com.learnrun.core.designsystem.theme.LearnRunZones
@@ -379,7 +380,7 @@ private fun StageCard(
  * 이번 여정 목표 선택(FR-024, 2026-11-09).
  *
  * - 늘리기·줄이기: 늘 "내 목표"로 후보 하나(넣은 목표가 닿으면 그 값, 아니면 닿을 수 있는 가장 어려운 값)를 골라 두고 직접 입력을 둔다.
- *   넣은 목표가 닿지 않으면 경고 한 줄을 보인다(US2 AS11·AS12).
+ *   넣은 목표가 닿지 않으면 경고 한 줄을 보인다(US2 AS11·AS12). 1단계보다 쉬워 바꿨으면 같은 자리에 그 이유를 보인다(S15P31E104-614).
  * - 버티기: 30단계로 고정값에 못 닿을 때만 이정표를 고르고 기본은 가장 어려운 값이다(US2 AS10). 범위가 있으면 직접 입력도 둔다.
  *
  * 직접 입력을 쓰는 중이면 후보 선택을 푼다(`selectedIndex = -1`).
@@ -409,7 +410,7 @@ private fun IntermediatePicker(
             ),
         description =
             if (hold) stringResource(R.string.assessment_recommend_intermediate_body, journeyGoalText(finalGoal, kind)) else null,
-        notice = if (!hold && state.unreachableNotice) unreachableNotice(kind, state.finalGoal) else null,
+        notice = if (hold) null else goalNotice(state, kind, adjusted = options.last()),
         options = options.map { JourneyGoalOption(journeyGoalText(it, kind)) },
         selectedIndex = selected,
         onSelect = { index -> onSelect(options[index]) },
@@ -426,7 +427,7 @@ private fun IntermediatePicker(
 
 /**
  * 늘리기·줄이기 여정 목표 +/− 조절기(T192, 004 FR-010 2026-11-10). 넣은 목표가 닿으면 "내 목표를 확인해요"와 높일 수 있는 끝 값을,
- * 못 닿으면 "이번 여정 목표를 골라요"와 경고 한 줄을, 비웠으면 같은 제목과 "고른 값이 내 목표가 돼요"를 둔다.
+ * 못 닿거나 1단계보다 쉬워 바꿨으면 "이번 여정 목표를 골라요"와 경고 한 줄을, 비웠으면 같은 제목과 "고른 값이 내 목표가 돼요"를 둔다.
  */
 @Composable
 private fun GoalStepPicker(
@@ -437,7 +438,7 @@ private fun GoalStepPicker(
     val kind = steps.kind
     val index = steps.indexOf(state.selectedIntermediate).takeIf { it >= 0 } ?: steps.startIndex
     val current = steps.values[index]
-    val notice = if (state.unreachableNotice) unreachableNotice(kind, state.finalGoal) else null
+    val notice = goalNotice(state, kind, adjusted = steps.start)
     JourneyGoalPicker(
         title =
             stringResource(
@@ -515,6 +516,33 @@ private fun stepPrefixText(
     } else {
         goal.durationMs?.let { stringResource(R.string.assessment_recommend_goal_step_duration, durationText(it)) }
     }
+
+/**
+ * 여정 목표 고르기 경고 한 줄. 넣은 목표가 닿지 않으면 그 값을, 1단계보다 쉬워 바꿨으면 처음 골라 둔 값([adjusted])을 알린다.
+ * 둘 다 아니면 null이라 아무 줄도 보이지 않는다(S15P31E104-614).
+ */
+@Composable
+private fun goalNotice(
+    state: LadderRecommendUiState.Ready,
+    kind: JourneyKind,
+    adjusted: Goal,
+): String? =
+    when {
+        state.unreachableNotice -> unreachableNotice(kind, state.finalGoal)
+        state.easierNotice -> easierNotice(kind, adjusted)
+        else -> null
+    }
+
+/** 1단계보다 쉬운 넣은 목표를 바꾼 안내. 맞춘 값과 조사를 맞춘다(예: "2km로", "28분으로"). */
+@Composable
+private fun easierNotice(
+    kind: JourneyKind,
+    adjusted: Goal,
+): String? {
+    if (kind == JourneyKind.HOLD) return null
+    val value = stepValueText(adjusted, kind)
+    return stringResource(R.string.assessment_recommend_goal_easier, value, directionParticle(value))
+}
 
 /** 닿지 않는 넣은 목표 경고. 넣은 값과 조사를 맞춘다(예: "넣은 목표 25분은", "넣은 목표 8km는", T189). */
 @Composable
