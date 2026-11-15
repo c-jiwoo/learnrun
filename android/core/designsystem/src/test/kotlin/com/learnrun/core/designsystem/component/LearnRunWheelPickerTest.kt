@@ -1,5 +1,7 @@
 package com.learnrun.core.designsystem.component
 
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableDoubleStateOf
 import androidx.compose.runtime.mutableIntStateOf
@@ -16,6 +18,7 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.swipeDown
 import androidx.compose.ui.test.swipeUp
 import com.learnrun.core.designsystem.theme.LearnRunTheme
 import org.junit.Assert.assertEquals
@@ -220,5 +223,32 @@ class LearnRunWheelPickerTest {
         compose.runOnIdle { assertEquals(null, confirmed) }
         compose.onNodeWithTag(LearnRunNumberWheelTestTags.CONFIRM).performClick()
         compose.runOnIdle { assertEquals(65.3, confirmed!!, 0.0) }
+    }
+
+    @Test
+    fun `시트 안 휠이 끝 값에서 더 끌리거나 튕겨도 시트를 닫지 않는다`() {
+        var dismissed = 0
+        var selected by mutableIntStateOf(0)
+        compose.setContent {
+            LearnRunTheme(darkTheme = false) {
+                Box(Modifier.fillMaxSize()) {
+                    LearnRunSheet(visible = true, onDismissRequest = { dismissed++ }) {
+                        LearnRunWheelPicker(
+                            items = hours,
+                            selectedIndex = selected,
+                            onSelect = { selected = it },
+                            modifier = Modifier.testTag("wheel"),
+                        )
+                    }
+                }
+            }
+        }
+        compose.waitForIdle()
+        compose.onNodeWithTag("wheel").performTouchInput { swipeDown(startY = top + 10f, endY = bottom, durationMillis = 400) }
+        compose.waitForIdle()
+        compose.onNodeWithTag("wheel").performTouchInput { swipeDown(startY = top + 10f, endY = bottom, durationMillis = 40) }
+        compose.waitForIdle()
+        assertEquals(0, dismissed)
+        assertEquals(0, selected)
     }
 }

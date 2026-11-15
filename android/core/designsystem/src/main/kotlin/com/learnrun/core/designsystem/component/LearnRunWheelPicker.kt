@@ -30,7 +30,11 @@ import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
+import androidx.compose.ui.input.nestedscroll.NestedScrollSource
+import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.CustomAccessibilityAction
 import androidx.compose.ui.semantics.ProgressBarRangeInfo
@@ -42,6 +46,7 @@ import androidx.compose.ui.semantics.setProgress
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Preview
+import androidx.compose.ui.unit.Velocity
 import com.learnrun.core.designsystem.R
 import com.learnrun.core.designsystem.theme.LearnRunTheme
 import kotlinx.coroutines.flow.distinctUntilChanged
@@ -60,6 +65,9 @@ private const val WHEEL_SIDE_ROWS = WHEEL_VISIBLE_ROWS / 2
  *
  * 접근성 서비스에는 열 하나를 조절 가능한 값으로 보여 준다. [label]과 지금 값을 읽고, 늘리기·줄이기와 값 바로 정하기 동작을 준다.
  * [modifier]의 test tag는 열 전체에 붙는다. 가로 폭은 쓰는 쪽이 정한다(`Modifier.weight` 등).
+ *
+ * 끝 값에 닿은 뒤 남은 스크롤·플링은 휠이 받아 버린다. 바깥 [LearnRunSheet]로 넘기면 휠을 끝까지 굴린 손짓이 시트 닫기로 이어져
+ * 고르던 값이 사라진다.
  */
 @Composable
 fun LearnRunWheelPicker(
@@ -157,7 +165,7 @@ fun LearnRunWheelPicker(
         )
         LazyColumn(
             state = state,
-            modifier = Modifier.fillMaxSize(),
+            modifier = Modifier.fillMaxSize().nestedScroll(ConsumeWheelOverscroll),
             contentPadding = PaddingValues(vertical = sizes.wheelRow * WHEEL_SIDE_ROWS),
             flingBehavior = rememberSnapFlingBehavior(lazyListState = state, snapPosition = SnapPosition.Center),
             horizontalAlignment = Alignment.CenterHorizontally,
@@ -200,6 +208,20 @@ fun LearnRunWheelPicker(
                 .background(Brush.verticalGradient(listOf(surface.copy(alpha = 0f), surface))),
         )
     }
+}
+
+/** 휠 끝에서 남은 스크롤·플링을 바깥으로 넘기지 않는다. 휠 안에서 쓰고 남은 양만 받으므로 휠 스크롤은 그대로다. */
+private object ConsumeWheelOverscroll : NestedScrollConnection {
+    override fun onPostScroll(
+        consumed: Offset,
+        available: Offset,
+        source: NestedScrollSource,
+    ): Offset = available
+
+    override suspend fun onPostFling(
+        consumed: Velocity,
+        available: Velocity,
+    ): Velocity = available
 }
 
 /** 열 가운데(선택 줄)에 가장 가까운 항목. 아직 배치 전이면 첫 항목 index다. */
