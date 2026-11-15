@@ -486,3 +486,12 @@ internal fun kmLabelText(meters: Double): String {
         }
     }
 }
+
+/**
+ * 이름 줄 높이(dp 값). 기본은 [DistanceSceneLayout.LABEL_ROW]이고, 이름·거리 두 줄을 잰 높이([textDp])와 위 여백([top])이
+ * 그보다 크면 그만큼 늘린다. 고정 높이로 두면 시스템 글꼴 1.1배부터 거리 글자가 잘린다.
+ */
+internal fun labelRowHeight(
+    textDp: Float,
+    top: Float,
+): Float = max(DistanceSceneLayout.LABEL_ROW, top + textDp)
