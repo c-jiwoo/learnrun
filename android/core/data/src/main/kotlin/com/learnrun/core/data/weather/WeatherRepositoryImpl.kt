@@ -104,21 +104,18 @@ class WeatherRepositoryImpl
                         show(WeatherFreshnessPolicy.forecast(hours, now, fetchedAt = now))
                     }
                 }
-            }.catch { emit(WindForecast.Unavailable) } // 위치 권한이 없는 경우
+            }.catch { emit(WindForecast.Unavailable) }
 
-        // 권한 외 위치 요청 오류(등록 실패 등)는 잠시 뒤 다시 구독한다. 권한 오류는 GPS 권한 카드가 맡으므로 끝낸다.
+        // 위치 요청 오류는 잠시 뒤 다시 구독한다. 권한이 없을 때(SecurityException)도 같다. 화면을 연 채
+        // GPS 권한 카드에서 권한을 주면 다음 구독부터 날씨를 받는다(019 U9, 2026-11-13 실기기에서 화면을 다시 열어야 떴다).
         private fun locationEvents(): Flow<LocationEvent> =
             locations
                 .fixes()
                 .map<LocationFix, LocationEvent> { LocationEvent.Fix(it) }
-                .retryWhen { cause, _ ->
-                    if (cause is SecurityException) {
-                        false
-                    } else {
-                        emit(LocationEvent.Error)
-                        delay(PreRunConfig.WEATHER_LOCATION_RETRY_MS)
-                        true
-                    }
+                .retryWhen { _, _ ->
+                    emit(LocationEvent.Error)
+                    delay(PreRunConfig.WEATHER_LOCATION_RETRY_MS)
+                    true
                 }
 
         private sealed interface LocationEvent {
