@@ -314,7 +314,7 @@ Epic: S15P31E104-180
 
 - [x] T142 [US1] 결과·기록 상세에 이동 시간, 총 소요 시간, 근거가 있는 멈춤·일시정지, 목표·인정량·저장된 달성 여부와 종료 사유를 공통 표시한다. 러닝·워치·공유 카드의 elapsed 명칭을 총 소요 시간으로 맞추고 중첩 구간·앱 공백·옛 기록·목표 달성과 통과 판정 분리를 테스트한다. (`android/core/domain/`, `android/core/data/`, `android/core/designsystem/`, `android/feature/report/`, `android/feature/records/`, `android/feature/tracking/`, `android/wear/`) (S15P31E104-543)
 
-## Phase 10: User Story 6 - 결과 화면과 기록 상세에서 같은 내용을 같은 순서로 본다 (Priority: P1)
+## Phase 10: User Story 6 - 결과 화면과 기록 상세에서 같은 내용을 같은 순서로 본다 (Priority: P1) (S15P31E104-616)
 
 **Goal**: 결과 화면과 기록 상세(기록 유지·기록 도전)를 같은 화면으로 합친다. 판정 카드는 목표 거리·목표 시간·후반 페이스 세 줄, 페이스 흐름은 3분·5분 평균 선, 경로는 판정 기준 페이스 색으로 보인다. 계산 설명은 i 버튼 설명 창으로 옮긴다(2026-11-16 결정).
 
