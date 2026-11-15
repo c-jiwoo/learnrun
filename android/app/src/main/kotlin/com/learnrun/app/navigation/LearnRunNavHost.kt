@@ -386,6 +386,16 @@ fun LearnRunNavHost(
         null,
     // 009 지표 그래프(결과 화면 "자세히 보기"·011 기록 상세 그래프). null이면 등록하지 않는다.
     metricsScreen: (@Composable (runId: String, onBack: () -> Unit) -> Unit)? = null,
+    // 011 기록 상세를 009 결과 화면(기록 상세 모드)으로 그린다(009 US6, 2026-11-16). 측정 기록이면 [assessmentDetail]을 그린다.
+    // null이면 예전 011 상세를 그대로 쓴다(화면 뼈대 테스트).
+    recordResultScreen: (
+        @Composable (
+            runId: String,
+            onBack: () -> Unit,
+            onOpenConsentSettings: () -> Unit,
+            assessmentDetail: @Composable () -> Unit,
+        ) -> Unit
+    )? = null,
     // 011 기록 상세가 결과 화면(009)과 같이 보이는 자리(2026-11-06). null이면 그 카드를 그리지 않는다.
     // detailRouteMap: 저장 경로 지도. detailFatigue: 008 피로도 카드. detailRecordCard: 오늘의 한 장(사진 고르기·공유).
     detailRouteMap: (@Composable (runId: Id, paceChart: PaceJudgementChart?, modifier: Modifier) -> Unit)? = null,
@@ -806,19 +816,33 @@ fun LearnRunNavHost(
                                 )
                             }
                             // 오늘의 한 장은 사진을 고르면 상세 대신 카드 화면을 그리므로 상세 본문을 감싼다.
-                            if (detailRecordCard != null) {
-                                detailRecordCard(id) { section, onShareCard ->
-                                    detail(
-                                        RecordDetailSlots(
-                                            routeMap = detailRouteMap,
-                                            fatigue = detailFatigue,
-                                            recordCard = section,
-                                            onShareCard = onShareCard,
-                                        ),
-                                    )
+                            val oldDetail: @Composable () -> Unit = {
+                                if (detailRecordCard != null) {
+                                    detailRecordCard(id) { section, onShareCard ->
+                                        detail(
+                                            RecordDetailSlots(
+                                                routeMap = detailRouteMap,
+                                                fatigue = detailFatigue,
+                                                recordCard = section,
+                                                onShareCard = onShareCard,
+                                            ),
+                                        )
+                                    }
+                                } else {
+                                    detail(RecordDetailSlots(routeMap = detailRouteMap, fatigue = detailFatigue))
                                 }
+                            }
+                            if (recordResultScreen != null) {
+                                // 기록 유지·기록 도전은 결과 화면과 같은 화면이다. 열람 표시는 011 상세가 하던 대로 남긴다.
+                                LaunchedEffect(id, resultSeen) { resultSeen.markSeen(id, ViewOrigin.RECORD_DETAIL) }
+                                recordResultScreen(
+                                    rawId,
+                                    { navController.popBackStack() },
+                                    { navController.navigate(LearnRunRoutes.settingsItem(SettingsItem.CONSENT)) },
+                                    oldDetail,
+                                )
                             } else {
-                                detail(RecordDetailSlots(routeMap = detailRouteMap, fatigue = detailFatigue))
+                                oldDetail()
                             }
                         } else {
                             DestinationPlaceholder(

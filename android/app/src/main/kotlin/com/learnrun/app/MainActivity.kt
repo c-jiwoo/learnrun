@@ -66,6 +66,7 @@ import com.learnrun.feature.feedback.AiFeedbackConsentNotice
 import com.learnrun.feature.foundation.consent.ConsentSettingsRoute
 import com.learnrun.feature.foundation.consent.ReconsentGate
 import com.learnrun.feature.report.ResultRoute
+import com.learnrun.feature.report.ResultScreenMode
 import com.learnrun.feature.report.ResultScreenSlots
 import com.learnrun.feature.report.UpdatePerceivedExertionUseCase
 import com.learnrun.feature.report.charts.MetricDetailRoute
@@ -278,16 +279,29 @@ class MainActivity : ComponentActivity() {
                                         viewModel = hiltViewModel(),
                                         onClose = onClose,
                                         onOpenAssessment = onOpenAssessment,
-                                        // "자세히 보기"는 지표 그래프 route(009 T067)로 연결한다.
                                         slots =
                                             ResultScreenSlots(
-                                                onOpenDetails = onOpenDetails,
                                                 aiFeedbackConsentNotice = {
                                                     AiFeedbackConsentNotice(onOpenConsentSettings)
                                                 },
                                             ),
                                         // 오늘의 한 장(009 US5). 결과 화면과 같은 nav 항목이라 runId를 같이 받는다.
                                         recordCard = hiltViewModel(),
+                                    )
+                                },
+                                // 011 기록 상세. 기록 유지·기록 도전은 결과 화면을 기록 상세 모드로 그린다(009 US6). runId는 같은 nav 인자 이름이다.
+                                recordResultScreen = { _, onBack, onOpenConsentSettings, assessmentDetail ->
+                                    ResultRoute(
+                                        viewModel = hiltViewModel(),
+                                        onClose = onBack,
+                                        onOpenAssessment = {},
+                                        slots =
+                                            ResultScreenSlots(
+                                                aiFeedbackConsentNotice = { AiFeedbackConsentNotice(onOpenConsentSettings) },
+                                                assessmentDetail = assessmentDetail,
+                                            ),
+                                        recordCard = hiltViewModel(),
+                                        mode = ResultScreenMode.DETAIL,
                                     )
                                 },
                                 // 009 지표 그래프. runId는 nav 인자라 hiltViewModel의 SavedStateHandle로 들어간다.
