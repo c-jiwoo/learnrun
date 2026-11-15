@@ -15,6 +15,8 @@
     <string name="run_title">러닝</string>
     <!-- 워밍업 3분을 못 채운 기록은 저장하지 않는다(009 FR-006, 2026-11-06) -->
     <string name="run_discarded_short">3분 미만 러닝은 저장하지 않아요</string>
+    <!-- 달리는 중 시스템 뒤로가기는 화면을 닫지 않고 이 안내만 잠깐 띄운다(019 QA 하단 탭 없는 화면 표, S15P31E104-612) -->
+    <string name="run_back_blocked">러닝 중에는 화면을 닫을 수 없어요. 아래 버튼으로 멈추거나 끝내요</string>
     <!-- 002 온보딩 첫 화면 자리 -->
     <string name="onboarding_placeholder_title">온보딩</string>
     <!-- 온보딩을 마치지 않고 홈·달리기·측정 시작에 들어오면 온보딩으로 돌리며 보여 준다(002 FR-024) -->
