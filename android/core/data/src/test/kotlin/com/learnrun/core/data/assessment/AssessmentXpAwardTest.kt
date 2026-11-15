@@ -161,6 +161,25 @@ class AssessmentXpAwardTest {
             assertEquals(10, awards.byRun(user, nextWeek.id.toString())?.amount)
         }
 
+    // S15P31E104-588: 결과 화면 "+10 XP"는 실제 적립과 맞아야 한다. 유효 측정 XP는 체감 강도 저장 때 생기므로 저장 전에도 미리 맞춘다.
+    @Test
+    fun `결과 화면 값은 같은 날 다른 측정이 XP를 받았으면 이 측정에 XP가 없다고 알린다`() =
+        runTest {
+            val invalid = insertRun(AssessmentFixtures.US3_INVALID.first().spec, seed = 21)
+            val sameDay = insertRun(AssessmentFixtures.USER_12MIN.spec, seed = 22)
+            val nextWeek = insertRun(AssessmentFixtures.USER_12MIN.spec, seed = 23, weeksLater = 1)
+
+            assertEquals(true, repository.evaluate(sameDay.id).getOrNull()?.earnsXp)
+            assertTrue(repository.saveInvalid(invalid.id) is DomainResult.Success)
+
+            // 무효 측정은 그 run 행으로, 같은 날 유효 측정은 저장 전·후 모두 하루 1회 규칙으로 본다.
+            assertEquals(true, repository.evaluate(invalid.id).getOrNull()?.earnsXp)
+            assertEquals(false, repository.evaluate(sameDay.id).getOrNull()?.earnsXp)
+            assertTrue(repository.saveValid(sameDay.id, perceivedExertion = 3) is DomainResult.Success)
+            assertEquals(false, repository.evaluate(sameDay.id).getOrNull()?.earnsXp)
+            assertEquals(true, repository.evaluate(nextWeek.id).getOrNull()?.earnsXp)
+        }
+
     @Test
     fun `무효 측정을 저장해도 측정 결과를 넘겨 hook을 한 번 부른다`() =
         runTest {

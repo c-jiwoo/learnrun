@@ -18,6 +18,8 @@ sealed interface AssessmentResultUiState {
         val saving: Boolean,
         val problem: ResultProblem? = null,
         val firstMeasurement: Boolean = true,
+        // 측정 XP는 하루 1회다. 같은 날 다른 측정이 이미 받았으면 "+10 XP"를 보이지 않는다(S15P31E104-588).
+        val earnsXp: Boolean = true,
     ) : AssessmentResultUiState
 
     /** 무효 측정. 체감 강도를 묻지 않고 이유와 해결 방법, "다시 재기"만 준다(FR-017). [advice]로 연속 무효를 강조한다(FR-021). */

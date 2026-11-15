@@ -210,7 +210,7 @@ Epic: S15P31E104-241
 ## 측정 XP 하루 1회 (S15P31E104-580)
 
 - [x] T093 [US1] 측정 XP를 하루(run 시작 지역 날짜) 1회로 제한한다. 서버 `XpAwardService`는 같은 날 다른 측정에 XP가 있으면 행을 만들지 않고, 앱 `XpAwardWriter`도 같은 규칙으로 임시 행을 만들지 않는다. 서버 통합 테스트와 앱 테스트 포함 (server/src/main/java/com/learnrun/engagement/xp/XpAwardService.java, android/core/data/src/main/kotlin/com/learnrun/core/data/engagement/XpAwardWriter.kt, android/core/data/src/main/kotlin/com/learnrun/core/data/engagement/room/EngagementDaos.kt)
-- [ ] T094 [US1] 같은 날 두 번째 측정의 결과 화면에서 "+10 XP"를 보이지 않는다. 지금은 첫 측정이면 적립 여부와 관계없이 `AssessmentDemo.FIRST_MEASUREMENT_XP`를 보인다. 실제 적립 여부(같은 날 측정 XP 유무)를 결과 상태로 넘겨 표시를 맞춘다. 후속 작업이라 Jira는 따로 만든다 (android/feature/assessment/src/main/kotlin/com/learnrun/feature/assessment/result/AssessmentResultScreen.kt)
+- [x] T094 [US1] 같은 날 두 번째 측정의 결과 화면에서 "+10 XP"를 보이지 않는다. 지금은 첫 측정이면 적립 여부와 관계없이 `AssessmentDemo.FIRST_MEASUREMENT_XP`를 보인다. 실제 적립 여부(같은 날 측정 XP 유무)를 결과 상태로 넘겨 표시를 맞춘다. 후속 작업이라 Jira는 따로 만든다 (android/feature/assessment/src/main/kotlin/com/learnrun/feature/assessment/result/AssessmentResultScreen.kt)
 
 ## Dependencies & Execution Order
 
