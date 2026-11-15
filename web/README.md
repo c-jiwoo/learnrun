@@ -82,7 +82,7 @@ web/
 
    랜딩을 그룹으로 옮길 때는 `app/page.tsx`를 `app/(site)/page.tsx`로 옮긴다. 같은 URL을 두 곳에 두면 빌드가 실패한다.
 
-- 랜딩의 다운로드 버튼은 지금 비활성이다. 다운로드 페이지를 만들면 `features/landing/components/hero-section.tsx`의 버튼을 `ButtonLink`로 바꾼다.
+- 랜딩의 다운로드 버튼은 Jenkins dev 빌드가 올리는 최신 APK(`https://learn-run.run/download/latest/learnrun-app.apk`)로 바로 연결한다. 다운로드 페이지를 따로 만들면 `features/landing/components/hero-section.tsx`의 링크를 그 페이지로 바꾼다.
 - 어드민·로깅처럼 사용자 데이터나 서버 로그를 보는 페이지는 화면 틀까지만 만든다. 권한·열람 기록·보여 줄 범위는 016 spec에서 정하고, 인증이 붙기 전에는 배포하지 않는다.
 
 ## 스타일 규칙

@@ -1,4 +1,7 @@
-import { Button, Container } from "@/components/ui";
+import { ButtonLink, Container } from "@/components/ui";
+
+// Jenkins dev 빌드가 올리는 최신 Android APK(infra/README.md "dev 빌드 APK 다운로드"). 빌드마다 같은 주소로 바뀐다.
+const APK_URL = "https://learn-run.run/download/latest/learnrun-app.apk";
 
 export function HeroSection() {
   return (
@@ -9,8 +12,7 @@ export function HeroSection() {
         <p className="text-body text-text-secondary">
           첫 측정으로 내 페이스를 찾고, 스테이지를 하나씩 올리며 러닝을 습관으로 만듭니다.
         </p>
-        {/* 다운로드 페이지가 생기면 ButtonLink(href="/download")로 바꾼다. */}
-        <Button disabled>앱 다운로드 준비 중</Button>
+        <ButtonLink href={APK_URL}>Android 앱 다운로드</ButtonLink>
       </Container>
     </section>
   );
