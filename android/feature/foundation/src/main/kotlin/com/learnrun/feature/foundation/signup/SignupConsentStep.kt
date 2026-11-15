@@ -24,8 +24,10 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -55,6 +57,7 @@ import com.learnrun.core.designsystem.component.keycap
 import com.learnrun.core.designsystem.theme.LearnRunTheme
 import com.learnrun.core.domain.model.consent.ConsentKind
 import com.learnrun.feature.foundation.R
+import kotlinx.coroutines.delay
 import com.learnrun.core.designsystem.R as DesignR
 
 object SignupConsentTestTags {
@@ -71,6 +74,13 @@ object SignupConsentTestTags {
 }
 
 /**
+ * 동의 단계가 화면에 들어온 뒤 "동의하고 시작하기"가 탭을 받지 않는 시간. 이 키는 2/3 "다음"과 같은 자리라, "다음"을 빠르게 두 번 누르면
+ * 두 번째 탭이 동의 화면을 보기도 전에 이 키에 들어가 필수 동의가 처리됐다(S15P31E104-611).
+ * 시스템 더블탭 간격(300ms)보다 넉넉하게 잡되, 화면을 보고 누르는 사람은 느끼지 못할 만큼 짧게 둔다.
+ */
+internal const val CONSENT_SUBMIT_GUARD_MILLIS = 500L
+
+/**
  * 가입 동의 단계(T097, US5 AS1·AS2, FR-013). Figma 흐름대로 필수인 AI 피드백 외부 전송은 아래 "동의하고 시작하기" 키로 동의하고,
  * 선택인 학습 활용은 카드 안 스위치로 따로 받는다. "전문 보기"를 누르면 `GET /consent-documents`의 현재 문구를 카드 안에 펼친다.
  */
@@ -82,6 +92,12 @@ internal fun SignupConsentStep(
 ) {
     val stagger = LearnRunTheme.motion.staggerMillis
     var showTerms by rememberSaveable { mutableStateOf(false) }
+    // 막 나타난 동안 들어온 탭은 앞 단계 연타로 보고 버린다. 키 모양은 그대로 두므로 화면에서 달라지는 건 없다.
+    var acceptsSubmit by remember { mutableStateOf(false) }
+    LaunchedEffect(Unit) {
+        delay(CONSENT_SUBMIT_GUARD_MILLIS)
+        acceptsSubmit = true
+    }
     FirstRunScaffold(
         scene = FirstRunScene.CONSENT,
         modifier = modifier.testTag(SignupConsentTestTags.STEP),
@@ -90,6 +106,7 @@ internal fun SignupConsentStep(
             SignupNextButton(
                 state = state,
                 onNext = {
+                    if (!acceptsSubmit) return@SignupNextButton
                     // 필수 항목은 이 키로 동의한다.
                     actions.setAiFeedbackAgreed(true)
                     actions.submitConsent()
