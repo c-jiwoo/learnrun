@@ -33,6 +33,8 @@ import com.learnrun.core.designsystem.component.LearnRunCheckRow
 import com.learnrun.core.designsystem.component.LearnRunCoachRow
 import com.learnrun.core.designsystem.component.LearnRunCoachTone
 import com.learnrun.core.designsystem.component.LearnRunInsetTile
+import com.learnrun.core.designsystem.component.LearnRunPrimaryButton
+import com.learnrun.core.designsystem.component.LearnRunSecondaryButton
 import com.learnrun.core.designsystem.component.LearnRunSoftIconTile
 import com.learnrun.core.designsystem.component.LearnRunStatusPill
 import com.learnrun.core.designsystem.component.LearnRunStatusPillTone
@@ -49,6 +51,7 @@ import com.learnrun.core.domain.weeklyreport.WeeklyPick
 import com.learnrun.core.domain.weeklyreport.WeeklyPickRole
 import com.learnrun.core.domain.weeklyreport.WeeklyPrevious
 import com.learnrun.core.domain.weeklyreport.WeeklyReport
+import com.learnrun.core.domain.weeklyreport.WeeklyReportRefresh
 import com.learnrun.core.domain.weeklyreport.WeeklySummaryValues
 import com.learnrun.core.domain.weeklyreport.WeeklyVerdict
 import com.learnrun.feature.records.R
@@ -82,7 +85,7 @@ fun WeeklyReportDetailRoute(
             }
         }
     }
-    WeeklyReportDetailScreen(state, onBack, onOpenRun)
+    WeeklyReportDetailScreen(state, onBack, onOpenRun, viewModel::retry)
 }
 
 /**
@@ -97,6 +100,7 @@ fun WeeklyReportDetailScreen(
     state: WeeklyReportDetailState,
     onBack: () -> Unit,
     onOpenRun: (RunId) -> Unit,
+    onRetry: () -> Unit = {},
 ) {
     val spacing = LearnRunTheme.spacing
     val report = state.report
@@ -111,14 +115,34 @@ fun WeeklyReportDetailScreen(
         LearnRunTopBar(title = stringResource(R.string.weekly_report_title), onBack = onBack)
         Column(Modifier.padding(horizontal = spacing.screenHorizontal), verticalArrangement = Arrangement.spacedBy(spacing.lg)) {
             if (report == null) {
-                Text(
-                    stringResource(R.string.weekly_report_loading),
-                    style = LearnRunTheme.typography.body,
-                    color = LearnRunTheme.colors.textSecondary,
-                )
+                WeeklyReportUnavailable(state.refresh, onBack, onRetry)
             } else {
                 WeeklyReportContent(report, onOpenRun)
             }
+        }
+    }
+}
+
+/** 리포트가 아직 없을 때. 조회 중이면 불러오는 중, 서버에 없으면 없음과 뒤로, 실패면 다시 시도를 보인다(S15P31E104-607). */
+@Composable
+private fun WeeklyReportUnavailable(
+    refresh: WeeklyReportRefresh?,
+    onBack: () -> Unit,
+    onRetry: () -> Unit,
+) {
+    val (message, body) =
+        when (refresh) {
+            WeeklyReportRefresh.MISSING -> R.string.weekly_report_missing to R.string.weekly_report_missing_body
+            WeeklyReportRefresh.FAILED -> R.string.weekly_report_failed to R.string.weekly_report_failed_body
+            else -> R.string.weekly_report_loading to null
+        }
+    Column(Modifier.testTag("weekly_report_unavailable"), verticalArrangement = Arrangement.spacedBy(LearnRunTheme.spacing.md)) {
+        Text(stringResource(message), style = LearnRunTheme.typography.title, color = LearnRunTheme.colors.textPrimary)
+        body?.let { Text(stringResource(it), style = LearnRunTheme.typography.body, color = LearnRunTheme.colors.textSecondary) }
+        when (refresh) {
+            WeeklyReportRefresh.MISSING -> LearnRunSecondaryButton(stringResource(R.string.weekly_report_back), onBack)
+            WeeklyReportRefresh.FAILED -> LearnRunPrimaryButton(stringResource(R.string.weekly_report_retry), onRetry)
+            else -> Unit
         }
     }
 }

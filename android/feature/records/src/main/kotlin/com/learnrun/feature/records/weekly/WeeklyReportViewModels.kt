@@ -4,6 +4,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.learnrun.core.domain.weeklyreport.WeeklyReport
 import com.learnrun.core.domain.weeklyreport.WeeklyReportListItem
+import com.learnrun.core.domain.weeklyreport.WeeklyReportRefresh
 import com.learnrun.core.domain.weeklyreport.WeeklyReportRepository
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -53,6 +54,8 @@ class WeeklyReportListViewModel(
 data class WeeklyReportDetailState(
     val report: WeeklyReport? = null,
     val loaded: Boolean = false,
+    /** Room에 없어 단건 조회를 했는데 결과가 없음·실패면 그 값. 조회 중이거나 리포트가 있으면 null이다. */
+    val refresh: WeeklyReportRefresh? = null,
 )
 
 /**
@@ -72,13 +75,29 @@ class WeeklyReportDetailViewModel(
     init {
         viewModelScope.launch {
             reports.observe(weekStart).collect { report ->
-                mutableState.value = WeeklyReportDetailState(report, loaded = true)
+                mutableState.value =
+                    mutableState.value.copy(report = report, loaded = true, refresh = mutableState.value.refresh.takeIf { report == null })
                 if (report == null && !refreshed) {
                     refreshed = true
-                    reports.refresh(weekStart)
+                    refreshOnce()
                 }
                 markReadIfShown()
             }
+        }
+    }
+
+    /** 불러오지 못했을 때 화면의 "다시 시도". */
+    fun retry() {
+        if (state.value.report != null) return
+        viewModelScope.launch { refreshOnce() }
+    }
+
+    // 조회 중에는 refresh를 비워 "불러오는 중"을 보이고, 끝났는데 리포트가 없으면 없음·실패를 남긴다(S15P31E104-607).
+    private suspend fun refreshOnce() {
+        mutableState.value = mutableState.value.copy(refresh = null)
+        val result = reports.refresh(weekStart)
+        if (result != WeeklyReportRefresh.FOUND && state.value.report == null) {
+            mutableState.value = mutableState.value.copy(refresh = result)
         }
     }
 

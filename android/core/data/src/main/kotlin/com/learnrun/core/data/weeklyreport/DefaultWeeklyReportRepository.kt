@@ -10,11 +10,13 @@ import com.learnrun.core.data.repository.observeAccount
 import com.learnrun.core.data.repository.write
 import com.learnrun.core.data.sync.OutboxWriter
 import com.learnrun.core.domain.common.Clock
+import com.learnrun.core.domain.common.DomainError
 import com.learnrun.core.domain.common.DomainResult
 import com.learnrun.core.domain.port.SyncCoordinator
 import com.learnrun.core.domain.port.SyncReason
 import com.learnrun.core.domain.weeklyreport.WeeklyReport
 import com.learnrun.core.domain.weeklyreport.WeeklyReportListItem
+import com.learnrun.core.domain.weeklyreport.WeeklyReportRefresh
 import com.learnrun.core.domain.weeklyreport.WeeklyReportRepository
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
@@ -61,10 +63,23 @@ class DefaultWeeklyReportRepository(
                 db.weeklyReportDao().observe(weekStart).map { it?.toDomain() }
             }.distinctUntilChanged()
 
-    override suspend fun refresh(weekStart: LocalDate) =
-        quietly {
-            val result = apiCall { api.getWeeklyReport(weekStart) }
-            if (result is DomainResult.Success) store(result.value)
+    override suspend fun refresh(weekStart: LocalDate): WeeklyReportRefresh =
+        try {
+            when (val result = apiCall { api.getWeeklyReport(weekStart) }) {
+                is DomainResult.Success -> {
+                    if (store(result.value)) WeeklyReportRefresh.FOUND else WeeklyReportRefresh.FAILED
+                }
+
+                // 404는 apiCall에서 Validation으로 온다. 다시 물어봐도 없으니 없음으로 본다.
+                is DomainResult.Failure -> {
+                    if (result.error is DomainError.Validation) WeeklyReportRefresh.MISSING else WeeklyReportRefresh.FAILED
+                }
+            }
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            Log.w("WeeklyReportRepository", "주간 리포트를 받지 못했어요: ${e.javaClass.simpleName}")
+            WeeklyReportRefresh.FAILED
         }
 
     override suspend fun markRead(weekStart: LocalDate) {

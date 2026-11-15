@@ -20,6 +20,7 @@ import com.learnrun.core.domain.weeklyreport.WeeklyGoal
 import com.learnrun.core.domain.weeklyreport.WeeklyGoalStatus
 import com.learnrun.core.domain.weeklyreport.WeeklyReport
 import com.learnrun.core.domain.weeklyreport.WeeklyReportListItem
+import com.learnrun.core.domain.weeklyreport.WeeklyReportRefresh
 import com.learnrun.core.fixtures.records.FakeWeeklyReportRepository
 import com.learnrun.core.fixtures.records.WeeklyReportScenario
 import com.learnrun.core.fixtures.records.WeeklyReportScenarios
@@ -209,6 +210,55 @@ class WeeklyReportScreensTest {
                     ?.weekStart,
             )
             assertEquals(listOf(week), repository.refreshRequests)
+        } finally {
+            Dispatchers.resetMain()
+        }
+    }
+
+    @OptIn(ExperimentalCoroutinesApi::class)
+    @Test
+    fun `푸시로 연 주 리포트가 서버에 없으면 불러오는 중에서 멈추지 않고 없다고 알린다`() {
+        Dispatchers.setMain(UnconfinedTestDispatcher())
+        try {
+            val week = WeeklyReportScenarios.WEEK
+            val model = WeeklyReportDetailViewModel(week, FakeWeeklyReportRepository())
+
+            assertEquals(WeeklyReportRefresh.MISSING, model.state.value.refresh)
+            compose.setContent { LearnRunTheme(darkTheme = false) { WeeklyReportDetailScreen(model.state.value, {}, {}) } }
+            compose.onNodeWithText("이 주 리포트가 없어요").assertIsDisplayed()
+            compose.onAllNodesWithText("주간 리포트를 불러오는 중이에요").assertCountEquals(0)
+        } finally {
+            Dispatchers.resetMain()
+        }
+    }
+
+    @OptIn(ExperimentalCoroutinesApi::class)
+    @Test
+    fun `불러오지 못하면 다시 시도로 다시 조회하고 받으면 리포트를 보인다`() {
+        Dispatchers.setMain(UnconfinedTestDispatcher())
+        try {
+            val week = WeeklyReportScenarios.WEEK
+            val repository = FakeWeeklyReportRepository().apply { refreshResult = WeeklyReportRefresh.FAILED }
+            val model = WeeklyReportDetailViewModel(week, repository)
+            assertEquals(WeeklyReportRefresh.FAILED, model.state.value.refresh)
+
+            var retried = 0
+            compose.setContent { LearnRunTheme(darkTheme = false) { WeeklyReportDetailScreen(model.state.value, {}, {}, { retried++ }) } }
+            compose.onNodeWithText("리포트를 불러오지 못했어요").assertIsDisplayed()
+            compose.onNodeWithText("다시 시도").performClick()
+            assertEquals(1, retried)
+
+            // 다시 시도하면 한 번 더 조회한다. 그 사이 리포트가 들어오면 실패 안내를 지우고 리포트를 보인다.
+            repository.refreshResult = null
+            model.retry()
+            assertEquals(listOf(week, week), repository.refreshRequests)
+            repository.put(WeeklyReportScenarios.generate(WeeklyReportScenario.NORMAL, best, worst))
+            assertEquals(
+                week,
+                model.state.value.report
+                    ?.weekStart,
+            )
+            assertEquals(null, model.state.value.refresh)
         } finally {
             Dispatchers.resetMain()
         }
