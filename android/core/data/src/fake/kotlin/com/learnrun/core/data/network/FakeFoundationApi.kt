@@ -286,7 +286,7 @@ class FakeFoundationApi(
         }
 
     /**
-     * 서버 AccountResetService처럼 계정·닉네임·동의는 남기고 기록·기반 상태·프로필 값을 지운다. 세션은 그대로다.
+     * 서버 AccountResetService처럼 계정·닉네임·동의·프로필 사진·신체 정보는 남기고 기록·기반 상태·나머지 프로필 값을 지운다. 세션은 그대로다.
      * 같은 fake 서버 파일을 쓰는 온보딩·스테이지 fake도 [FakeServerStore.dataReset]으로 비운다.
      */
     override suspend fun resetData(confirmationToken: String): Response<DataResetReceiptDto> =
@@ -303,8 +303,16 @@ class FakeFoundationApi(
             runChangeSeqs.clear()
             appliedMutations.clear()
             profileMutations.clear()
-            profile =
-                profile.copy(fields = defaultProfileFields(user.nickname), watchConnected = false, revision = 0, updatedAt = now)
+            // 가입 때만 받는 신체 정보와 현재 체중은 남긴다(FR-031). 프로필 사진은 user에 있어 그대로다.
+            val kept = profile.fields
+            val fields =
+                defaultProfileFields(user.nickname).copy(
+                    currentWeightKg = kept.currentWeightKg,
+                    birthYear = kept.birthYear,
+                    heightCm = kept.heightCm,
+                    sex = kept.sex,
+                )
+            profile = profile.copy(fields = fields, watchConnected = false, revision = 0, updatedAt = now)
             foundation = FoundationStateDto(0, now, null)
             Response.success(DataResetReceiptDto(now))
         }

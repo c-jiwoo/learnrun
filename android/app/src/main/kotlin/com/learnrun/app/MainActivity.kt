@@ -344,6 +344,11 @@ class MainActivity : ComponentActivity() {
                                 onboardingCompleted = onboardingCompleted,
                                 openWeeklyReportSignal = openWeeklyReportSignal.collectAsStateWithLifecycle().value,
                                 onWeeklyReportSignalHandled = { openWeeklyReportSignal.value = null },
+                                accountDeletedNotice =
+                                    foundation.auth.accountDeletedNotice
+                                        .collectAsStateWithLifecycle()
+                                        .value,
+                                onAccountDeletedNoticeShown = foundation.auth::onAccountDeletedNoticeShown,
                             )
                         }
                     }

@@ -22,6 +22,7 @@ import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
+import okhttp3.RequestBody.Companion.toRequestBody
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertNull
 import org.junit.jupiter.api.Test
@@ -278,5 +279,36 @@ class FakeFoundationApiTest {
             assertNull(view.profile.fields.currentWeightKg)
             assertEquals("HAND", view.profile.fields.defaultPhonePosition)
             assertEquals(2L, view.profile.revision)
+        }
+
+    @Test
+    fun `기록 초기화는 목표·경험 값을 지우고 신체 정보·현재 체중·프로필 사진은 남긴다`() =
+        runTest {
+            val fields =
+                JsonObject(
+                    mapOf(
+                        "experience" to JsonPrimitive("NEW"),
+                        "weeklyFrequency" to JsonPrimitive(3),
+                        "currentWeightKg" to JsonPrimitive(61.5),
+                        "birthYear" to JsonPrimitive(1995),
+                        "heightCm" to JsonPrimitive(172.5),
+                        "sex" to JsonPrimitive("FEMALE"),
+                    ),
+                )
+            api.patchProfile(ProfilePatchDto(mutationId(), fields))
+            val avatarUrl = api.putAvatar(byteArrayOf(1, 2, 3).toRequestBody()).body()!!.avatarUrl
+            val token = api.createDataResetChallenge().body()!!.confirmationToken
+
+            assertEquals(200, api.resetData(token).code())
+
+            val view = api.getProfile().body()!!
+            assertNull(view.profile.fields.experience)
+            assertNull(view.profile.fields.weeklyFrequency)
+            assertEquals(61.5, view.profile.fields.currentWeightKg)
+            assertEquals(1995, view.profile.fields.birthYear)
+            assertEquals(172.5, view.profile.fields.heightCm)
+            assertEquals("FEMALE", view.profile.fields.sex)
+            assertEquals(avatarUrl, view.user.avatarUrl)
+            assertEquals(200, api.getAvatar(avatarUrl).code())
         }
 }
