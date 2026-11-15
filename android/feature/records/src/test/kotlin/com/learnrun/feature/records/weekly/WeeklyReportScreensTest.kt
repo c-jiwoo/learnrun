@@ -1,5 +1,6 @@
 package com.learnrun.feature.records.weekly
 
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -224,7 +225,7 @@ class WeeklyReportScreensTest {
             val model = WeeklyReportDetailViewModel(week, FakeWeeklyReportRepository())
 
             assertEquals(WeeklyReportRefresh.MISSING, model.state.value.refresh)
-            compose.setContent { LearnRunTheme(darkTheme = false) { WeeklyReportDetailScreen(model.state.value, {}, {}) } }
+            compose.setContent { LearnRunTheme(darkTheme = false) { WeeklyReportDetailScreen(model.state.value, {}, {}, {}) } }
             compose.onNodeWithText("이 주 리포트가 없어요").assertIsDisplayed()
             compose.onAllNodesWithText("주간 리포트를 불러오는 중이에요").assertCountEquals(0)
         } finally {
@@ -242,17 +243,19 @@ class WeeklyReportScreensTest {
             val model = WeeklyReportDetailViewModel(week, repository)
             assertEquals(WeeklyReportRefresh.FAILED, model.state.value.refresh)
 
-            var retried = 0
-            compose.setContent { LearnRunTheme(darkTheme = false) { WeeklyReportDetailScreen(model.state.value, {}, {}, { retried++ }) } }
+            compose.setContent {
+                val live by model.state.collectAsState()
+                LearnRunTheme(darkTheme = false) { WeeklyReportDetailScreen(live, {}, {}, model::retry) }
+            }
             compose.onNodeWithText("리포트를 불러오지 못했어요").assertIsDisplayed()
-            compose.onNodeWithText("다시 시도").performClick()
-            assertEquals(1, retried)
 
-            // 다시 시도하면 한 번 더 조회한다. 그 사이 리포트가 들어오면 실패 안내를 지우고 리포트를 보인다.
-            repository.refreshResult = null
-            model.retry()
+            // 다시 시도를 누르면 한 번 더 조회한다. 그 뒤 리포트가 들어오면 실패 안내가 사라지고 리포트를 보인다.
+            compose.onNodeWithText("다시 시도").performClick()
+            compose.waitForIdle()
             assertEquals(listOf(week, week), repository.refreshRequests)
             repository.put(WeeklyReportScenarios.generate(WeeklyReportScenario.NORMAL, best, worst))
+            compose.waitForIdle()
+            compose.onAllNodesWithText("리포트를 불러오지 못했어요").assertCountEquals(0)
             assertEquals(
                 week,
                 model.state.value.report
@@ -271,7 +274,7 @@ class WeeklyReportScreensTest {
         val report = WeeklyReportScenarios.generate(scenario, best, worst)
         compose.setContent {
             LearnRunTheme(darkTheme = false) {
-                WeeklyReportDetailScreen(WeeklyReportDetailState(report, loaded = true), {}, onOpenRun)
+                WeeklyReportDetailScreen(WeeklyReportDetailState(report, loaded = true), {}, onOpenRun, {})
             }
         }
     }
@@ -281,7 +284,7 @@ class WeeklyReportScreensTest {
     private fun showReport(report: () -> WeeklyReport) {
         compose.setContent {
             LearnRunTheme(darkTheme = false) {
-                WeeklyReportDetailScreen(WeeklyReportDetailState(report(), loaded = true), {}, {})
+                WeeklyReportDetailScreen(WeeklyReportDetailState(report(), loaded = true), {}, {}, {})
             }
         }
     }

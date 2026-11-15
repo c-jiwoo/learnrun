@@ -100,7 +100,7 @@ fun WeeklyReportDetailScreen(
     state: WeeklyReportDetailState,
     onBack: () -> Unit,
     onOpenRun: (RunId) -> Unit,
-    onRetry: () -> Unit = {},
+    onRetry: () -> Unit,
 ) {
     val spacing = LearnRunTheme.spacing
     val report = state.report
@@ -455,25 +455,25 @@ private fun Sentences(sentences: List<String>) {
 @Preview(name = "AI 글 있음")
 @Composable
 private fun WeeklyReportDetailPreview() {
-    LearnRunTheme { WeeklyReportDetailScreen(previewState(PreviewScenario.NORMAL), {}, {}) }
+    LearnRunTheme { WeeklyReportDetailScreen(previewState(PreviewScenario.NORMAL), {}, {}, {}) }
 }
 
 @Preview(name = "AI 글 숨김")
 @Composable
 private fun WeeklyReportDetailHiddenPreview() {
-    LearnRunTheme { WeeklyReportDetailScreen(previewState(PreviewScenario.HIDDEN), {}, {}) }
+    LearnRunTheme { WeeklyReportDetailScreen(previewState(PreviewScenario.HIDDEN), {}, {}, {}) }
 }
 
 @Preview(name = "AI 글 숨김 · 이후 들어온 러닝 있음")
 @Composable
 private fun WeeklyReportDetailLaterRunsPreview() {
-    LearnRunTheme { WeeklyReportDetailScreen(previewState(PreviewScenario.LATER_RUNS), {}, {}) }
+    LearnRunTheme { WeeklyReportDetailScreen(previewState(PreviewScenario.LATER_RUNS), {}, {}, {}) }
 }
 
 @Preview(name = "짚어보기 없음 · 비교 없음")
 @Composable
 private fun WeeklyReportDetailNoPicksPreview() {
-    LearnRunTheme { WeeklyReportDetailScreen(previewState(PreviewScenario.NO_PICKS), {}, {}) }
+    LearnRunTheme { WeeklyReportDetailScreen(previewState(PreviewScenario.NO_PICKS), {}, {}, {}) }
 }
 
 private fun previewState(scenario: PreviewScenario): WeeklyReportDetailState {

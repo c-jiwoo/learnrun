@@ -6,6 +6,7 @@ import com.learnrun.core.domain.weeklyreport.WeeklyReport
 import com.learnrun.core.domain.weeklyreport.WeeklyReportListItem
 import com.learnrun.core.domain.weeklyreport.WeeklyReportRefresh
 import com.learnrun.core.domain.weeklyreport.WeeklyReportRepository
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -86,10 +87,12 @@ class WeeklyReportDetailViewModel(
         }
     }
 
-    /** 불러오지 못했을 때 화면의 "다시 시도". */
+    private var retryJob: Job? = null
+
+    /** 불러오지 못했을 때 화면의 "다시 시도". 조회 중에 또 누르면 무시한다. */
     fun retry() {
-        if (state.value.report != null) return
-        viewModelScope.launch { refreshOnce() }
+        if (state.value.report != null || retryJob?.isActive == true) return
+        retryJob = viewModelScope.launch { refreshOnce() }
     }
 
     // 조회 중에는 refresh를 비워 "불러오는 중"을 보이고, 끝났는데 리포트가 없으면 없음·실패를 남긴다(S15P31E104-607).
