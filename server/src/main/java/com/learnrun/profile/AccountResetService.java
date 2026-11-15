@@ -126,10 +126,14 @@ public class AccountResetService {
     }
     // 가입 때와 같은 기본 행(SignupService)으로 다시 만들되, 가입 때만 받는 신체 정보(생년·키·성별)와 현재 체중은 옮겨 담는다
     // (FR-031, S15P31E104-615). 온보딩에는 이 값을 다시 넣는 화면이 없다. revision은 0부터 다시 센다.
+    // 읽은 뒤 지우기 전에 프로필 PATCH가 끼어 옛 값으로 덮지 않게 행을 잠그고 읽는다.
     Map<String, Object> body =
         jdbc
             .queryForList(
-                "SELECT birth_year, height_cm, sex, current_weight_kg FROM user_profiles WHERE user_id = ?",
+                """
+                SELECT birth_year, height_cm, sex, current_weight_kg FROM user_profiles
+                WHERE user_id = ? FOR UPDATE
+                """,
                 userId)
             .stream()
             .findFirst()

@@ -109,7 +109,7 @@ class AuthRepositoryImpl(
     // 탈퇴를 마쳤는데 화면이 아직 알리지 않았으면 true다. 탈퇴 화면은 세션이 사라지면서 닫히므로 app이 가입 화면에서 한 번 알린다.
     private val deletionNotice = MutableStateFlow(false)
 
-    /** 탈퇴를 마친 순간에만 true가 된다. 알린 뒤 [onAccountDeletedNoticeShown]으로 내린다. */
+    /** 탈퇴를 마친 순간에만 true가 된다. 화면은 안내를 띄우기 직전에 [onAccountDeletedNoticeShown]으로 내린다. */
     val accountDeletedNotice: StateFlow<Boolean> = deletionNotice.asStateFlow()
 
     fun onAccountDeletedNoticeShown() {

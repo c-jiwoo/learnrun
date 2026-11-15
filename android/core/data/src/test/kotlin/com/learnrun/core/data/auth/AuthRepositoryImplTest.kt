@@ -522,9 +522,10 @@ class AuthRepositoryImplTest {
     @Test
     fun `기록 초기화 뒤 다시 받은 기기 프로필에 신체 정보·현재 체중·프로필 사진이 남고 목표 값은 비어 있다`() =
         runTest {
-            api.avatarUrl = "/api/v1/me/avatar?v=0123456789abcdef"
-            api.profileFields =
-                api.profileFields.copy(
+            val avatarUrl = "/api/v1/me/avatar?v=0123456789abcdef"
+            api.avatarUrls[USER_A.value] = avatarUrl
+            api.profileFieldsByUser[USER_A.value] =
+                ScriptedApi.DEFAULT_FIELDS.copy(
                     experience = "NEW",
                     weeklyFrequency = 3,
                     currentWeightKg = 61.5,
@@ -546,7 +547,7 @@ class AuthRepositoryImplTest {
             assertEquals(1995, profile.birthYear)
             assertEquals(172.5, profile.heightCm!!, 0.0)
             assertEquals("FEMALE", profile.sex?.name)
-            assertEquals(api.avatarUrl, auth.observeCurrentUser().first()?.avatarUrl)
+            assertEquals(avatarUrl, auth.observeCurrentUser().first()?.avatarUrl)
         }
 
     @Test
@@ -1073,8 +1074,8 @@ class AuthRepositoryImplTest {
                 } else {
                     runsByUser.remove(userId)
                     // 서버 AccountResetService처럼 신체 정보·현재 체중과 사진은 남기고 나머지 프로필 값은 기본값으로 되돌린다.
-                    val kept = profileFields
-                    profileFields =
+                    val kept = fieldsOf(userId)
+                    profileFieldsByUser[userId] =
                         DEFAULT_FIELDS.copy(
                             currentWeightKg = kept.currentWeightKg,
                             birthYear = kept.birthYear,
@@ -1091,8 +1092,8 @@ class AuthRepositoryImplTest {
             call("getProfile") {
                 Response.success(
                     ProfileViewDto(
-                        UserDto(userId, "GOOGLE", "러너01", RunFixtures.START, null, "ACTIVE", dataResetAt, avatarUrl),
-                        ProfileDto(userId, profileFields, watchConnected = false, revision = 3, updatedAt = RunFixtures.START),
+                        UserDto(userId, "GOOGLE", "러너01", RunFixtures.START, null, "ACTIVE", dataResetAt, avatarUrls[userId]),
+                        ProfileDto(userId, fieldsOf(userId), watchConnected = false, revision = 3, updatedAt = RunFixtures.START),
                     ),
                 )
             }
@@ -1179,12 +1180,14 @@ class AuthRepositoryImplTest {
             )
         }
 
-        // GET /me/profile이 돌려주는 사진 주소와 프로필 값.
-        var avatarUrl: String? = null
-        var profileFields = DEFAULT_FIELDS
+        // GET /me/profile이 사용자마다 돌려주는 사진 주소와 프로필 값. 없으면 사진 없음·가입 직후 기본값이다.
+        val avatarUrls = mutableMapOf<UUID, String>()
+        val profileFieldsByUser = mutableMapOf<UUID, ProfileFieldsDto>()
 
-        private companion object {
-            const val PAGE_SIZE = 2
+        private fun fieldsOf(user: UUID): ProfileFieldsDto = profileFieldsByUser[user] ?: DEFAULT_FIELDS
+
+        companion object {
+            private const val PAGE_SIZE = 2
 
             val DEFAULT_FIELDS =
                 ProfileFieldsDto(

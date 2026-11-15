@@ -119,21 +119,39 @@ class SessionGateNavigationTest {
         }
         composeRule.onNodeWithText(DELETED_NOTICE).assertDoesNotExist()
 
-        // AuthRepositoryImpl.confirmDeletion이 토큰을 지운 뒤 안내 표시를 켠다.
-        composeRule.runOnIdle {
-            signedIn = false
-            notice = true
-        }
-
+        // AuthRepositoryImpl.confirmDeletion이 토큰을 지우면 세션이 사라져 가입 화면으로 간다.
+        composeRule.runOnIdle { signedIn = false }
         composeRule.onNodeWithTag(SIGNUP).assertIsDisplayed()
+        composeRule.onNodeWithText(DELETED_NOTICE).assertDoesNotExist()
+
+        // 짧은 스낵바(4초)가 assert 전에 사라지지 않게 여기부터 시계를 직접 넘긴다.
+        composeRule.mainClock.autoAdvance = false
+        // 이어서 안내 표시를 켠다.
+        composeRule.runOnIdle { notice = true }
+        advanceFrames(millis = 500)
+
         composeRule.onNodeWithText(DELETED_NOTICE).assertIsDisplayed()
-        composeRule.waitUntil(timeoutMillis = 10_000) { shown == 1 }
+        // 띄우기 직전에 표시를 한 번 내린다.
+        composeRule.runOnIdle { org.junit.Assert.assertEquals(1, shown) }
+
+        // 짧은 스낵바(4초)가 끝나면 사라지고 다시 뜨지 않는다.
+        advanceFrames(millis = 5_000)
+
         composeRule.onNodeWithText(DELETED_NOTICE).assertDoesNotExist()
         composeRule.runOnIdle { org.junit.Assert.assertEquals(1, shown) }
+    }
+
+    // 시계를 멈춘 채 한 프레임씩 넘기고, 프레임마다 메인 looper에 쌓인 effect·재구성을 처리한다.
+    private fun advanceFrames(millis: Long) {
+        repeat((millis / FRAME_MILLIS).toInt()) {
+            composeRule.mainClock.advanceTimeByFrame()
+            composeRule.waitForIdle()
+        }
     }
 
     private companion object {
         const val SIGNUP = "test_signup"
         const val DELETED_NOTICE = "탈퇴가 완료됐어요"
+        const val FRAME_MILLIS = 16L
     }
 }
