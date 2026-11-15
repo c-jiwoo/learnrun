@@ -87,7 +87,11 @@ fun PaceFlowChart(
             model.keepLimitSecPerKm?.let { it to colors.paceSlow.line },
             model.collapseLimitSecPerKm?.let { it to colors.cautionText },
         )
-    val stroke = with(LocalDensity.current) { LearnRunTheme.sizes.chartStroke.toPx() }
+    val density = LocalDensity.current
+    val dash =
+        with(density) {
+            Dash(LearnRunTheme.sizes.chartStroke.toPx(), LearnRunTheme.spacing.sm.toPx(), LearnRunTheme.spacing.xs.toPx())
+        }
     LineChart(
         series = series,
         contentDescription = stringResource(R.string.pace_flow_description, model.smoothingMinutes),
@@ -101,7 +105,7 @@ fun PaceFlowChart(
             if (limits.isNotEmpty()) {
                 Spacer(
                     Modifier.matchParentSize().drawBehind {
-                        limits.forEach { (pace, color) -> dashedLimit(plot, pace, color, stroke) }
+                        limits.forEach { (pace, color) -> dashedLimit(plot, pace, color, dash) }
                     },
                 )
             }
@@ -113,7 +117,7 @@ private fun DrawScope.dashedLimit(
     plot: ChartPlot,
     pace: Double,
     color: Color,
-    stroke: Float,
+    dash: Dash,
 ) {
     if (pace < plot.yRange.min || pace > plot.yRange.max) return
     val y = plot.position(plot.xRange.min, pace).y
@@ -121,10 +125,16 @@ private fun DrawScope.dashedLimit(
         color = color,
         start = Offset(plot.bounds.left, y),
         end = Offset(plot.bounds.right, y),
-        strokeWidth = stroke * DASH_STROKE_SCALE,
-        pathEffect = PathEffect.dashPathEffect(floatArrayOf(stroke * DASH_ON, stroke * DASH_OFF)),
+        strokeWidth = dash.stroke,
+        pathEffect = PathEffect.dashPathEffect(floatArrayOf(dash.on, dash.off)),
     )
 }
+
+private data class Dash(
+    val stroke: Float,
+    val on: Float,
+    val off: Float,
+)
 
 /** 판정 그래프 범례. 카드에는 두지 않고 설명 창 맨 위에 둔다(2026-11-16). 숫자가 있는 기준은 그 기록의 값을 붙인다. */
 @OptIn(ExperimentalLayoutApi::class)
@@ -194,9 +204,6 @@ private const val KEY_LINE = "pace"
 private const val KEY_LONG = "pace_long"
 private const val Y_MARGIN_SEC = 10.0
 private const val HALF_WINDOW = 0.5
-private const val DASH_STROKE_SCALE = 0.75f
-private const val DASH_ON = 3f
-private const val DASH_OFF = 2.5f
 private const val DASH_SEGMENTS = 3
 
 private fun previewModel(paceAt: (Int) -> Double) =
