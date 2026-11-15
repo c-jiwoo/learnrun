@@ -269,6 +269,8 @@ class ResultViewModelTest {
 
     private fun ResultViewModel.ready(): ResultUiState.Ready = uiState.value as ResultUiState.Ready
 
+    private fun ResultHeader.check(kind: JudgeCheckKind): JudgeCheckValue = checks.first { it.kind == kind }.value
+
     @Test
     fun `AI 도움 반응은 표시된 문장에만 전달하고 이미 저장되면 보내지 않는다`() =
         runTest(dispatcher) {
@@ -291,19 +293,21 @@ class ResultViewModelTest {
             assertEquals(Verdict.PASSED, vm.ready().header.verdict)
             assertEquals(88, vm.ready().header.ratioPercent)
             assertEquals(70, vm.ready().header.thresholdPercent)
-            assertEquals(false, vm.ready().header.paceCollapsed)
+            assertTrue(vm.ready().header.checks.none { it.failReason })
+            assertEquals(false, vm.ready().header.ratioFailReason)
         }
 
     @Test
-    fun `비율이 기준 이상인데 실패면 후반 페이스 줄을 보이고 기준 미만 실패는 보이지 않는다`() =
+    fun `비율이 기준 미만인 실패만 목표 페이스 유지를 실패 이유로 보인다`() =
         runTest(dispatcher) {
-            runs.value = record(report = report(ratio = 0.85, passed = false))
+            runs.value = record(report = report(ratio = 0.6, passed = false))
             val vm = viewModel()
             assertEquals(Verdict.FAILED, vm.ready().header.verdict)
-            assertEquals(true, vm.ready().header.paceCollapsed)
+            assertEquals(true, vm.ready().header.ratioFailReason)
 
-            runs.value = record(report = report(ratio = 0.6, passed = false))
-            assertEquals(false, vm.ready().header.paceCollapsed)
+            runs.value = record(report = report(ratio = 0.85, passed = false))
+            assertEquals(Verdict.FAILED, vm.ready().header.verdict)
+            assertEquals(false, vm.ready().header.ratioFailReason)
         }
 
     @Test
@@ -313,12 +317,12 @@ class ResultViewModelTest {
                 record(kind = RunKind.CHALLENGE, axis = Axis.RECORD, report = report(passed = true), judgement = JudgementStatus.PENDING)
             val vm = viewModel()
             assertEquals(Verdict.PENDING, vm.ready().header.verdict)
-            assertEquals(RecordLine.Calculating, vm.ready().header.record)
+            assertEquals(JudgeCheckValue.Calculating, vm.ready().header.check(JudgeCheckKind.GOAL_TIME))
 
             runs.value =
                 record(kind = RunKind.CHALLENGE, axis = Axis.RECORD, report = report(passed = true), judgement = JudgementStatus.FAILED)
             assertEquals(Verdict.FAILED, vm.ready().header.verdict)
-            assertEquals(RecordLine.NotReached, vm.ready().header.record)
+            assertEquals(JudgeCheckValue.Unmeasured(fixedMeters = 5_000.0), vm.ready().header.check(JudgeCheckKind.GOAL_TIME))
         }
 
     @Test
@@ -523,7 +527,7 @@ class ResultViewModelTest {
             assertEquals(0, writes)
             assertEquals(FinalizeStatus.AWAITING_WATCH_DATA, vm.ready().finalize)
             assertEquals(Verdict.PENDING, vm.ready().header.verdict)
-            assertEquals(RecordLine.Calculating, vm.ready().header.record)
+            assertEquals(JudgeCheckValue.Calculating, vm.ready().header.check(JudgeCheckKind.GOAL_TIME))
         }
 
     @Test
@@ -535,7 +539,7 @@ class ResultViewModelTest {
 
             assertEquals(FinalizeStatus.FAILED, vm.ready().finalize)
             assertEquals(Verdict.PENDING, vm.ready().header.verdict)
-            assertEquals(RecordLine.Calculating, vm.ready().header.record)
+            assertEquals(JudgeCheckValue.Calculating, vm.ready().header.check(JudgeCheckKind.GOAL_TIME))
         }
 
     @Test
@@ -800,22 +804,13 @@ class ResultViewModelTest {
                 vm.ready().recommendation,
             )
 
-            // 다시 3으로 낮추면 억제가 풀린다.
+            // 한 번 고른 체감 강도는 바꿀 수 없어(2026-11-16) 3을 다시 골라도 저장·재계산하지 않는다.
+            val writes = reportWrites.size
             vm.choosePerceivedExertion(3)
             advanceUntilIdle()
-            assertEquals(
-                RecommendationKind.CHALLENGE,
-                runs.value
-                    ?.report
-                    ?.recommendation
-                    ?.kind,
-            )
-            assertNull(
-                runs.value
-                    ?.report
-                    ?.recommendation
-                    ?.reason,
-            )
+            assertEquals(5, runs.value?.report?.perceivedExertion)
+            assertEquals(writes, reportWrites.size)
+            assertEquals(Recommendation(RecommendationKind.MAINTENANCE, "RPE_HIGH", null, null), runs.value?.report?.recommendation)
         }
 
     @Test
@@ -944,19 +939,22 @@ class ResultViewModelTest {
         }
 
     @Test
-    fun `체감 강도를 고를 때마다 기록에 저장하고 화면에 그 값을 보인다`() =
+    fun `체감 강도를 고르면 기록에 저장하고 화면에 그 값을 보이며 다른 값으로 바꿀 수 없다`() =
         runTest(dispatcher) {
             val vm = viewModel()
+            val events = mutableListOf<ResultEvent>()
+            backgroundScope.launch(dispatcher) { vm.events.collect { events += it } }
             assertTrue(vm.ready().asksPerceivedExertion)
             assertNull(vm.ready().perceivedExertion)
 
             vm.selectPerceivedExertion(4)
             assertEquals(4, runs.value?.report?.perceivedExertion)
             assertEquals(4, vm.ready().perceivedExertion)
+            assertTrue(events.isEmpty())
 
             vm.selectPerceivedExertion(2)
-            assertEquals(2, runs.value?.report?.perceivedExertion)
-            assertEquals(2, vm.ready().perceivedExertion)
+            assertEquals(4, runs.value?.report?.perceivedExertion)
+            assertEquals(4, vm.ready().perceivedExertion)
             // 확정 값은 그대로다.
             assertEquals(0.88, runs.value?.report?.inRangeTimeRatio)
             assertEquals(true, runs.value?.report?.passed)

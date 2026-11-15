@@ -14,6 +14,7 @@
     <string name="report_verdict_failed">실패</string>
     <string name="report_verdict_pending">판정 중</string>
     <string name="report_ratio_line">목표 페이스 유지 %1$d%% · %2$d%% 이상</string>
+    <string name="report_ratio_line_failed">목표 페이스 유지 %1$d%% · %2$d%% 이상 · 실패 이유</string>
     <string name="report_record_calculating">계산 중</string>
     <string name="report_pace_collapse_label">후반 페이스</string>
 
@@ -137,7 +138,8 @@
     <string name="report_check_completed">%1$s 완주</string>
     <string name="report_check_distance_short">%1$skm · %2$skm를 못 채웠어요</string>
     <string name="report_check_duration_short">%1$s · %2$d분을 못 채웠어요</string>
-    <string name="report_check_unmeasured">%1$s를 못 채워 잴 수 없어요</string>
+    <string name="report_check_unmeasured_distance">%1$skm를 못 채워 잴 수 없어요</string>
+    <string name="report_check_unmeasured_duration">%1$d분을 못 채워 잴 수 없어요</string>
     <string name="report_check_time_within">%1$s · %2$s 이내</string>
     <string name="report_check_time_over">목표보다 %1$d초 느려요</string>
     <string name="report_check_distance_at_least">%1$skm · %2$skm 이상</string>
@@ -178,5 +180,5 @@
     <string name="report_info_fatigue_2">몸을 푸는 첫 3분은 빼고, 그다음 5분의 기록을 비교 기준으로 삼아요.</string>
     <string name="report_info_fatigue_3">비슷한 페이스인데 심박수가 기준보다 5% 넘게 오르거나, 케이던스가 기준보다 5% 넘게 떨어지면 피로 신호일 수 있어요.</string>
     <string name="report_info_fatigue_4">페이스가 기준보다 10% 넘게 느려지거나, 심박수가 최대 심박수의 90%를 넘을 때도 살펴봐요.</string>
-    <string name="report_info_fatigue_5">이런 상태가 2분 넘게 이어질 때 피로 신호로 표시해요. 러닝 기록을 바탕으로 한 참고 정보이며, 의학적 진단은 아니에요.</string>
+    <string name="report_info_fatigue_5">이런 상태가 2분 넘게 이어질 때 피로 신호로 표시해요. 러닝 기록으로 본 참고 정보예요.</string>
 </resources>

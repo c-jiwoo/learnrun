@@ -8,25 +8,36 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
+import androidx.compose.ui.test.hasAnyAncestor
+import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.unit.Dp
+import com.learnrun.core.designsystem.component.LearnRunInfoTestTags
 import com.learnrun.core.designsystem.route.RouteCanvasTestTags
 import com.learnrun.core.designsystem.theme.LearnRunTheme
 import com.learnrun.core.domain.model.Axis
+import com.learnrun.core.domain.model.Goal
 import com.learnrun.core.domain.model.RunMode
+import com.learnrun.core.domain.model.run.FixedTimeDistanceMeasurement
 import com.learnrun.core.domain.model.run.HeartRateSample
 import com.learnrun.core.domain.model.run.HeartRateSource
 import com.learnrun.core.domain.model.run.JudgementStatus
 import com.learnrun.core.domain.model.run.RunKind
+import com.learnrun.core.domain.model.run.TargetDistanceMeasurement
+import com.learnrun.core.domain.model.stage.JourneyKind
 import com.learnrun.core.domain.report.slot.AiFeedbackSlot
 import com.learnrun.core.domain.report.slot.AiFeedbackState
 import com.learnrun.core.domain.report.slot.FatigueSectionModel
 import com.learnrun.core.domain.report.slot.FatigueSectionState
 import com.learnrun.core.domain.report.slot.XpBadge
+import com.learnrun.feature.report.ResultFixtures.STARTED_AT
 import com.learnrun.feature.report.ResultFixtures.ready
 import com.learnrun.feature.report.ResultFixtures.record
 import com.learnrun.feature.report.ResultFixtures.report
@@ -41,7 +52,7 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 
-// T027: 결과 화면 블록 순서(FR-008), 판정 줄 문구, 측정 안 됨, 판정 중, 측정 넘김, 짧은 기록 질문, 경로 블록, 빈 자리.
+// T027·T147: 결과 화면 카드 순서(2026-11-16 새 배치), 판정 카드 줄·실패 이유, 측정 안 됨, 판정 중, 측정 넘김, 짧은 기록, 기록 상세 모드, 빈 자리.
 // 같은 내용의 기기 테스트는 androidTest/ResultScreenTest.kt이고, 에뮬레이터가 없어 여기 Robolectric으로 돌린다.
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [36], application = android.app.Application::class)
@@ -50,11 +61,11 @@ class ResultScreenTest {
     val composeRule = createAndroidComposeRule<ComponentActivity>()
 
     private val openedAssessments = mutableListOf<String>()
-    private var celebrationShown = 0
 
     private fun show(
         state: ResultUiState,
         slots: ResultScreenSlots = ResultScreenSlots(),
+        mode: ResultScreenMode = ResultScreenMode.RESULT,
     ) {
         composeRule.setContent {
             LearnRunTheme(darkTheme = false) {
@@ -64,8 +75,8 @@ class ResultScreenTest {
                     onDiscard = {},
                     onClose = {},
                     onOpenAssessment = { openedAssessments += it },
-                    onCelebrationShown = { celebrationShown++ },
                     slots = slots,
+                    mode = mode,
                 )
             }
         }
@@ -92,123 +103,151 @@ class ResultScreenTest {
     private val fullSlots =
         ResultScreenSlots(
             recordCard = { Box(Modifier.testTag("card")) },
-            onOpenDetails = {},
+            onShareCard = {},
+        )
+
+    private val shortRun =
+        record(
+            tracking = tracking(distanceMeters = 300.0, movingMs = 120_000, completed = false),
+            report = report(ratio = null, cv = null, passed = null),
         )
 
     @Test
-    fun `목표 달성과 스테이지 실패를 구분하고 이동 시간과 총 시간을 함께 보인다`() {
-        val base = record(axis = Axis.DURATION, report = report(passed = false))
+    fun `카드는 기록 종류부터 오늘의 한 장까지 새 순서다`() {
+        show(
+            ready(
+                record = record(report = report(ratio = null, passed = null)),
+                fatigue = fatigue,
+                aiFeedback = AiFeedbackSlot(AiFeedbackState.READY, listOf("후반에도 페이스를 잘 지켰어요."), null),
+                xp = XpBadge(30),
+            ),
+            fullSlots,
+        )
+
+        // 판정 값이 없는 기록이라 판정 그래프(FR-041)는 없다. 판정 그래프 순서는 PaceJudgementScreenTest가 본다.
+        assertOrder(ResultBlock.entries - ResultBlock.PACE_FLOW)
+        // XP는 기록 종류 카드 안에 있다.
+        val kind = composeRule.onNodeWithTag(ResultTestTags.block(ResultBlock.HEADER)).getUnclippedBoundsInRoot()
+        val xp = composeRule.onNodeWithTag(ResultSectionTestTags.XP).getUnclippedBoundsInRoot()
+        assertTrue(xp.top >= kind.top && xp.bottom <= kind.bottom)
+        composeRule.onNodeWithTag(ResultTestTags.KIND).assertExists()
+        composeRule.onNodeWithText("기록 유지").assertExists()
+        composeRule.onNodeWithText("+30 XP").assertExists()
+        composeRule.onNodeWithTag(ResultTestTags.SHARE_CARD).performScrollTo()
+        composeRule.onNodeWithText("공유하기").assertExists()
+    }
+
+    @Test
+    fun `러닝 결과는 오른쪽 닫기, 기록 상세는 왼쪽 뒤로와 기록 상세 제목이다`() {
+        show(ready())
+        composeRule.onNodeWithText("러닝 결과").assertExists()
+        composeRule.onNodeWithContentDescription("닫기").assertExists()
+        composeRule.onNodeWithContentDescription("뒤로").assertDoesNotExist()
+    }
+
+    @Test
+    fun `기록 상세 모드는 뒤로 키와 기록 상세 제목을 보인다`() {
+        show(ready(), mode = ResultScreenMode.DETAIL)
+        composeRule.onNodeWithText("기록 상세").assertExists()
+        composeRule.onNodeWithContentDescription("뒤로").assertExists()
+        composeRule.onNodeWithContentDescription("닫기").assertDoesNotExist()
+    }
+
+    @Test
+    fun `목표 페이스 유지 비율과 기준, 목표 거리 완주 줄을 보이고 점수나 별은 없다`() {
+        show(ready(record(report = report(ratio = 0.88, passed = true))))
+
+        composeRule.onNodeWithText("통과").assertExists()
+        composeRule.onNodeWithText("목표 페이스 유지 88% · 70% 이상").assertExists()
+        composeRule.onNodeWithTag(ResultTestTags.check(JudgeCheckKind.GOAL_DISTANCE)).assertExists()
+        composeRule.onNodeWithText("5.00km 완주").assertExists()
+        composeRule.onNodeWithTag(ResultTestTags.FAIL_REASON).assertDoesNotExist()
+        composeRule.onAllNodes(hasText("점수", substring = true)).assertCountEquals(0)
+        composeRule.onAllNodes(hasText("★", substring = true)).assertCountEquals(0)
+        composeRule.onAllNodes(hasText("별", substring = true)).assertCountEquals(0)
+    }
+
+    @Test
+    fun `목표 거리를 못 채우면 그 줄에 실패 이유를 붙인다`() {
+        show(ready(record(tracking = tracking(distanceMeters = 3_200.0, completed = false), report = report(ratio = 0.9, passed = false))))
+
+        composeRule.onNodeWithText("실패").assertExists()
+        composeRule.onNodeWithText("3.20km · 5km를 못 채웠어요").assertExists()
+        composeRule.onNode(hasTestTag(ResultTestTags.FAIL_REASON) and hasAnyAncestor(hasTestTag(ResultTestTags.check(JudgeCheckKind.GOAL_DISTANCE))))
+            .assertExists()
+    }
+
+    @Test
+    fun `목표 페이스 유지가 기준 미만이면 비율 옆에 실패 이유를 붙인다`() {
+        show(ready(record(report = report(ratio = 0.6, passed = false))))
+
+        // 비율 문장이 화면 읽기용 한 문장으로 묶여 있어 태그는 합치지 않은 트리에서 찾는다.
+        composeRule.onNodeWithTag(ResultTestTags.FAIL_REASON, useUnmergedTree = true).assertExists()
+        composeRule.onNode(hasTestTag(ResultTestTags.FAIL_REASON) and hasAnyAncestor(hasTestTag(ResultTestTags.check(JudgeCheckKind.GOAL_DISTANCE))))
+            .assertDoesNotExist()
+    }
+
+    @Test
+    fun `줄이기는 목표 거리 완주와 목표 시간 이내 여부를 보인다`() {
+        val base = record(axis = Axis.RECORD, tracking = tracking(distanceMeters = 3_000.0))
         val run =
             base.copy(
-                goalSnapshot =
-                    base.goalSnapshot.copy(
-                        goal =
-                            com.learnrun.core.domain.model
-                                .Goal(Axis.DURATION, durationMs = 600_000),
-                    ),
-                tracking =
-                    base.tracking.copy(
-                        movingMs = 600_000,
-                        maxContinuousMovingMs = 600_000,
-                        elapsedMs = 620_000,
-                        endedAt = base.startedAt.plusSeconds(620),
-                        trackingEndReason = com.learnrun.core.domain.model.run.TrackingEndReason.GOAL,
+                start = base.start.copy(journeyKind = JourneyKind.REDUCE),
+                goalSnapshot = base.goalSnapshot.copy(goal = Goal(Axis.RECORD, distanceMeters = 3_000.0, targetTimeMs = 1_380_000)),
+                report =
+                    report(
+                        passed = false,
+                        measurement = TargetDistanceMeasurement(base.id, 3_000.0, 1_420_000, STARTED_AT, STARTED_AT, "report-1.3.0"),
                     ),
             )
         show(ready(run))
-        composeRule.onNodeWithText("목표 시간 10:00 · 달성").assertExists()
-        composeRule.onNodeWithText("목표에 인정된 시간 10:00").assertExists()
-        composeRule.onNodeWithText("총 소요 시간 10:20 · 멈춤·일시정지 포함").assertExists()
-        composeRule.onNodeWithText("목표를 달성해 러닝을 마쳤어요").assertExists()
+
+        composeRule.onNodeWithText("3.00km 완주").assertExists()
+        composeRule.onNodeWithText("23:40 · 23:00 이내").assertExists()
+        composeRule.onNodeWithText("목표보다 40초 느려요").assertExists()
+        composeRule.onNode(hasTestTag(ResultTestTags.FAIL_REASON) and hasAnyAncestor(hasTestTag(ResultTestTags.check(JudgeCheckKind.GOAL_TIME))))
+            .assertExists()
     }
 
     @Test
-    fun `시간 목표 미달과 멈춤·일시정지 시간을 저장값대로 보인다`() {
-        val base = record(axis = Axis.DURATION, report = report(passed = false))
+    fun `늘리기는 고정 시간 완주와 목표 거리 이상 여부를 보인다`() {
+        val base = record(axis = Axis.DURATION, tracking = tracking(distanceMeters = 4_500.0, movingMs = 1_800_000))
         val run =
             base.copy(
-                goalSnapshot =
-                    base.goalSnapshot.copy(
-                        goal =
-                            com.learnrun.core.domain.model
-                                .Goal(Axis.DURATION, durationMs = 1_200_000),
-                    ),
-                tracking =
-                    tracking(movingMs = 600_000, completed = false).copy(
-                        maxContinuousMovingMs = 600_000,
-                        elapsedMs = 900_000,
-                        endedAt = base.startedAt.plusSeconds(900),
-                        pauses =
-                            listOf(
-                                com.learnrun.core.domain.model.run.Pause(
-                                    base.startedAt.plusSeconds(300),
-                                    base.startedAt.plusSeconds(600),
-                                    com.learnrun.core.domain.model.run.PauseKind.MANUAL,
-                                ),
-                            ),
+                start = base.start.copy(journeyKind = JourneyKind.EXTEND),
+                goalSnapshot = base.goalSnapshot.copy(goal = Goal(Axis.DURATION, durationMs = 1_800_000, distanceMeters = 4_600.0)),
+                report =
+                    report(passed = false).copy(
+                        fixedTimeDistanceMeasurement = FixedTimeDistanceMeasurement(base.id, 1_800_000, 4_500.0, STARTED_AT, STARTED_AT, "report-1.3.0"),
                     ),
             )
         show(ready(run))
-        composeRule.onNodeWithText("목표 시간 20:00 · 미달").assertExists()
-        composeRule.onNodeWithText("목표에 인정된 시간 10:00").assertExists()
-        composeRule.onNodeWithText("총 소요 시간 15:00 · 멈춤·일시정지 포함").assertExists()
-        composeRule.onNodeWithText("멈춤·일시정지 5:00").assertExists()
+
+        composeRule.onNodeWithText("4.50km · 4.60km 이상").assertExists()
+        composeRule.onNodeWithText("목표까지 100m 모자라요").assertExists()
+        composeRule.onNodeWithText("30:00 완주").assertExists()
     }
 
     @Test
-    fun `거리 목표는 미달과 정보 없음을 구분하고 멈춤이 없으면 멈춤 줄을 숨긴다`() {
-        val unmet = record(tracking = tracking(distanceMeters = 3_200.0, completed = false))
-        show(ready(unmet))
-        composeRule.onNodeWithText("목표 거리 5.00km · 미달").assertExists()
-        composeRule.onNodeWithText("목표에 인정된 거리 3.20km").assertExists()
-        composeRule.onAllNodes(hasText("멈춤·일시정지 ", substring = true).and(!hasText("포함", substring = true))).assertCountEquals(0)
-    }
+    fun `늘리기에서 고정 시간을 못 채우면 목표 거리는 잴 수 없다고 보인다`() {
+        val base = record(axis = Axis.DURATION, tracking = tracking(distanceMeters = 3_000.0, movingMs = 1_450_000, completed = false))
+        val run =
+            base.copy(
+                start = base.start.copy(journeyKind = JourneyKind.EXTEND),
+                goalSnapshot = base.goalSnapshot.copy(goal = Goal(Axis.DURATION, durationMs = 1_800_000, distanceMeters = 4_600.0)),
+                report = report(passed = false),
+            )
+        show(ready(run))
 
-    @Test
-    fun `완료 여부가 없는 옛 거리 기록은 정보 없음으로 보인다`() {
-        show(ready(record(tracking = tracking(completed = null))))
-        composeRule.onNodeWithText("목표 거리 5.00km · 정보 없음").assertExists()
-    }
-
-    @Test
-    fun `늘리기는 고정 시간 안 거리와 목표를 보인다`() {
-        val state = ready() as ResultUiState.Ready
-        show(
-            state.copy(
-                header =
-                    state.header.copy(
-                        fixedTimeDistance = FixedTimeDistanceLine.Measured(1_800_000, 4500.0, 4600.0),
-                        record = null,
-                        paceCollapsed = false,
-                    ),
-            ),
-        )
-        composeRule.onNodeWithText("30분 안에 4.5km · 목표 4.6km").assertExists()
-        composeRule.onNodeWithText("고정 시간 안 목표 거리를 채우지 못했어요").assertExists()
-    }
-
-    @Test
-    fun `늘리기는 아직 계산하지 않았거나 고정 시간에 못 닿은 이유를 보인다`() {
-        val state = ready() as ResultUiState.Ready
-        show(
-            state.copy(
-                header =
-                    state.header.copy(
-                        fixedTimeDistance = FixedTimeDistanceLine.NotReached,
-                        record = null,
-                        paceCollapsed = false,
-                    ),
-            ),
-        )
-        composeRule.onNodeWithText("고정 시간 미달").assertExists()
+        composeRule.onNodeWithText("30분을 못 채워 잴 수 없어요").assertExists()
+        composeRule.onNodeWithText("24:10 · 30분을 못 채웠어요").assertExists()
     }
 
     @Test
     fun `심박 보충으로 결과 화면의 수집 간격 안내가 사라진다`() {
         val run = record()
 
-        fun sample(second: Long) =
-            HeartRateSample(second.toInt(), run.startedAt.plusSeconds(second), 150, true, HeartRateSource.HEALTH_CONNECT)
+        fun sample(second: Long) = HeartRateSample(second.toInt(), run.startedAt.plusSeconds(second), 150, true, HeartRateSource.HEALTH_CONNECT)
         val sparse = run.copy(tracking = run.tracking.copy(heartRateSamples = listOf(sample(0), sample(20))))
         val state = mutableStateOf(ready(sparse))
         composeRule.setContent {
@@ -221,6 +260,26 @@ class ResultScreenTest {
             state.value = ready(sparse.copy(tracking = sparse.tracking.copy(heartRateSamples = listOf(sample(0), sample(10), sample(20)))))
         }
         composeRule.onNodeWithText("심박이 드문드문 들어왔어요").assertDoesNotExist()
+    }
+
+    @Test
+    fun `워치 없이 달린 기록의 피로도 카드는 워치 안내만 보인다`() {
+        show(ready(fatigue = fatigue))
+
+        composeRule.onNodeWithText("워치를 차고 달리면 피로도를 볼 수 있어요").assertExists()
+        composeRule.onNodeWithText("이번엔 피로 신호가 없었어요").assertDoesNotExist()
+    }
+
+    @Test
+    fun `판정 i 버튼을 누르면 통과 기준 설명 창을 연다`() {
+        show(ready())
+
+        composeRule
+            .onNode(hasTestTag(LearnRunInfoTestTags.BUTTON) and hasAnyAncestor(hasTestTag(ResultTestTags.block(ResultBlock.VERDICT))))
+            .performScrollTo()
+            .performClick()
+        composeRule.onNodeWithText("이렇게 통과 여부를 정해요").assertExists()
+        composeRule.onNodeWithTag(ResultTestTags.info(ResultInfo.VERDICT)).assertExists()
     }
 
     @Test
@@ -244,41 +303,6 @@ class ResultScreenTest {
     }
 
     @Test
-    fun `블록은 판정 줄부터 축하·카드·자세히 보기까지 FR-008 순서다`() {
-        show(
-            ready(
-                record = ResultFixtures.record(report = ResultFixtures.report(ratio = null, passed = null)),
-                fatigue = fatigue,
-                aiFeedback = AiFeedbackSlot(AiFeedbackState.READY, listOf("후반에도 페이스를 잘 지켰어요."), null),
-                xp = XpBadge(30),
-                celebration = MilestoneForRun("marathon", "마라톤", 42_195.0, null),
-            ),
-            fullSlots,
-        )
-
-        // 판정 값이 없는 기록이라 판정 그래프(FR-041)는 없다. 판정 그래프 순서는 PaceJudgementScreenTest가 본다.
-        assertOrder(ResultBlock.entries - ResultBlock.PACE_FLOW)
-        // XP 자리는 판정 줄 안에 있다.
-        val header = composeRule.onNodeWithTag(ResultTestTags.block(ResultBlock.HEADER)).getUnclippedBoundsInRoot()
-        val xp = composeRule.onNodeWithTag(ResultSectionTestTags.XP).getUnclippedBoundsInRoot()
-        assertTrue(xp.top >= header.top && xp.bottom <= header.bottom)
-        composeRule.onNodeWithText("+30 XP").assertExists()
-        composeRule.onNodeWithTag(ResultTestTags.CELEBRATION).assertExists()
-        composeRule.onNodeWithTag(ResultTestTags.DETAILS).assertExists()
-    }
-
-    @Test
-    fun `목표 페이스를 지킨 시간과 기준을 함께 보이고 점수나 별은 없다`() {
-        show(ready(record(report = report(ratio = 0.88, passed = true))))
-
-        composeRule.onNodeWithText("통과").assertExists()
-        composeRule.onNodeWithText("목표 페이스를 지킨 시간 88% · 기준 70%").assertExists()
-        composeRule.onAllNodes(hasText("점수", substring = true)).assertCountEquals(0)
-        composeRule.onAllNodes(hasText("★", substring = true)).assertCountEquals(0)
-        composeRule.onAllNodes(hasText("별", substring = true)).assertCountEquals(0)
-    }
-
-    @Test
     fun `케이던스가 없으면 케이던스와 걸음 수가 측정 안 됨이다`() {
         show(ready(record(tracking = tracking(cadence = false))))
 
@@ -287,11 +311,12 @@ class ResultScreenTest {
     }
 
     @Test
-    fun `판정 중이면 통과 대신 판정 중과 실측 기록 계산 중을 보인다`() {
+    fun `판정 중이면 통과 대신 판정 중과 계산 중을 보인다`() {
         show(ready(record(kind = RunKind.CHALLENGE, axis = Axis.RECORD, report = null, judgement = JudgementStatus.PENDING)))
 
         composeRule.onNodeWithText("판정 중").assertExists()
         composeRule.onNodeWithText("계산 중").assertExists()
+        composeRule.onNodeWithText("기록 도전").assertExists()
         composeRule.onAllNodesWithText("통과").assertCountEquals(0)
         composeRule.onAllNodesWithText("실패").assertCountEquals(0)
     }
@@ -302,48 +327,56 @@ class ResultScreenTest {
         composeRule.waitForIdle()
 
         assertEquals(listOf(ResultFixtures.RUN_ID.toString()), openedAssessments)
-        composeRule.onAllNodesWithText("저장할까요?").assertCountEquals(0)
+        composeRule.onAllNodesWithText("이 러닝을 저장할까요?").assertCountEquals(0)
         composeRule.onNodeWithTag(ResultTestTags.block(ResultBlock.PERCEIVED_EXERTION)).assertDoesNotExist()
     }
 
     @Test
-    fun `hold가 있는 짧은 기록은 통과 대신 저장할까요를 묻는다`() {
-        val short =
-            record(
-                tracking = tracking(distanceMeters = 300.0, movingMs = 120_000, completed = false),
-                report = report(ratio = null, cv = null, passed = null),
-            )
-        show(ready(short, held = true))
+    fun `기록 상세에서 연 측정 기록은 측정 상세 자리를 그리고 003으로 넘기지 않는다`() {
+        show(
+            ready(record(kind = RunKind.ASSESSMENT, report = report(ratio = null, passed = null))),
+            ResultScreenSlots(assessmentDetail = { Text("측정 상세") }),
+            ResultScreenMode.DETAIL,
+        )
+        composeRule.waitForIdle()
 
-        composeRule.onNodeWithText("저장할까요?").assertExists()
-        composeRule.onNodeWithText("보관").assertExists()
+        composeRule.onNodeWithText("측정 상세").assertExists()
+        assertTrue(openedAssessments.isEmpty())
+    }
+
+    @Test
+    fun `hold가 있는 짧은 기록은 통과 대신 저장할까요를 묻는다`() {
+        show(ready(shortRun, held = true))
+
+        composeRule.onNodeWithText("이 러닝을 저장할까요?").assertExists()
+        composeRule.onNodeWithText("저장").assertExists()
         composeRule.onNodeWithText("버리기").assertExists()
         composeRule.onNodeWithTag(ResultTestTags.VERDICT).assertDoesNotExist()
+        listOf(ResultBlock.PACE_FLOW, ResultBlock.FATIGUE, ResultBlock.PERCEIVED_EXERTION)
+            .forEach { composeRule.onNodeWithTag(ResultTestTags.block(it)).assertDoesNotExist() }
+    }
+
+    @Test
+    fun `기록 상세에서는 hold가 있어도 묻지 않고 판정하지 않았다고만 보인다`() {
+        show(ready(shortRun, held = true), mode = ResultScreenMode.DETAIL)
+
+        composeRule.onAllNodesWithText("이 러닝을 저장할까요?").assertCountEquals(0)
+        composeRule.onNodeWithText("0.5km 미만이라 판정하지 않았어요").assertExists()
     }
 
     @Test
     fun `hold가 풀린 뒤 복원된 화면에는 저장할까요가 없다`() {
-        val short =
-            record(
-                tracking = tracking(distanceMeters = 300.0, movingMs = 120_000, completed = false),
-                report = report(ratio = null, cv = null, passed = null),
-            )
-        show(ready(short, held = false))
+        show(ready(shortRun, held = false))
 
-        composeRule.onAllNodesWithText("저장할까요?").assertCountEquals(0)
-        composeRule.onNodeWithText("짧은 기록이라 판정하지 않았어요.").assertExists()
+        composeRule.onAllNodesWithText("이 러닝을 저장할까요?").assertCountEquals(0)
+        composeRule.onNodeWithText("0.5km 미만이라 판정하지 않았어요").assertExists()
     }
 
     @Test
     fun `이미 반영된 기록에서 버리기를 고르면 판정 없이 보관 문구를 보인다`() {
-        val short =
-            record(
-                tracking = tracking(distanceMeters = 300.0, movingMs = 120_000, completed = false),
-                report = report(ratio = null, cv = null, passed = null),
-            )
-        show(ready(short, held = false, answer = ShortRunAnswer.DISCARD_KEPT))
+        show(ready(shortRun, held = false, answer = ShortRunAnswer.DISCARD_KEPT))
 
-        composeRule.onAllNodesWithText("저장할까요?").assertCountEquals(0)
+        composeRule.onAllNodesWithText("이 러닝을 저장할까요?").assertCountEquals(0)
         composeRule.onNodeWithText("판정 없이 보관", substring = true).assertExists()
     }
 
@@ -358,7 +391,7 @@ class ResultScreenTest {
     fun `워치만 짧은 기록은 버리기 뒤에도 지우지 않고 판정 없이 보관 문구를 보인다`() {
         show(ready(watchShort, held = false, answer = ShortRunAnswer.DISCARD_KEPT))
 
-        composeRule.onAllNodesWithText("저장할까요?").assertCountEquals(0)
+        composeRule.onAllNodesWithText("이 러닝을 저장할까요?").assertCountEquals(0)
         composeRule.onNodeWithText("판정 없이 보관", substring = true).assertExists()
     }
 
@@ -375,34 +408,30 @@ class ResultScreenTest {
 
         // 체감 강도는 다른 스펙 자리가 아니라 report가 있으면 항상 묻는다(FR-014).
         assertOrder(
-            listOf(ResultBlock.HEADER, ResultBlock.ROUTE, ResultBlock.SUMMARY, ResultBlock.IMPROVEMENT, ResultBlock.PERCEIVED_EXERTION),
+            listOf(
+                ResultBlock.HEADER,
+                ResultBlock.SUMMARY,
+                ResultBlock.VERDICT,
+                ResultBlock.ROUTE,
+                ResultBlock.FATIGUE,
+                ResultBlock.IMPROVEMENT,
+                ResultBlock.PERCEIVED_EXERTION,
+            ),
         )
         listOf(
-            ResultBlock.FATIGUE,
             ResultBlock.RECOMMENDATION,
             ResultBlock.AI_FEEDBACK,
             ResultBlock.FOOTER,
         ).forEach { composeRule.onNodeWithTag(ResultTestTags.block(it)).assertDoesNotExist() }
+        composeRule.onNodeWithTag(ResultTestTags.SHARE_CARD).assertDoesNotExist()
         composeRule.onNodeWithTag(ResultSectionTestTags.XP).assertDoesNotExist()
         composeRule.onNodeWithText("지금처럼 달려요").assertExists()
     }
 
     @Test
-    fun `비교 대상 축하는 맨 아래 블록에 대상 이름으로 보이고 보인 뒤 한 번 알린다`() {
+    fun `비교 대상 축하는 결과 화면에 보이지 않는다`() {
         show(ready(celebration = MilestoneForRun("marathon", "마라톤", 42_195.0, null)))
 
-        composeRule.onNodeWithTag(ResultTestTags.CELEBRATION).assertExists()
-        composeRule.onNodeWithText("지금까지 모두 마라톤만큼 달렸어요.").assertExists()
-        composeRule.waitForIdle()
-        assertEquals(1, celebrationShown)
-    }
-
-    @Test
-    fun `축하 대상이 없으면 축하 블록이 없다`() {
-        show(ready())
-
-        composeRule.onNodeWithTag(ResultTestTags.CELEBRATION).assertDoesNotExist()
-        composeRule.onNodeWithTag(ResultTestTags.block(ResultBlock.FOOTER)).assertDoesNotExist()
-        assertEquals(0, celebrationShown)
+        composeRule.onAllNodes(hasText("마라톤", substring = true)).assertCountEquals(0)
     }
 }

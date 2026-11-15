@@ -327,7 +327,12 @@ class ReportSlotsIntegrationTest {
                 }
             }
             compose.onNodeWithTag(ResultTestTags.block(ResultBlock.FATIGUE)).assertExists()
-            compose.onNodeWithTag(ResultSectionTestTags.FATIGUE).assertExists()
+            // 피로도 카드(2026-11-16)는 워치 심박이 있으면 008 문구를, 없으면 워치 안내만 보인다.
+            if (state.vitals != null) {
+                compose.onNodeWithText(state.fatigue!!.firstSignal!!.text).assertExists()
+            } else {
+                compose.onNodeWithText("워치를 차고 달리면 피로도를 볼 수 있어요").assertExists()
+            }
             compose.onNodeWithTag(ResultTestTags.block(ResultBlock.AI_FEEDBACK)).assertExists()
             sentences.forEach { compose.onNodeWithText(it).assertExists() }
             compose.onNodeWithTag(ResultSectionTestTags.XP).assertExists()

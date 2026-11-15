@@ -480,7 +480,9 @@ private fun RatioSection(state: ResultUiState.Ready) {
     val spacing = LearnRunTheme.spacing
     val time = LocalTimeFormatter.current
     val percent = header.ratioPercent
-    val sentence = percent?.let { stringResource(R.string.report_ratio_line, it, header.thresholdPercent) }
+    // 큰 숫자 묶음은 한 문장으로 읽힌다. 실패 이유 태그도 그 문장에 붙여 읽는다.
+    val sentenceRes = if (header.ratioFailReason) R.string.report_ratio_line_failed else R.string.report_ratio_line
+    val sentence = percent?.let { stringResource(sentenceRes, it, header.thresholdPercent) }
     Row(verticalAlignment = Alignment.Top) {
         Column(
             modifier =
@@ -605,8 +607,14 @@ private fun checkTexts(value: JudgeCheckValue): Pair<String, String?> {
         }
 
         is JudgeCheckValue.Unmeasured -> {
-            val fixed = value.fixedMeters?.let { "${shortKilometers(it)}km" } ?: "${minutes(value.fixedDurationMs)}분"
-            stringResource(R.string.report_check_unmeasured, fixed) to null
+            val meters = value.fixedMeters
+            val text =
+                if (meters != null) {
+                    stringResource(R.string.report_check_unmeasured_distance, shortKilometers(meters))
+                } else {
+                    stringResource(R.string.report_check_unmeasured_duration, minutes(value.fixedDurationMs))
+                }
+            text to null
         }
 
         is JudgeCheckValue.TimeWithin -> {

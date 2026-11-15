@@ -183,7 +183,7 @@ class RecommendationTest {
     }
 
     @Test
-    fun `체감이 낮아지면 수준 안내가 돌아오고 닫은 뒤에는 재계산하지 않는다`() {
+    fun `체감이 낮으면 수준 안내가 남고 한 번 고른 뒤에는 다른 값을 골라도 다시 계산하지 않는다`() {
         levelGuide =
             com.learnrun.core.domain.stage.ResultLevelGuide(
                 com.learnrun.core.domain.stage.ResultLevelKind.CAN_CLEAR_HIGHER,
@@ -192,8 +192,6 @@ class RecommendationTest {
                     .ResultLevelBasis(distanceMeters = 4700.0),
             )
         show()
-        choosePerceivedExertion(5)
-        assertEquals(null, stored().report!!.recommendation!!.levelGuidance)
         choosePerceivedExertion(3)
         assertEquals(
             7,
@@ -203,9 +201,9 @@ class RecommendationTest {
                 .levelGuidance!!
                 .stageNumber,
         )
-        composeRule.runOnUiThread { store.clear() }
-        composeRule.waitForIdle()
+        // 체감 강도는 한 번 고르면 바꿀 수 없다(2026-11-16). 5를 골라도 저장·재계산하지 않는다.
         choosePerceivedExertion(5)
+        assertEquals(3, stored().report!!.perceivedExertion)
         assertEquals(
             7,
             stored()
@@ -366,9 +364,6 @@ class RecommendationTest {
         composeRule.onAllNodesWithText(ReportPhrases.text(ReportPhrases.RECOMMEND_CHALLENGE)).assertCountEquals(0)
         assertEquals(RecommendationKind.MAINTENANCE, stored().report?.recommendation?.kind)
         assertEquals("RPE_HIGH", stored().report?.recommendation?.reason)
-
-        choosePerceivedExertion(5)
-        assertEquals(RecommendationKind.MAINTENANCE, stored().report?.recommendation?.kind)
     }
 
     @Test

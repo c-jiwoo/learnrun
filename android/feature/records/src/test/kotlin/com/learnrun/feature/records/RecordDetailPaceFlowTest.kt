@@ -2,9 +2,11 @@ package com.learnrun.feature.records
 
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performScrollTo
+import com.learnrun.core.designsystem.chart.PaceFlowChartTestTags
 import com.learnrun.core.designsystem.theme.LearnRunTheme
 import com.learnrun.core.domain.model.PaceRange
 import com.learnrun.core.domain.model.run.RunKind
@@ -51,12 +53,13 @@ class RecordDetailPaceFlowTest {
     }
 
     @Test
-    fun `판정 그래프가 있으면 페이스 흐름 카드와 추세 요약을 보인다`() {
+    fun `판정 그래프가 있으면 페이스 흐름 카드와 그래프를 보인다`() {
         show(detailOf(fixture(RecordsScenario.DETAIL_EQUALS)).copy(paceChart = collapsedChart))
 
         compose.onNodeWithTag("record_pace_flow").performScrollTo().assertIsDisplayed()
         compose.onNodeWithText("페이스 흐름").assertExists()
-        compose.onNodeWithText("느려졌어요", substring = true).assertExists()
+        // 카드의 추세 요약은 빠졌다(2026-11-16). 그래프만 그린다.
+        compose.onNodeWithTag(PaceFlowChartTestTags.CHART, useUnmergedTree = true).assertExists()
     }
 
     @Test
@@ -68,7 +71,7 @@ class RecordDetailPaceFlowTest {
     }
 
     @Test
-    fun `옛 규칙으로 판정한 기록은 범례를 1분 평균 페이스로 쓴다`() {
+    fun `옛 규칙으로 판정한 기록은 그래프 설명을 1분 평균 페이스로 쓴다`() {
         val old =
             PaceJudgementChartBuilder.build(
                 start,
@@ -79,8 +82,9 @@ class RecordDetailPaceFlowTest {
         show(detailOf(fixture(RecordsScenario.DETAIL_EQUALS)).copy(paceChart = old))
 
         compose.onNodeWithTag("record_pace_flow").performScrollTo()
-        compose.onNodeWithText("1분 평균 페이스").assertExists()
-        compose.onNodeWithText("3분 평균 페이스").assertDoesNotExist()
+        // 범례는 카드에서 빠지고(2026-11-16) 그래프 설명에만 평균 길이가 들어 있다.
+        compose.onNodeWithContentDescription("1분 평균 페이스", substring = true, useUnmergedTree = true).assertExists()
+        compose.onNodeWithContentDescription("3분 평균 페이스", substring = true, useUnmergedTree = true).assertDoesNotExist()
     }
 
     @Test
