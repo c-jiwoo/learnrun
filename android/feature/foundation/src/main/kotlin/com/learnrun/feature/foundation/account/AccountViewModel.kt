@@ -232,7 +232,7 @@ class AccountViewModel(
     fun onNicknameChange(value: String) {
         nicknameEdited = true
         mutableState.update { it.copy(nickname = value, nicknameError = null, nicknameSaved = false) }
-        // 지금 쓰는 닉네임은 내 것이라 묻지 않는다. 토큰 없이 묻기 때문에 서버는 내 닉네임도 TAKEN으로 답한다.
+        // 지금 쓰는 닉네임(대소문자만 다른 것 포함)은 내 것이라 묻지 않는다.
         nicknameTracker.onChange(value) {
             it.equals(
                 state.value.account.nickname
