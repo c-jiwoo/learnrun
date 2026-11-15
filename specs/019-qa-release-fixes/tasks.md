@@ -162,7 +162,7 @@ Epic: S15P31E104-551
 ## Phase 12: Polish & Cross-Cutting Concerns (S15P31E104-563)
 
 - [ ] T045 quickstart Q1~Q8 실기기·에뮬레이터 최종 검증, qa.md 전 항목 상태·검증 기록 (specs/019-qa-release-fixes/checklists/qa.md)
-- [ ] T046 `docs/design/screens.md`에 019로 바뀐 화면(휠 피커, 처리방침, 결과 뒤로가기) 기록 (docs/design/screens.md)
+- [x] T046 `docs/design/screens.md`에 019로 바뀐 화면(휠 피커, 처리방침, 결과 뒤로가기) 기록 (docs/design/screens.md)
 
 ---
 
