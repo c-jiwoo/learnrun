@@ -10,6 +10,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.learnrun.support.EmbeddedPostgresSpringTest;
+import java.math.BigDecimal;
 import java.time.Duration;
 import java.time.Instant;
 import java.time.OffsetDateTime;
@@ -37,8 +38,8 @@ class AccountResetIntegrationTest extends EmbeddedPostgresSpringTest {
   private static final List<String> ACCOUNT_COLUMNS = List.of("user_id", "target_user_id");
 
   /**
-   * 초기화 뒤에도 남는 표(spec FR-031 "남김"). user_profiles는 기본값 행 하나로 다시 만든다. nickname_migration_v52_backup은
-   * 닉네임(계정 정보)을 V52에서 바꾼 기록이라 초기화 대상이 아니고, 탈퇴하면 FK로 지워진다.
+   * 초기화 뒤에도 남는 표(spec FR-031 "남김"). user_profiles는 신체 정보(생년·키·성별·현재 체중)만 남긴 기본값 행 하나로 다시 만든다.
+   * nickname_migration_v52_backup은 닉네임(계정 정보)을 V52에서 바꾼 기록이라 초기화 대상이 아니고, 탈퇴하면 FK로 지워진다.
    */
   private static final Set<String> KEPT =
       Set.of(
@@ -132,7 +133,7 @@ class AccountResetIntegrationTest extends EmbeddedPostgresSpringTest {
         1,
         jdbc.queryForObject(
             "SELECT count(*) FROM admin_audit_log WHERE target_user_id = ?", Integer.class, owner));
-    // 프로필은 가입 직후 기본값이다.
+    // 프로필은 가입 직후 기본값이다. 가입 때만 받는 신체 정보(생년·키·성별)와 현재 체중은 남긴다(S15P31E104-615).
     Map<String, Object> profile =
         jdbc.queryForMap("SELECT * FROM user_profiles WHERE user_id = ?", owner);
     for (String column :
@@ -142,17 +143,34 @@ class AccountResetIntegrationTest extends EmbeddedPostgresSpringTest {
             "goal",
             "target_distance_meters",
             "weekly_frequency",
-            "current_weight_kg",
-            "birth_year",
             "notification_time")) {
       assertNull(profile.get(column), column);
     }
+    assertEquals(1990, ((Number) profile.get("birth_year")).intValue());
+    assertEquals(0, new BigDecimal("172.5").compareTo((BigDecimal) profile.get("height_cm")));
+    assertEquals("FEMALE", profile.get("sex"));
+    assertEquals(0, new BigDecimal("60").compareTo((BigDecimal) profile.get("current_weight_kg")));
+    // 체중 기록(이력)은 지운다. 현재 체중만 프로필에 남는다.
+    assertEquals(0, count("weight_records", owner));
+    // 프로필 사진도 바이트까지 그대로다.
+    assertEquals(
+        "0123456789abcdef",
+        jdbc.queryForObject(
+            "SELECT etag FROM user_avatars WHERE user_id = ?", String.class, owner));
     assertEquals(0L, ((Number) profile.get("revision")).longValue());
     // 018 주간 리포트 알림은 가입 때 기본값(켜짐)으로 돌아간다(018 FR-035).
     assertEquals(true, profile.get("weekly_report_notification_receive"));
 
     // 요청한 기기는 그대로 쓰고 다른 기기는 다시 로그인해야 한다.
-    assertEquals(200, profile(access).getResponse().getStatus());
+    MvcResult view = profile(access);
+    assertEquals(200, view.getResponse().getStatus());
+    // 앱이 초기 복원으로 받는 값에도 신체 정보와 사진 주소가 그대로 있다.
+    JsonNode fields = json(view).at("/profile/fields");
+    assertEquals(1990, fields.get("birthYear").asInt());
+    assertEquals(172.5, fields.get("heightCm").asDouble());
+    assertEquals("FEMALE", fields.get("sex").asText());
+    assertEquals(60.0, fields.get("currentWeightKg").asDouble());
+    assertTrue(json(view).at("/user/avatarUrl").asText().contains("v=0123456789abcdef"));
     assertEquals(401, profile(tablet.get("accessToken").asText()).getResponse().getStatus());
     assertEquals(401, refresh(tablet.get("refreshToken").asText()).getResponse().getStatus());
     assertEquals(200, refresh(phone.get("refreshToken").asText()).getResponse().getStatus());
@@ -446,7 +464,7 @@ class AccountResetIntegrationTest extends EmbeddedPostgresSpringTest {
         new byte[] {(byte) 0xFF, (byte) 0xD8, (byte) 0xFF},
         at);
     jdbc.update(
-        "UPDATE user_profiles SET experience = 'NEW', axis = 'DURATION', weekly_frequency = 3, current_weight_kg = 60, birth_year = 1990, weekly_report_notification_receive = false, revision = 4 WHERE user_id = ?",
+        "UPDATE user_profiles SET experience = 'NEW', axis = 'DURATION', weekly_frequency = 3, current_weight_kg = 60, birth_year = 1990, height_cm = 172.5, sex = 'FEMALE', weekly_report_notification_receive = false, revision = 4 WHERE user_id = ?",
         owner);
 
     // 측정·스테이지

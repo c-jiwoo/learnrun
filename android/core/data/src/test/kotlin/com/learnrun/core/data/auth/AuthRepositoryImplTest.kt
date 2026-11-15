@@ -459,6 +459,10 @@ class AuthRepositoryImplTest {
             // 013 심박 보충 대기 ID는 지운 계정 것만 비운다.
             assertTrue(pendingHeartRate.ids(USER_A).isEmpty())
             assertEquals(setOf(RepositoryFixtures.WATCH_RUN_ID), pendingHeartRate.ids(USER_B))
+            // 탈퇴를 마친 순간에만 완료 안내를 띄우고, 띄운 뒤에는 내린다.
+            assertTrue(auth.accountDeletedNotice.value)
+            auth.onAccountDeletedNoticeShown()
+            assertFalse(auth.accountDeletedNotice.value)
 
             databases.open(USER_A)
             assertEquals(0, outboxCount())
@@ -479,6 +483,7 @@ class AuthRepositoryImplTest {
             assertTrue(scheduler.cancelled.isEmpty())
             assertEquals(0, credentialClears)
             assertTrue(deletionHookCalls.isEmpty())
+            assertFalse(auth.accountDeletedNotice.value)
         }
 
     @Test
@@ -508,8 +513,40 @@ class AuthRepositoryImplTest {
             assertTrue(pendingHeartRate.ids(USER_A).isEmpty())
             assertFalse(resetMarkers.isResetPending(USER_A))
             assertEquals(RESET_AT, resetMarkers.knownResetAt(USER_A))
+            // 기록 초기화는 탈퇴가 아니라 탈퇴 완료 안내를 띄우지 않는다.
+            assertFalse(auth.accountDeletedNotice.value)
             // 초기 복원을 다시 돌려 서버 상태를 받았다.
             assertFalse(restore.needsRestore(USER_A))
+        }
+
+    @Test
+    fun `기록 초기화 뒤 다시 받은 기기 프로필에 신체 정보·현재 체중·프로필 사진이 남고 목표 값은 비어 있다`() =
+        runTest {
+            api.avatarUrl = "/api/v1/me/avatar?v=0123456789abcdef"
+            api.profileFields =
+                api.profileFields.copy(
+                    experience = "NEW",
+                    weeklyFrequency = 3,
+                    currentWeightKg = 61.5,
+                    birthYear = 1995,
+                    heightCm = 172.5,
+                    sex = "FEMALE",
+                )
+            signIn()
+            val before = databases.require().userProfileDao().get(USER_A.toString())
+            assertEquals("NEW", before?.experience?.name)
+
+            val challenge = auth.requestDataReset().getOrNull()!!
+            auth.confirmDataReset(challenge.confirmationToken).getOrNull()!!
+
+            val profile = databases.require().userProfileDao().get(USER_A.toString())!!
+            assertNull(profile.experience)
+            assertNull(profile.weeklyFrequency)
+            assertEquals(61.5, profile.currentWeightKg!!, 0.0)
+            assertEquals(1995, profile.birthYear)
+            assertEquals(172.5, profile.heightCm!!, 0.0)
+            assertEquals("FEMALE", profile.sex?.name)
+            assertEquals(api.avatarUrl, auth.observeCurrentUser().first()?.avatarUrl)
         }
 
     @Test
@@ -1035,6 +1072,15 @@ class AuthRepositoryImplTest {
                     error(422, "DATA_RESET_CONFIRMATION_INVALID")
                 } else {
                     runsByUser.remove(userId)
+                    // 서버 AccountResetService처럼 신체 정보·현재 체중과 사진은 남기고 나머지 프로필 값은 기본값으로 되돌린다.
+                    val kept = profileFields
+                    profileFields =
+                        DEFAULT_FIELDS.copy(
+                            currentWeightKg = kept.currentWeightKg,
+                            birthYear = kept.birthYear,
+                            heightCm = kept.heightCm,
+                            sex = kept.sex,
+                        )
                     dataResetAt = RESET_AT
                     if (loseResetResponse) throw IOException("response lost")
                     Response.success(DataResetReceiptDto(RESET_AT))
@@ -1045,8 +1091,8 @@ class AuthRepositoryImplTest {
             call("getProfile") {
                 Response.success(
                     ProfileViewDto(
-                        UserDto(userId, "GOOGLE", "러너01", RunFixtures.START, null, "ACTIVE", dataResetAt),
-                        ProfileDto(userId, profileFields(), watchConnected = false, revision = 3, updatedAt = RunFixtures.START),
+                        UserDto(userId, "GOOGLE", "러너01", RunFixtures.START, null, "ACTIVE", dataResetAt, avatarUrl),
+                        ProfileDto(userId, profileFields, watchConnected = false, revision = 3, updatedAt = RunFixtures.START),
                     ),
                 )
             }
@@ -1133,25 +1179,29 @@ class AuthRepositoryImplTest {
             )
         }
 
-        private fun profileFields() =
-            ProfileFieldsDto(
-                nickname = "러너01",
-                experience = null,
-                continuousRunAnswerMinutes = null,
-                axis = null,
-                targetDistanceMeters = null,
-                goal = null,
-                weeklyFrequency = null,
-                currentWeightKg = null,
-                birthYear = null,
-                defaultRunMode = "PHONE",
-                defaultPhonePosition = null,
-                notificationTime = null,
-                notificationDays = emptyList(),
-            )
+        // GET /me/profile이 돌려주는 사진 주소와 프로필 값.
+        var avatarUrl: String? = null
+        var profileFields = DEFAULT_FIELDS
 
         private companion object {
             const val PAGE_SIZE = 2
+
+            val DEFAULT_FIELDS =
+                ProfileFieldsDto(
+                    nickname = "러너01",
+                    experience = null,
+                    continuousRunAnswerMinutes = null,
+                    axis = null,
+                    targetDistanceMeters = null,
+                    goal = null,
+                    weeklyFrequency = null,
+                    currentWeightKg = null,
+                    birthYear = null,
+                    defaultRunMode = "PHONE",
+                    defaultPhonePosition = null,
+                    notificationTime = null,
+                    notificationDays = emptyList(),
+                )
         }
     }
 

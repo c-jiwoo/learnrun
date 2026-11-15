@@ -459,6 +459,9 @@ fun LearnRunNavHost(
     openWeeklyReportSignal: OpenWeeklyReportSignal? = null,
     onWeeklyReportSignalHandled: () -> Unit = {},
     distanceMilestones: DistanceMilestoneRepository? = null,
+    // 001 FR-004 탈퇴를 마친 순간에만 true다. 가입 화면으로 돌아간 뒤 스낵바로 한 번 알리고 [onAccountDeletedNoticeShown]으로 내린다.
+    accountDeletedNotice: Boolean = false,
+    onAccountDeletedNoticeShown: () -> Unit = {},
 ) {
     // 계정 전환·로그아웃 때 캐시와 진행 중 명령을 함께 버린다. 다른 탭으로 이동할 때는 유지한다.
     val recordsOwner =
@@ -534,6 +537,14 @@ fun LearnRunNavHost(
     // 온보딩 graph 안의 단계는 상위 graph route로 판단한다.
     val hideBottomBar = currentDestination?.hierarchy?.any { LearnRunRoutes.hidesBottomBar(it.route) } == true
     val snackbarHostState = remember { SnackbarHostState() }
+    // 탈퇴 화면은 세션이 사라지면서 닫히므로 완료 안내는 여기서 띄운다. 스낵바가 닫힌 뒤에 내려 같은 안내를 다시 띄우지 않는다.
+    val accountDeletedMessage = stringResource(R.string.account_deleted_notice)
+    LaunchedEffect(accountDeletedNotice) {
+        if (accountDeletedNotice) {
+            snackbarHostState.showSnackbar(accountDeletedMessage)
+            onAccountDeletedNoticeShown()
+        }
+    }
     // 로그아웃 동안에는 null을 모아 이전 계정 값을 지운다. 다시 로그인하면 새 계정 값이 올 때까지 게이트가 돌지 않는다.
     val completedFlow = remember(onboardingCompleted, signedIn) { onboardingCompleted?.takeIf { signedIn } ?: flowOf(null) }
     val completed by completedFlow.collectAsStateWithLifecycle(initialValue = null)

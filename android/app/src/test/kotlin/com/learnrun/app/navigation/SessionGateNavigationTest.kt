@@ -11,6 +11,7 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import com.learnrun.core.designsystem.theme.LearnRunTheme
 import org.junit.Rule
@@ -98,7 +99,41 @@ class SessionGateNavigationTest {
         }
     }
 
+    @Test
+    fun `탈퇴를 마치면 가입 화면에서 완료 안내를 한 번 띄우고 내린다`() {
+        signedIn = true
+        var notice by mutableStateOf(false)
+        var shown = 0
+        composeRule.setContent {
+            LearnRunTheme(darkTheme = false) {
+                LearnRunNavHost(
+                    signedIn = signedIn,
+                    signupScreen = { Text("가입", Modifier.testTag(SIGNUP)) },
+                    accountDeletedNotice = notice,
+                    onAccountDeletedNoticeShown = {
+                        notice = false
+                        shown += 1
+                    },
+                )
+            }
+        }
+        composeRule.onNodeWithText(DELETED_NOTICE).assertDoesNotExist()
+
+        // AuthRepositoryImpl.confirmDeletion이 토큰을 지운 뒤 안내 표시를 켠다.
+        composeRule.runOnIdle {
+            signedIn = false
+            notice = true
+        }
+
+        composeRule.onNodeWithTag(SIGNUP).assertIsDisplayed()
+        composeRule.onNodeWithText(DELETED_NOTICE).assertIsDisplayed()
+        composeRule.waitUntil(timeoutMillis = 10_000) { shown == 1 }
+        composeRule.onNodeWithText(DELETED_NOTICE).assertDoesNotExist()
+        composeRule.runOnIdle { org.junit.Assert.assertEquals(1, shown) }
+    }
+
     private companion object {
         const val SIGNUP = "test_signup"
+        const val DELETED_NOTICE = "탈퇴가 완료됐어요"
     }
 }
