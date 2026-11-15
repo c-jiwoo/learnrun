@@ -5,6 +5,7 @@ import com.learnrun.core.designsystem.route.RouteMapData
 import com.learnrun.core.designsystem.route.RoutePaceTone
 import com.learnrun.core.designsystem.route.RouteSample
 import com.learnrun.core.domain.model.Axis
+import com.learnrun.core.domain.model.Goal
 import com.learnrun.core.domain.model.PaceRange
 import com.learnrun.core.domain.model.run.ImprovementKind
 import com.learnrun.core.domain.model.run.JudgementStatus
@@ -18,7 +19,6 @@ import com.learnrun.core.domain.model.stage.JourneyKind
 import com.learnrun.core.domain.report.ReportDetail
 import com.learnrun.core.domain.report.ReportRuleSet
 import com.learnrun.core.domain.report.ReportRules
-import com.learnrun.core.domain.report.RunResultSummary
 import com.learnrun.core.domain.report.ShortRunPolicy
 import com.learnrun.core.domain.report.ShortRunRules
 import com.learnrun.core.domain.report.card.CardContent
@@ -38,6 +38,7 @@ import com.learnrun.core.domain.watch.HeartRatePolicy
 import com.learnrun.feature.report.charts.toFlowModel
 import com.learnrun.feature.report.usecase.MilestoneForRun
 import java.time.Instant
+import java.time.ZoneId
 import kotlin.math.floor
 import kotlin.math.roundToInt
 
@@ -83,6 +84,13 @@ sealed interface ResultUiState {
         val heartRateSparse: Boolean = false,
         // 판정 그래프(FR-041). 판정 값이 있는 기록 도전·기록 유지만 그린다.
         val paceFlow: PaceFlowChartModel? = null,
+        // 페이스 흐름 카드 맨 위 한 줄(2026-11-16).
+        val paceFlowLine: PaceFlowLine? = null,
+        // 기록 종류 카드의 날짜·시각. 러닝을 시작한 당시 시간대로 보인다.
+        val startedAt: Instant? = null,
+        val zoneId: ZoneId? = null,
+        // 피로도 카드의 심박수·케이던스 그래프. 워치 없이 달려 심박수가 없으면 null이다(2026-11-16).
+        val vitals: ResultVitals? = null,
     ) : ResultUiState {
         val fatigue: FatigueSectionModel? get() = slots[ResultSlot.FATIGUE] as? FatigueSectionModel
         val aiFeedback: AiFeedbackSlot? get() = slots[ResultSlot.AI_FEEDBACK] as? AiFeedbackSlot
@@ -129,48 +137,135 @@ enum class Verdict {
     NONE,
 }
 
-/** 구간 페이스 고르기 정도(report-rules.json `variationBands`). */
-enum class SplitEvenness {
-    EVEN,
-    NORMAL,
-    UNEVEN,
+/**
+ * 판정 카드 아래 줄(2026-11-16). 목표는 늘 거리와 시간이 함께 있어 두 여정 모두 [GOAL_DISTANCE]·[GOAL_TIME] 순서로 보이고,
+ * 하나는 고정값을 채웠는지(완주), 다른 하나는 기준(이내·이상) 안인지다. [LATE_PACE]는 깊이 가드(FR-003)다.
+ */
+enum class JudgeCheckKind {
+    GOAL_DISTANCE,
+    GOAL_TIME,
+    LATE_PACE,
 }
 
-/** 구간 페이스 고르기 지표. [percent]는 변동계수 × 100 내림이다. 0~100 점수로 바꾸지 않는다(FR-002). */
-data class SplitEvennessLine(
-    val percent: Int,
-    val evenness: SplitEvenness,
+/** 판정 줄 하나. [failReason]이면 이 줄이 실패 이유다(완주 → 목표 페이스 유지 → 후반 페이스 → 목표 기준 순서로 처음 걸린 것). */
+data class JudgeCheck(
+    val kind: JudgeCheckKind,
+    val value: JudgeCheckValue,
+    val failReason: Boolean = false,
+) {
+    val good: Boolean? get() = value.good
+}
+
+sealed interface JudgeCheckValue {
+    // 판정·통과를 모를 때 null
+    val good: Boolean?
+
+    /** 종료 처리가 끝나지 않아 아직 모른다. */
+    data object Calculating : JudgeCheckValue {
+        override val good: Boolean? = null
+    }
+
+    /** 고정값을 다 채웠다. "3.00km 완주" 또는 "30:00 완주". */
+    data class Completed(
+        val distanceMeters: Double? = null,
+        val durationMs: Long? = null,
+    ) : JudgeCheckValue {
+        override val good: Boolean = true
+    }
+
+    /** 고정 거리를 못 채웠다. "2.40km · 3km를 못 채웠어요". */
+    data class DistanceShort(
+        val actualMeters: Double,
+        val targetMeters: Double?,
+    ) : JudgeCheckValue {
+        override val good: Boolean = false
+    }
+
+    /** 고정 시간을 못 채웠다. "24:10 · 30분을 못 채웠어요". */
+    data class DurationShort(
+        val actualMs: Long,
+        val targetMs: Long?,
+    ) : JudgeCheckValue {
+        override val good: Boolean = false
+    }
+
+    /** 고정값을 못 채워 기준을 잴 수 없다. "3km를 못 채워 잴 수 없어요" / "30분을 못 채워 잴 수 없어요". */
+    data class Unmeasured(
+        val fixedMeters: Double? = null,
+        val fixedDurationMs: Long? = null,
+    ) : JudgeCheckValue {
+        override val good: Boolean = false
+    }
+
+    /** 줄이기 기준. 목표 거리에 닿은 이동 시간이 목표 기록 이내여야 한다. 목표 기록이 없으면 기록만 보인다. */
+    data class TimeWithin(
+        val movingMs: Long,
+        val targetMs: Long?,
+    ) : JudgeCheckValue {
+        override val good: Boolean get() = targetMs == null || movingMs <= targetMs
+
+        /** 목표보다 늦은 초. 이내면 0. */
+        val overSeconds: Long get() = if (targetMs == null) 0 else ((movingMs - targetMs) / MS_PER_SECOND).coerceAtLeast(0)
+    }
+
+    /** 늘리기 기준. 고정 시간 안에 달린 거리가 목표 거리 이상이어야 한다. 여유·경사 보정 없이 실제 거리다(FR-043 2026-11-16 변경). */
+    data class DistanceAtLeast(
+        val meters: Double,
+        val targetMeters: Double,
+    ) : JudgeCheckValue {
+        override val good: Boolean get() = meters + DISTANCE_EPSILON >= targetMeters
+
+        /** 목표까지 모자란 거리(10m 단위 반올림). 채웠으면 0. */
+        val lackMeters: Int get() = if (good) 0 else (((targetMeters - meters) / LACK_STEP_METERS).roundToInt() * LACK_STEP_METERS.toInt())
+    }
+
+    /** 후반 페이스(깊이 가드). [slowedAtMinute]가 있으면 그 분쯤 5분 평균이 [limitSecPerKm]보다 느려졌다. */
+    data class LatePace(
+        val limitSecPerKm: Double,
+        val slowedAtMinute: Int?,
+    ) : JudgeCheckValue {
+        override val good: Boolean get() = slowedAtMinute == null
+    }
+
+    private companion object {
+        const val MS_PER_SECOND = 1_000L
+        const val DISTANCE_EPSILON = 1e-6
+        const val LACK_STEP_METERS = 10.0
+    }
+}
+
+/** 페이스 흐름 카드 맨 위 한 줄. [KEPT]면 [percent]를 함께 쓴다. */
+data class PaceFlowLine(
+    val kind: Kind,
+    val percent: Int? = null,
+) {
+    enum class Kind {
+        // "목표 페이스를 84% 유지했어요"
+        KEPT,
+
+        // "후반 페이스가 기준보다 느려졌어요"
+        LATE_SLOWED,
+
+        // 늘리기 거리만 모자랐다. "페이스는 지켰지만 목표 거리가 모자라요"
+        DISTANCE_SHORT,
+
+        // 줄이기 기록만 늦었다. "페이스는 지켰지만 목표 기록보다 느려요"
+        TIME_OVER,
+    }
+}
+
+/** 피로도 카드 그래프 한 줄. x는 이동 시간(분), y는 값. [average]·[max]는 제목 옆 숫자다. */
+data class VitalSeries(
+    val points: List<Pair<Double, Double>>,
+    val average: Int,
+    val max: Int,
 )
 
-/** RECORD 축 목표 거리 실측 기록 자리(FR-034~036). */
-sealed interface RecordLine {
-    // [targetMs]는 그 러닝의 목표 기록. 있으면 실측 기록과 비교해 맞았는지 보인다(FR-035).
-    data class Measured(
-        val movingMs: Long,
-        val targetMs: Long? = null,
-    ) : RecordLine {
-        val met: Boolean get() = targetMs == null || movingMs <= targetMs
-    }
-
-    data object Calculating : RecordLine
-
-    data object NotReached : RecordLine
-}
-
-/** 늘리기 여정의 고정 시간 안 실측 거리(FR-042). */
-sealed interface FixedTimeDistanceLine {
-    data class Measured(
-        val fixedDurationMs: Long,
-        val distanceMeters: Double,
-        val targetMeters: Double,
-    ) : FixedTimeDistanceLine {
-        val met: Boolean get() = distanceMeters + 1e-6 >= targetMeters
-    }
-
-    data object Calculating : FixedTimeDistanceLine
-
-    data object NotReached : FixedTimeDistanceLine
-}
+/** 워치를 찬 러닝의 심박수·케이던스. */
+data class ResultVitals(
+    val heartRate: VitalSeries,
+    val cadence: VitalSeries?,
+)
 
 /** 짧은 기록(FR-006) 판정 줄 대신 보이는 내용. */
 enum class ShortRunNotice {
@@ -186,23 +281,19 @@ enum class ShortRunNotice {
 
 data class ResultHeader(
     val verdict: Verdict,
-    // "목표 페이스를 지킨 시간 N% · 기준 70%"의 N
+    // "목표 페이스 유지 N% · 70% 이상"의 N
     val ratioPercent: Int?,
     val thresholdPercent: Int,
-    val splitEvenness: SplitEvennessLine?,
-    val record: RecordLine?,
-    // DURATION 축 목표 시간 달성(006 값 복사). 통과와 따로 보인다(FR-007).
-    val durationGoalAchieved: Boolean?,
     val shortRun: ShortRunNotice?,
-    // 비율은 기준 이상인데 깊이 가드(5분 평균이 느린 쪽 경계 + 30초 초과)로 실패했다(FR-003). "후반 페이스" 줄을 보인다.
-    val paceCollapsed: Boolean = false,
-    // DISTANCE 축 목표 거리 완료(006 completed). 통과는 목표 양 완료를 전제로 한다(FR-003, 2026-11-05).
-    val distanceGoalAchieved: Boolean? = null,
-    val fixedTimeDistance: FixedTimeDistanceLine? = null,
-    val resultSummary: RunResultSummary? = null,
+    // 목표 거리·목표 시간·후반 페이스 순서(2026-11-16).
+    val checks: List<JudgeCheck> = emptyList(),
+    // 목표 페이스 유지가 실패 이유인지.
+    val ratioFailReason: Boolean = false,
+    // 막대 아래 "목표 7'25\"~7'55\" /km".
+    val paceRange: PaceRange? = null,
 )
 
-/** 요약 수치. null이면 "측정 안 됨"(FR-009). */
+/** 기록 카드 수치. null이면 "측정 안 됨"(FR-009). 총 시간·멈춤·체중 출처는 보이지 않는다(2026-11-16). */
 data class ResultSummary(
     val distanceMeters: Double,
     val movingMs: Long,
@@ -210,8 +301,6 @@ data class ResultSummary(
     val cadenceSpm: Int?,
     val stepCount: Long?,
     val caloriesKcal: Int?,
-    val elapsedMs: Long? = null,
-    val restMs: Long? = null,
 )
 
 /**
@@ -246,7 +335,7 @@ enum class ShortRunAnswer {
 object ResultUiStateFactory {
     fun create(
         record: RunRecord?,
-        detail: ReportDetail?,
+        @Suppress("UNUSED_PARAMETER") detail: ReportDetail?,
         held: Boolean,
         answer: ShortRunAnswer?,
         fatigue: FatigueSectionModel?,
@@ -261,9 +350,10 @@ object ResultUiStateFactory {
         val shortRun = shortRunNotice(record, held, answer, rules)
         // 페이스 흐름 그래프와 경로 색이 같은 판정 계산 하나를 나눠 쓴다.
         val chart = judgementChart(record, rules)
+        val header = header(record, shortRun, rules, chart)
         return ResultUiState.Ready(
             runId = runId,
-            header = header(record, detail, shortRun, rules),
+            header = header,
             route = route(record, chart),
             summary = summary(record),
             slots =
@@ -281,6 +371,10 @@ object ResultUiStateFactory {
             hero = hero(record),
             heartRateSparse = HeartRatePolicy.hasSparseSamples(record.tracking.heartRateSamples.orEmpty()),
             paceFlow = chart?.toFlowModel(),
+            paceFlowLine = if (shortRun == null) paceFlowLine(header, chart, isExtend(record)) else null,
+            startedAt = record.startedAt,
+            zoneId = record.start.zoneId,
+            vitals = vitals(record),
         )
     }
 
@@ -346,9 +440,9 @@ object ResultUiStateFactory {
 
     private fun header(
         record: RunRecord,
-        detail: ReportDetail?,
         shortRun: ShortRunNotice?,
         rules: ReportRuleSet,
+        chart: PaceJudgementChart?,
     ): ResultHeader {
         val report = record.report
         // 종료 처리가 아직 report를 쓰지 않았으면(진행 중·"워치만" 수신 대기·실패) "판정 중"·"계산 중"이다(contracts/result-values.md).
@@ -365,55 +459,124 @@ object ResultUiStateFactory {
 
                 else -> passedVerdict(report?.passed)
             }
+        val ratioPercent = if (shortRun != null) null else report?.inRangeTimeRatio?.let(::floorPercent)
+        val threshold = floorPercent(rules.passRatio)
+        val goalRows = if (shortRun != null) emptyList() else goalRows(record, pending)
+        val late =
+            chart
+                ?.takeIf { !pending && shortRun == null && it.smoothingMinutes > 1 }
+                ?.let { JudgeCheck(JudgeCheckKind.LATE_PACE, JudgeCheckValue.LatePace(it.collapseLimitSecPerKm, it.collapseStartMinute?.let(::floor)?.toInt())) }
+        val rows = goalRows.map { it.first } + listOfNotNull(late)
+        // 실패 이유: 완주 → 목표 페이스 유지 → 후반 페이스 → 목표 기준 순서로 처음 걸린 것 하나.
+        var ratioFail = false
+        var reason: JudgeCheck? = null
+        if (verdict == Verdict.FAILED) {
+            val completion = goalRows.firstOrNull { (_, role) -> role == Role.COMPLETION }?.first
+            val criterion = goalRows.firstOrNull { (_, role) -> role == Role.CRITERION }?.first
+            when {
+                completion?.good == false -> reason = completion
+                ratioPercent != null && ratioPercent < threshold -> ratioFail = true
+                late?.good == false -> reason = late
+                criterion?.good == false -> reason = criterion
+            }
+        }
         return ResultHeader(
-            resultSummary = RunResultSummary.from(record),
             verdict = verdict,
-            ratioPercent = if (shortRun != null) null else report?.inRangeTimeRatio?.let(::floorPercent),
-            thresholdPercent = floorPercent(rules.passRatio),
-            splitEvenness = if (shortRun != null) null else report?.splitPaceCv?.let { evenness(it, rules) },
-            record = recordLine(record, pending),
-            fixedTimeDistance = fixedTimeDistanceLine(record, pending),
-            durationGoalAchieved =
-                if (record.start.axis == Axis.DURATION && record.start.journeyKind != JourneyKind.REDUCE) {
-                    detail?.durationGoalAchieved ?: record.tracking.durationGoalAchieved
-                } else {
-                    null
-                },
+            ratioPercent = ratioPercent,
+            thresholdPercent = threshold,
             shortRun = shortRun,
-            paceCollapsed = !pending && shortRun == null && paceCollapsed(record, rules),
-            distanceGoalAchieved =
-                if (record.start.axis == Axis.DISTANCE && shortRun == null && record.kind.isStageRun) {
-                    record.tracking.completed
-                } else {
-                    null
-                },
+            checks = rows.map { if (it === reason) it.copy(failReason = true) else it },
+            ratioFailReason = ratioFail,
+            paceRange = record.start.targetPace,
         )
     }
 
+    private enum class Role { COMPLETION, CRITERION }
+
     /**
-     * 깊이 가드 실패. report에 따로 저장하지 않고, 실패인데 목표 양을 채웠고 비율이 기준 이상이며 RECORD 축 실측 기록 조건도 채웠으면
-     * 남는 실패 이유가 깊이 가드뿐이라 그렇게 본다(ReportJudgementEngine 판정 순서). 기록 유지·기록 도전 모두 같은 기준이다(report-1.2.0).
+     * 목표 거리·목표 시간 줄. 줄이기는 거리가 고정값(완주), 시간이 기준(이내)이고 늘리기는 시간이 고정값, 거리가 기준(이상)이다.
+     * 버티기·옛 축 기록처럼 기준이 없으면 고정값 줄만 둔다. 화면 순서는 늘 거리 → 시간이다.
      */
-    private fun paceCollapsed(
+    private fun goalRows(
         record: RunRecord,
-        rules: ReportRuleSet,
-    ): Boolean {
-        val report = record.report ?: return false
-        val ratio = report.inRangeTimeRatio ?: return false
-        if (report.passed != false || ratio < rules.passRatio) return false
-        // 목표 양을 못 채운 실패는 목표 시간·거리 줄이 이유를 보인다.
-        if (record.tracking.completed != true) return false
-        if (record.start.journeyKind == JourneyKind.EXTEND) {
-            val fixed = report.fixedTimeDistanceMeasurement ?: return false
-            val target = record.goalSnapshot.goal?.distanceMeters ?: return false
-            if (fixed.distanceMeters + 1e-6 < target) return false
+        pending: Boolean,
+    ): List<Pair<JudgeCheck, Role>> {
+        if (!record.kind.isStageRun) return emptyList()
+        val goal: Goal? = record.goalSnapshot.goal
+        val tracking = record.tracking
+        val completed = tracking.completed == true
+        val report = record.report
+        return when {
+            isReduce(record) -> {
+                val target = goal?.distanceMeters ?: record.start.targetDistanceMeters
+                val measured = report?.targetDistanceMeasurement
+                val distance =
+                    if (completed) JudgeCheckValue.Completed(distanceMeters = target) else JudgeCheckValue.DistanceShort(tracking.distanceMeters, target)
+                val time =
+                    when {
+                        measured != null -> JudgeCheckValue.TimeWithin(measured.movingMs, targetTimeMs(record))
+                        pending -> JudgeCheckValue.Calculating
+                        else -> JudgeCheckValue.Unmeasured(fixedMeters = target)
+                    }
+                listOf(
+                    JudgeCheck(JudgeCheckKind.GOAL_DISTANCE, distance) to Role.COMPLETION,
+                    JudgeCheck(JudgeCheckKind.GOAL_TIME, time) to Role.CRITERION,
+                )
+            }
+
+            isExtend(record) -> {
+                val fixed = goal?.durationMs
+                val measured = report?.fixedTimeDistanceMeasurement
+                val target = goal?.distanceMeters
+                val distance =
+                    when {
+                        measured != null && target != null -> JudgeCheckValue.DistanceAtLeast(measured.distanceMeters, target)
+                        pending -> JudgeCheckValue.Calculating
+                        else -> JudgeCheckValue.Unmeasured(fixedDurationMs = fixed)
+                    }
+                val time = if (completed) JudgeCheckValue.Completed(durationMs = fixed) else JudgeCheckValue.DurationShort(tracking.movingMs, fixed)
+                listOf(
+                    JudgeCheck(JudgeCheckKind.GOAL_DISTANCE, distance) to Role.CRITERION,
+                    JudgeCheck(JudgeCheckKind.GOAL_TIME, time) to Role.COMPLETION,
+                )
+            }
+
+            goal?.durationMs != null -> {
+                val time = if (completed) JudgeCheckValue.Completed(durationMs = goal.durationMs) else JudgeCheckValue.DurationShort(tracking.movingMs, goal.durationMs)
+                listOf(JudgeCheck(JudgeCheckKind.GOAL_TIME, time) to Role.COMPLETION)
+            }
+
+            goal?.distanceMeters != null -> {
+                val distance =
+                    if (completed) JudgeCheckValue.Completed(distanceMeters = goal.distanceMeters) else JudgeCheckValue.DistanceShort(tracking.distanceMeters, goal.distanceMeters)
+                listOf(JudgeCheck(JudgeCheckKind.GOAL_DISTANCE, distance) to Role.COMPLETION)
+            }
+
+            else -> {
+                emptyList()
+            }
         }
-        val recordRun = record.kind.isStageRun && isReduce(record) && rules.recordChallengeRequiresTargetTime
-        if (!recordRun) return true
-        val measured = report.targetDistanceMeasurement ?: return false
-        val target = targetTimeMs(record) ?: return true
-        return measured.movingMs <= target
     }
+
+    /** 페이스 흐름 맨 위 한 줄. 후반 페이스 실패가 먼저고, 목표 기준만 걸린 실패는 페이스는 지켰다고 말한다. */
+    private fun paceFlowLine(
+        header: ResultHeader,
+        chart: PaceJudgementChart?,
+        extend: Boolean,
+    ): PaceFlowLine? {
+        if (chart == null) return null
+        val late = header.checks.firstOrNull { it.kind == JudgeCheckKind.LATE_PACE }
+        val reason = header.checks.firstOrNull { it.failReason }
+        return when {
+            late?.good == false -> PaceFlowLine(PaceFlowLine.Kind.LATE_SLOWED)
+            reason != null && reason.kind != JudgeCheckKind.LATE_PACE && reason.value !is JudgeCheckValue.Completed &&
+                (reason.value is JudgeCheckValue.TimeWithin || reason.value is JudgeCheckValue.DistanceAtLeast) ->
+                PaceFlowLine(if (extend) PaceFlowLine.Kind.DISTANCE_SHORT else PaceFlowLine.Kind.TIME_OVER)
+            else -> PaceFlowLine(PaceFlowLine.Kind.KEPT, header.ratioPercent)
+        }
+    }
+
+    private fun isExtend(record: RunRecord): Boolean = record.start.journeyKind == JourneyKind.EXTEND
 
     // RECORD 축 목표 기록. 기록 도전은 도전 목표, 기록 유지는 그 러닝의 목표다(ReportJudgementEngine.recordTimeMet과 같다).
     private fun targetTimeMs(record: RunRecord): Long? = record.goalSnapshot.goal?.targetTimeMs
@@ -433,45 +596,8 @@ object ResultUiStateFactory {
             null -> Verdict.NONE
         }
 
-    private fun recordLine(
-        record: RunRecord,
-        pending: Boolean,
-    ): RecordLine? {
-        if (!isReduce(record)) return null
-        val measurement = record.report?.targetDistanceMeasurement
-        return when {
-            measurement != null -> RecordLine.Measured(measurement.movingMs, targetTimeMs(record))
-            pending -> RecordLine.Calculating
-            else -> RecordLine.NotReached
-        }
-    }
-
     private fun isReduce(record: RunRecord): Boolean =
         record.start.journeyKind == JourneyKind.REDUCE || (record.start.journeyKind == null && record.start.axis == Axis.RECORD)
-
-    private fun fixedTimeDistanceLine(
-        record: RunRecord,
-        pending: Boolean,
-    ): FixedTimeDistanceLine? {
-        if (record.start.journeyKind != JourneyKind.EXTEND) return null
-        if (pending) return FixedTimeDistanceLine.Calculating
-        val measured = record.report?.fixedTimeDistanceMeasurement ?: return FixedTimeDistanceLine.NotReached
-        val target = record.goalSnapshot.goal?.distanceMeters ?: return null
-        return FixedTimeDistanceLine.Measured(measured.fixedDurationMs, measured.distanceMeters, target)
-    }
-
-    fun evenness(
-        cv: Double,
-        rules: ReportRuleSet = ReportRuleSet.Default,
-    ): SplitEvennessLine {
-        val band =
-            when {
-                cv < rules.variationBands.evenBelowCv -> SplitEvenness.EVEN
-                cv >= rules.variationBands.unevenFromCv -> SplitEvenness.UNEVEN
-                else -> SplitEvenness.NORMAL
-            }
-        return SplitEvennessLine(percent = floorPercent(cv), evenness = band)
-    }
 
     private fun summary(record: RunRecord): ResultSummary {
         val tracking = record.tracking
@@ -482,8 +608,6 @@ object ResultUiStateFactory {
                 ?.average()
                 ?.roundToInt()
         return ResultSummary(
-            elapsedMs = tracking.elapsedMs,
-            restMs = RunResultSummary.from(record).restMs,
             distanceMeters = tracking.distanceMeters,
             movingMs = tracking.movingMs,
             averagePaceSecPerKm = tracking.averagePaceSecPerKm,
@@ -533,6 +657,47 @@ object ResultUiStateFactory {
         return RouteMapData.from(points.map { RouteSample(it.latitude, it.longitude, it.at.toEpochMilli()) }, signalLost, toneAt = toneAt)
     }
 
+    /**
+     * 피로도 카드 그래프. 믿을 만한 심박이 없으면(워치 없이 달림) null이고 카드는 워치 안내만 보인다.
+     * x는 일시정지를 뺀 이동 시간(분)이라 페이스 흐름 그래프와 같은 축이다. 30초씩 묶어 평균을 낸다.
+     */
+    private fun vitals(record: RunRecord): ResultVitals? {
+        val tracking = record.tracking
+        val heart = tracking.heartRateSamples.orEmpty().filter { it.trusted }
+        if (heart.isEmpty()) return null
+        val minute = movingMinute(record)
+        val heartRate = vitalSeries(heart.map { minute(it.at) to it.bpm.toDouble() }) ?: return null
+        val cadence =
+            tracking.cadenceSamples
+                .takeIf { it.isNotEmpty() && tracking.cadenceValid != false }
+                ?.let { samples -> vitalSeries(samples.map { minute(it.at) to it.spm }) }
+        return ResultVitals(heartRate, cadence)
+    }
+
+    private fun movingMinute(record: RunRecord): (Instant) -> Double {
+        val start = record.startedAt.toEpochMilli()
+        val pauses = record.tracking.pauses.map { it.startedAt.toEpochMilli() to it.endedAt?.toEpochMilli() }
+        return { at ->
+            val t = at.toEpochMilli()
+            val paused = pauses.sumOf { (from, to) -> if (from >= t) 0L else minOf(to ?: t, t) - from }
+            (t - start - paused).coerceAtLeast(0L) / MS_PER_MINUTE.toDouble()
+        }
+    }
+
+    private fun vitalSeries(values: List<Pair<Double, Double>>): VitalSeries? {
+        if (values.isEmpty()) return null
+        val buckets =
+            values
+                .groupBy { (x, _) -> floor(x / VITAL_BUCKET_MINUTES).toInt() }
+                .toSortedMap()
+                .map { (bucket, items) -> (bucket + HALF) * VITAL_BUCKET_MINUTES to items.map { it.second }.average() }
+        return VitalSeries(
+            points = buckets,
+            average = values.map { it.second }.average().roundToInt(),
+            max = values.maxOf { it.second }.roundToInt(),
+        )
+    }
+
     private fun improvement(
         record: RunRecord,
         fatigue: FatigueSectionModel?,
@@ -571,6 +736,10 @@ object ResultUiStateFactory {
     private const val PERCENT = 100
 
     private const val MS_PER_MINUTE = 60_000L
+
+    private const val VITAL_BUCKET_MINUTES = 0.5
+
+    private const val HALF = 0.5
 
     // 0.70 × 100 = 69.999…처럼 부동소수 오차로 한 칸 내려가지 않게 한다.
     private const val EPSILON = 1e-9
