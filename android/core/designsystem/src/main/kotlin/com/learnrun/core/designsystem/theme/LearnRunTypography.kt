@@ -10,11 +10,12 @@ import androidx.compose.ui.text.font.FontVariation
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.LineBreak
 import androidx.compose.ui.text.style.TextGeometricTransform
+import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
 import com.learnrun.core.designsystem.R
 
-/** DESIGN.md `타이포그래피` 절의 글자 스타일. 제목은 Jua, 본문은 Noto Sans KR, 숫자는 Manrope, 영문 서비스 이름은 Fredoka다. */
+/** DESIGN.md `타이포그래피` 절의 글자 스타일. 모든 글자는 Noto Sans KR이고, 로그인 화면 로고 글자 "Learn Run"만 Fredoka다. */
 @Immutable
 data class LearnRunTypography(
     val brand: TextStyle,
@@ -50,12 +51,10 @@ internal val NotoSansKrFamily =
     FontFamily(
         variable(R.font.noto_sans_kr_variable, FontWeight.Normal),
         variable(R.font.noto_sans_kr_variable, FontWeight.Medium),
+        variable(R.font.noto_sans_kr_variable, FontWeight.SemiBold),
         variable(R.font.noto_sans_kr_variable, FontWeight.Bold),
+        variable(R.font.noto_sans_kr_variable, FontWeight.ExtraBold),
     )
-
-internal val ManropeFamily = FontFamily(variable(R.font.manrope_variable, FontWeight.ExtraBold))
-
-internal val JuaFamily = FontFamily(Font(R.font.jua_regular, FontWeight.Normal))
 
 internal val FredokaFamily = FontFamily(variable(R.font.fredoka_variable, FontWeight.Bold))
 
@@ -71,20 +70,29 @@ private fun noto(
     weight: FontWeight,
     lineHeight: Float = 1.45f,
     lineBreak: LineBreak = BodyLineBreak,
+    tracking: Double? = null,
 ) = TextStyle(
     fontFamily = NotoSansKrFamily,
     fontWeight = weight,
     fontSize = size.sp,
     lineHeight = (size * lineHeight).sp,
+    letterSpacing = tracking?.em ?: TextUnit.Unspecified,
     lineBreak = lineBreak,
 )
 
-// 달리는 중 숫자가 바뀌어도 폭이 흔들리지 않게 고정폭 숫자를 쓴다.
+// 제목은 굵게(Bold) 쓰고, 한글 윗부분이 잘리지 않게 줄 높이를 글자 크기의 1.3배로 둔다.
+private fun heading(size: Int) = noto(size, FontWeight.Bold, lineHeight = 1.3f, lineBreak = LineBreak.Heading, tracking = -0.02)
+
+/**
+ * 시간·거리·페이스 숫자. Noto Sans KR 숫자는 굵기와 관계없이 모든 숫자 폭이 같아(고정폭) 달리는 중 숫자가 바뀌어도 줄 폭이
+ * 흔들리지 않는다. 이 글꼴에는 `tnum` 기능이 없어 지금은 효과가 없지만, 나중에 글꼴을 바꿔도 고정폭 숫자를 쓰도록 남겨 둔다. 숫자 사이에 섞인 한글(단계·분)도
+ * 같은 글꼴·굵기로 그려진다.
+ */
 private fun number(
     size: Int,
     tracking: Double = -0.04,
 ) = TextStyle(
-    fontFamily = ManropeFamily,
+    fontFamily = NotoSansKrFamily,
     fontWeight = FontWeight.ExtraBold,
     fontSize = size.sp,
     lineHeight = size.sp,
@@ -107,44 +115,18 @@ internal val DioramaTypography =
             ),
         countdown =
             TextStyle(
-                fontFamily = JuaFamily,
+                fontFamily = NotoSansKrFamily,
+                fontWeight = FontWeight.ExtraBold,
                 fontSize = 112.sp,
                 lineHeight = 112.sp,
-                letterSpacing = (-0.01).em,
+                letterSpacing = (-0.02).em,
+                fontFeatureSettings = "tnum",
                 lineBreak = LineBreak.Heading,
             ),
-        display =
-            TextStyle(
-                fontFamily = JuaFamily,
-                fontSize = 32.sp,
-                lineHeight = 38.sp,
-                letterSpacing = (-0.01).em,
-                lineBreak = LineBreak.Heading,
-            ),
-        headlineLarge =
-            TextStyle(
-                fontFamily = JuaFamily,
-                fontSize = 27.sp,
-                lineHeight = 32.sp,
-                letterSpacing = (-0.01).em,
-                lineBreak = LineBreak.Heading,
-            ),
-        headline =
-            TextStyle(
-                fontFamily = JuaFamily,
-                fontSize = 23.sp,
-                lineHeight = 27.sp,
-                letterSpacing = (-0.01).em,
-                lineBreak = LineBreak.Heading,
-            ),
-        headlineSmall =
-            TextStyle(
-                fontFamily = JuaFamily,
-                fontSize = 19.sp,
-                lineHeight = 22.sp,
-                letterSpacing = (-0.01).em,
-                lineBreak = LineBreak.Heading,
-            ),
+        display = heading(32),
+        headlineLarge = heading(27),
+        headline = heading(23),
+        headlineSmall = heading(19),
         title = noto(16, FontWeight.Bold, lineHeight = 1.35f, lineBreak = LineBreak.Heading),
         body = noto(15, FontWeight.Normal),
         bodySmall = noto(13, FontWeight.Normal),
