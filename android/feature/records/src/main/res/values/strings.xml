@@ -8,6 +8,8 @@
     <string name="record_promotion_applied">승급함</string>
     <string name="record_promotion_not_applied">승급 안 함</string>
     <string name="record_promotion_not_applicable">승급 대상 아님</string>
+    <!-- 서버에 아직 반영되지 않은 기록. 결과 화면(009 report_not_uploaded)과 같은 문구다. -->
+    <string name="record_not_uploaded">업로드 전</string>
     <!-- 018 세 칸 러닝 리포트 칸 이름. 결과 화면(009 report_ai_section_*)과 같은 문구·순서다(018 FR-007). -->
     <string name="record_feedback_section_good">잘한 점</string>
     <string name="record_feedback_section_shortfall">아쉬운 점</string>
