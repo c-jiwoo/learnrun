@@ -193,10 +193,10 @@ class OnboardingExternalIntegrationTest {
                     onboardingCompleted = completed,
                     onboardingGraph = graph,
                     onboardingReminder = { done, skip, frame ->
-                        RunReminderPrompt(prompt, done, skip, requestNotificationPermission = { result ->
+                        RunReminderPrompt(prompt, done, skip, frame, requestNotificationPermission = { result ->
                             permissionRequests++
                             result(permissionGranted)
-                        }, frame = frame)
+                        })
                     },
                 )
             }

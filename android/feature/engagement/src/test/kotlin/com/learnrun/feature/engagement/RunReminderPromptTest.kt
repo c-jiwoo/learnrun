@@ -1,6 +1,7 @@
 package com.learnrun.feature.engagement
 
 import androidx.activity.ComponentActivity
+import androidx.compose.foundation.layout.Column
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithTag
@@ -120,6 +121,13 @@ class RunReminderPromptTest {
                     },
                     onDone = { done++ },
                     onSkip = { skipped++ },
+                    // 002 화면 틀 대역. 내용 아래에 버튼 칸을 둔다(실제 틀은 feature/onboarding `ReminderRoute`가 넘긴다).
+                    frame = { modifier, actions, content ->
+                        Column(modifier) {
+                            content()
+                            actions()
+                        }
+                    },
                 )
             }
         }

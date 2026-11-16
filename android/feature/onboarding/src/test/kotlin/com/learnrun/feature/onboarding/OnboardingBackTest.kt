@@ -1,6 +1,7 @@
 package com.learnrun.feature.onboarding
 
 import androidx.compose.material3.Text
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
@@ -89,7 +90,7 @@ class OnboardingBackTest {
             LearnRunTheme(darkTheme = false) {
                 ReminderRoute(
                     viewModel,
-                    reminderContent = { _, _, frame -> frame({ Text("다음") }) { Text("012") } },
+                    reminderContent = { _, _, frame -> frame(Modifier, { Text("다음") }) { Text("012") } },
                     onCompleted = {},
                     onBack = { backs++ },
                 )

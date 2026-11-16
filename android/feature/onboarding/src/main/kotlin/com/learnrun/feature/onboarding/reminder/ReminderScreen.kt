@@ -61,9 +61,10 @@ import com.learnrun.core.designsystem.R as DesignR
 
 /**
  * 알림 단계 화면 틀. 012 알림 안내가 아래 버튼 칸 [actions]와 내용 [content]를 넘기면 질문 1~4와 같은 틀(디오라마,
- * 진행 막대 "질문 5 / 5", 뒤로 키)에 넣어 그린다.
+ * 진행 막대 "질문 5 / 5", 뒤로 키)에 넣어 그린다. [modifier]는 틀(화면 전체)에 붙는다.
  */
 typealias ReminderFrame = @Composable (
+    modifier: Modifier,
     actions: @Composable ColumnScope.() -> Unit,
     content: @Composable ColumnScope.() -> Unit,
 ) -> Unit
@@ -92,11 +93,12 @@ fun ReminderRoute(
         viewModel.backToStep.collect(onMissingStep)
     }
     val failed = state.failed
-    val frame: ReminderFrame = { actions, content ->
+    val frame: ReminderFrame = { frameModifier, actions, content ->
         OnboardingFrame(
             step = OnboardingStep.REMINDER,
             scene = FirstRunScene.REMINDER,
             bottomBar = actions,
+            modifier = frameModifier,
             onBack = onBack,
         ) {
             content()
@@ -146,12 +148,12 @@ fun ReminderScreen(
     onBack: (() -> Unit)? = null,
     initialEnabled: Boolean = false,
     initialDays: Set<Int> = emptySet(),
-    frame: ReminderFrame = { actions, content ->
+    frame: ReminderFrame = { frameModifier, actions, content ->
         OnboardingFrame(
             step = OnboardingStep.REMINDER,
             scene = FirstRunScene.REMINDER,
             bottomBar = actions,
-            modifier = modifier,
+            modifier = frameModifier,
             onBack = onBack,
             content = content,
         )
@@ -163,6 +165,7 @@ fun ReminderScreen(
     var days by rememberSaveable { mutableStateOf(initialDays.toList()) }
     var minutes by rememberSaveable { mutableIntStateOf(FirstRunDemo.REMINDER_HOUR * MINUTES_PER_HOUR + FirstRunDemo.REMINDER_MINUTE) }
     frame(
+        modifier,
         {
             OnboardingNextButton(enabled = true, tag = ReminderTestTags.NEXT, onClick = onDone)
             LearnRunTextLink(

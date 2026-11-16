@@ -1,6 +1,7 @@
 package com.learnrun.feature.onboarding.frequency
 
 import androidx.activity.ComponentActivity
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertTextEquals
@@ -59,7 +60,7 @@ class FrequencyAndReminderTest {
             LearnRunTheme {
                 ReminderRoute(
                     viewModel = viewModel,
-                    reminderContent = { onDone, onSkip, _ -> FakeReminderPrompt(onDone, onSkip) },
+                    reminderContent = { onDone, onSkip, frame -> frame(Modifier, {}) { FakeReminderPrompt(onDone, onSkip) } },
                     onCompleted = { completedCount++ },
                 )
             }
