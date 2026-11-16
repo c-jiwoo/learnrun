@@ -7,7 +7,6 @@ import com.learnrun.core.domain.common.ValidationCodes
 import com.learnrun.core.domain.common.errorOrNull
 import com.learnrun.core.domain.common.getOrNull
 import com.learnrun.core.domain.model.Id
-import com.learnrun.core.domain.model.RunMode
 import com.learnrun.core.domain.stage.model.RunSelection
 import com.learnrun.core.domain.stage.model.RunSlotKind
 import com.learnrun.core.domain.stage.model.StageReadiness
@@ -15,16 +14,13 @@ import com.learnrun.core.domain.stage.model.StageSelection
 import com.learnrun.core.domain.stage.usecase.ResolveRunSelection
 import com.learnrun.core.domain.tracking.LocationAvailability
 import com.learnrun.core.domain.tracking.RunStartRequest
-import com.learnrun.core.domain.watch.WatchPrepEnvelope
 import com.learnrun.core.domain.watch.WatchStatus
 import com.learnrun.core.fixtures.SampleRunGenerator
 import com.learnrun.core.fixtures.SampleScenario
 import com.learnrun.core.fixtures.fake.FixedClock
 import com.learnrun.core.fixtures.fake.SeededIdGenerator
 import com.learnrun.core.fixtures.tracking.TrackingStarts
-import com.learnrun.core.fixtures.watch.FakeWatchPrepSender
 import com.learnrun.core.fixtures.watch.FakeWatchStatusProvider
-import com.learnrun.core.fixtures.watch.WatchScenarios
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
@@ -161,17 +157,11 @@ class PreRunFakesTest {
     @Nested
     inner class Watch {
         @Test
-        fun `005는 013 Fake로 방식 잠금 상태와 워치 준비 전달을 확인한다`() =
+        fun `005는 013 Fake로 방식 잠금 상태를 확인한다`() =
             runTest {
                 val status = FakeWatchStatusProvider(WatchStatus.NO_PERMISSION)
-                val sender = FakeWatchPrepSender(clock)
-                val prep = WatchScenarios.watchPrep()
 
                 assertFalse(status.observe().first().canUseWatchModes)
-                assertTrue(sender.send(prep.request, prep.snapshot) is DomainResult.Success)
-                val sent = sender.calls.single()
-                assertEquals(RunMode.WATCH, sent.request.start.mode)
-                assertTrue(WatchPrepEnvelope.of(prep.request, prep.snapshot, clock.now()) is DomainResult.Success)
             }
     }
 }

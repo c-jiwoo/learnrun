@@ -7,7 +7,7 @@
 | 필드 | 이 spec의 입력 | 검증(FR) |
 | --- | --- | --- |
 | `experience` | 경험 화면 | `NEW/PAST/CURRENT` 중 하나, 필수(FR-001) |
-| `continuousRunAnswerMinutes` | 맞춤 질문 | 0·5·10·20·30 중 하나. "잘 모르겠어요"는 0이고 NEW에서만 가능(FR-002, research R2) |
+| `continuousRunAnswerMinutes` | 맞춤 질문(2026-11-16 삭제, 쓰지 않음) | 0·5·10·20·30 중 하나. "잘 모르겠어요"는 0이고 NEW에서만 가능(FR-002, research R2) |
 | `axis` | 목표 화면 | 필수. 기본값은 경험별 추천(FR-004). 프로필 목표 종류를 그대로 저장하고, 스테이지 축은 아래 §1.1 규칙으로 바꿔 쓴다(FR-009·027) |
 | `targetDistanceMeters` | 목표 화면(RECORD) | RECORD면 필수, 그 외 null. 프리셋 1000·3000·5000·10000·21097.5·42195 또는 1000~42000의 500 배수(FR-007) |
 | `goal` | 목표 화면 | 축별 표현은 research R4(001 계약 1.1.0의 선택 필드). DURATION `durationMs` 10~120분·5분 배수(FR-006). DISTANCE `distanceMeters`는 위 거리 규칙. RECORD는 `distanceMeters` 필수, `targetTimeMs`는 선택이며 있으면 그 거리의 세계 기록보다 느리고 목표 거리 km × 900초 이하(FR-008, 2026-11-06 변경). WEIGHT `targetWeightKg`(< `currentWeightKg`)와 `periodWeeks`(4~24)는 각각 선택(FR-010·012) |
@@ -58,7 +58,7 @@ null → EXPERIENCE → RUN_ANSWER → GOAL → WEEKLY_FREQUENCY → REMINDER �
 - 뒤로 가서 앞 단계를 다시 저장해도 `lastSavedStep`은 줄이지 않는다. 바뀐 값만 프로필에 다시 쓴다.
 - 재진입 화면 = `lastSavedStep`의 다음 단계. `COMPLETED`면 온보딩을 다시 보여 주지 않는다(SC-006).
 - 경험을 다시 저장해 기존 맞춤 질문 답이 새 경험에서 허용되지 않으면(`UNKNOWN`은 NEW만) `runAnswerChoice`와 프로필 `continuousRunAnswerMinutes`를 함께 비운다. `lastSavedStep`은 줄이지 않고, 재진입 화면은 맞춤 질문이다.
-- `COMPLETED`로 가려면 프로필에 `experience`, `continuousRunAnswerMinutes`, 축, `weeklyFrequency`가 있고, RECORD면 `targetDistanceMeters`가 있어야 한다(FR-024, SC-002). 서버도 같은 조건을 검사한다. WEIGHT면 앱이 `currentWeightKg`도 확인한다(없으면 `ONBOARDING_INCOMPLETE(currentWeightKg)`, 서버는 검사하지 않음). `GOAL_AXIS_UNAVAILABLE`은 이전 호환용으로만 남긴다(2026-10-29).
+- `COMPLETED`로 가려면 프로필에 `experience`, 축, `weeklyFrequency`가 있고(2026-11-16 맞춤 질문 삭제로 `continuousRunAnswerMinutes` 조건 제외), RECORD면 `targetDistanceMeters`가 있어야 한다(FR-024, SC-002). 서버도 같은 조건을 검사한다. WEIGHT면 앱이 `currentWeightKg`도 확인한다(없으면 `ONBOARDING_INCOMPLETE(currentWeightKg)`, 서버는 검사하지 않음). `GOAL_AXIS_UNAVAILABLE`은 이전 호환용으로만 남긴다(2026-10-29).
 - `COMPLETED`는 되돌리지 않는다. 이후 변경은 설정 화면(§3)으로만 한다.
 
 ## 3. 목표·주간 빈도 변경 — 001 GoalChangeReservation(001 §3) 사용

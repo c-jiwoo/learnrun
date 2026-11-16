@@ -5,7 +5,6 @@ import app.cash.turbine.test
 import com.learnrun.core.data.repository.TestAccount
 import com.learnrun.core.data.stage.ClockTicker
 import com.learnrun.core.data.sync.OutboxWriter
-import com.learnrun.core.domain.common.getOrNull
 import com.learnrun.core.domain.model.Id
 import com.learnrun.core.domain.records.DailyWeightSelector
 import com.learnrun.core.domain.records.ManualWeightInput
@@ -17,7 +16,6 @@ import com.learnrun.core.fixtures.records.RecordsScenarios
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -37,7 +35,7 @@ class WeightTrendReaderTest {
             val ids = SeededIdGenerator(7501)
             val weights = WeightRecordRepositoryImpl(account.databases, OutboxWriter(ids), clock, ids)
             try {
-                val fixture = RecordsScenarios.generate(RecordsScenario.WEIGHT_TOO_FAST)
+                val fixture = RecordsScenarios.generate(RecordsScenario.WEIGHT_TWO_WEEKS)
                 for (weight in fixture.weights) {
                     if (weight.source == com.learnrun.core.domain.records.WeightRecordSource.MANUAL) {
                         weights.addManual(ManualWeightInput(weight.measuredAt, weight.zoneId, weight.weightKg), WeightEntryPoint.RECORDS)
@@ -60,9 +58,8 @@ class WeightTrendReaderTest {
                 val profile = account.db.userProfileDao().get(account.userId.toString())
                 val trend = reader.observe().first()
                 assertEquals(DailyWeightSelector.select(originals), trend.points)
-                assertEquals(WeightComparisonState.TOO_FAST, trend.weeklyComparison.state)
+                assertEquals(WeightComparisonState.OK, trend.weeklyComparison.state)
                 assertEquals(70.5, trend.weeklyComparison.thisWeekKg!!, 0.0)
-                assertFalse(trend.noticeAlreadyShown)
                 assertEquals(originals, weights.observeAll().first())
                 assertEquals(before, account.outbox())
                 assertEquals(profile, account.db.userProfileDao().get(account.userId.toString()))
@@ -73,7 +70,6 @@ class WeightTrendReaderTest {
                 account.databases.lock()
                 val locked = reader.observe().first()
                 assertTrue(locked.emptyGuide)
-                assertFalse(locked.noticeAlreadyShown)
                 assertTrue(locked.points.isEmpty())
                 account.databases.open(Id(UUID.randomUUID()))
                 assertTrue(reader.observe().first().emptyGuide)
@@ -82,7 +78,7 @@ class WeightTrendReaderTest {
             }
         }
 
-    @Test fun `WEIGHT_TREND ticker refreshes week and logout clears a consumed notice`() =
+    @Test fun `WEIGHT_TREND ticker refreshes week and logout clears the trend`() =
         runTest {
             val account = TestAccount.open()
             val clock = RecordsScenarios.clock()
@@ -94,21 +90,16 @@ class WeightTrendReaderTest {
                 weights.addManual(ManualWeightInput(clock.now().minus(Duration.ofDays(7)), clock.zoneId(), 72.0), WeightEntryPoint.RECORDS)
                 weights.addManual(ManualWeightInput(clock.now(), clock.zoneId(), 70.5), WeightEntryPoint.RECORDS)
                 reader.observe().test {
-                    assertEquals(WeightComparisonState.TOO_FAST, awaitItem().weeklyComparison.state)
-                    val notices = WeightPaceNoticeRepositoryImpl(account.databases, clock)
-                    notices.markShown(checkNotNull(notices.prepareNotice().getOrNull()))
-                    assertTrue(awaitItem().noticeAlreadyShown)
+                    assertEquals(WeightComparisonState.OK, awaitItem().weeklyComparison.state)
                     clock.advance(Duration.ofDays(3))
                     context.sendBroadcast(android.content.Intent(android.content.Intent.ACTION_TIME_CHANGED))
                     val nextWeek = awaitItem()
-                    assertFalse(nextWeek.noticeAlreadyShown)
                     assertEquals(WeightComparisonState.INSUFFICIENT, nextWeek.weeklyComparison.state)
                     assertNull(nextWeek.weeklyComparison.thisWeekKg)
                     account.databases.lock()
                     val locked = awaitItem()
                     assertTrue(locked.emptyGuide)
                     assertTrue(locked.points.isEmpty())
-                    assertFalse(locked.noticeAlreadyShown)
                     cancelAndIgnoreRemainingEvents()
                 }
             } finally {

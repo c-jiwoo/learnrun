@@ -164,7 +164,7 @@ class MinuteMetricWindows(
         val lost = rangesOf(FrameState.SIGNAL_LOST).map { TrackSegmentKind.SIGNAL_LOST to it }
         return (stopped + lost)
             .sortedBy { it.second.first }
-            .mapIndexed { seq, (kind, range) -> TrackSegment(seq, kind, range.first, range.second, null, null, announced = false) }
+            .mapIndexed { seq, (kind, range) -> TrackSegment(seq, kind, range.first, range.second) }
     }
 
     companion object {

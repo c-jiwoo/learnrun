@@ -11,8 +11,8 @@ class TrackingSegmentsTest {
     @Test
     fun `번호에 빈 곳이 있어도 기존 번호 집합과 구간 내용을 보존한다`() {
         val start = Instant.parse("2026-10-30T00:00:00Z")
-        val stopped = TrackSegment(3, TrackSegmentKind.STOPPED_EXCLUDED, start.plusSeconds(1), null, null, null, false)
-        val lost = TrackSegment(7, TrackSegmentKind.SIGNAL_LOST, start, start.plusSeconds(5), null, null, false)
+        val stopped = TrackSegment(3, TrackSegmentKind.STOPPED_EXCLUDED, start.plusSeconds(1), null)
+        val lost = TrackSegment(7, TrackSegmentKind.SIGNAL_LOST, start, start.plusSeconds(5))
         val input = listOf(stopped, lost)
 
         val ordered = input.inStorageOrder()
@@ -25,10 +25,10 @@ class TrackingSegmentsTest {
     @Test
     fun `시작 시각이 같으면 기존 번호 순서를 유지한다`() {
         val start = Instant.parse("2026-10-30T00:00:00Z")
-        val wind = TrackSegment(1, TrackSegmentKind.HEADWIND, start, null, 90.0, 5.0, true)
-        val lost = TrackSegment(0, TrackSegmentKind.SIGNAL_LOST, start, null, null, null, false)
+        val stopped = TrackSegment(1, TrackSegmentKind.STOPPED_EXCLUDED, start, null)
+        val lost = TrackSegment(0, TrackSegmentKind.SIGNAL_LOST, start, null)
 
-        assertEquals(listOf(lost, wind), listOf(wind, lost).inStorageOrder())
+        assertEquals(listOf(lost, stopped), listOf(stopped, lost).inStorageOrder())
         assertEquals(emptyList<TrackSegment>(), emptyList<TrackSegment>().inStorageOrder())
     }
 }

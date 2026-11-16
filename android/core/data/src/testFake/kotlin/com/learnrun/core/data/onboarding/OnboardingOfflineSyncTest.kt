@@ -34,7 +34,6 @@ import com.learnrun.core.domain.onboarding.OnboardingProgress
 import com.learnrun.core.domain.onboarding.OnboardingStep
 import com.learnrun.core.domain.onboarding.OnboardingStepInput
 import com.learnrun.core.domain.onboarding.ReminderOutcome
-import com.learnrun.core.domain.onboarding.RunAnswerChoice
 import com.learnrun.core.domain.port.Patch
 import com.learnrun.core.domain.port.ProfilePatch
 import com.learnrun.core.fixtures.fake.FixedClock
@@ -135,17 +134,17 @@ class OnboardingOfflineSyncTest {
         registered = registered,
     )
 
+    private fun goalAnswer() =
+        OnboardingStepInput.GoalAnswer(
+            Axis.DURATION,
+            ProfilePatch(axis = Patch.Set(Axis.DURATION), goal = Patch.Set(Goal(Axis.DURATION, durationMs = 1_800_000))),
+            null,
+            Axis.DURATION,
+        )
+
     private suspend fun completeOffline() {
         assertNotNull(repository.saveStep(OnboardingStepInput.ExperienceAnswer(Experience.NEW)).getOrNull())
-        repository.saveStep(OnboardingStepInput.RunAnswer(RunAnswerChoice.FROM_5_TO_10))
-        repository.saveStep(
-            OnboardingStepInput.GoalAnswer(
-                Axis.DURATION,
-                ProfilePatch(axis = Patch.Set(Axis.DURATION), goal = Patch.Set(Goal(Axis.DURATION, durationMs = 1_800_000))),
-                null,
-                Axis.DURATION,
-            ),
-        )
+        repository.saveStep(goalAnswer())
         repository.saveStep(OnboardingStepInput.WeeklyFrequencyAnswer(2, 2))
         repository.saveStep(OnboardingStepInput.ReminderAnswer(ReminderOutcome.SKIPPED))
         assertEquals(Unit, repository.complete().getOrNull())
@@ -157,7 +156,7 @@ class OnboardingOfflineSyncTest {
             assertNull(remote.storedProgress())
             assertTrue(repository.observeCompleted().first())
             coordinator(backgroundScope).syncNow()
-            assertEquals(List(4) { "profile" } + List(6) { "onboarding" }, calls)
+            assertEquals(List(3) { "profile" } + List(5) { "onboarding" }, calls)
             assertTrue(account.outbox().isEmpty())
             val local = account.db.onboardingProgressDao().get(account.userId.toString())!!
             assertEquals(remote.storedProgress()!!.toDomain(), local.toDomain())
@@ -188,7 +187,7 @@ class OnboardingOfflineSyncTest {
                     .start(
                         account.userId,
                         clock.now(),
-                    ).copy(lastSavedStep = OnboardingStep.GOAL, runAnswerChoice = RunAnswerChoice.OVER_30)
+                    ).copy(lastSavedStep = OnboardingStep.GOAL, recommendedAxis = Axis.DISTANCE)
             remote.putOnboarding(OnboardingProgressMutationDto(java.util.UUID.randomUUID(), 0, server.toFieldsDto()))
             failGet = true
             repository.observe().first()
@@ -235,21 +234,21 @@ class OnboardingOfflineSyncTest {
                     override suspend fun putOnboarding(body: OnboardingProgressMutationDto): Response<OnboardingProgressDto> {
                         if (saved) {
                             val local = account.db.onboardingProgressDao().get(account.userId.toString())!!
-                            assertEquals(RunAnswerChoice.OVER_30, local.runAnswerChoice)
+                            assertEquals(OnboardingStep.GOAL, local.lastSavedStep)
                             assertEquals(1L, local.revision)
                             assertEquals(42L, local.changeSeq)
                         }
                         val response = original.putOnboarding(body)
                         if (!saved) {
                             saved = true
-                            assertNotNull(repository.saveStep(OnboardingStepInput.RunAnswer(RunAnswerChoice.OVER_30)).getOrNull())
+                            assertNotNull(repository.saveStep(goalAnswer()).getOrNull())
                         }
                         return Response.success(response.body()!!.copy(changeSeq = 42))
                     }
                 }
             coordinator(backgroundScope).syncNow()
-            assertEquals(RunAnswerChoice.OVER_30, repository.observe().first().runAnswerChoice)
-            assertEquals(RunAnswerChoice.OVER_30, remote.storedProgress()!!.toDomain()!!.runAnswerChoice)
+            assertEquals(OnboardingStep.GOAL, repository.observe().first().lastSavedStep)
+            assertEquals(OnboardingStep.GOAL, remote.storedProgress()!!.toDomain()!!.lastSavedStep)
             assertEquals(listOf(0L, 1L), sent.map { it.baseRevision })
             assertTrue(account.outbox().isEmpty())
         }
@@ -342,7 +341,7 @@ class OnboardingOfflineSyncTest {
         suspend fun saveDuringRestore() {
             if (!saved) {
                 saved = true
-                assertNotNull(repository.saveStep(OnboardingStepInput.RunAnswer(RunAnswerChoice.OVER_30)).getOrNull())
+                assertNotNull(repository.saveStep(goalAnswer()).getOrNull())
             }
         }
         api =
@@ -389,7 +388,7 @@ class OnboardingOfflineSyncTest {
         sync.syncNow()
         if (failAck) {
             assertEquals(2, account.outbox().count { it.kind == OutboxKind.REGISTERED })
-            assertEquals(RunAnswerChoice.OVER_30, repository.observe().first().runAnswerChoice)
+            assertEquals(OnboardingStep.GOAL, repository.observe().first().lastSavedStep)
             clock.advance(java.time.Duration.ofHours(2))
             sync.syncNow()
         }
@@ -398,9 +397,9 @@ class OnboardingOfflineSyncTest {
         assertEquals("Server-first restore was replaced by a concurrent local save", server, repository.observe().first())
         assertEquals(server, remote.storedProgress()!!.toDomain())
         // 복원 ack가 끝난 뒤 저장한 단계는 복원한 revision을 기준으로 정상 전송한다.
-        assertNotNull(repository.saveStep(OnboardingStepInput.RunAnswer(RunAnswerChoice.OVER_30)).getOrNull())
+        assertNotNull(repository.saveStep(goalAnswer()).getOrNull())
         sync.syncNow()
-        assertEquals(RunAnswerChoice.OVER_30, remote.storedProgress()!!.toDomain()!!.runAnswerChoice)
+        assertEquals(OnboardingStep.GOAL, remote.storedProgress()!!.toDomain()!!.lastSavedStep)
         assertEquals(1L, sent.last().baseRevision)
         assertTrue(account.outbox().isEmpty())
     }
@@ -410,8 +409,6 @@ class OnboardingOfflineSyncTest {
     @Test fun `422 targetDistanceMeters는 GOAL로 돌아간다`() = assertCompletionRejection("targetDistanceMeters", OnboardingStep.GOAL)
 
     @Test fun `422 경험 누락은 EXPERIENCE로 돌아간다`() = assertCompletionRejection("experience", OnboardingStep.EXPERIENCE)
-
-    @Test fun `422 답변 누락은 RUN_ANSWER로 돌아간다`() = assertCompletionRejection("continuousRunAnswerMinutes", OnboardingStep.RUN_ANSWER)
 
     @Test fun `422 주간 빈도 누락은 WEEKLY_FREQUENCY로 돌아간다`() = assertCompletionRejection("weeklyFrequency", OnboardingStep.WEEKLY_FREQUENCY)
 

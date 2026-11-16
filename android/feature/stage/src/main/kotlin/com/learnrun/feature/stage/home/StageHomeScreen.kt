@@ -78,6 +78,8 @@ import com.learnrun.core.designsystem.component.diorama.StageMascotMotion
 import com.learnrun.core.designsystem.component.diorama.StageNodeState
 import com.learnrun.core.designsystem.component.diorama.ZoneSky
 import com.learnrun.core.designsystem.component.enterUp
+import com.learnrun.core.designsystem.component.rememberStaggeredEntrance
+import com.learnrun.core.designsystem.component.staggeredEnter
 import com.learnrun.core.designsystem.format.LocalTimeFormatter
 import com.learnrun.core.designsystem.theme.LearnRunTheme
 import com.learnrun.core.domain.model.Axis
@@ -289,6 +291,11 @@ private fun HomeScene(
     var lastSheet by remember { mutableIntStateOf(current) }
     if (sheetStage != null) lastSheet = sheetStage
     val motion = LearnRunTheme.motion
+    // 홈을 열면 기록 탭 카드처럼 요약 카드·오프라인 배너·아래 안내 카드가 위에서부터 차례로 올라온다(S15P31E104-644).
+    // 위 XP·연속 줄은 다른 탭 제목처럼 그대로 둔다. 하위 화면에서 돌아오면 끝난 모습이다.
+    val entrance = rememberStaggeredEntrance()
+    // 접었던 안내를 다시 펼치면 그 카드만 올라온다. 처음 열 때는 위 순서를 따른다.
+    var cardReopened by remember { mutableStateOf(false) }
     val bannerAlpha by animateFloatAsState(
         targetValue = if (sheetStage != null) 0f else 1f,
         animationSpec = if (sheetStage != null) motion.exit.tween() else motion.enter.tween(),
@@ -443,7 +450,7 @@ private fun HomeScene(
                             .padding(horizontal = spacing.screenHorizontal)
                             .padding(top = spacing.section)
                             .graphicsLayer { alpha = bannerAlpha }
-                            .enterUp(),
+                            .staggeredEnter(entrance, ENTER_SUMMARY),
                 )
                 if (offlinePendingUploads != null) {
                     OfflineBanner(
@@ -454,7 +461,7 @@ private fun HomeScene(
                                 .padding(horizontal = spacing.screenHorizontal)
                                 .padding(top = spacing.md)
                                 .graphicsLayer { alpha = bannerAlpha }
-                                .enterUp(),
+                                .staggeredEnter(entrance, ENTER_OFFLINE),
                     )
                 }
             }
@@ -485,9 +492,13 @@ private fun HomeScene(
                         onMinimize = { onCardMinimizedChange(true) },
                         onPickStage = onStageTap,
                         onSetNextGoal = onSetNextGoal,
-                        modifier = Modifier.testTag("stage_home_card").enterUp(),
+                        modifier =
+                            Modifier
+                                .testTag("stage_home_card")
+                                .then(if (cardReopened) Modifier.enterUp() else Modifier.staggeredEnter(entrance, ENTER_CARD)),
                     )
                 }
+                // 012 카드는 없을 때 아무것도 그리지 않는다. 감싸면 빈 칸에도 간격이 생겨 그대로 둔다.
                 bottomCardContent?.invoke()
             }
 
@@ -504,7 +515,10 @@ private fun HomeScene(
                 LearnRunRoundIconButton(
                     icon = DesignR.drawable.ic_lucide_info,
                     contentDescription = stringResource(R.string.stage_home_card_expand),
-                    onClick = { onCardMinimizedChange(false) },
+                    onClick = {
+                        cardReopened = true
+                        onCardMinimizedChange(false)
+                    },
                     modifier = Modifier.testTag("stage_home_card_toggle"),
                 )
             }
@@ -525,6 +539,11 @@ private fun HomeScene(
         }
     }
 }
+
+// 홈을 열 때 올라오는 순서. 위에서부터 요약 카드, 오프라인 배너, 아래 안내 카드 순이다.
+private const val ENTER_SUMMARY = 0
+private const val ENTER_OFFLINE = 1
+private const val ENTER_CARD = 2
 
 // 하늘길 방향(다음 단계 쪽, 오른쪽 위)의 단위 벡터. 끝에서 넘쳐 끌 때 장면을 이 반대 방향으로 민다.
 private const val PATH_X = 0.8f

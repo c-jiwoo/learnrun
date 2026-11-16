@@ -32,12 +32,6 @@ sealed interface OnboardingStepInput {
         override val step get() = OnboardingStep.EXPERIENCE
     }
 
-    data class RunAnswer(
-        val choice: RunAnswerChoice,
-    ) : OnboardingStepInput {
-        override val step get() = OnboardingStep.RUN_ANSWER
-    }
-
     /**
      * [goal]은 축·목표 거리·목표 값 patch(research R4)다. WEIGHT면 [currentWeightKg]를 011 addManual(..., ONBOARDING)로 저장하고
      * 프로필 currentWeightKg는 직접 patch하지 않는다.

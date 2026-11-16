@@ -31,7 +31,6 @@ class GpsReadinessEvaluator {
         previousNow = now
         val blocked =
             when {
-                mode == RunMode.WATCH -> GpsStatus.NOT_USED
                 permission == LocationPermission.NONE -> GpsStatus.PERMISSION_REQUIRED
                 availability == LocationAvailability.OFF -> GpsStatus.LOCATION_OFF
                 else -> null

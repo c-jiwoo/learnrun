@@ -63,7 +63,6 @@ class InMemoryProfileRepository(
         val updated =
             current.copy(
                 experience = patch.experience.or(current.experience),
-                continuousRunAnswerMinutes = patch.continuousRunAnswerMinutes.or(current.continuousRunAnswerMinutes),
                 axis = patch.axis.or(current.axis),
                 targetDistanceMeters = patch.targetDistanceMeters.or(current.targetDistanceMeters),
                 goal = patch.goal.or(current.goal),
@@ -78,7 +77,6 @@ class InMemoryProfileRepository(
                     patch.weeklyReportNotificationReceive.or(current.weeklyReportNotificationReceive),
                 heightCm = patch.heightCm.or(current.heightCm),
                 sex = patch.sex.or(current.sex),
-                watchConnected = patch.watchConnected.or(current.watchConnected),
             )
         val result = updated.validate(RunCalendar.localDateOf(clock.now(), clock.zoneId()).year)
         if (result is DomainResult.Success) {

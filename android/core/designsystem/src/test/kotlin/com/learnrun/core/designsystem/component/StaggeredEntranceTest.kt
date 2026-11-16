@@ -6,6 +6,9 @@ import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material3.Text
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalInspectionMode
 import androidx.compose.ui.test.junit4.StateRestorationTester
@@ -96,5 +99,60 @@ class StaggeredEntranceTest {
             }
         }
         compose.runOnIdle { assertTrue(entrance.done) }
+    }
+
+    // S15P31E104-644: 홈은 탭을 오가도 같은 화면 기록이라, 탭으로 새로 열 때 바뀌는 key로 다시 재생한다.
+    @Test fun `restored screen replays when the tab entrance key changed`() {
+        val restoration = StateRestorationTester(compose)
+        var key by mutableIntStateOf(0)
+        lateinit var entrance: StaggeredEntrance
+        restoration.setContent {
+            CompositionLocalProvider(LocalTabEntranceKey provides key) {
+                LearnRunTheme(darkTheme = false) {
+                    entrance = rememberStaggeredEntrance()
+                    Text("row", Modifier.staggeredEnter(entrance, 0))
+                }
+            }
+        }
+        compose.waitForIdle()
+        compose.runOnIdle { assertEquals(1f, entrance.progress) }
+
+        // 다른 탭에 다녀와 홈을 다시 연다. 저장된 상태가 되살아나도 key가 바뀌었으니 처음부터 올라온다.
+        compose.mainClock.autoAdvance = false
+        key = 1
+        restoration.emulateSavedInstanceStateRestore()
+        compose.mainClock.advanceTimeByFrame()
+        compose.runOnIdle { assertEquals(0f, entrance.progress) }
+        compose.mainClock.advanceTimeBy((motion.enter.durationMillis + 200).toLong())
+        compose.runOnIdle { assertEquals(1f, entrance.progress) }
+
+        // 하위 화면에서 뒤로 돌아온 것처럼 key가 그대로면 끝난 모습이다.
+        restoration.emulateSavedInstanceStateRestore()
+        compose.mainClock.advanceTimeByFrame()
+        compose.runOnIdle { assertEquals(1f, entrance.progress) }
+    }
+
+    @Test fun `key change while shown replays from the start`() {
+        compose.mainClock.autoAdvance = false
+        var key by mutableIntStateOf(0)
+        lateinit var entrance: StaggeredEntrance
+        compose.setContent {
+            CompositionLocalProvider(LocalTabEntranceKey provides key) {
+                LearnRunTheme(darkTheme = false) {
+                    entrance = rememberStaggeredEntrance()
+                    Text("row", Modifier.staggeredEnter(entrance, 0))
+                }
+            }
+        }
+        compose.mainClock.advanceTimeBy((motion.enter.durationMillis + 200).toLong())
+        compose.runOnIdle { assertEquals(1f, entrance.progress) }
+
+        // 화면이 떠 있는 채로 key가 바뀌면(앱 시작 덮개가 걷힐 때) 처음부터 다시 올라온다.
+        compose.runOnIdle { key = 1 }
+        compose.waitForIdle()
+        compose.mainClock.advanceTimeByFrame()
+        compose.runOnIdle { assertTrue(entrance.progress < 1f) }
+        compose.mainClock.advanceTimeBy((motion.enter.durationMillis + 200).toLong())
+        compose.runOnIdle { assertEquals(1f, entrance.progress) }
     }
 }

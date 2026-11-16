@@ -2,25 +2,12 @@ package com.learnrun.core.domain.watch
 
 import com.learnrun.core.domain.model.run.HeartRateSample
 import java.time.Duration
-import kotlin.math.ceil
 
-/** 심박 구간 기준 최대 심박(013 FR-031). 나이가 없으면 190에 [estimated]=true. */
+/** 워치 심박 게이지의 기준 최대 심박(013 FR-031). 나이가 없으면 190에 [estimated]=true. */
 data class HeartRateBasis(
     val maxHeartRate: Int,
     val estimated: Boolean,
 )
-
-/** 최대 심박 대비 비율로 나눈 심박 구간(013 FR-031 표). [maxRatio]가 null이면 위로 끝이 없다. */
-enum class HeartRateZone(
-    val minRatio: Double,
-    val maxRatio: Double?,
-) {
-    Z1(0.50, 0.60),
-    Z2(0.60, 0.70),
-    Z3(0.70, 0.80),
-    Z4(0.80, 0.90),
-    Z5(0.90, null),
-}
 
 /**
  * 심박 시계열을 저장·표시·소비할 때 같이 쓰는 순수 정책(013 data-model 8절). 임계값은 모두 초안 값이다.
@@ -61,21 +48,6 @@ object HeartRatePolicy {
             HeartRateBasis(AGE_BASE - (currentYear - birthYear), estimated = false)
         }
 
-    /** 50% 미만이면 어느 구간도 아니다. 경계값은 위 구간에 넣는다. */
-    fun zoneOf(
-        bpm: Int,
-        basis: HeartRateBasis,
-    ): HeartRateZone? = HeartRateZone.entries.lastOrNull { bpm >= lowerBound(it, basis) }
-
-    /** 구간의 bpm 범위. 하한은 올리고, 상한은 다음 구간 하한 바로 아래다. */
-    fun bounds(
-        zone: HeartRateZone,
-        basis: HeartRateBasis,
-    ): IntRange {
-        val next = HeartRateZone.entries.getOrNull(zone.ordinal + 1)
-        return lowerBound(zone, basis)..(next?.let { lowerBound(it, basis) - 1 } ?: Int.MAX_VALUE)
-    }
-
     /** 단조 시각 목록에서 [SPARSE_GAP_NANOS]보다 넓은 빈 구간. 순서가 섞여 들어와도 시각 순으로 본다. */
     fun sparseGaps(elapsedNanos: List<Long>): List<LongRange> =
         elapsedNanos
@@ -89,12 +61,4 @@ object HeartRatePolicy {
         samples.sortedBy { it.at }.zipWithNext().any { (from, to) ->
             Duration.between(from.at, to.at) > Duration.ofNanos(SPARSE_GAP_NANOS)
         }
-
-    // 부동소수 오차로 120.00000001이 121이 되지 않게 정수 백분율로 계산한다.
-    private fun lowerBound(
-        zone: HeartRateZone,
-        basis: HeartRateBasis,
-    ): Int = ceil(basis.maxHeartRate * Math.round(zone.minRatio * PERCENT) / PERCENT.toDouble()).toInt()
-
-    private const val PERCENT = 100
 }

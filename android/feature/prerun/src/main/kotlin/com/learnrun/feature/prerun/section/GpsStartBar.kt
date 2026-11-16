@@ -45,8 +45,6 @@ fun GpsStartBar(
     onPermission: (PermissionCardKind) -> Unit,
     modifier: Modifier = Modifier,
     waitingForWatchStart: Boolean = false,
-    watchSent: Boolean = false,
-    onLeave: () -> Unit = {},
     contentPadding: PaddingValues = PaddingValues(horizontal = LearnRunTheme.spacing.xl, vertical = LearnRunTheme.spacing.lg),
     checkInMissing: Boolean = false,
 ) {
@@ -63,23 +61,6 @@ fun GpsStartBar(
         verticalArrangement = Arrangement.spacedBy(LearnRunTheme.spacing.md),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        // 워치로 보낸 뒤에는 휴대폰에서 할 일이 없다(005 US1 AS6). 같은 준비를 다시 보내지 않고 홈으로 나갈 키만 둔다.
-        if (watchSent) {
-            Text(
-                PreRunPhrases.text(PreRunPhrases.WATCH_START),
-                Modifier.testTag("prerun_watch_sent"),
-                color = LearnRunTheme.colors.textPrimary,
-                style = LearnRunTheme.typography.body,
-                textAlign = TextAlign.Center,
-            )
-            LearnRunKeycapButton(
-                stringResource(R.string.prerun_watch_sent_home),
-                onLeave,
-                Modifier.testTag("prerun_watch_sent_home"),
-                leadingIcon = DesignR.drawable.ic_lucide_house,
-            )
-            return@Column
-        }
         if (waitingForWatchStart) {
             Text(
                 PreRunPhrases.text(PreRunPhrases.WATCH_START_WAIT),
@@ -88,7 +69,7 @@ fun GpsStartBar(
                 style = LearnRunTheme.typography.labelSmall,
                 textAlign = TextAlign.Center,
             )
-        } else if (gps != GpsStatus.NOT_USED) {
+        } else {
             // 잡히면 지도 태그 "위치 잡힘"이 알려 아래에는 따로 쓰지 않는다(2026-11-16).
             val phrase =
                 when (gps) {
@@ -138,17 +119,6 @@ fun GpsStartBar(
                 )
             }
 
-            is PreRunPrimaryAction.SendToWatch -> {
-                LearnRunKeycapButton(
-                    stringResource(R.string.prerun_send_to_watch),
-                    onStart,
-                    button,
-                    enabled = action.enabled && !waitingForWatchStart,
-                    leadingIcon = DesignR.drawable.ic_lucide_play,
-                    onDisabledClick = onLocked,
-                )
-            }
-
             is PreRunPrimaryAction.PermissionCard -> {
                 LocationPermissionCard(action.kind, { onPermission(action.kind) }, button)
             }
@@ -169,13 +139,5 @@ private fun GpsSearchingPreview() {
 private fun GpsReadyPreview() {
     LearnRunTheme {
         GpsStartBar(GpsStatus.READY, PreRunPrimaryAction.Start(true), true, {}, {})
-    }
-}
-
-@Preview(name = "워치로 보낸 뒤", showBackground = true)
-@Composable
-private fun WatchSentPreview() {
-    LearnRunTheme {
-        GpsStartBar(GpsStatus.NOT_USED, PreRunPrimaryAction.SendToWatch(false), false, {}, {}, watchSent = true)
     }
 }

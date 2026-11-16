@@ -60,8 +60,8 @@ import com.learnrun.feature.onboarding.R
 import com.learnrun.core.designsystem.R as DesignR
 
 /**
- * 알림 단계 화면 틀. 012 알림 안내가 아래 버튼 칸 [actions]와 내용 [content]를 넘기면 질문 1~4와 같은 틀(디오라마,
- * 진행 막대 "질문 5 / 5", 뒤로 키)에 넣어 그린다. [modifier]는 틀(화면 전체)에 붙는다.
+ * 알림 단계 화면 틀. 012 알림 안내가 아래 버튼 칸 [actions]와 내용 [content]를 넘기면 질문 1~3과 같은 틀(디오라마,
+ * 진행 막대 "질문 4 / 4", 뒤로 키)에 넣어 그린다. [modifier]는 틀(화면 전체)에 붙는다.
  */
 typealias ReminderFrame = @Composable (
     modifier: Modifier,
@@ -75,7 +75,7 @@ typealias ReminderContent = @Composable (onDone: () -> Unit, onSkip: () -> Unit,
 /**
  * 알림 단계(T051). 화면은 012 [reminderContent]가 그리고, 002는 화면 틀과 결과 저장·완료 처리를 맡는다.
  * 완료를 저장하면 [onCompleted]로 앱에 다음 화면을 맡기고, 완료 조건에서 빠진 값이 있으면 [onMissingStep]으로 그 단계로 보낸다.
- * 012 화면은 이 단계가 넘기는 [ReminderFrame] 안에 그려서 질문 1~4와 같은 진행 막대·디오라마·뒤로 키를 갖는다(019 FR-010).
+ * 012 화면은 이 단계가 넘기는 [ReminderFrame] 안에 그려서 질문 1~3과 같은 진행 막대·디오라마·뒤로 키를 갖는다(019 FR-010).
  */
 @Composable
 fun ReminderRoute(

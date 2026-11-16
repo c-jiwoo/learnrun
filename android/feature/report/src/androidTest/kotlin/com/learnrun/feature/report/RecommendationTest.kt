@@ -70,7 +70,6 @@ import com.learnrun.feature.report.usecase.MilestoneCelebration
 import com.learnrun.feature.report.usecase.MilestoneForRun
 import com.learnrun.feature.report.usecase.RunResultFinalizer
 import com.learnrun.feature.report.usecase.StageJudgementRequest
-import com.learnrun.feature.report.usecase.WatchReceiptStatus
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -137,7 +136,6 @@ class RecommendationTest {
         val finalize =
             FinalizeRunResultUseCase(
                 runs = runs,
-                watchReceipt = WatchReceiptStatus { true },
                 elevation = FakeElevationRepository(),
                 fatigueFinalizer =
                     object : FatigueFinalizer {

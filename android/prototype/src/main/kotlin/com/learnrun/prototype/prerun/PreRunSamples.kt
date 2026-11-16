@@ -59,12 +59,4 @@ internal object PreRunSamples {
             wind = WindUi.Loading,
             gpsAccuracyMeters = null,
         )
-
-    /** 워치만. 휴대폰 GPS를 기다리지 않고 워치로 넘긴다(FR-016). 시안에 없는 상태다. */
-    val watchOnly =
-        challengeSearching.copy(
-            runMode = RunMode.WATCH,
-            gps = GpsStatus.NOT_USED,
-            gpsAccuracyMeters = null,
-        )
 }

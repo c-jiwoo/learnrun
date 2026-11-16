@@ -12,7 +12,6 @@ import com.learnrun.core.domain.fatigue.input.LiveFrameAssembler
 import com.learnrun.core.domain.fatigue.input.RecordFrameSource
 import com.learnrun.core.domain.model.Id
 import com.learnrun.core.domain.model.RunId
-import com.learnrun.core.domain.model.RunMode
 import com.learnrun.core.domain.model.run.FatigueSignal
 import com.learnrun.core.domain.port.RunRepository
 import com.learnrun.core.domain.tracking.GuidanceRequest
@@ -53,7 +52,7 @@ annotation class FatigueScope
 /**
  * 달리는 중 피로 판정·코칭(contracts/live-coaching.md "세션 수명"). 앱 시작 때 [install]로 006 `RunSessionReader.events`를 구독한다.
  *
- * - `Started`에서 [FatigueContextLoader]로 맥락을 고정하고 1Hz 샘플을 5초 프레임으로 묶어 [FatigueEngine]에 넣는다. "워치만"이면 세션을 만들지 않는다.
+ * - `Started`에서 [FatigueContextLoader]로 맥락을 고정하고 1Hz 샘플을 5초 프레임으로 묶어 [FatigueEngine]에 넣는다.
  * - 신호가 열리고 닫힐 때 [FatigueSignalFeed]에 한 번씩 내고 001 `appendFatigueSignals`로 저장한다.
  * - [CoachingPolicy]가 고른 안내를 006 [VoiceGuidance]에 요청한다. `fatigue.cadence`면 먼저 메트로놈을 요청한다.
  *   `Spoken`이면 신호를 `spoken=true`로 바꾼다. 만료 시각(판정 + 10초)이 지난 안내는 요청하지 않는다.
@@ -167,12 +166,11 @@ class FatigueSession
             runId: RunId,
             version: Long,
         ) {
-            // Started는 snapshot보다 먼저 올 수 있다. null을 PHONE으로 해석하지 않고 저장된 출발 모드를 확인한다.
+            // Started는 snapshot보다 먼저 올 수 있다.
             val snapshot = reader.snapshot.value?.takeIf { it.runId == runId }
-            if (snapshot?.mode == RunMode.WATCH) return
             val context = contexts.load(runId).getOrNull() ?: return
             val run = runs.observe(runId).first() ?: return
-            if (!run.inProgress || run.mode == RunMode.WATCH) return
+            if (!run.inProgress) return
             val stored = run.tracking.fatigueSignals
             val engine =
                 FatigueEngine(context, FatigueEngine.defaultDetectors(rules), rules) { kind, startedAt ->
@@ -201,12 +199,6 @@ class FatigueSession
             lock.withLock {
                 currentCoroutineContext().ensureActive()
                 if (generation != version || initializingRunId != runId) return
-                if (reader.snapshot.value
-                        ?.takeIf { it.runId == runId }
-                        ?.mode == RunMode.WATCH
-                ) {
-                    return
-                }
                 feed.reset(runId, stored)
                 active = session
                 initializingRunId = null

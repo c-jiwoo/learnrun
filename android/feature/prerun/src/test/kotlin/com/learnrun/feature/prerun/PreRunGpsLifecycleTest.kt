@@ -67,11 +67,7 @@ class PreRunGpsLifecycleTest {
         object : PreRunGpsMonitor {
             override fun observe(mode: RunMode): Flow<PreRunGpsReading> {
                 observedModes += mode
-                return if (mode == RunMode.WATCH) {
-                    flowOf(PreRunGpsReading(GpsStatus.NOT_USED))
-                } else {
-                    readings.onSubscription { emit(PreRunGpsReading(GpsStatus.SEARCHING)) }
-                }
+                return readings.onSubscription { emit(PreRunGpsReading(GpsStatus.SEARCHING)) }
             }
         }
     private val drafts = Drafts()
@@ -121,12 +117,6 @@ class PreRunGpsLifecycleTest {
             runCurrent()
             assertEquals(PreRunPrimaryAction.Start(true), vm.state.value!!.primaryAction)
 
-            vm.onRunMode(RunMode.WATCH)
-            runCurrent()
-            assertEquals(GpsStatus.NOT_USED, vm.state.value!!.gps)
-            assertEquals(0, readings.subscriptionCount.value)
-            assertTrue(vm.state.value!!.primaryAction is PreRunPrimaryAction.SendToWatch)
-
             vm.onRunMode(RunMode.PHONE_WATCH)
             runCurrent()
             assertEquals(GpsStatus.SEARCHING, vm.state.value!!.gps)
@@ -135,7 +125,7 @@ class PreRunGpsLifecycleTest {
             readings.emit(PreRunGpsReading(GpsStatus.READY))
             runCurrent()
             assertEquals(PreRunPrimaryAction.Start(true), vm.state.value!!.primaryAction)
-            assertEquals(listOf(RunMode.PHONE, RunMode.WATCH, RunMode.PHONE_WATCH), observedModes)
+            assertEquals(listOf(RunMode.PHONE, RunMode.PHONE_WATCH), observedModes)
         }
 
     @Test

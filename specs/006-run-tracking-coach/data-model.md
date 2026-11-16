@@ -55,7 +55,7 @@ FINISHING ──tracking 확정·outbox 추가──▶ (행 삭제) ──▶ 0
 | 필드 | 타입 | 규칙 |
 | --- | --- | --- |
 | seq | Int | 0부터, 시작 시각 순. |
-| kind | `SIGNAL_LOST` / `STOPPED_EXCLUDED` / `HEADWIND` / `APP_GAP` | 신호 불량(FR-007), 멈춤(FR-031), 맞바람(FR-035), 앱 종료 공백(FR-005). `APP_GAP`은 이동 시간·거리에 넣지 않는다. 일반 러닝에서는 연속 구간을 끊고, 측정에서 20초 이하면 연속을 끊지 않되 공백 시간은 연속 시간에 더하지 않는다. |
+| kind | `SIGNAL_LOST` / `STOPPED_EXCLUDED` / `HEADWIND` / `APP_GAP` | 신호 불량(FR-007), 멈춤(FR-031), 맞바람(FR-035, 2026-11-16부터 새로 쓰지 않음. 이전 기록 읽기용), 앱 종료 공백(FR-005). `APP_GAP`은 이동 시간·거리에 넣지 않는다. 일반 러닝에서는 연속 구간을 끊고, 측정에서 20초 이하면 연속을 끊지 않되 공백 시간은 연속 시간에 더하지 않는다. |
 | startedAt, endedAt | Instant, Instant? | 시작 ≤ 끝. 종료 확정 때 열린 구간은 `endedAt`으로 닫는다. |
 | headingDegrees, headwindMps | Double?, Double? | HEADWIND만. 방위 [0,360), 맞바람 성분 ≥ 0. |
 | announced | Boolean | 이 구간에서 안내를 말했는지. HEADWIND는 3분 반복 금지로 false일 수 있다. |

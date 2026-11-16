@@ -10,7 +10,6 @@ import com.learnrun.core.domain.model.Id
 import com.learnrun.core.domain.onboarding.OnboardingProgress
 import com.learnrun.core.domain.onboarding.OnboardingStep
 import com.learnrun.core.domain.onboarding.ReminderOutcome
-import com.learnrun.core.domain.onboarding.RunAnswerChoice
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.UseSerializers
 import okhttp3.MediaType.Companion.toMediaType
@@ -59,7 +58,6 @@ data class OnboardingProgressFieldsDto(
     val startedAt: Instant,
     val lastSavedAt: Instant?,
     val completedAt: Instant?,
-    val runAnswerChoice: String?,
     val recommendedAxis: String?,
     val axisKeptDefault: Boolean?,
     val recommendedWeeklyFrequency: Int?,
@@ -77,7 +75,6 @@ data class OnboardingProgressDto(
     val startedAt: Instant,
     val lastSavedAt: Instant?,
     val completedAt: Instant?,
-    val runAnswerChoice: String?,
     val recommendedAxis: String?,
     val axisKeptDefault: Boolean?,
     val recommendedWeeklyFrequency: Int?,
@@ -95,7 +92,6 @@ data class OnboardingProgressDto(
                 startedAt = startedAt,
                 lastSavedAt = lastSavedAt,
                 completedAt = completedAt,
-                runAnswerChoice = runAnswerChoice?.let(RunAnswerChoice::valueOf),
                 recommendedAxis = recommendedAxis?.let(Axis::valueOf),
                 axisKeptDefault = axisKeptDefault,
                 recommendedWeeklyFrequency = recommendedWeeklyFrequency,
@@ -110,7 +106,6 @@ data class OnboardingProgressDto(
             startedAt,
             lastSavedAt,
             completedAt,
-            runAnswerChoice,
             recommendedAxis,
             axisKeptDefault,
             recommendedWeeklyFrequency,
@@ -132,7 +127,6 @@ fun OnboardingProgress.toFieldsDto(): OnboardingProgressFieldsDto =
         startedAt = startedAt,
         lastSavedAt = lastSavedAt,
         completedAt = completedAt,
-        runAnswerChoice = runAnswerChoice?.name,
         recommendedAxis = recommendedAxis?.name,
         axisKeptDefault = axisKeptDefault,
         recommendedWeeklyFrequency = recommendedWeeklyFrequency,

@@ -14,14 +14,14 @@
 | `improvement` (1.1.0) | 아래 `Improvement`. 항상 하나. |
 | `gapSource` (1.1.0) | `DEM` / `DEVICE` / `NONE`. 종료 처리에서 확정한 `gapSplits`의 고도 출처([contracts/gap-elevation.md](contracts/gap-elevation.md)). |
 | `elevationProfile?` (1.1.0) | 아래 2절 `ElevationProfile`. DEM 조회가 실패하면 null. |
-| `paceCollapsed?` (1.7.0) | Boolean?. 깊이 가드에 걸렸으면 true, 걸리지 않았으면 false, 판정하지 않았으면 null. 화면은 저장값을 읽고 1.7.0 전 report의 null만 기존 소거법으로 추정한다. |
-| `passed?` | 공통(기록 유지·기록 도전 같음, FR-003): 006 `completed=true` + `ratio ≥ 0.70` + 깊이 가드 통과(판정 구간 5분 이동 평균이 느린 쪽 경계 + 30초/km보다 느린 적 없음). 비율이 null이면 null. 여정별로 더하는 조건(2026-11-06): 줄이기 여정 `REDUCE`(1.6.0 전 `RECORD` 기록 포함): `TargetDistanceMeasurement` 존재 + 그 러닝 목표(`goalSnapshot.goal`)에 `targetTimeMs`가 있으면 `movingMs ≤ targetTimeMs`(FR-035. 기록 유지도 2026-11-05부터 같은 조건이라 `challengeGoal`이 아니라 그 러닝 목표를 본다). 늘리기 여정 `EXTEND`: `FixedTimeDistanceMeasurement` 존재 + `(gapDistanceMeters ?: distanceMeters) ≥ goalSnapshot.goal.distanceMeters × 0.99`(0.99는 초안 값, report-1.4.0부터)(FR-043). 버티기 여정 `HOLD`: 공통 조건만. |
+| `paceCollapsed?` (1.7.0, 쓰지 않음) | (2026-11-16, S15P31E104-622) 만들지 않았다. 깊이 가드는 판정 때 계산해 `passed`에만 반영하고, 화면은 저장된 기록으로 다시 계산한다(FR-003). 이전 설계: Boolean?. 깊이 가드에 걸렸으면 true, 걸리지 않았으면 false, 판정하지 않았으면 null. 화면은 저장값을 읽고 1.7.0 전 report의 null만 기존 소거법으로 추정한다. |
+| `passed?` | 공통(기록 유지·기록 도전 같음, FR-003): 006 `completed=true` + `ratio ≥ 0.70` + 깊이 가드 통과(판정 구간 5분 이동 평균이 느린 쪽 경계 + 30초/km보다 느린 적 없음). 비율이 null이면 null. 여정별로 더하는 조건(2026-11-06): 줄이기 여정 `REDUCE`(1.6.0 전 `RECORD` 기록 포함): `TargetDistanceMeasurement` 존재 + 그 러닝 목표(`goalSnapshot.goal`)에 `targetTimeMs`가 있으면 `movingMs ≤ targetTimeMs`(FR-035. 기록 유지도 2026-11-05부터 같은 조건이라 `challengeGoal`이 아니라 그 러닝 목표를 본다). 늘리기 여정 `EXTEND`: `FixedTimeDistanceMeasurement` 존재 + `distanceMeters ≥ goalSnapshot.goal.distanceMeters`(report-1.3.0부터, FR-043. 2026-11-16 S15P31E104-622로 경사 보정 거리·0.99 여유 폐기). 버티기 여정 `HOLD`: 공통 조건만. |
 | `perceivedExertion?` | 1~5. 결과 화면·011에서 바꿀 수 있다. 무효 측정은 항상 null. |
 | `calories` | `MetCalorieEstimator` 결과, `metVersion = met-1.0.0`. 이동 시간 0이면 null. |
 | `targetDistanceMeasurement` | 거리 고정 기록(줄이기 여정·거리 고정 측정, 1.6.0 전 `RECORD` 축 포함)에서 목표 거리를 채웠을 때만. |
-| `fixedTimeDistanceMeasurement` (1.6.0) | 늘리기 여정 기록에서 이동 시간이 고정 시간에 닿았을 때만(FR-042). 출발부터 그 시점까지 실제 거리 `distanceMeters`와 같은 구간의 경사 보정 거리 `gapDistanceMeters?`(1.7.0)를 저장한다. GAP 출처는 페이스 판정과 같은 DEM → 기기 고도 → 없음 순서이며 고도 자료가 없으면 null이다. 판정 거리는 `gapDistanceMeters ?: distanceMeters`다. 측정에서는 만들지 않는다. 종료 처리에서 한 번만 쓰고 다시 계산하지 않는다. |
+| `fixedTimeDistanceMeasurement` (1.6.0) | 늘리기 여정 기록에서 이동 시간이 고정 시간에 닿았을 때만(FR-042). 출발부터 그 시점까지 실제 거리 `distanceMeters`를 저장하고 판정·표시에 이 값만 쓴다. 001 openapi 1.7.0의 `gapDistanceMeters`는 쓰지 않는다(deprecated, 2026-11-16 S15P31E104-622). 측정에서는 만들지 않는다. 종료 처리에서 한 번만 쓰고 다시 계산하지 않는다. |
 | `recommendation` | `kind` = `MAINTENANCE` / `CHALLENGE` / `NONE`. `reason` = 억제 사유 코드를 `,`로 이은 문자열(`FATIGUE_SIGNAL`, `RPE_HIGH`, `CHECKIN_FATIGUE_HIGH`, `BELOW_THRESHOLD`, `NOT_CHALLENGE`) 또는 null. `userChoice` = `ACKNOWLEDGED` 또는 null. `chosenAt`은 `userChoice`와 함께 채운다. (1.6.0) `levelGuidance?` = 결과 수준 안내(FR-044) `{kind: CAN_CLEAR_HIGHER / TRY_AGAIN, stageNumber?}`. 004 `ResultLevelGuide`(kind·levelStageNumber)를 그대로 옮기며 `NONE`이면 null이다. 다음 러닝 추천과 같은 자리라 이 필드에 둔다. 있으면 `kind=CHALLENGE`, `reason=null`이고 화면은 추천 문구 대신 이 안내를 보인다. 억제 사유가 하나라도 있으면 null이고 기존 규칙대로 `MAINTENANCE`다. `CAN_CLEAR_HIGHER`의 `stageNumber`는 같은 여정 안 번호이고 현재 스테이지(승급했으면 새 현재)보다 커야 한다. `TRY_AGAIN`은 기록 도전 실패에만 쓰고 `stageNumber=null`이다. |
-| `ruleVersion` | `report-1.4.0`(2026-11-09 거리 여유·GAP 거리·처짐 저장). 이전 버전 기록은 다시 판정하지 않는다. |
+| `ruleVersion` | `report-1.3.0`(`shared/rules/report-rules.json`). 2026-11-09에 계획한 `report-1.4.0`(거리 여유·GAP 거리·처짐 저장)은 2026-11-16 폐기해 만들지 않았다(S15P31E104-622). 이전 버전 기록은 다시 판정하지 않는다. |
 
 ### 009 기기 보조값 (ReportDetail)
 
@@ -34,7 +34,7 @@
 | `inRangeMs`, `judgedMs` | Long?, Long? | 비율의 분자·분모. 손계산 검증용. |
 | `fastOutMs`, `slowOutMs` | Long?, Long? | 범위보다 빠른·느린 시간. 고칠 점 선택에 쓴다. |
 | `durationGoalAchieved?` | Boolean | 시간 고정(늘리기·버티기 여정, 1.6.0 전 `DURATION` 축)에서 006 값을 복사해 화면에 따로 보인다(FR-007). |
-| `levelBasis?` | `{kind: CONTINUOUS_TIME / CONTINUOUS_DISTANCE / FIXED_TIME_DISTANCE / TARGET_DISTANCE_TIME, value: Double}` | (1.6.0) 결과 수준 안내 계산에 쓴 값(FR-044, 004 `ResultLevelGuide.basisValue` 복사). 손계산 검증용. 버티기 시간·거리, 늘리기 판정 거리(FR-042, 경사 보정 거리 우선), 줄이기 목표 거리 실측 기록 순. |
+| `levelBasis?` | `{kind: CONTINUOUS_TIME / CONTINUOUS_DISTANCE / FIXED_TIME_DISTANCE / TARGET_DISTANCE_TIME, value: Double}` | (1.6.0) 결과 수준 안내 계산에 쓴 값(FR-044, 004 `ResultLevelGuide.basisValue` 복사). 손계산 검증용. 버티기 시간·거리, 늘리기 고정 시간 안 실제 거리(FR-042, 2026-11-16 변경), 줄이기 목표 거리 실측 기록 순. |
 | `finalizedAt` | Instant | 비율·통과·실측 기록을 쓴 시각. |
 | `recommendationClosedAt?` | Instant | 결과 화면을 떠나 추천을 확정한 시각. |
 
@@ -54,7 +54,7 @@
                 └─ "워치만" 기록·데이터 수신 전 ─▶ (report 없음, 004 judgement=PENDING) ──수신 완료──▶ FINALIZED
 ```
 
-- FINALIZED 뒤 `inRangeTimeRatio`, `splitPaceCv`, `passed`, `paceCollapsed`(1.7.0), `targetDistanceMeasurement`, `fixedTimeDistanceMeasurement`(1.6.0), `calories`, `gapSource`, `improvement`, `elevationProfile`과 tracking의 확정 `gapSplits`는 바꾸지 않는다. 서버는 바꾸려는 mutation을 001 계약대로 409 `INVALID_TRANSITION`(reason `REPORT_FINALIZED`)으로 거절한다. 비율과 통과가 서로 어긋나는 report는 422 `INVALID_TRANSITION`(reason `REPORT_INCONSISTENT`)이다. (1.6.0) 서버는 시작 조건의 `journeyKind`로 여정별 조건도 맞춰 본다. `EXTEND`인데 `passed=true`이면서 `fixedTimeDistanceMeasurement`가 없거나 판정 거리가 목표 거리 × 0.99보다 짧은 report(report-1.4.0부터), `fixedTimeDistanceMeasurement.fixedDurationMs`가 목표 `durationMs`와 다른 report, `EXTEND`가 아닌데 `fixedTimeDistanceMeasurement`가 있는 report는 같은 422다. `REDUCE`의 `targetDistanceMeasurement`도 같은 방식으로 맞춰 본다. `report-1.4.0`부터 `paceCollapsed=true`이면 `passed=false`여야 하고 `gapDistanceMeters`가 있으면 0 이상이어야 한다. 1.4.0 전 report는 예전 규칙(1.3.0의 늘리기는 실제 거리 ≥ 목표 거리)으로 검사하고 다시 판정하지 않는다.
+- FINALIZED 뒤 `inRangeTimeRatio`, `splitPaceCv`, `passed`, `paceCollapsed`(1.7.0), `targetDistanceMeasurement`, `fixedTimeDistanceMeasurement`(1.6.0), `calories`, `gapSource`, `improvement`, `elevationProfile`과 tracking의 확정 `gapSplits`는 바꾸지 않는다. 서버는 바꾸려는 mutation을 001 계약대로 409 `INVALID_TRANSITION`(reason `REPORT_FINALIZED`)으로 거절한다. 비율과 통과가 서로 어긋나는 report는 422 `INVALID_TRANSITION`(reason `REPORT_INCONSISTENT`)이다. (1.6.0) 서버는 시작 조건의 `journeyKind`로 여정별 조건도 맞춰 본다. `EXTEND`인데 `passed=true`이면서 `fixedTimeDistanceMeasurement`가 없거나 실제 거리가 목표 거리보다 짧은 report(report-1.3.0부터), `fixedTimeDistanceMeasurement.fixedDurationMs`가 목표 `durationMs`와 다른 report, `EXTEND`가 아닌데 `fixedTimeDistanceMeasurement`가 있는 report는 같은 422다. `REDUCE`의 `targetDistanceMeasurement`도 같은 방식으로 맞춰 본다. `paceCollapsed`·`gapDistanceMeters` 검사와 `report-1.4.0`은 2026-11-16 폐기해 만들지 않았다(S15P31E104-622). 1.3.0 전 report는 예전 규칙으로 검사하고 다시 판정하지 않는다.
 - `perceivedExertion`은 언제든 바꿀 수 있다. `recommendation.kind`·`reason`·`levelGuidance`는 `recommendationClosedAt` 전까지만 다시 계산한다. `userChoice`는 닫힌 뒤에도 011에서 바꾸지 않는다.
 
 ## 2. 지표 그래프 데이터 — ChartData
@@ -120,7 +120,7 @@ DEM 조회가 실패하면 행이 없고 고도 그래프는 "없음"이다.
 
 만드는 조건: `ShortRunPolicy.shouldHold`가 true(거리 < 500m 또는 이동 < 3분, 004 배치 목표 미달성, 측정·`START_FAILED` 아님). "워치만" 기록은 만들지 않는다(013이 정하기 전까지 임시).
 
-"저장할까요?"를 묻는 조건(`ResultViewModel`): hold 행이 있을 때다. hold 여부는 화면이 다시 만들어질 때마다 Room에서 읽고 캐시하지 않는다. 그래서 hold가 풀린 뒤 복원된 결과 화면에는 질문이 없다. "워치만" 짧은 기록은 hold가 없어 묻지 않고 "판정 없이 보관" 안내 문구만 보인다. 결과 알림 진입(`entry=NOTIFICATION`)에서만 묻던 규칙은 진입 경로 구분을 빼면서 같이 뺐다(2026-11-06).
+"저장할까요?"를 묻는 조건(`ResultViewModel`): hold 행이 있을 때다. hold 여부는 화면이 다시 만들어질 때마다 Room에서 읽고 캐시하지 않는다. 그래서 hold가 풀린 뒤 복원된 결과 화면에는 질문이 없다. ("워치만" 짧은 기록 예외는 2026-11-16 워치만 방식 삭제로 없앴다.) 결과 알림 진입(`entry=NOTIFICATION`)에서만 묻던 규칙은 진입 경로 구분을 빼면서 같이 뺐다(2026-11-06).
 
 상태 전이:
 

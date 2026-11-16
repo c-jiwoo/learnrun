@@ -131,17 +131,6 @@ class MinutePaceSeriesTest {
     }
 
     @Test
-    fun `HEADWIND는 계산에 영향이 없다`() {
-        val route = ReportTracks.route(start, listOf(Leg(200, 360.0)))
-        val headwind = listOf(ReportTracks.segment(0, start, TrackSegmentKind.HEADWIND, 30, 150))
-
-        val plain = MinutePaceSeries.build(route, emptyList(), emptyList(), null)
-        val withWind = MinutePaceSeries.build(route, emptyList(), headwind, null)
-
-        assertEquals(plain, withWind)
-    }
-
-    @Test
     fun `점 사이 GAP 거리가 있으면 창 GAP 거리로 쓰고 null인 점 사이는 원 거리를 쓴다`() {
         val route = ReportTracks.route(start, listOf(Leg(120, 360.0)))
         // 첫 1분은 GAP 거리가 원 거리의 1.1배, 둘째 1분은 GAP 거리를 모른다.

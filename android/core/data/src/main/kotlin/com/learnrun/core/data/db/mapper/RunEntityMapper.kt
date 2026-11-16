@@ -87,9 +87,7 @@ fun RunRecord.toAggregate(sync: RunSyncColumns = RunSyncColumns.NEW): RunAggrega
         pauses = tracking.pauses.mapIndexed { i, it -> RunPauseEntity(runId, i, it.startedAt, it.endedAt, it.kind) },
         weather = tracking.weather.mapIndexed { i, it -> RunWeatherEntity(runId, i, it.at, it.windSpeedMps, it.windDirectionDegrees) },
         segments =
-            tracking.segments.map {
-                RunSegmentEntity(runId, it.seq, it.kind, it.startedAt, it.endedAt, it.headingDegrees, it.headwindMps, it.announced)
-            },
+            tracking.segments.map { RunSegmentEntity(runId, it.seq, it.kind, it.startedAt, it.endedAt) },
         signals = tracking.fatigueSignals.mapIndexed { i, it -> it.toEntity(runId, i) },
         voiceLogs =
             tracking.voiceLogs.mapIndexed { i, it ->
@@ -257,9 +255,7 @@ private fun RunAggregate.toTracking(): Tracking {
             },
         trackingEndReason = columns.trackingEndReason,
         segments =
-            segments.sortedBy { it.seq }.map {
-                TrackSegment(it.seq, it.kind, it.startedAt, it.endedAt, it.headingDegrees, it.headwindMps, it.announced)
-            },
+            segments.sortedBy { it.seq }.map { TrackSegment(it.seq, it.kind, it.startedAt, it.endedAt) },
         completed = columns.completed,
         goalCompletedAt = columns.goalCompletedAt,
         cadenceValid = columns.cadenceValid,

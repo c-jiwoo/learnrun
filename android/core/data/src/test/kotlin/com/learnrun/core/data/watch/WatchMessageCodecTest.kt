@@ -1,9 +1,6 @@
 package com.learnrun.core.data.watch
 
 import com.learnrun.core.domain.model.Id
-import com.learnrun.core.domain.model.run.Split
-import com.learnrun.core.domain.model.run.Tracking
-import com.learnrun.core.domain.model.run.TrackingEndReason
 import com.learnrun.core.domain.tracking.PaceState
 import com.learnrun.core.domain.tracking.RunSessionState
 import com.learnrun.core.domain.watch.AccountDeletionAck
@@ -14,15 +11,10 @@ import com.learnrun.core.domain.watch.WatchCommandAck
 import com.learnrun.core.domain.watch.WatchCommandResult
 import com.learnrun.core.domain.watch.WatchLivePacket
 import com.learnrun.core.domain.watch.WatchPacketAck
-import com.learnrun.core.domain.watch.WatchPrepCancel
-import com.learnrun.core.domain.watch.WatchPrepEnvelope
 import com.learnrun.core.domain.watch.WatchProtocol
-import com.learnrun.core.domain.watch.WatchRecordAckResult
 import com.learnrun.core.domain.watch.WatchRunCommand
 import com.learnrun.core.domain.watch.WatchRunCommandType
 import com.learnrun.core.domain.watch.WatchRunDisplaySnapshot
-import com.learnrun.core.domain.watch.WatchRunRecord
-import com.learnrun.core.domain.watch.WatchRunRecordAck
 import com.learnrun.core.fixtures.watch.WatchScenarios
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
@@ -67,55 +59,11 @@ class WatchMessageCodecTest {
     }
 
     @Test
-    fun `종료 기록과 저장 ACK가 왕복한다`() {
-        val prep = WatchScenarios.watchPrep()
-        val startedAt = WatchScenarios.STARTED_AT
-        val tracking =
-            Tracking.empty().copy(
-                endedAt = startedAt.plusSeconds(600),
-                elapsedMs = 600_000,
-                movingMs = 590_000,
-                distanceMeters = 2_000.0,
-                splits = listOf(Split(0, 1_000.0, 295_000, 295.0)),
-                trackingEndReason = TrackingEndReason.USER,
-                trackingRuleVersion = "tracking-1",
-            )
-        val record = WatchRunRecord(WatchPrepEnvelope(prep.request, prep.snapshot, startedAt.minusSeconds(30)), startedAt, tracking)
-        val ack = WatchRunRecordAck(record.runId, WatchRecordAckResult.SAVED)
-
-        assertEquals(record, WatchMessageCodec.decode(WatchMessageCodec.encode(record)!!))
-        assertEquals(ack, WatchMessageCodec.decode(WatchMessageCodec.encode(ack)!!))
-    }
-
-    @Test
-    fun `준비값과 종료 기록의 ownerId는 있든 없든 왕복하고 필드가 없는 구버전은 소유자 없음으로 읽힌다`() {
-        val prep = WatchScenarios.watchPrep()
-        val startedAt = WatchScenarios.STARTED_AT
-        val owner = Id(UUID.fromString("0a6b1d4e-2f8c-4e71-8c55-3b9d00000406"))
-        val tracking = Tracking.empty().copy(endedAt = startedAt.plusSeconds(600), elapsedMs = 600_000, trackingRuleVersion = "tracking-1")
-        listOf(owner, null).forEach { ownerId ->
-            val envelope = WatchPrepEnvelope(prep.request, prep.snapshot, startedAt.minusSeconds(30), ownerId = ownerId)
-            val record = WatchRunRecord(envelope, startedAt, tracking)
-            assertEquals(envelope, WatchMessageCodec.decode(WatchMessageCodec.encode(envelope)!!))
-            assertEquals(record, WatchMessageCodec.decode(WatchMessageCodec.encode(record)!!))
-            // 워치는 받은 준비값을 같은 codec으로 보관했다가 기록에 실어 돌려보낸다.
-            val stored = WatchMessageCodec.decode(WatchMessageCodec.encode(envelope)!!) as WatchPrepEnvelope
-            val resent = WatchMessageCodec.decode(WatchMessageCodec.encode(WatchRunRecord(stored, startedAt, tracking))!!) as WatchRunRecord
-            assertEquals(ownerId, resent.prep.ownerId)
-        }
-
-        val withOwner =
-            WatchRunRecord(WatchPrepEnvelope(prep.request, prep.snapshot, startedAt.minusSeconds(30), ownerId = owner), startedAt, tracking)
-        val legacy = WatchMessageCodec.encode(withOwner)!!.decodeToString().replace("\"ownerId\":\"$owner\",", "")
-        assertFalse(legacy.contains("ownerId"))
-        assertEquals(withOwner.copy(prep = withOwner.prep.copy(ownerId = null)), WatchMessageCodec.decode(legacy.toByteArray()))
-    }
-
-    @Test
     fun `모르는 메시지 종류는 예외 없이 버린다`() {
-        // 이전 워치 앱이 처음 보는 accountState를 받는 경우와 같다. 수신 루프가 죽지 않게 null로 끝난다.
+        // 이전 앱이 보낸, 지금은 없앤 accountState·prep 같은 종류도 같다. 수신 루프가 죽지 않게 null로 끝난다.
         assertNull(WatchMessageCodec.decode("""{"type":"futureMessage","ownerId":"x","protocolVersion":"1.0"}""".toByteArray()))
         assertNull(WatchMessageCodec.decode("""{"type":"accountState","ownerId":"not-a-uuid","protocolVersion":"1.0"}""".toByteArray()))
+        assertNull(WatchMessageCodec.decode("""{"type":"prepCancel","protocolVersion":"1.3"}""".toByteArray()))
     }
 
     private val runId = Id(UUID.fromString("0a6b1d4e-2f8c-4e71-8c55-3b9d00000217"))
@@ -178,15 +126,5 @@ class WatchMessageCodecTest {
         assertFalse(WatchMessageCodec.encode(command)!!.decodeToString().contains("runId"))
         val old = """{"type":"deleteAccount","deletionRequestId":"$id","protocolVersion":"2.0"}""".toByteArray()
         assertEquals(DeleteAccountData(id, "2.0"), WatchMessageCodec.decode(old))
-    }
-
-    // S15P31E104-598: 준비 취소는 runId가 있든 없든 왕복한다.
-    @Test
-    fun `준비 취소는 runId가 있든 없든 왕복한다`() {
-        val any = WatchPrepCancel()
-        val one = WatchPrepCancel(WatchScenarios.RUN_ID)
-
-        assertEquals(any, WatchMessageCodec.decode(WatchMessageCodec.encode(any)!!))
-        assertEquals(one, WatchMessageCodec.decode(WatchMessageCodec.encode(one)!!))
     }
 }

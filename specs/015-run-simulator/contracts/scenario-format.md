@@ -106,7 +106,7 @@ GPX는 브라우저에서 trkseg와 rte를 각각 후보로 읽는다. 여러 �
 | result-challenge-pass.json | 1.2배, 범위 가운데, kind=CHALLENGE | 12분. 도전 통과, 다음에도 기록 도전 추천 |
 | result-challenge-fail.json | 0.8배, 범위 가운데, kind=CHALLENGE | 8분. 도전 실패, "다시 도전해 볼까요?"(TRY_AGAIN) |
 | result-level-up.json | 1.5배, 빠른 쪽 경계 × 0.92 | 15분. 통과(빠른 쪽은 판정하지 않는다), 고칠 점 FAST, "오늘 기록이면 8단계도 깰 수 있어요"(CAN_CLEAR_HIGHER 8). 페이스를 빠르게 둬서 늘리기 여정 계정(고정 30분, 1단계 3,590m, 범위 8:06~8:36/km)에서도 처음 30분 약 4.02km로 4단계 안내가 나온다 |
-| result-short.json | 길이 null(endAtMs 2분 30초 그대로), 범위 가운데 | 0.34km. 짧은 기록이라 통과 판정 없이 저장 여부를 묻는다(009 FR-006) |
+| result-short.json | 길이 null(endAtMs 2분 30초 그대로), 범위 가운데 | 0.34km. 이동 3분 미만이라 저장하지 않고 홈으로 돌아가 "3분 미만 러닝은 저장하지 않아요"를 띄운다(009 FR-006, S15P31E104-622) |
 
 ### 결과별 비율(outcome)
 

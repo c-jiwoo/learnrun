@@ -19,7 +19,7 @@ class RunResultSummaryTest {
         kind: TrackSegmentKind,
         from: Long,
         to: Long?,
-    ) = TrackSegment(0, kind, start.plusSeconds(from), to?.let(start::plusSeconds), null, null, false)
+    ) = TrackSegment(0, kind, start.plusSeconds(from), to?.let(start::plusSeconds))
 
     @Test
     fun `6분 이동 후 20초 멈추고 4분 이동하면 총 10분20초와 이동 10분을 구분한다`() {

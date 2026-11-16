@@ -10,7 +10,6 @@ import com.learnrun.core.domain.model.GrantState
 import com.learnrun.core.domain.model.Id
 import com.learnrun.core.domain.model.UserProfile
 import com.learnrun.core.domain.port.GoalChangeInput
-import com.learnrun.core.domain.port.Patch
 import com.learnrun.core.domain.port.ProfilePatch
 import com.learnrun.core.domain.port.ProfileRepository
 import com.learnrun.core.domain.watch.WatchSetupIssue
@@ -79,8 +78,6 @@ class WatchPermissionCoordinatorTest {
                 cancelAndIgnoreRemainingEvents()
             }
             assertTrue(links.current.linked)
-            // 프로필 저장은 backgroundScope에서 일어나므로 값이 바뀔 때까지 기다린다.
-            assertTrue(profiles.observe().first { it.watchConnected }.watchConnected)
         }
 
     // 이전 버전은 연결을 누르지 않은 사용자를 linked=false로 저장했다. 직접 끊은 기록이 없으므로 다음 시작 때 자동 연결한다.
@@ -104,22 +101,6 @@ class WatchPermissionCoordinatorTest {
         }
 
     @Test
-    fun `측정 권한이 없으면 연결 의도가 있어도 프로필을 바꾸지 않는다`() =
-        runTest {
-            pairedWatch(permission = GrantState.DENIED)
-            val coordinator = coordinator()
-            coordinator.start()
-            coordinator.connect()
-
-            coordinator.observe().test {
-                awaitUntilIssue { it == WatchSetupIssue.EXERCISE_PERMISSION_DENIED }
-                cancelAndIgnoreRemainingEvents()
-            }
-            advanceUntilIdle()
-            assertFalse(profiles.observe().first().watchConnected)
-        }
-
-    @Test
     fun `해제하면 연결 안 됨이 되고 앱을 다시 켜도 자동 연결하지 않으며 연결을 누르면 다시 연결된다`() =
         runTest {
             pairedWatch()
@@ -133,7 +114,6 @@ class WatchPermissionCoordinatorTest {
                 cancelAndIgnoreRemainingEvents()
             }
             advanceUntilIdle()
-            assertFalse(profiles.observe().first().watchConnected)
             assertFalse(links.current.linked)
             assertTrue(links.current.userUnlinked)
 
@@ -148,9 +128,8 @@ class WatchPermissionCoordinatorTest {
         }
 
     @Test
-    fun `다시 설치해 기기 연결 의도가 없어도 프로필 이력이 있으면 되살린다`() =
+    fun `다시 설치해 기기 연결 의도가 없어도 페어링된 워치는 다시 연결하고 권한은 다시 묻는다`() =
         runTest {
-            profiles.patch(ProfilePatch(watchConnected = Patch.Set(true)))
             pairedWatch(permission = GrantState.DENIED)
             val coordinator = coordinator()
 
@@ -189,7 +168,7 @@ class WatchPermissionCoordinatorTest {
             val accounts = SwitchableProfiles(ACCOUNT_A)
             val coordinator = coordinator(accounts)
             coordinator.start()
-            accounts.observe().first { it.watchConnected }
+            links.observe().first { it.linked }
             coordinator.disconnect()
             runCurrent()
             assertTrue(links.current.userUnlinked)
@@ -212,7 +191,7 @@ class WatchPermissionCoordinatorTest {
             val accounts = SwitchableProfiles(ACCOUNT_A)
             val coordinator = coordinator(accounts)
             coordinator.start()
-            accounts.observe().first { it.watchConnected }
+            links.observe().first { it.linked }
             coordinator.disconnect()
             runCurrent()
 
@@ -236,18 +215,18 @@ class WatchPermissionCoordinatorTest {
         }
 
     @Test
-    fun `원래 계정으로 돌아오면 그 계정의 연결 이력으로 되살린다`() =
+    fun `원래 계정으로 돌아오면 다시 연결한다`() =
         runTest {
             pairedWatch()
             val accounts = SwitchableProfiles(ACCOUNT_A)
             val coordinator = coordinator(accounts)
             coordinator.start()
             coordinator.connect()
-            accounts.observe().first { it.watchConnected }
+            links.observe().first { it.linked }
 
             accounts.switchTo(ACCOUNT_B)
             runCurrent()
-            accounts.switchTo(ACCOUNT_A, watchConnected = true)
+            accounts.switchTo(ACCOUNT_A)
             runCurrent()
 
             assertTrue(links.current.linked)
@@ -286,29 +265,19 @@ class WatchPermissionCoordinatorTest {
         }
     }
 
-    /** 로그인 계정을 바꿀 수 있는 프로필 대역. 계정마다 연결 이력을 따로 둔다. */
+    /** 로그인 계정을 바꿀 수 있는 프로필 대역. */
     private class SwitchableProfiles(
         first: Id,
     ) : ProfileRepository {
-        private val saved = mutableMapOf<Id, Boolean>()
         private val current = MutableStateFlow(UserProfile.initial(first))
 
-        fun switchTo(
-            account: Id,
-            watchConnected: Boolean = saved[account] ?: false,
-        ) {
-            saved[account] = watchConnected
-            current.value = UserProfile.initial(account).copy(watchConnected = watchConnected)
+        fun switchTo(account: Id) {
+            current.value = UserProfile.initial(account)
         }
 
         override fun observe(): Flow<UserProfile> = current
 
-        override suspend fun patch(patch: ProfilePatch): DomainResult<UserProfile> {
-            val updated = current.value.copy(watchConnected = (patch.watchConnected as? Patch.Set)?.value ?: current.value.watchConnected)
-            saved[updated.userId] = updated.watchConnected
-            current.value = updated
-            return DomainResult.Success(updated)
-        }
+        override suspend fun patch(patch: ProfilePatch): DomainResult<UserProfile> = DomainResult.Success(current.value)
 
         override suspend fun reserveChange(input: GoalChangeInput): DomainResult<GoalChangeReservation> =
             DomainResult.Failure(DomainError.Offline)

@@ -392,13 +392,13 @@ class PrepareStageStartTest {
         }
 
     @Test
-    fun `watch 준비는 run을 만들지 않고 현재 snapshot을 반환하며 명시한 시작 시각을 보존한다`() =
+    fun `준비는 run을 만들지 않고 현재 snapshot을 반환하며 명시한 시작 시각을 보존한다`() =
         runTest {
             seed()
             val input =
                 request(RunKind.CHALLENGE).copy(
                     runId = RunFixtures.runId(88),
-                    mode = RunMode.WATCH,
+                    mode = RunMode.PHONE_WATCH,
                     phonePosition = null,
                     startedAt = clock.now().minusSeconds(60),
                 )
@@ -596,7 +596,7 @@ class PrepareStageStartTest {
                     journeyKind = null,
                 )
             account.db.stageDao().upsertReservations(listOf(reserved.toEntity()))
-            for (mode in listOf(RunMode.PHONE, RunMode.WATCH)) {
+            for (mode in listOf(RunMode.PHONE, RunMode.PHONE_WATCH)) {
                 val prepared = stages().prepareStart(request().copy(mode = mode, kind = RunKind.ASSESSMENT)).getOrNull()!!
                 assertNull(prepared.ladderId)
             }
@@ -607,7 +607,7 @@ class PrepareStageStartTest {
                     .getReservation(reserved.id.toString())!!
                     .toDomain(),
             )
-            for (mode in listOf(RunMode.PHONE, RunMode.WATCH)) {
+            for (mode in listOf(RunMode.PHONE, RunMode.PHONE_WATCH)) {
                 val prepared = stages().prepareStart(request().copy(mode = mode)).getOrNull()!!
                 // 재측정 교체 예약은 출발 때 적용하지 않는다(FR-032 삭제). 지금 사다리 그대로 출발한다.
                 assertEquals(sample.stageState!!.ladderId, prepared.ladderId)

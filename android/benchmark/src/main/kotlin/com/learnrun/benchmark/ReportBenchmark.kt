@@ -33,15 +33,13 @@ import kotlin.math.ceil
  * 그 화면이 006 종료 저장과 같은 port로 막 끝난 기록을 넣고 결과 화면을 연다. DEM 조회는 1.4초 지연 fake다.
  *
  * - [finishToResult](T077): 종료 직후(`FINISH`) → 판정 줄·경로·요약·고칠 점 3초 이내.
- * - [watchOnlyToResult](T078): "워치만" 기록, 013 수신 완료(013 전 기본 port가 완료로 본다) → 결과 알림(`NOTIFICATION`)으로 연 결과.
- *   알림을 누르면 열리는 화면을 같은 진입 인자로 바로 연다.
  * - [dragCursor](T077·T107): 2시간 기록 그래프 커서 드래그 프레임 드롭 0(SC-006). 결과 화면 "자세히 보기"로 지표 그래프(009 US4)를 열고
  *   페이스 차트를 길게 누른 뒤 끌어 커서를 움직인다. 지표 그래프는 가로로 바로 끌면 시간 창이 움직이고, 길게 누른 뒤 끌어야 커서가 움직인다.
  *   FrameTimingMetric의 frameOverrunMs가 0 이하(P50·P90·P99)인지 결과 JSON으로 확인한다.
  * - [panWindow](T107): 같은 그래프를 가로로 바로 끌어 10분 시간 창을 옮길 때의 프레임. 커서 기준(SC-006)과 따로 본다.
  *
- * 측정 기준점(SC-001 "끝낸 뒤 3초", "워치만"은 휴대폰 수신 완료부터): 결과 화면 진입 intent를 보낸 순간 → 판정 줄이 보인 순간.
- * 달리기를 끝내거나 워치 기록을 받는 시점에는 앱 프로세스가 이미 떠 있으므로 프로세스 생성은 넣지 않는다. 그래서 `StartupMode.WARM`으로
+ * 측정 기준점(SC-001 "끝낸 뒤 3초"): 결과 화면 진입 intent를 보낸 순간 → 판정 줄이 보인 순간.
+ * 달리기를 끝내는 시점에는 앱 프로세스가 이미 떠 있으므로 프로세스 생성은 넣지 않는다. 그래서 `StartupMode.WARM`으로
  * 프로세스는 살려 두고 Activity만 새로 연다. 이 기준이면 StartupTimingMetric의 timeToFullDisplayMs(intent → 판정 줄이 그려질 때
  * reportFullyDrawn)와 같은 구간을 잰다. 다만 Macrobenchmark는 지표 값을 테스트 안으로 돌려주지 않아, 3초 판정은 테스트가 같은 구간을
  * 직접 잰 값으로 하고 timeToFullDisplayMs는 결과 JSON에 교차 확인용으로 남긴다.
@@ -55,9 +53,6 @@ class ReportBenchmark {
 
     @Test
     fun finishToResult() = measureResult(scenario = "PHONE", entry = "FINISH")
-
-    @Test
-    fun watchOnlyToResult() = measureResult(scenario = "WATCH_ONLY", entry = "NOTIFICATION")
 
     @Test
     fun dragCursor() {

@@ -26,12 +26,12 @@ class MetricChartMappingTest {
                 listOf(
                     Band(BandKind.TARGET_RANGE, at(0), at(60)),
                     Band(BandKind.FIRST_KM, at(0), at(40)),
-                    Band(BandKind.HEADWIND, at(10), at(20)),
+                    Band(BandKind.PAUSE, at(10), at(20)),
                 ),
             )
         assertEquals(3, chart.bands.size)
         assertEquals(1, chart.timeBands().size)
-        assertEquals(listOf(BandKind.HEADWIND), chart.legendKinds())
+        assertEquals(listOf(BandKind.PAUSE), chart.legendKinds())
         assertEquals(source.raw, chart.series.getValue(Metric.PACE).raw)
     }
 

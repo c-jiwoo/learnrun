@@ -80,9 +80,7 @@ fun PreRunScreen(
     onPhonePosition: (PhonePosition) -> Unit = {},
     onWatchSettings: () -> Unit = {},
     onRequestWatchPermission: () -> Unit = onWatchSettings,
-    watchSent: Boolean = false,
     mapLocation: LocationFix? = null,
-    onHome: () -> Unit = onBack,
     onStrongWind: () -> Unit = {},
 ) {
     val spacing = LearnRunTheme.spacing
@@ -154,8 +152,6 @@ fun PreRunScreen(
                     onPrimaryAction,
                     onPermission,
                     waitingForWatchStart = state.waitingForWatchStart,
-                    watchSent = watchSent,
-                    onLeave = onHome,
                     contentPadding = PaddingValues(vertical = spacing.lg),
                     checkInMissing = state.screenMode == PreRunScreenMode.STAGE && !state.checkIn.complete,
                 )
@@ -233,13 +229,6 @@ private fun ScrollContent(
                 Modifier.testTag(PreRunTestTags.RUN_MODE),
                 onRequestWatchPermission = onRequestWatchPermission,
             )
-            if (state.watchBatteryLow) {
-                LearnRunTag(
-                    text = stringResource(R.string.prerun_watch_battery_low),
-                    tone = LearnRunTagTone.WARNING,
-                    modifier = Modifier.padding(top = spacing.sm),
-                )
-            }
         }
     }
 }

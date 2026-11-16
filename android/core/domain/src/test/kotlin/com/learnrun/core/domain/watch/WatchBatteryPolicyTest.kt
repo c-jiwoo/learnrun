@@ -1,9 +1,5 @@
 package com.learnrun.core.domain.watch
 
-import com.learnrun.core.domain.model.RunMode
-import com.learnrun.core.domain.prerun.model.PreRunScreenMode
-import com.learnrun.core.domain.prerun.model.PreRunState
-import com.learnrun.core.domain.prerun.model.RunModeSummary
 import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertNull
 import org.junit.jupiter.api.Assertions.assertTrue
@@ -19,19 +15,6 @@ class WatchBatteryPolicyTest {
         for (unknown in listOf(null, -1, 101, Int.MIN_VALUE)) {
             assertNull(WatchBatteryPolicy.validPercent(unknown))
             assertFalse(WatchBatteryPolicy.isLow(unknown))
-        }
-    }
-
-    @Test
-    fun `낮은 잔량 안내는 워치만에 표시하고 다른 방식에는 표시하지 않는다`() {
-        for (mode in RunMode.entries) {
-            val state =
-                PreRunState(
-                    PreRunScreenMode.STAGE,
-                    runModeSummary = RunModeSummary(mode, null, false),
-                    watchBatteryPercent = 19,
-                )
-            if (mode == RunMode.WATCH) assertTrue(state.watchBatteryLow) else assertFalse(state.watchBatteryLow)
         }
     }
 }

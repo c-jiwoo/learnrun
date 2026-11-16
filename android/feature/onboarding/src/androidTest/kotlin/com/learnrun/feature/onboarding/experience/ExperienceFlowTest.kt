@@ -13,9 +13,6 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.learnrun.core.designsystem.theme.LearnRunTheme
 import com.learnrun.core.domain.model.Experience
 import com.learnrun.core.domain.onboarding.OnboardingStepInput
-import com.learnrun.core.domain.onboarding.RunAnswerChoice
-import com.learnrun.core.domain.port.Patch
-import com.learnrun.core.domain.port.ProfilePatch
 import com.learnrun.core.fixtures.fake.FixedClock
 import com.learnrun.core.fixtures.fake.InMemoryProfileRepository
 import com.learnrun.core.fixtures.fake.SeededIdGenerator
@@ -23,14 +20,13 @@ import com.learnrun.core.fixtures.onboarding.FakeOnboardingRepository
 import com.learnrun.core.fixtures.onboarding.OnboardingFixtures
 import com.learnrun.feature.onboarding.R
 import com.learnrun.feature.onboarding.scrollToIfNeeded
-import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import java.time.ZoneId
 
-// T024. quickstart US1 1-1·1-2·1-3·1-5.
+// T024. quickstart US1 1-1·1-2·1-3.
 @RunWith(AndroidJUnit4::class)
 class ExperienceFlowTest {
     @get:Rule
@@ -48,12 +44,6 @@ class ExperienceFlowTest {
     private fun setExperience() {
         val viewModel = ExperienceViewModel(onboarding, profiles)
         composeRule.setContent { LearnRunTheme { ExperienceRoute(viewModel, onNext = { nextCount++ }) } }
-    }
-
-    private fun setRunAnswer(experience: Experience) {
-        runBlocking { profiles.patch(ProfilePatch(experience = Patch.Set(experience))) }
-        val viewModel = ExperienceViewModel(onboarding, profiles)
-        composeRule.setContent { LearnRunTheme { RunAnswerRoute(viewModel, onNext = { nextCount++ }) } }
     }
 
     @Test
@@ -89,44 +79,5 @@ class ExperienceFlowTest {
         composeRule.onNodeWithTag(ExperienceTestTags.MISSING).scrollToIfNeeded().assertIsDisplayed()
         assertEquals(0, nextCount)
         assertEquals(emptyList<OnboardingStepInput>(), onboarding.saved)
-    }
-
-    @Test
-    fun runAnswerForNewRunnerOffersUnknown() {
-        setRunAnswer(Experience.NEW)
-
-        composeRule.onNodeWithText(string(R.string.onboarding_run_answer_title)).assertIsDisplayed()
-        RunAnswerChoice.entries.forEach { composeRule.onNodeWithTag(RunAnswerTestTags.option(it)).scrollToIfNeeded().assertIsDisplayed() }
-    }
-
-    @Test
-    fun runAnswerForCurrentRunnerHidesUnknown() {
-        setRunAnswer(Experience.CURRENT)
-
-        (RunAnswerChoice.entries - RunAnswerChoice.UNKNOWN).forEach {
-            composeRule.onNodeWithTag(RunAnswerTestTags.option(it)).scrollToIfNeeded().assertIsDisplayed()
-        }
-        composeRule.onNodeWithTag(RunAnswerTestTags.option(RunAnswerChoice.UNKNOWN)).assertDoesNotExist()
-    }
-
-    @Test
-    fun runAnswerWithoutChoiceAsksToChoose() {
-        setRunAnswer(Experience.NEW)
-
-        composeRule.onNodeWithTag(RunAnswerTestTags.NEXT).scrollToIfNeeded().performClick()
-
-        composeRule.onNodeWithTag(RunAnswerTestTags.MISSING).scrollToIfNeeded().assertIsDisplayed()
-        assertEquals(0, nextCount)
-    }
-
-    @Test
-    fun runAnswerSavesUnknownForNewRunnerAndMovesOn() {
-        setRunAnswer(Experience.NEW)
-
-        composeRule.onNodeWithTag(RunAnswerTestTags.option(RunAnswerChoice.UNKNOWN)).scrollToIfNeeded().performClick()
-        composeRule.onNodeWithTag(RunAnswerTestTags.NEXT).scrollToIfNeeded().performClick()
-        composeRule.waitUntil { nextCount == 1 }
-
-        assertEquals(listOf(OnboardingStepInput.RunAnswer(RunAnswerChoice.UNKNOWN)), onboarding.saved)
     }
 }
