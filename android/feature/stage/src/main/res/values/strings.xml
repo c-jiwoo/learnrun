@@ -37,7 +37,6 @@
     <string name="stage_selection_invalid">선택한 목표를 확인할 수 없어요. 러닝 종류를 다시 선택해 주세요.</string>
     <string name="stage_selection_to_maintenance">기록 유지로 바꾸기</string>
     <string name="stage_selection_challenge_change_hint">다른 스테이지에 도전하려면 홈에서 골라요</string>
-    <string name="stage_selection_stage_option">스테이지 %1$d</string>
     <string name="stage_selection_goal_duration_label">러닝 시간</string>
     <string name="stage_selection_goal_distance_label">러닝 거리</string>
     <string name="stage_selection_goal_record_label">목표 기록</string>
@@ -50,8 +49,6 @@
     <string name="stage_selection_expected_km_range">약 %1$s~%2$skm</string>
     <string name="stage_selection_expected_minutes">약 %1$d분</string>
     <string name="stage_selection_expected_minutes_range">약 %1$d~%2$d분</string>
-    <string name="stage_selection_stage_label">스테이지</string>
-    <string name="stage_selection_challenge_stage_label">도전 스테이지</string>
     <string name="stage_selection_pace_range">%1$s ~ %2$s</string>
     <string name="stage_selection_pace_unit">" /km"</string>
     <string name="stage_selection_pace">목표 페이스: %1$s ~ %2$s /km</string>

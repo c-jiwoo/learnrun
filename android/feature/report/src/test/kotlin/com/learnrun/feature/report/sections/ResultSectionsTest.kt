@@ -24,10 +24,8 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
-import androidx.compose.ui.unit.DpRect
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.height
-import com.learnrun.core.designsystem.theme.LearnRunMotion
 import com.learnrun.core.designsystem.theme.LearnRunTheme
 import com.learnrun.core.domain.port.ReportSections
 import com.learnrun.core.domain.report.slot.AiFeedbackSlot
@@ -39,7 +37,6 @@ import com.learnrun.core.domain.report.slot.HeartRateLine
 import com.learnrun.core.domain.report.slot.XpBadge
 import com.learnrun.feature.report.ResultFixtures
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -143,11 +140,26 @@ class ResultSectionsTest {
         assertEquals(1, calls)
     }
 
+    // 2026-11-16: 기다리는 동안 큰 빈 칸 가운데 한 줄만 보였다. 대기 칸은 대기 문구 높이로만 그리고, AI가 쓴 글이 없으니 출처 문구도 두지 않는다.
     @Test
-    fun `AI 자리 WAITING은 예약한 카드 안에 대기 표시를 둔다`() {
-        show { AiFeedbackSlotSection(AiFeedbackSlot(AiFeedbackState.WAITING, emptyList(), null)) }
+    fun `AI 자리 WAITING은 대기 문구 높이로만 그리고 출처 문구를 두지 않는다`() {
+        val slot = mutableStateOf(AiFeedbackSlot(AiFeedbackState.WAITING, emptyList(), null))
+        showAi(slot, 320.dp, mutableStateOf(1f))
 
-        composeRule.onNodeWithText("코치 리포트를 기다리고 있어요.").assertExists()
+        composeRule.onNodeWithText("코치 한마디를 쓰고 있어요").assertExists()
+        composeRule.onNodeWithText("AI가 기록을 읽고 썼어요").assertDoesNotExist()
+        val waitingBox = composeRule.onNodeWithTag(ResultSectionTestTags.AI_WAITING).getUnclippedBoundsInRoot()
+        val text = composeRule.onNodeWithText("코치 한마디를 쓰고 있어요").getUnclippedBoundsInRoot()
+        // 대기 칸은 문구 한 줄에 안쪽 여백만 더한 높이다.
+        assertTrue("대기 칸이 문구보다 지나치게 크다: $waitingBox", waitingBox.height < text.height * 3)
+        val waiting = composeRule.onNodeWithTag(ResultSectionTestTags.AI_FEEDBACK).getUnclippedBoundsInRoot()
+
+        composeRule.runOnIdle { slot.value = sectionsSlot(ReportSections("달".repeat(90), "림".repeat(90), "끝".repeat(90))) }
+        val ready = composeRule.onNodeWithTag(ResultSectionTestTags.AI_FEEDBACK).getUnclippedBoundsInRoot()
+        // 완료 카드는 같은 자리에서 시작한다. 대기 칸이 최대 높이를 미리 잡지 않으므로 칸당 90자 세 칸이면 대기보다 크다.
+        assertEquals(waiting.top, ready.top)
+        assertTrue("대기 칸이 최대 높이를 미리 잡았다", waiting.height < ready.height)
+        composeRule.onNodeWithText("AI가 기록을 읽고 썼어요").assertExists()
     }
 
     // 018 T019: 세 칸은 칸 이름과 함께 "잘한 점 → 아쉬운 점 → 다음엔" 순서로 보이고, 고정 높이는 세 칸·칸당 90자 기준이다.
@@ -171,72 +183,58 @@ class ResultSectionsTest {
     }
 
     @Test
-    fun `좁은 화면 큰 글씨에서 띄어 쓴 칸당 90자 세 칸도 대기 높이를 넘지 않고 스크롤 없이 다 보인다`() {
+    fun `좁은 화면 큰 글씨에서 띄어 쓴 칸당 90자 세 칸도 스크롤 없이 카드 안에 다 보인다`() {
         val sections =
             ReportSections(
                 "달리기를 ".repeat(18).take(90),
                 "페이스를 ".repeat(18).take(90),
                 "다음에는 ".repeat(18).take(90),
             )
-        val slot = mutableStateOf(AiFeedbackSlot(AiFeedbackState.WAITING, emptyList(), null))
-        showAi(slot, 280.dp, mutableStateOf(2f))
-        val waiting = composeRule.onNodeWithTag(ResultSectionTestTags.AI_FEEDBACK).getUnclippedBoundsInRoot()
-        val after = composeRule.onNodeWithTag("after_ai").getUnclippedBoundsInRoot().top
-
-        composeRule.runOnIdle { slot.value = sectionsSlot(sections) }
+        showAi(mutableStateOf(sectionsSlot(sections)), 280.dp, mutableStateOf(2f))
 
         val card = composeRule.onNodeWithTag(ResultSectionTestTags.AI_FEEDBACK).getUnclippedBoundsInRoot()
-        assertNotTaller(waiting, card)
-        assertTrue(composeRule.onNodeWithTag("after_ai").getUnclippedBoundsInRoot().top <= after)
         assertTrue(composeRule.onNodeWithText(sections.next).getUnclippedBoundsInRoot().bottom <= card.bottom)
         assertTrue(composeRule.onNodeWithText("도움이 됐어요").getUnclippedBoundsInRoot().bottom <= card.bottom)
     }
 
     @Test
-    fun `AI 완료는 대기보다 커지지 않고 짧은 내용이면 내용 높이로 줄어 다음 항목이 위로 온다`() = assertStableAiLayout(320.dp, 1f)
+    fun `AI 완료는 최대 높이 안에서 내용 높이로 그리고 짧은 내용이면 작다`() = assertFitsContent(320.dp, 1f)
 
     @Test
-    fun `좁은 화면에서도 AI 완료로 바뀔 때 다음 항목이 아래로 밀리지 않는다`() = assertStableAiLayout(280.dp, 1f)
+    fun `좁은 화면에서도 AI 완료는 최대 높이 안에서 내용 높이로 그린다`() = assertFitsContent(280.dp, 1f)
 
-    // 2배 글씨에서는 짧은 세 칸도 기본 테스트 창보다 커서, 창을 늘려야 대기·완료 높이가 창에 잘리지 않고 비교된다.
+    // 2배 글씨에서는 세 칸이 기본 테스트 창보다 커서 창을 늘려 높이가 잘리지 않게 비교한다.
     @Test
     @Config(qualifiers = "h2400dp")
-    fun `큰 글씨에서도 AI 완료로 바뀔 때 다음 항목이 아래로 밀리지 않는다`() = assertStableAiLayout(320.dp, 2f)
+    fun `큰 글씨에서도 AI 완료는 최대 높이 안에서 내용 높이로 그린다`() = assertFitsContent(320.dp, 2f)
 
     @Test
-    fun `좁은 화면 큰 글씨에서 띄어 쓴 최대 길이 두 문장도 대기 높이를 넘지 않고 스크롤 없이 다 보인다`() {
+    fun `좁은 화면 큰 글씨에서 띄어 쓴 최대 길이 두 문장도 스크롤 없이 다 보인다`() {
         val sentences = listOf("달리기를 ".repeat(15).take(60), "페이스를 ".repeat(15).take(60))
-        val slot = mutableStateOf(AiFeedbackSlot(AiFeedbackState.WAITING, emptyList(), null))
-        showAi(slot, 280.dp, mutableStateOf(2f))
-        val waiting = composeRule.onNodeWithTag(ResultSectionTestTags.AI_FEEDBACK).getUnclippedBoundsInRoot()
-
-        composeRule.runOnIdle { slot.value = AiFeedbackSlot(AiFeedbackState.READY, sentences, null) }
+        showAi(mutableStateOf(AiFeedbackSlot(AiFeedbackState.READY, sentences, null)), 280.dp, mutableStateOf(2f))
 
         val card = composeRule.onNodeWithTag(ResultSectionTestTags.AI_FEEDBACK).getUnclippedBoundsInRoot()
-        assertNotTaller(waiting, card)
         assertTrue(composeRule.onNodeWithText(sentences.last()).getUnclippedBoundsInRoot().bottom <= card.bottom)
     }
 
-    // 2배 글씨에서는 카드가 기본 테스트 창보다 커서 창을 늘려 카드 전체가 보이게 한다. 좁은 폭 대기 카드는 약 2100dp다.
+    // 2배 글씨에서는 카드가 기본 테스트 창보다 커서 창을 늘려 카드 전체가 보이게 한다.
     @Test
     @Config(qualifiers = "h3000dp")
-    fun `예약 높이를 넘는 내용은 높이를 바꾸지 않고 카드 안에서 마지막 줄까지 스크롤된다`() {
-        val sentences = listOf("달".repeat(600), "끝까지 보이는 마지막 문장이에요")
-        val slot = mutableStateOf(AiFeedbackSlot(AiFeedbackState.WAITING, emptyList(), null))
+    fun `최대 높이를 넘는 내용은 높이를 넘지 않고 카드 안에서 마지막 줄까지 스크롤된다`() {
+        val slot = mutableStateOf(sectionsSlot(ReportSections("달".repeat(90), "림".repeat(90), "끝".repeat(90))))
         showAi(slot, 280.dp, mutableStateOf(2f))
-        val waiting = composeRule.onNodeWithTag(ResultSectionTestTags.AI_FEEDBACK).getUnclippedBoundsInRoot()
-        val after = composeRule.onNodeWithTag("after_ai").getUnclippedBoundsInRoot().top
+        val max = composeRule.onNodeWithTag(ResultSectionTestTags.AI_FEEDBACK).getUnclippedBoundsInRoot()
 
+        val sentences = listOf("달".repeat(600), "끝까지 보이는 마지막 문장이에요")
         composeRule.runOnIdle { slot.value = AiFeedbackSlot(AiFeedbackState.READY, sentences, null) }
-        assertTrue(composeRule.onNodeWithText(sentences.last()).getUnclippedBoundsInRoot().top > waiting.bottom)
+        val card = composeRule.onNodeWithTag(ResultSectionTestTags.AI_FEEDBACK).getUnclippedBoundsInRoot()
+        assertTrue("최대 높이를 넘었다: $card > $max", card.height <= max.height)
+        assertTrue(composeRule.onNodeWithText(sentences.last()).getUnclippedBoundsInRoot().top > card.bottom)
         composeRule.onNodeWithText(sentences.last()).performScrollTo().assertIsDisplayed()
-
-        assertEquals(waiting, composeRule.onNodeWithTag(ResultSectionTestTags.AI_FEEDBACK).getUnclippedBoundsInRoot())
-        assertEquals(after, composeRule.onNodeWithTag("after_ai").getUnclippedBoundsInRoot().top)
     }
 
     @Test
-    fun `글꼴 배율이 바뀌면 예약 높이를 다시 재고 완료는 그 높이 안에서 내용 높이로 줄어든다`() {
+    fun `글꼴 배율이 바뀌면 대기 칸도 다시 잰다`() {
         val slot = mutableStateOf(AiFeedbackSlot(AiFeedbackState.WAITING, emptyList(), null))
         val fontScale = mutableStateOf(1f)
         showAi(slot, 320.dp, fontScale)
@@ -244,65 +242,24 @@ class ResultSectionsTest {
 
         composeRule.runOnIdle { fontScale.value = 2f }
         val large = composeRule.onNodeWithTag(ResultSectionTestTags.AI_FEEDBACK).getUnclippedBoundsInRoot()
-        assertTrue(large.bottom - large.top > small.bottom - small.top)
-
-        composeRule.runOnIdle { slot.value = AiFeedbackSlot(AiFeedbackState.READY, listOf("잘 달렸어요."), null) }
-        val ready = composeRule.onNodeWithTag(ResultSectionTestTags.AI_FEEDBACK).getUnclippedBoundsInRoot()
-        assertNotTaller(large, ready)
-        assertTrue(ready.bottom < large.bottom)
-    }
-
-    // 완료 카드는 대기 카드와 같은 자리에서 시작하고 더 길어지지 않는다(018 T116).
-    private fun assertNotTaller(
-        waiting: DpRect,
-        ready: DpRect,
-    ) {
-        assertEquals(waiting.top, ready.top)
-        assertTrue("완료 카드가 대기보다 커졌다: $ready > $waiting", ready.bottom <= waiting.bottom)
+        assertTrue(large.height > small.height)
     }
 
     @Test
-    fun `처음부터 완료면 대기 높이를 거치지 않고 바로 내용 높이로 그린다`() {
+    fun `처음부터 완료면 첫 프레임부터 내용 높이로 그린다`() {
         composeRule.mainClock.autoAdvance = false
         show {
             Column(Modifier.requiredWidth(320.dp)) {
-                Box(Modifier.testTag("waiting_card")) { AiFeedbackSlotSection(AiFeedbackSlot(AiFeedbackState.WAITING, emptyList(), null)) }
                 Box(Modifier.testTag("ready_card")) { AiFeedbackSlotSection(sectionsSlot(SECTIONS)) }
             }
         }
         composeRule.mainClock.advanceTimeByFrame()
-        val waiting = composeRule.onNodeWithTag("waiting_card").getUnclippedBoundsInRoot()
         val first = composeRule.onNodeWithTag("ready_card").getUnclippedBoundsInRoot()
         composeRule.mainClock.autoAdvance = true
         val settled = composeRule.onNodeWithTag("ready_card").getUnclippedBoundsInRoot()
 
-        assertTrue("처음부터 완료인데 대기 높이로 그렸다", first.height < waiting.height)
         assertEquals(settled.height, first.height)
     }
-
-    @Test
-    fun `대기에서 완료로 바뀌면 대기 높이와 내용 높이 사이를 거쳐 줄어든다`() {
-        val slot = mutableStateOf(AiFeedbackSlot(AiFeedbackState.WAITING, emptyList(), null))
-        showAi(slot, 320.dp, mutableStateOf(1f))
-        val waiting = composeRule.onNodeWithTag(ResultSectionTestTags.AI_FEEDBACK).getUnclippedBoundsInRoot()
-
-        composeRule.mainClock.autoAdvance = false
-        composeRule.runOnIdle { slot.value = sectionsSlot(SECTIONS) }
-        // 프레임마다 카드 아래 끝을 모은다. 애니메이션 길이(motion.medium)보다 넉넉히 본다.
-        val frames =
-            (0 until 2 * LearnRunMotion().medium.durationMillis / 16).map {
-                composeRule.mainClock.advanceTimeByFrame()
-                composeRule.onNodeWithTag(ResultSectionTestTags.AI_FEEDBACK).getUnclippedBoundsInRoot().bottom
-            }
-        composeRule.mainClock.autoAdvance = true
-        val settled = composeRule.onNodeWithTag(ResultSectionTestTags.AI_FEEDBACK).getUnclippedBoundsInRoot()
-
-        assertEquals(waiting.top, settled.top)
-        assertTrue("중간 높이 프레임이 없다: $frames", frames.any { it < waiting.bottom && it > settled.bottom })
-        assertTrue("줄어드는 중에 커졌다: $frames", frames.zipWithNext().all { (a, b) -> b <= a })
-        assertTrue("완료 높이가 대기보다 작지 않다", settled.bottom < waiting.bottom)
-    }
-
     private fun sectionsSlot(sections: ReportSections) =
         AiFeedbackSlot(AiFeedbackState.READY, emptyList(), ResultFixtures.RUN_ID, sections = sections)
 
@@ -323,43 +280,25 @@ class ResultSectionsTest {
         }
     }
 
-    private fun assertStableAiLayout(
+    // 짧은 내용은 최대 높이(칸당 90자 세 칸)보다 작게, 최대 길이 내용은 최대 높이 그대로 그린다.
+    private fun assertFitsContent(
         width: Dp,
         fontScale: Float,
     ) {
-        val slot = mutableStateOf(AiFeedbackSlot(AiFeedbackState.WAITING, emptyList(), null))
-        show {
-            val density = LocalDensity.current
-            CompositionLocalProvider(LocalDensity provides Density(density.density, fontScale)) {
-                Column(Modifier.requiredWidth(width)) {
-                    AiFeedbackSlotSection(slot.value)
-                    Text("다음 항목", Modifier.testTag("after_ai"))
-                }
-            }
-        }
-        val waiting = composeRule.onNodeWithTag(ResultSectionTestTags.AI_FEEDBACK).getUnclippedBoundsInRoot()
-        val after = composeRule.onNodeWithTag("after_ai").getUnclippedBoundsInRoot().top
+        val slot = mutableStateOf(sectionsSlot(ReportSections("달".repeat(90), "림".repeat(90), "끝".repeat(90))))
+        showAi(slot, width, mutableStateOf(fontScale))
+        val max = composeRule.onNodeWithTag(ResultSectionTestTags.AI_FEEDBACK).getUnclippedBoundsInRoot()
         for (sentences in listOf(listOf("잘 달렸어요."), listOf("달".repeat(60), "림".repeat(60)))) {
             composeRule.runOnIdle { slot.value = AiFeedbackSlot(AiFeedbackState.READY, sentences, null) }
             val card = composeRule.onNodeWithTag(ResultSectionTestTags.AI_FEEDBACK).getUnclippedBoundsInRoot()
-            assertNotTaller(waiting, card)
-            if (sentences.size == 1) assertTrue("짧은 문장인데 대기 높이 그대로다", card.bottom < waiting.bottom)
-            assertTrue(composeRule.onNodeWithTag("after_ai").getUnclippedBoundsInRoot().top <= after)
+            assertTrue("최대 높이를 넘었다", card.height <= max.height)
+            if (sentences.size == 1) assertTrue("짧은 문장인데 최대 높이 그대로다", card.height < max.height)
             sentences.forEach { composeRule.onNodeWithText(it).assertExists() }
         }
-        // 칸당 90자 세 칸은 최대 높이 기준과 같은 내용이라 대기 높이를 그대로 쓴다.
-        for (sections in listOf(SECTIONS, ReportSections("달".repeat(90), "림".repeat(90), "끝".repeat(90)))) {
-            composeRule.runOnIdle { slot.value = sectionsSlot(sections) }
-            val card = composeRule.onNodeWithTag(ResultSectionTestTags.AI_FEEDBACK).getUnclippedBoundsInRoot()
-            assertNotTaller(waiting, card)
-            if (sections == SECTIONS) {
-                assertTrue("짧은 세 칸인데 대기 높이 그대로다", card.bottom < waiting.bottom)
-            } else {
-                assertEquals(waiting, card)
-            }
-            assertTrue(composeRule.onNodeWithTag("after_ai").getUnclippedBoundsInRoot().top <= after)
-            listOf(sections.good, sections.shortfall, sections.next).forEach { composeRule.onNodeWithText(it).assertExists() }
-        }
+        composeRule.runOnIdle { slot.value = sectionsSlot(SECTIONS) }
+        val short = composeRule.onNodeWithTag(ResultSectionTestTags.AI_FEEDBACK).getUnclippedBoundsInRoot()
+        assertTrue("짧은 세 칸인데 최대 높이 그대로다", short.height < max.height)
+        listOf(SECTIONS.good, SECTIONS.shortfall, SECTIONS.next).forEach { composeRule.onNodeWithText(it).assertExists() }
         composeRule.runOnIdle { slot.value = AiFeedbackSlot(AiFeedbackState.EXPIRED, emptyList(), null) }
         composeRule.onNodeWithTag(ResultSectionTestTags.AI_FEEDBACK).assertDoesNotExist()
     }

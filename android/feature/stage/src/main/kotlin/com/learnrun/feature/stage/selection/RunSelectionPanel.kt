@@ -100,22 +100,16 @@ private fun ReadySelectionContent(
         target?.let { it.challengeStageNumber ?: it.selectedStageNumber }
             ?: (shown.stage as? StageSelection.Lower)?.stageNumber
             ?: plan.currentStageNumber
-    InsetRow(
-        label = stringResource(if (challenge) R.string.stage_selection_challenge_stage_label else R.string.stage_selection_stage_label),
-        labelModifier = Modifier.testTag("stage_selection_stage_label"),
-        hint =
-            plan.currentStageNumber?.let { current ->
-                {
-                    Text(
-                        stringResource(R.string.stage_current_stage, current),
-                        style = LearnRunTheme.typography.caption,
-                        color = colors.textSecondary,
-                        modifier = Modifier.testTag("stage_selection_current_stage"),
-                    )
-                }
-            },
-    ) {
-        shownStage?.let { StageValue(it, locked = challenge) }
+    // 달릴 스테이지는 화면 제목("스테이지 N")이 알린다. 현재 스테이지와 다를 때(지난 단계 기록 유지·기록 도전)만
+    // "현재 스테이지 N"을 한 줄로 두고, 같으면 스테이지 줄을 두지 않는다(2026-11-16).
+    val current = plan.currentStageNumber
+    if (current != null && shownStage != current) {
+        Text(
+            stringResource(R.string.stage_current_stage, current),
+            style = LearnRunTheme.typography.labelSmall,
+            color = colors.textSecondary,
+            modifier = Modifier.testTag("stage_selection_current_stage"),
+        )
     }
     if (target == null) {
         Text(
@@ -160,61 +154,8 @@ private fun TargetRows(
     target: ResolvedRunTarget,
     kind: JourneyKind?,
 ) {
-    StageGoalRows(target.goal, target.paceRange, kind)
-}
-
-/** 시안의 안쪽 줄: 왼쪽에 라벨·설명, 오른쪽에 값. 스테이지·시간·페이스·예상 거리 줄이 모두 같은 모양이다. */
-@Composable
-private fun InsetRow(
-    label: String,
-    hint: (@Composable () -> Unit)?,
-    labelModifier: Modifier = Modifier,
-    value: @Composable () -> Unit,
-) {
-    val spacing = LearnRunTheme.spacing
-    Row(
-        modifier =
-            Modifier
-                .fillMaxWidth()
-                .clip(LearnRunTheme.shapes.inset)
-                .background(LearnRunTheme.colors.field)
-                .padding(horizontal = spacing.lg, vertical = spacing.md),
-        horizontalArrangement = Arrangement.spacedBy(spacing.sm),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Column(Modifier.weight(1f)) {
-            Text(label, style = LearnRunTheme.typography.labelSmall, color = LearnRunTheme.colors.textStrong, modifier = labelModifier)
-            hint?.invoke()
-        }
-        value()
-    }
-}
-
-/** 홈에서 넘겨받은 스테이지. 기록 도전은 자물쇠를 함께 보여 여기서 바꿀 수 없음을 나타낸다. */
-@Composable
-private fun StageValue(
-    number: Int,
-    locked: Boolean,
-) {
-    Row(
-        horizontalArrangement = Arrangement.spacedBy(LearnRunTheme.spacing.xs),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        if (locked) {
-            Icon(
-                painter = painterResource(DesignR.drawable.ic_lucide_lock),
-                contentDescription = null,
-                tint = LearnRunTheme.colors.textDisabled,
-                modifier = Modifier.size(LearnRunTheme.sizes.iconSmall),
-            )
-        }
-        Text(
-            stringResource(R.string.stage_selection_stage_option, number),
-            style = LearnRunTheme.typography.numberMedium,
-            color = LearnRunTheme.colors.textPrimary,
-            modifier = Modifier.testTag("stage_selection_stage"),
-        )
-    }
+    // 러닝 시간 줄 라벨이 이미 있어 버티기 값은 "쉬지 않고" 없이 시간만 쓴다(2026-11-16).
+    StageGoalRows(target.goal, target.paceRange, kind, plainHold = true)
 }
 
 /** 여정 마지막 단계를 깬 뒤의 안내와 "다음 목표 정하기". 도전 차례면 기록 유지로 달린다는 말을 더한다. */

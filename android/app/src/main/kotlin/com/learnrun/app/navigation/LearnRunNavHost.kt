@@ -384,7 +384,7 @@ fun LearnRunNavHost(
     runScreen: (
         @Composable (
             onFinished: (runId: String) -> Unit,
-            onDiscarded: () -> Unit,
+            onDiscarded: (restTimeout: Boolean) -> Unit,
             onAssessmentFinished: (runId: String) -> Unit,
         ) -> Unit
     )? = null,
@@ -1297,6 +1297,7 @@ fun LearnRunNavHost(
                 if (runScreen != null) {
                     val scope = rememberCoroutineScope()
                     val discardedMessage = stringResource(R.string.run_discarded_short)
+                    val restTimeoutMessage = stringResource(R.string.run_discarded_short_rest_timeout)
                     val backBlockedMessage = stringResource(R.string.run_back_blocked)
                     // 달리는 중(일시정지 포함)에는 시스템 뒤로가기로 나가지 않는다. 실수로 나가면 기록이 끊기므로 화면 안 일시정지·종료로만
                     // 나간다(019 QA 하단 탭 없는 화면 표). 누를 때만 짧게 안내하고, 연달아 눌러도 안내가 쌓이지 않게 앞 안내는 거둔다.
@@ -1311,10 +1312,12 @@ fun LearnRunNavHost(
                                 popUpTo(LearnRunRoutes.RUN) { inclusive = true }
                             }
                         },
-                        {
+                        { restTimeout ->
                             // 워밍업 3분을 못 채운 기록은 저장하지 않았다. 결과 화면 없이 홈으로 돌아가 알린다(009 FR-006, 2026-11-06).
+                            // 이 화면 scope는 홈으로 가며 취소돼 안내가 바로 사라지므로 화면 밖 noticeScope에서 띄운다(2026-11-16).
                             navController.goStageHome()
-                            scope.launch { snackbarHostState.showSnackbar(discardedMessage) }
+                            val message = if (restTimeout) restTimeoutMessage else discardedMessage
+                            noticeScope.launch { snackbarHostState.showSnackbar(message) }
                         },
                         { runId ->
                             // 측정은 009 결과를 거치면 그 화면이 하단 탭 있는 화면이라 한 프레임 탭과 아래 여백이 생겨 검게 깜빡인다(019 FR-013, QA-08).

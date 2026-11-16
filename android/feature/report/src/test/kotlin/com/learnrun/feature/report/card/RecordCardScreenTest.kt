@@ -165,7 +165,7 @@ class RecordCardScreenTest {
 
         composeRule.onNodeWithText("스테이지 3").assertExists()
         composeRule.onNodeWithText("30:00").assertExists()
-        composeRule.onNodeWithText("목표 페이스를 지킨 시간 88%").assertExists()
+        composeRule.onNodeWithText("목표 페이스 유지 88%").assertExists()
         listOf("37.5", "127.0", "러너", "경로", "출발", "도착").forEach {
             composeRule.onAllNodesWithText(it, substring = true).assertCountEquals(0)
         }
@@ -182,7 +182,7 @@ class RecordCardScreenTest {
 
         composeRule.onNodeWithTag(RecordCardTestTags.PICK).performScrollTo().performClick()
         composeRule.onNodeWithTag(RecordCardTestTags.PHOTO).assertExists()
-        composeRule.onNodeWithText("목표 페이스를 지킨 시간 88%").assertExists()
+        composeRule.onNodeWithText("목표 페이스 유지 88%").assertExists()
         drawFrame()
         composeRule.onNodeWithTag(RecordCardTestTags.SHARE).performScrollTo().performClick()
         composeRule.waitUntil(timeoutMillis = 5_000) {

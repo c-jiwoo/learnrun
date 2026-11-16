@@ -92,7 +92,10 @@ fun RecordCardSection(
     Column(modifier = modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(LearnRunTheme.spacing.sm)) {
         SectionTitle(stringResource(R.string.report_card_auto_title))
         RecordCardPreview(content = content, photo = null, modifier = Modifier.recordInto(layer) { draws.update { it + 1 } })
-        SectionBody(stringResource(R.string.report_card_auto_notice))
+        // 지난 러닝을 연 기록 상세는 자동 카드가 이미 저장돼 앨범 안내를 두지 않는다(2026-11-16).
+        if (onAutoCardRendered != null) {
+            SectionBody(stringResource(R.string.report_card_auto_notice), Modifier.testTag(RecordCardTestTags.AUTO_NOTICE))
+        }
         message?.let { CardMessageText(it) }
         LearnRunSecondaryButton(
             text = stringResource(R.string.report_card_pick),

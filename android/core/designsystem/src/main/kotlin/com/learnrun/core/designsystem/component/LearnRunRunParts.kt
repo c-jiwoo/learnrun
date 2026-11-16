@@ -191,11 +191,11 @@ fun LearnRunRunPill(
     }
 }
 
-/** 노란 안내 카드. 왼쪽 동그라미 아이콘, 굵은 [title], 아래 [body]. 달리기를 다시 시작할 때 알아 둘 점 등에 쓴다. */
+/** 노란 안내 카드. 왼쪽 동그라미 아이콘, 굵은 [title], 아래 [body]. [body]가 null이면 제목 한 줄만 둔다. 달리기를 다시 시작할 때 알아 둘 점 등에 쓴다. */
 @Composable
 fun LearnRunNoticeCard(
     title: String,
-    body: String,
+    body: String? = null,
     modifier: Modifier = Modifier,
     @DrawableRes icon: Int = R.drawable.ic_lucide_triangle_alert,
 ) {
@@ -231,7 +231,7 @@ fun LearnRunNoticeCard(
         }
         Column(verticalArrangement = Arrangement.spacedBy(spacing.xxs)) {
             Text(text = title, color = colors.warningText, style = LearnRunTheme.typography.title)
-            Text(text = body, color = colors.warningText, style = LearnRunTheme.typography.bodySmall)
+            body?.let { Text(text = it, color = colors.warningText, style = LearnRunTheme.typography.bodySmall) }
         }
     }
 }
@@ -529,8 +529,9 @@ private fun LearnRunRunPartsPreview() {
 @Composable
 private fun LearnRunRunNoticePreview() {
     PreviewScreen {
-        LearnRunNoticeCard("다시 달리면 새 구간이에요", "연속 구간 2가 0분부터 다시 시작돼요.")
-        LearnRunBanner("GPS 신호가 약해요", "거리는 메우지 않고, 이 구간은 판정에서 빼요", R.drawable.ic_lucide_signal_low)
+        LearnRunNoticeCard("다시 달리면 새 구간이에요", "기록 유지는 22분을 한 번에 이어 달려야 완료돼요.")
+        LearnRunNoticeCard("28초 뒤 러닝이 끝나요")
+        LearnRunBanner("위치 신호가 약해요", "이 구간은 거리와 판정에서 빠져요", R.drawable.ic_lucide_signal_low)
         LearnRunInlineNote("더 달려도 통과 판정은 22분 구간까지만 해요.")
         LearnRunInlineNote("이번 기록은 목표 미달로 저장돼요.", tone = RunNoteTone.WARNING)
     }

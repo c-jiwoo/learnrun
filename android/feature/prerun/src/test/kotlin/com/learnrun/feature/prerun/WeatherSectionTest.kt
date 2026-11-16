@@ -1,14 +1,17 @@
 package com.learnrun.feature.prerun
 
+import androidx.compose.ui.test.assertHasClickAction
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
 import com.learnrun.core.designsystem.theme.LearnRunTheme
 import com.learnrun.core.domain.model.run.WeatherHour
 import com.learnrun.core.domain.prerun.model.WindForecast
 import com.learnrun.feature.prerun.section.WeatherSection
 import com.learnrun.feature.prerun.section.WeatherSectionTags
+import org.junit.Assert.assertEquals
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -83,7 +86,22 @@ class WeatherSectionTest {
     @Test
     fun `인터넷이 없고 보관본도 없으면 연결되면 보여 준다고 알린다`() {
         show(WindForecast.Offline)
-        composeRule.onNodeWithText("인터넷에 연결되면 날씨를 보여 드려요").assertIsDisplayed()
+        composeRule.onNodeWithText("인터넷에 연결되면 날씨를 보여 줘요").assertIsDisplayed()
+    }
+
+    @Test
+    fun `바람이 강하면 칩을 눌러 바람 안내를 연다`() {
+        var opened = 0
+        val strong = loaded(Duration.ofMinutes(1), stale = false).copy(strongWind = true)
+        composeRule.setContent { LearnRunTheme(darkTheme = false) { WeatherSection(strong, now = now, onStrongWind = { opened += 1 }) } }
+        composeRule.onNodeWithTag(WeatherSectionTags.STRONG_WIND).assertHasClickAction().performClick()
+        assertEquals(1, opened)
+    }
+
+    @Test
+    fun `바람이 약하면 칩을 누를 수 없다`() {
+        show(loaded(Duration.ofMinutes(1), stale = false))
+        composeRule.onNodeWithTag(WeatherSectionTags.STRONG_WIND).assertDoesNotExist()
     }
 
     @Test

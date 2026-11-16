@@ -215,32 +215,16 @@ class PreRunViewModel(
             value?.copy(waitingForWatchStart = pending && value.runModeSummary?.mode == RunMode.PHONE_WATCH)
         }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS), null)
 
-    // 날씨는 화면이 상태를 구독하는 동안만 받는다. 강풍이면 초안에 아직 기록이 없을 때만 안내를 띄운다.
-    private fun forecasts(weather: Flow<WindForecast>): Flow<WindForecast> =
-        combine(weather.onStart { emit(WindForecast.Loading) }, session?.draft ?: flowOf(null), ::Pair)
-            .onEach { (forecast, draft) ->
-                if (forecast is WindForecast.Loaded && forecast.strongWind && draft != null && draft.windNoticeShownAt == null) {
-                    showWindNotice()
-                }
-            }.map { it.first }
-            .distinctUntilChanged()
+    // 날씨는 화면이 상태를 구독하는 동안만 받는다.
+    private fun forecasts(weather: Flow<WindForecast>): Flow<WindForecast> = weather.onStart { emit(WindForecast.Loading) }.distinctUntilChanged()
 
-    // 저장이 끝나기 전에 예보·초안이 다시 와도 저장을 겹쳐 시작하지 않는다.
-    // 안내 저장 실패는 날씨가 시작을 막지 않도록(FR-026) 오류로 올리지 않는다. 예보나 초안이 바뀌면 다시 시도한다.
-    private var windNoticeSaving = false
-
-    private fun showWindNotice() {
-        val drafts = session ?: return
-        if (windNoticeSaving) return
-        windNoticeSaving = true
-        viewModelScope.launch {
-            try {
-                val marked = drafts.markWindNotice()
-                if (marked is DomainResult.Success && marked.value) mutableWindNotice.value = true
-            } finally {
-                windNoticeSaving = false
-            }
-        }
+    /**
+     * 강풍 안내 창(FR-024). 들어올 때마다 저절로 띄우지 않고, 경고색 바람 칩을 눌렀을 때만 연다(2026-11-16, 사용자 확인 대기).
+     * 지금 예보가 강풍일 때만 연다.
+     */
+    fun showWindNotice() {
+        val forecast = preparedState.value?.weather
+        if (forecast is WindForecast.Loaded && forecast.strongWind) mutableWindNotice.value = true
     }
 
     fun dismissWindNotice() {
