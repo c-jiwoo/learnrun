@@ -460,7 +460,10 @@ class ResultViewModelTest {
         runTest(dispatcher) {
             runs.value = record(kind = RunKind.ASSESSMENT, report = null)
 
-            assertEquals(ResultUiState.Assessment(ResultFixtures.RUN_ID.toString()), viewModel().uiState.value)
+            val state = viewModel().uiState.value as ResultUiState.Assessment
+            assertEquals(ResultFixtures.RUN_ID.toString(), state.runId)
+            // 기록 상세 모드에서 그릴 카드는 판정 없이 채운다.
+            assertEquals(Verdict.NONE, state.detail?.header?.verdict)
         }
 
     @Test

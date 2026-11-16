@@ -55,9 +55,13 @@ sealed interface ResultUiState {
     /** run이 없다. "버리기"로 지웠거나 다른 계정 기록이다. */
     data object Missing : ResultUiState
 
-    /** 측정 기록. 003 결과 흐름(유효·무효, 체감 강도, 사다리 선택)으로 넘긴다(FR-008·FR-037). 무효 측정에는 체감 강도를 묻지 않는다. */
+    /**
+     * 측정 기록. 003 결과 흐름(유효·무효, 체감 강도, 사다리 선택)으로 넘긴다(FR-008·FR-037). 무효 측정에는 체감 강도를 묻지 않는다.
+     * 기록 상세 모드에서는 [detail]로 같은 카드(기록 종류·기록·경로)를 그리고, 판정 자리에 측정 결과를 둔다(2026-11-16).
+     */
     data class Assessment(
         val runId: String,
+        val detail: Ready? = null,
     ) : ResultUiState
 
     data class Ready(
@@ -346,7 +350,7 @@ object ResultUiStateFactory {
     ): ResultUiState {
         if (record == null) return ResultUiState.Missing
         val runId = record.id.toString()
-        if (record.kind == RunKind.ASSESSMENT) return ResultUiState.Assessment(runId)
+        if (record.kind == RunKind.ASSESSMENT) return ResultUiState.Assessment(runId, assessmentDetail(record, rules))
         val shortRun = shortRunNotice(record, held, answer, rules)
         // 페이스 흐름 그래프와 경로 색이 같은 판정 계산 하나를 나눠 쓴다.
         val chart = judgementChart(record, rules)
@@ -377,6 +381,29 @@ object ResultUiStateFactory {
             vitals = vitals(record),
         )
     }
+
+    /**
+     * 기록 상세 모드에서 연 측정 기록. 판정·페이스 흐름·고칠 점·추천·체감 강도·XP는 측정에 없으니 비우고,
+     * 기록 종류·기록·경로만 저장값으로 채운다. 측정 결과(버틴 시간·편한 페이스 등)는 화면 자리(`assessmentDetail`)가 그린다.
+     */
+    private fun assessmentDetail(
+        record: RunRecord,
+        rules: ReportRuleSet,
+    ): ResultUiState.Ready =
+        ResultUiState.Ready(
+            runId = record.id.toString(),
+            header = ResultHeader(Verdict.NONE, ratioPercent = null, thresholdPercent = floorPercent(rules.passRatio), shortRun = null),
+            route = route(record, null),
+            summary = summary(record),
+            slots = emptyMap(),
+            improvement = improvement(record, null),
+            recommendation = null,
+            perceivedExertion = null,
+            hero = hero(record),
+            heartRateSparse = HeartRatePolicy.hasSparseSamples(record.tracking.heartRateSamples.orEmpty()),
+            startedAt = record.startedAt,
+            zoneId = record.start.zoneId,
+        )
 
     // 상태가 다시 나올 때마다(체감 강도·AI 피드백 등) 경로를 다시 훑지 않게 같은 기록이면 앞의 결과를 쓴다.
     @Volatile

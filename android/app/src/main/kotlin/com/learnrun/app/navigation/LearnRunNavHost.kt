@@ -161,6 +161,7 @@ import com.learnrun.feature.prerun.usecase.ObservePreRunState
 import com.learnrun.feature.prerun.usecase.PreRunDraftSession
 import com.learnrun.feature.prerun.usecase.SendToWatch
 import com.learnrun.feature.prerun.usecase.StartRun
+import com.learnrun.feature.records.detail.MeasurementResultCard
 import com.learnrun.feature.records.detail.RecordDetailRoute
 import com.learnrun.feature.records.detail.RecordDetailSlots
 import com.learnrun.feature.records.detail.RecordDetailViewModel
@@ -401,7 +402,7 @@ fun LearnRunNavHost(
         null,
     // 009 지표 그래프(결과 화면 "자세히 보기"·011 기록 상세 그래프). null이면 등록하지 않는다.
     metricsScreen: (@Composable (runId: String, onBack: () -> Unit) -> Unit)? = null,
-    // 011 기록 상세를 009 결과 화면(기록 상세 모드)으로 그린다(009 US6, 2026-11-16). 측정 기록이면 [assessmentDetail]을 그린다.
+    // 011 기록 상세를 009 결과 화면(기록 상세 모드)으로 그린다(009 US6, 2026-11-16). 측정 기록이면 판정 자리에 [assessmentDetail](측정 결과 카드)을 둔다.
     // null이면 예전 011 상세를 그대로 쓴다(화면 뼈대 테스트).
     recordResultScreen: (
         @Composable (
@@ -841,13 +842,14 @@ fun LearnRunNavHost(
                     CompositionLocalProvider(LocalNavIslandInset provides tabInset) {
                         val id = Id.parse(rawId).getOrNull()
                         if (signedIn && stageAccountId != null && id != null && records != null && resultSeen != null) {
-                            // 003 측정 체감 강도는 report가 아니라 MeasurementResult에 저장된다.
-                            val assessmentExertion =
+                            // 003 측정 결과(버틴 시간·편한 페이스·체감 강도)는 report가 아니라 MeasurementResult에 저장된다.
+                            val measurement =
                                 key(stageAccountId, id) {
                                     val historyFlow = remember(assessment) { assessment?.observeHistory() ?: flowOf(emptyList()) }
                                     val history by historyFlow.collectAsStateWithLifecycle(initialValue = emptyList())
-                                    history.firstOrNull { it.runId == id }?.perceivedExertion
+                                    history.firstOrNull { it.runId == id }
                                 }
+                            val assessmentExertion = measurement?.perceivedExertion
                             val model =
                                 viewModel<RecordDetailViewModel>(recordsOwner, key = "record-detail-$id") {
                                     RecordDetailViewModel(id, records, resultSeen) { runId, level -> updateRecordRpe(runId, level) }
@@ -889,13 +891,14 @@ fun LearnRunNavHost(
                                 }
                             }
                             if (recordResultScreen != null) {
-                                // 기록 유지·기록 도전은 결과 화면과 같은 화면이다. 열람 표시는 011 상세가 하던 대로 남긴다.
+                                // 기록 유지·기록 도전·측정 모두 결과 화면과 같은 화면이다. 측정은 판정 자리에 측정 결과를 둔다(2026-11-16).
+                                // 열람 표시는 011 상세가 하던 대로 남긴다.
                                 LaunchedEffect(id, resultSeen) { resultSeen.markSeen(id, ViewOrigin.RECORD_DETAIL) }
                                 recordResultScreen(
                                     rawId,
                                     { navController.popBackStack() },
                                     { navController.navigate(LearnRunRoutes.settingsItem(SettingsItem.CONSENT)) },
-                                    oldDetail,
+                                    { MeasurementResultCard(measurement) },
                                 )
                             } else {
                                 oldDetail()
