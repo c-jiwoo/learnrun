@@ -119,11 +119,6 @@ class PhoneWatchDisplay(
         startFailure.value = null
     }
 
-    @Synchronized
-    fun startAckDelivered(delivered: Boolean) {
-        mutable.value = mutable.value?.copy(startAckFailed = !delivered)
-    }
-
     private companion object {
         const val NANOS_PER_MS = 1_000_000L
 

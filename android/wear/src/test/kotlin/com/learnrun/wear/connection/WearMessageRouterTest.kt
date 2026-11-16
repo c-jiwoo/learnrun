@@ -107,21 +107,14 @@ class WearMessageRouterTest {
         }
 
     @Test
-    fun `시작 ACK 송신 결과를 알리되 ACK 실패가 측정을 실패로 되돌리지 않는다`() =
+    fun `시작 ACK 송신이 실패해도 측정을 실패로 되돌리지 않는다`() =
         runTest {
-            val delivery = mutableListOf<Boolean>()
-            val replying =
-                WearMessageRouter(applier, measurement, outbox, WearClockSync { now }, { now }, onStartAckDelivered = {
-                    delivery +=
-                        it
-                })
+            val replying = WearMessageRouter(applier, measurement, outbox, WearClockSync { now }, { now })
             outbox.failing = true
             replying.onMessage(command(1, WatchRunCommandType.START_MEASUREMENT))
-            assertEquals(listOf(false), delivery)
             assertEquals(WatchMeasurementState.MEASURING, applier.state)
             outbox.failing = false
             replying.onMessage(command(1, WatchRunCommandType.START_MEASUREMENT))
-            assertEquals(listOf(false, true), delivery)
             assertEquals(listOf("start"), measurement.calls)
         }
 

@@ -109,9 +109,6 @@ private fun PhoneWatch(state: WearRunUiState.PhoneWatch) {
     ) {
         RunningMetrics(metrics)
         if (state.display == null) WearLabel(stringResource(R.string.run_phone_data_waiting), color = WearScreenTokens.warning)
-        if (state.startAckFailed) {
-            WearLabel(stringResource(R.string.run_start_ack_failed), color = WearScreenTokens.warning)
-        }
     }
 }
 
@@ -141,9 +138,11 @@ private fun RunningMetrics(metrics: WearRunningMetrics) {
     val cadence = metrics.cadenceSpm?.let { String.format(Locale.KOREA, "%.0f", it) } ?: "--"
     val cadenceDescription = stringResource(R.string.run_cadence, cadence)
     Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(WearScreenTokens.gap)) {
+        val heartRate = metrics.heartRateBpm?.toString() ?: "--"
+        val heartRateDescription = stringResource(R.string.run_heart_rate_description, heartRate)
         WearLabel(
-            stringResource(R.string.run_heart_rate, metrics.heartRateBpm?.toString() ?: "--"),
-            modifier = Modifier.weight(1f),
+            stringResource(R.string.run_heart_rate, heartRate),
+            modifier = Modifier.weight(1f).clearAndSetSemantics { contentDescription = heartRateDescription },
         )
         WearLabel(
             stringResource(R.string.run_cadence_value, cadence),

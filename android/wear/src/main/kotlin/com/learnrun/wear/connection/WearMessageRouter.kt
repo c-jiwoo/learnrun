@@ -54,7 +54,6 @@ class WearMessageRouter(
     private val elapsedRealtimeNanos: () -> Long,
     private val onPacketAck: (WatchPacketAck) -> Unit = {},
     private val onDeleteAccount: suspend (DeleteAccountData) -> AccountDeletionAck? = { null },
-    private val onStartAckDelivered: (Boolean) -> Unit = {},
 ) {
     // 시작이 끝나기 전에 일시정지가 오는 식으로 명령이 겹치지 않게 적용과 센서 조작을 한 번에 하나씩 한다.
     private val mutex = Mutex()
@@ -67,10 +66,7 @@ class WearMessageRouter(
                     logger.info("워치 명령 수신 type=${message.type} seq=${message.commandSeq}")
                     val ack = handle(message)
                     logger.info("워치 명령 처리 type=${message.type} result=${ack.result}")
-                    val delivered = reply(ack)
-                    if (message.type == WatchRunCommandType.START_MEASUREMENT && ack.result != WatchCommandResult.REJECTED) {
-                        onStartAckDelivered(delivered)
-                    }
+                    reply(ack)
                 }
 
                 is WatchClockPing -> {

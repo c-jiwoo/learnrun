@@ -77,7 +77,6 @@ class WearWatchRuntime private constructor(
             clockSync = WearClockSync(SystemClock::elapsedRealtimeNanos),
             elapsedRealtimeNanos = SystemClock::elapsedRealtimeNanos,
             onPacketAck = retry::onAck,
-            onStartAckDelivered = phoneWatchDisplay::startAckDelivered,
             onDeleteAccount = deletion::handle,
         )
 
