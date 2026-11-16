@@ -153,8 +153,8 @@
     <string name="settings_goal_times">회</string>
     <string name="settings_goal_frequency_note">요일은 정하지 않아요. 그 주 안에 편한 날 달리면 돼요.</string>
     <string name="settings_goal_measurement">실력 측정</string>
-    <string name="settings_goal_measurement_note">첫 측정과 같은 방식 · 마지막 %1$d월 %2$d일 %3$d분</string>
-    <string name="settings_goal_notice_immediate">첫 측정 전이라 바꾸면 바로 적용돼요</string>
+    <string name="settings_goal_measurement_note">온보딩 때와 같은 방식 · 마지막 %1$d월 %2$d일 %3$d분</string>
+    <string name="settings_goal_notice_immediate">실력 측정 전이라 바꾸면 바로 적용돼요</string>
     <string name="settings_goal_pending_title">적용 예정</string>
     <string name="settings_goal_pending_item">%1$s: %2$s</string>
     <string name="settings_goal_pending_effective">%1$s부터</string>

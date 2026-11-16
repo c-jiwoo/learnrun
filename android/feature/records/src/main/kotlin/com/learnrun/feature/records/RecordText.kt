@@ -14,7 +14,6 @@ import com.learnrun.core.domain.model.run.JudgementStatus
 import com.learnrun.core.domain.model.run.RunKind
 import com.learnrun.core.domain.model.stage.JourneyKind
 import com.learnrun.core.domain.model.stage.LadderChoice
-import com.learnrun.core.domain.model.stage.MeasurementType
 import com.learnrun.core.domain.records.RecordAssessment
 import com.learnrun.core.domain.records.RecordVerdict
 import java.time.Instant
@@ -48,7 +47,7 @@ internal fun paceText(seconds: Double?): String = seconds?.let { "${durationText
 
 internal fun kindText(kind: RunKind): String =
     when (kind) {
-        RunKind.ASSESSMENT -> "측정"
+        RunKind.ASSESSMENT -> "실력 측정"
         RunKind.MAINTENANCE -> "기록 유지"
         RunKind.CHALLENGE -> "기록 도전"
     }
@@ -137,7 +136,8 @@ internal fun goalText(goal: Goal?): String =
     }
 
 internal fun assessmentText(assessment: RecordAssessment): String {
-    val type = if (assessment.type == MeasurementType.FIRST) "첫 측정" else "재측정"
+    // 처음 잰 것과 다시 잰 것 모두 "실력 측정"이라고 부른다(2026-11-16).
+    val type = "실력 측정"
     val validity = if (assessment.valid) "유효" else "무효 · ${invalidReasonText(assessment.invalidReason)}"
     val choice =
         when (assessment.ladderChoice) {

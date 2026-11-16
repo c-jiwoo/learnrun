@@ -75,7 +75,7 @@ private const val METERS_PER_KM = 1000.0
 /** 사진 카드가 있으면 사진 카드, 없으면 자동 카드. 카드가 없으면 null이다. */
 internal fun AlbumRun.card(): RecordCard? = cards.firstOrNull { it.kind == CardKind.PHOTO } ?: cards.firstOrNull()
 
-/** 러닝 줄 제목. 측정은 "측정", 그 밖에는 "스테이지 N · 기록 유지"처럼 쓴다. 번호는 기록 상세 제목과 같다(기록 도전은 도전 대상, S15P31E104-595). */
+/** 러닝 줄 제목. 실력 측정은 "실력 측정", 그 밖에는 "스테이지 N · 기록 유지"처럼 쓴다. 번호는 기록 상세 제목과 같다(기록 도전은 도전 대상, S15P31E104-595). */
 internal fun runTitle(detail: RecordDetail?): String {
     if (detail == null) return ""
     val stage = titleStageNumber(detail)
