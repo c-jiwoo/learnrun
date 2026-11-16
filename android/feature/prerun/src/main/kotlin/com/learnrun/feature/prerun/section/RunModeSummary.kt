@@ -130,7 +130,6 @@ fun RunModeSummary(
                 onSelect = { onPosition(PhonePosition.entries[it]) },
                 modifier = Modifier.padding(top = spacing.xs),
             )
-            Notice(PreRunPhrases.text(PreRunPhrases.CADENCE_POSITION_NOTICE))
         } else if (summary.mode == RunMode.PHONE_WATCH) {
             Notice("케이던스와 심박은 워치로 재요")
         }

@@ -105,6 +105,7 @@ Epic: S15P31E104-139
 - [x] T033 [US2] 시작 요청에 `mode`·`phonePosition`(PHONE일 때만)을 넣고 PHONE + null이면 `PreRunStartRequestFactory`에서 요청 생성을 거부한다. `RunSessionController.start`가 성공한 뒤에만 `ProfileRepository.patch`로 `defaultRunMode`·선택한 `defaultPhonePosition`을 저장하고, 요청 실패·취소한 준비는 기본값을 바꾸지 않는다. 워치만은 전달 성공 뒤 기본값을 저장한다(US2-3, FR-012~014, SC-003, research §6) (android/feature/prerun/src/main/kotlin/com/learnrun/feature/prerun/usecase/PreRunStartRequestFactory.kt, android/feature/prerun/src/main/kotlin/com/learnrun/feature/prerun/usecase/StartRun.kt)
 - [x] T034 [US2] `SendToWatch` use case: 워치만이면 시작 버튼 대신 "워치로 보내기"를 두고, `IdGenerator`로 runId를 발급해 `PreRunStartRequestFactory`로 만든 요청의 `start.runId`에 넣고, 004 `StageRepository.prepareStart(request.start)`(mode = WATCH)로 교체가 적용된 같은 runId의 snapshot을 받은 뒤 요청·snapshot을 013 `WatchPrepSender.send(request, snapshot)`로 넘기고 "워치에서 시작해 주세요"를 보여 준다(US2-6, FR-016, research §8) (android/feature/prerun/src/main/kotlin/com/learnrun/feature/prerun/usecase/SendToWatch.kt)
 - [x] T035 [US2] 시작 화면에서 인터벌로 바꿨는데 방식이 워치만이면 방식 섹션을 펼치고 "휴대폰+워치"로 바꾸라고 안내한다(Edge Cases) (android/feature/prerun/src/main/kotlin/com/learnrun/feature/prerun/PreRunViewModel.kt)
+- [x] T076 [US2] 휴대폰 위치 아래 "두는 곳에 따라 케이던스 값이 달라져요" 안내를 뺀다. 워치 안내는 그대로 둔다 (T032 변경) (android/feature/prerun/src/main/kotlin/com/learnrun/feature/prerun/section/RunModeSummary.kt) (S15P31E104-659)
 
 **Checkpoint**: 방식·휴대폰 위치가 기록과 프로필 기본값에 남고 워치만 전달이 동작한다
 
