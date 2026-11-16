@@ -274,3 +274,11 @@ SM-S926N에 수정이 포함된 `serverDebug` APK를 기존 앱 데이터 유지
 - 첫 관찰 전 저장 실패는 초기 화면 상태로 복구하고 실패 안내를 표시한다. 기존 관찰값이 있으면 해당 상태로 복구한다.
 - 같은 값 저장의 안내 복원·첫 관찰 전 실패 회귀 테스트 2개를 추가하고, 관찰값이 오지 않은 저장 성공 뒤 사용자 선택이 유지되는지 기존 테스트에 검증을 추가했다.
 - 최신 dev 병합 후 관련 테스트 27개(ViewModel 12·Route 2·화면 7·온보딩 6), `:feature:engagement:ktlintCheck`·`lintDebug`가 통과했다. 저장소·발송 코드는 변경하지 않아 앞선 저장소·알람 테스트 13개는 이번 리뷰 수정에서는 재실행하지 않았다.
+
+
+### 2026-11-16 — S15P31E104-570 후속: 선택 요일 유지(T095)
+
+- 알림을 꺼도 기존 시간·선택 요일을 유지하며 요일을 흐리게 표시한다. 스위치 또는 첫 요일 탭은 기존 설정 그대로 켜고, 매일은 모든 요일로 켠다. 마지막 요일 해제 시 끄되 재활성화에 쓸 마지막 설정은 남긴다.
+- `:feature:engagement:testDebugUnitTest --tests '*NotificationSettings*' --tests '*RunReminderPromptTest'`: 32개 통과(ViewModel 15, 화면 8, route 3, 온보딩 6). 재진입·빠른 끄기/켜기·선택 요일 및 미선택 요일의 첫 탭·저장 실패 복구·권한 거절 안내를 검증했다.
+- `:core:designsystem:ktlintFormat`, `:feature:engagement:ktlintFormat`, `:feature:engagement:lintDebug` 성공. `git diff --check` 통과.
+- DB·API·알림 발송 정책은 바꾸지 않았다. Figma 원본은 MCP 접근 거부로 확인하지 못해 기존 공용 컴포넌트·토큰을 재사용했다. 실기기 설치·화면 확인은 아직 수행하지 않았다.

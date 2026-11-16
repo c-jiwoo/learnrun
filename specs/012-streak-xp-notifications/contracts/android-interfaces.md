@@ -23,7 +23,7 @@ NotificationSettingsView(enabled, time: LocalTime?, days: Set<Int>, isThisDevice
 EvaluateReason = APP_START | RUN_FINALIZED | RUN_ARRIVED | DATE_CHANGED | RESTORED
 ```
 
-S15P31E104-570: 설정 화면에서 요일·매일 선택은 자동 켜기, 마지막 요일 해제와 스위치 끄기는 자동 끄기로 연결한다. 꺼짐 화면의 선택 요일은 빈 집합으로 표시하지만, 저장소가 반환하는 기존 시간·요일 쌍은 시간을 보존하기 위해 유지한다. 새 요일을 선택하면 새 선택만 저장한다. 저장 API와 아래 온보딩 계약은 변경하지 않는다.
+S15P31E104-570 후속(2026-11-16): 설정에서 알림을 꺼도 기존 시간·선택 요일을 유지하고 요일을 흐리게 표시한다. 꺼진 상태의 스위치 켜기·첫 요일 탭은 기존 선택 그대로 활성화하고, "매일"은 모든 요일을 선택해 활성화한다. 마지막 요일을 해제하면 끄되 마지막 설정을 유지한다. 저장 API·DB와 아래 온보딩 계약은 변경하지 않는다.
 
 - `save`는 enabled=true인데 시간이 없거나 요일이 비면 `Validation(DAYS_REQUIRED|TIME_REQUIRED)`를 돌려주고 저장하지 않는다(FR-021, US4-5). 저장 성공 시 Room·outbox 한 트랜잭션 후 `reschedule`.
 - `thisWeekCompleted`와 `thisWeekFrequency`는 004 값을 그대로 옮긴다. 011 FR-009와 같은 숫자다.

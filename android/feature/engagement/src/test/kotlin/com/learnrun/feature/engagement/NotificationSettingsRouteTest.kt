@@ -8,6 +8,7 @@ import androidx.activity.result.contract.ActivityResultContract
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.test.assertIsOff
 import androidx.compose.ui.test.assertIsOn
+import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
@@ -51,6 +52,21 @@ class NotificationSettingsRouteTest {
         compose.onNodeWithTag(NotificationSettingsTestTags.TOGGLE).assertIsOff()
         compose.onNodeWithTag(NotificationSettingsTestTags.EVERY_DAY).performClick()
         compose.onNodeWithTag(NotificationSettingsTestTags.TOGGLE).assertIsOn()
+        compose.runOnIdle { assertEquals(2, permissionRequests) }
+    }
+
+    @Test
+    fun `스위치로 끈 후 요일을 누르면 선택을 유지하고 권한 요청 경로로 다시 켠다`() {
+        show(granted = false)
+        compose.onNodeWithTag(NotificationSettingsTestTags.day(2)).performClick()
+        compose.onNodeWithTag(NotificationSettingsTestTags.day(4)).performClick()
+        compose.onNodeWithTag(NotificationSettingsTestTags.TOGGLE).performClick()
+        compose.onNodeWithTag(NotificationSettingsTestTags.TOGGLE).assertIsOff()
+        compose.onNodeWithTag(NotificationSettingsTestTags.day(2)).assertIsSelected().performClick()
+        compose.onNodeWithTag(NotificationSettingsTestTags.TOGGLE).assertIsOn()
+        compose.onNodeWithTag(NotificationSettingsTestTags.day(2)).assertIsSelected()
+        compose.onNodeWithTag(NotificationSettingsTestTags.day(4)).assertIsSelected()
+        compose.onNodeWithText("알림 권한이 없어 지금은 보내지 못해요").assertExists()
         compose.runOnIdle { assertEquals(2, permissionRequests) }
     }
 

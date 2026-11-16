@@ -78,7 +78,7 @@ class NotificationSettingsViewModelTest {
         }
 
     @Test
-    fun `마지막 요일을 해제하면 자동으로 끄고 저장 시간은 보존한다`() =
+    fun `마지막 요일을 해제하면 끄고 재활성화에 쓸 시간과 요일은 보존한다`() =
         runTest(dispatcher) {
             repository.view.value = view(enabled = true, days = setOf(2), time = LocalTime.of(19, 0))
             val model = NotificationSettingsViewModel(repository, scheduler)
@@ -86,33 +86,72 @@ class NotificationSettingsViewModelTest {
             assertFalse(model.toggleDay(2))
             advanceUntilIdle()
             assertFalse(model.state.value.enabled)
-            assertTrue(
-                model.state.value.days
-                    .isEmpty(),
-            )
+            assertEquals(setOf(2), model.state.value.days)
             assertFalse(model.state.value.daysRequired)
             assertEquals(LocalTime.of(19, 0), model.state.value.time)
             assertEquals(Saved(false, LocalTime.of(19, 0), setOf(2)), repository.saves.single())
         }
 
     @Test
-    fun `스위치로 끈 뒤 재진입해도 요일은 미선택이고 새로 고른 요일로만 켠다`() =
+    fun `스위치로 끈 뒤 재진입하고 다시 켜도 기존 요일과 시간을 유지한다`() =
         runTest(dispatcher) {
             repository.view.value = view(enabled = true, days = setOf(2, 4), time = LocalTime.of(19, 0))
             val model = NotificationSettingsViewModel(repository, scheduler)
             runCurrent()
             assertFalse(model.setEnabled(false))
+            assertEquals(setOf(2, 4), model.state.value.days)
             advanceUntilIdle()
             val reopened = NotificationSettingsViewModel(repository, scheduler)
             runCurrent()
-            assertTrue(
-                reopened.state.value.days
-                    .isEmpty(),
-            )
+            assertEquals(setOf(2, 4), reopened.state.value.days)
             assertEquals(LocalTime.of(19, 0), reopened.state.value.time)
-            assertTrue(reopened.toggleDay(6))
+            assertTrue(reopened.setEnabled(true))
             advanceUntilIdle()
-            assertEquals(Saved(true, LocalTime.of(19, 0), setOf(6)), repository.saves.last())
+            assertEquals(Saved(true, LocalTime.of(19, 0), setOf(2, 4)), repository.saves.last())
+        }
+
+    @Test
+    fun `꺼진 상태의 첫 요일 탭은 선택 여부에 관계없이 기존 설정만 켠다`() =
+        runTest(dispatcher) {
+            repository.view.value = view(enabled = false, days = setOf(2, 4), time = LocalTime.of(19, 0))
+            val model = NotificationSettingsViewModel(repository, scheduler)
+            runCurrent()
+            assertTrue(model.toggleDay(2))
+            advanceUntilIdle()
+            assertEquals(setOf(2, 4), model.state.value.days)
+            model.setEnabled(false)
+            assertTrue(model.toggleDay(6))
+            advanceUntilIdle()
+            assertEquals(setOf(2, 4), model.state.value.days)
+            assertEquals(Saved(true, LocalTime.of(19, 0), setOf(2, 4)), repository.saves.last())
+            assertFalse(model.toggleDay(6))
+            advanceUntilIdle()
+            assertEquals(setOf(2, 4, 6), model.state.value.days)
+        }
+
+    @Test
+    fun `꺼진 상태에서 매일을 누르면 모든 요일로 켠다`() =
+        runTest(dispatcher) {
+            repository.view.value = view(enabled = false, days = setOf(2), time = LocalTime.of(19, 0))
+            val model = NotificationSettingsViewModel(repository, scheduler)
+            runCurrent()
+            assertTrue(model.selectEveryDay())
+            advanceUntilIdle()
+            assertEquals(Saved(true, LocalTime.of(19, 0), ALL_DAYS), repository.saves.single())
+        }
+
+    @Test
+    fun `기존 설정을 켜다가 저장에 실패하면 꺼짐과 기존 선택으로 복구한다`() =
+        runTest(dispatcher) {
+            repository.view.value = view(enabled = false, days = setOf(2, 4), time = LocalTime.of(19, 0))
+            repository.fail = true
+            val model = NotificationSettingsViewModel(repository, scheduler)
+            runCurrent()
+            model.toggleDay(2)
+            advanceUntilIdle()
+            assertFalse(model.state.value.enabled)
+            assertEquals(setOf(2, 4), model.state.value.days)
+            assertTrue(model.state.value.saveFailed)
         }
 
     @Test
@@ -124,10 +163,7 @@ class NotificationSettingsViewModelTest {
             model.setTime(LocalTime.of(20, 30))
             advanceUntilIdle()
             assertFalse(model.state.value.enabled)
-            assertTrue(
-                model.state.value.days
-                    .isEmpty(),
-            )
+            assertEquals(setOf(2), model.state.value.days)
             assertEquals(Saved(false, LocalTime.of(20, 30), setOf(2)), repository.saves.single())
         }
 

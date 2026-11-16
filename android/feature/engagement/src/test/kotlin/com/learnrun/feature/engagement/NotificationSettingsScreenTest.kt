@@ -2,6 +2,9 @@ package com.learnrun.feature.engagement
 
 import androidx.activity.ComponentActivity
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsEnabled
+import androidx.compose.ui.test.assertIsNotSelected
+import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
@@ -53,6 +56,22 @@ class NotificationSettingsScreenTest {
         composeRule.onNodeWithTag(NotificationSettingsTestTags.day(2)).performClick()
 
         assertEquals(listOf("everyDay", "day:2"), events)
+    }
+
+    @Test
+    fun `꺼져도 기존 선택 요일을 표시하고 다시 켜기 위해 누를 수 있다`() {
+        show(NotificationSettingsUiState.initial().copy(days = setOf(2, 4)))
+
+        composeRule.onNodeWithText("꺼져 있어요. 스위치나 요일을 누르면 기존 설정으로 켜져요").assertIsDisplayed()
+        composeRule
+            .onNodeWithTag(NotificationSettingsTestTags.day(2))
+            .assertIsSelected()
+            .assertIsEnabled()
+            .performClick()
+        composeRule.onNodeWithTag(NotificationSettingsTestTags.day(6)).assertIsNotSelected().assertIsEnabled()
+        composeRule.onNodeWithTag(NotificationSettingsTestTags.EVERY_DAY).assertIsEnabled()
+        composeRule.onNodeWithTag(NotificationSettingsTestTags.TOGGLE).performClick()
+        assertEquals(listOf("day:2", "enabled:true"), events)
     }
 
     @Test

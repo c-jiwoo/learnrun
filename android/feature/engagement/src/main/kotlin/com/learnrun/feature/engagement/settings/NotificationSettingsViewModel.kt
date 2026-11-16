@@ -38,7 +38,7 @@ class NotificationSettingsViewModel
             val days: Set<Int>,
         )
 
-        // 꺼짐은 화면에서 미선택으로 보인다. 기존 profile의 시간·요일 쌍은 시간 보존에만 사용한다.
+        // 마지막 요일을 해제해도 다음 활성화에 쓸 시간·요일 쌍은 유지한다.
         private var retainedDays: Set<Int> = emptySet()
         private var lastObserved: NotificationSettingsView? = null
         private var requested: SettingsChange? = null
@@ -63,7 +63,7 @@ class NotificationSettingsViewModel
                 return false
             }
             if (current.enabled == enabled) return false
-            _state.update { it.copy(enabled = enabled, days = if (enabled) current.days else emptySet(), daysRequired = false) }
+            _state.update { it.copy(enabled = enabled, daysRequired = false) }
             save(enabled, current.time, if (enabled) current.days else retainedDays)
             return enabled && !current.enabled
         }
@@ -71,6 +71,8 @@ class NotificationSettingsViewModel
         /** 꺼짐에서 켜짐으로 바뀔 때 true. 요일 선택도 스위치와 같은 권한 요청 경로를 쓴다. */
         fun toggleDay(day: Int): Boolean {
             val current = _state.value
+            // 꺼진 요일의 첫 탭은 기존 선택을 바꾸지 않고 알림만 켠다.
+            if (!current.enabled && current.days.isNotEmpty()) return setEnabled(true)
             val days = if (day in current.days) current.days - day else current.days + day
             return selectDays(days)
         }
@@ -80,7 +82,7 @@ class NotificationSettingsViewModel
         private fun selectDays(days: Set<Int>): Boolean {
             val current = _state.value
             val enabled = days.isNotEmpty()
-            _state.update { it.copy(enabled = enabled, days = days, daysRequired = false) }
+            _state.update { it.copy(enabled = enabled, days = if (enabled) days else retainedDays, daysRequired = false) }
             save(enabled, current.time, if (enabled) days else retainedDays)
             return enabled && !current.enabled
         }
@@ -136,7 +138,7 @@ class NotificationSettingsViewModel
                 it.copy(
                     enabled = view.enabled,
                     time = view.time ?: it.time,
-                    days = if (view.enabled) view.days else emptySet(),
+                    days = view.days,
                     nextAt = view.nextAt,
                     blockedReason = view.blockedReason,
                     exactAllowed = view.exactAlarmAllowed,

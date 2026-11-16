@@ -180,7 +180,10 @@ private fun StatusLines(state: NotificationSettingsUiState) {
 
         !state.enabled -> {
             Text(
-                text = stringResource(R.string.engagement_reminder_off),
+                text =
+                    stringResource(
+                        if (state.days.isEmpty()) R.string.engagement_reminder_off else R.string.engagement_reminder_off_retained,
+                    ),
                 style = LearnRunTheme.typography.caption,
                 color = colors.textSecondary,
                 // 시안 문구는 두 줄이다. spec 문구가 한 줄로 끝나도 카드 높이를 시안과 같게 둔다.
@@ -280,6 +283,7 @@ private fun DaysCard(
             )
             ReminderEveryDayChip(
                 selected = state.days == ALL_DAYS,
+                muted = !state.enabled,
                 onClick = onEveryDay,
                 modifier = Modifier.testTag(NotificationSettingsTestTags.EVERY_DAY),
             )
@@ -289,6 +293,7 @@ private fun DaysCard(
             onDayToggle = onDayToggle,
             dayTag = NotificationSettingsTestTags::day,
             error = state.daysRequired,
+            muted = !state.enabled && !state.daysRequired,
             modifier = Modifier.padding(top = spacing.md),
         )
     }
