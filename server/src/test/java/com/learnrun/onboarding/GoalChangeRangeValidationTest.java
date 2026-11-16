@@ -44,7 +44,7 @@ class GoalChangeRangeValidationTest extends EmbeddedPostgresIntegrationTest {
     TestAccount account = createAccount();
 
     MvcResult result =
-        post(account, SYNC, mutation(0).withGoalChanges(List.of(recordGoal(5_300.0, null))));
+        post(account, SYNC, mutation(0).withGoalChanges(List.of(recordGoal(5_250.0, null))));
 
     assertRejected(result, GoalInputPolicy.DISTANCE_STEP_MISMATCH, "newValue.distanceMeters");
     assertEquals(0, count(account));
@@ -111,7 +111,7 @@ class GoalChangeRangeValidationTest extends EmbeddedPostgresIntegrationTest {
         change(
             GoalChangeField.GOAL,
             recordPrevious(),
-            goal("RECORD").put("distanceMeters", 5_300.0),
+            goal("RECORD").put("distanceMeters", 5_250.0),
             GoalChangeStatus.CANCELLED);
 
     MvcResult result = post(account, SYNC, mutation(0).withGoalChanges(List.of(cancelled)));

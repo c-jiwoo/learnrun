@@ -24,9 +24,9 @@ object OnboardingRules {
     /** 거리 프리셋(FR-007). 하프·풀은 프리셋으로만 들어온다. */
     val DISTANCE_PRESETS_METERS: List<Double> = listOf(1_000.0, 3_000.0, 5_000.0, 10_000.0, 21_097.5, 42_195.0)
 
-    /** 거리 직접 입력 범위. 이 안에서 0.5km 배수만 받고 반올림하지 않으므로 실제 최대 직접 입력은 42km다(research R8). */
+    /** 거리 직접 입력 범위. 이 안에서 0.1km 배수만 받고 반올림하지 않으므로 실제 최대 직접 입력은 42.1km다(research R8, 2026-11-16 0.5km에서 변경). */
     val DISTANCE_RANGE_METERS = 1_000.0..42_195.0
-    const val DISTANCE_STEP_METERS = 500.0
+    const val DISTANCE_STEP_METERS = 100.0
 
     /** 목표 기록 상한. 하한은 004 WorldRecordLimit을 쓴다(FR-008). */
     const val TARGET_TIME_MAX_SEC_PER_KM = 900

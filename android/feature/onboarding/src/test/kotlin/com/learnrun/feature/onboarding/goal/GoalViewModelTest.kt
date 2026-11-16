@@ -92,7 +92,7 @@ class GoalViewModelTest {
         }
 
     @Test
-    fun `거리 칸은 42_195km를 넘는 값을 받지 않고 초점이 빠지면 0_5km 단위로 맞춘다`() =
+    fun `거리 칸은 42_195km를 넘는 값을 받지 않고 초점이 빠지면 0_1km 단위로 맞춘다`() =
         runTest {
             val viewModel = viewModel(Experience.CURRENT)
 
@@ -101,7 +101,16 @@ class GoalViewModelTest {
 
             listOf("2", "2.", "2.3").forEach(viewModel::changeDistance)
             viewModel.snapDistance()
-            assertEquals("2.5", viewModel.state.value.distanceKm)
+            assertEquals("2.3", viewModel.state.value.distanceKm)
+
+            viewModel.changeDistance("5.26")
+            viewModel.snapDistance()
+            assertEquals("5.3", viewModel.state.value.distanceKm)
+
+            // 0.1km로 맞춘 값이 42.195km를 넘으면 풀로 둔다.
+            viewModel.changeDistance("42.18")
+            viewModel.snapDistance()
+            assertEquals("42.195", viewModel.state.value.distanceKm)
 
             viewModel.changeDistance("0.2")
             viewModel.snapDistance()

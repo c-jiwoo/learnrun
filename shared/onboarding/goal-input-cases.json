@@ -166,10 +166,10 @@
       "expected": []
     },
     {
-      "name": "거리 5.3km",
+      "name": "거리 5.25km",
       "axis": "DISTANCE",
       "input": {
-        "distanceMeters": 5300.0
+        "distanceMeters": 5250.0
       },
       "currentWeightKg": null,
       "expected": [
@@ -261,10 +261,10 @@
       ]
     },
     {
-      "name": "기록 5.3km",
+      "name": "기록 5.25km",
       "axis": "RECORD",
       "input": {
-        "distanceMeters": 5300.0
+        "distanceMeters": 5250.0
       },
       "currentWeightKg": null,
       "expected": [

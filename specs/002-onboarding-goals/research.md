@@ -66,7 +66,7 @@
 - **Decision**: `GoalInputValidator`(client)와 `GoalInputPolicy`(server)가 같은 규칙을 갖는다. 서버는 `PATCH /me/profile`, `PUT /me/onboarding`, `POST /me/foundation:sync`의 목표 변경 예약 저장 전에 검사하고 위반 시 `422`와 `details.code`를 돌려준다. 코드 목록은 [contracts/onboarding-api.yaml](contracts/onboarding-api.yaml)의 `GoalValidationCode`다. 양쪽 구현은 같은 표 기반 fixture(`OnboardingFixtures.goalInputCases`)로 검증한다.
 - **Rationale**: SC-004(범위 밖 저장 0건)는 클라이언트만으로 보장할 수 없다. 001 `ProfileFields`는 양수만 검사한다.
 - **Alternatives considered**: 001 openapi의 스키마 범위를 직접 좁히는 방식은 001 개정이며, 초안 값이 바뀔 때마다 계약 major 변경이 생긴다. 업무 규칙(422)으로 둔다.
-- 달리는 거리 직접 입력은 1.0~42.0km의 0.5km 배수만 받는다. 21.0975km·42.195km는 프리셋으로만 들어온다. 5.3km처럼 단위를 넘는 값은 반올림하지 않고 다시 받는다.
+- 달리는 거리 직접 입력은 1.0~42.1km의 0.1km 배수만 받는다(2026-11-16 0.5km에서 변경). 21.0975km·42.195km는 프리셋으로만 들어온다. 5.25km처럼 단위를 넘는 값은 반올림하지 않고 다시 받는다.
 
 ## R9. 목표 기록 입력
 
@@ -102,7 +102,7 @@
 | 맞춤 질문 선택지 | 5분 미만 / 5~10 / 10~20 / 20~30 / 30분 이상, NEW에 "잘 모르겠어요"(=5분 미만) | FR-002 |
 | 기본 축 | NEW·PAST → DURATION, CURRENT → DISTANCE | FR-004 |
 | 이어 달리는 시간 | 10~120분, 5분 단위 | FR-006 |
-| 거리 | 프리셋 1·3·5·10·21.0975·42.195km, 직접 1~42.195km·0.5km | FR-007 |
+| 거리 | 프리셋 1·3·5·10·21.0975·42.195km, 직접 1~42.195km·0.1km | FR-007 |
 | 목표 기록 | 세계 기록(남자, 004 `StageRuleConfig.worldRecords`, 사이 거리 log 보간 VDOT)보다 느리고 1km당 15분 이하 | FR-008 |
 | 체중 | 30~200kg·0.1kg, 기간 4~24주, 주당 감량 경고 1kg | FR-010·012 |
 | 주간 빈도 | 1~7(2026-11-03, 초안 2~5에서 넓힘), NEW·PAST 2, CURRENT 3 | FR-014·015 |
