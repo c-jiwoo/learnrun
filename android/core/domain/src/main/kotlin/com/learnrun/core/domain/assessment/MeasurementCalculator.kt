@@ -24,7 +24,7 @@ import kotlin.math.sqrt
  * 측정이 끝난 run에서 버틴 시간·거리·편한 페이스·유효성·예상 기록을 계산한다(FR-008~010, research R4~R7).
  * 001 [RunRecord]만 입력으로 받는 결정적 함수라 같은 run이면 항상 같은 값이다.
  *
- * - 멈춤은 `STOPPED_EXCLUDED` 구간과 일시정지(Pause)를 함께 본다(FR-006).
+ * - 멈춤은 `STOPPED_EXCLUDED` 구간만 본다. 일시정지(Pause)는 버틴 시간에서 빼기만 하고 측정을 자르지 않는다(FR-006, 2026-11-13).
  * - 20초 이상 멈춤이 있으면 그 멈춤이 시작된 시각, 20초를 넘는 `APP_GAP`이 있으면 공백이 시작된 시각에서 측정을 자른다.
  * - 20초 미만 멈춤과 20초 이하 `APP_GAP`은 측정을 끊지 않고 그 시간만 버틴 시간에서 뺀다.
  * - 편한 페이스는 1초/km, 자른 지점의 거리는 0.1m 단위로 맞춘다.
@@ -67,11 +67,12 @@ object MeasurementCalculator {
             to: Instant?,
         ) = Span(relative(run.startedAt, from, endMs), relative(run.startedAt, to ?: run.startedAt.plusMillis(endMs), endMs))
 
+        // 일시정지는 버틴 시간에서만 빼고 측정을 자르지 않는다. 엔진도 일시정지 중에는 멈춤 시간을 세지 않는다(019 FR-008).
         val stops =
-            (
-                tracking.segments.filter { it.kind == TrackSegmentKind.STOPPED_EXCLUDED }.map { span(it.startedAt, it.endedAt) } +
-                    tracking.pauses.map { span(it.startedAt, it.endedAt) }
-            ).filter { it.length > 0 }
+            tracking.segments
+                .filter { it.kind == TrackSegmentKind.STOPPED_EXCLUDED }
+                .map { span(it.startedAt, it.endedAt) }
+                .filter { it.length > 0 }
                 .sortedBy { it.from }
         val gaps = tracking.segments.filter { it.kind == TrackSegmentKind.APP_GAP }.map { span(it.startedAt, it.endedAt) }
         val signalLost = tracking.segments.filter { it.kind == TrackSegmentKind.SIGNAL_LOST }.map { span(it.startedAt, it.endedAt) }

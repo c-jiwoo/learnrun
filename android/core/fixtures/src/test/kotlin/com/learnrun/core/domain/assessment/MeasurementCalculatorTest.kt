@@ -3,6 +3,8 @@ package com.learnrun.core.domain.assessment
 import com.learnrun.core.domain.assessment.model.InvalidReason
 import com.learnrun.core.domain.assessment.model.MeasurementComputation
 import com.learnrun.core.domain.model.Id
+import com.learnrun.core.domain.model.run.Pause
+import com.learnrun.core.domain.model.run.PauseKind
 import com.learnrun.core.domain.model.run.RunRecord
 import com.learnrun.core.domain.model.run.TrackingEndReason
 import com.learnrun.core.domain.model.stage.MeasurementEndReason
@@ -92,6 +94,33 @@ class MeasurementCalculatorTest {
         assertEquals(15L * 60_000 - 10_000, result.sustainedMs)
         assertEquals(MeasurementEndReason.USER, result.endReason)
     }
+
+    // 2026-11-13(FR-006, 019 FR-008): 화면은 일시정지 중 멈춤 시간을 세지 않는데 결과 계산만 일시정지를 멈춤으로 봐서 측정이 잘렸다.
+    @Test
+    fun `20초 넘게 일시정지해도 측정을 자르지 않고 일시정지 시간만 버틴 시간에서 뺀다`() {
+        val base = run(AssessmentFixtures.SHORT_STOP_10S.spec)
+        val result = compute(base.withPause(fromSec = 8 * 60, toSec = 8 * 60 + 30))
+
+        assertEquals(15L * 60_000 - 10_000 - 30_000, result.sustainedMs)
+        assertEquals(MeasurementEndReason.USER, result.endReason)
+        assertEquals(base.tracking.distanceMeters, result.distanceMeters)
+    }
+
+    @Test
+    fun `멈춤에 이어 일시정지해도 둘을 합쳐 20초 멈춤으로 보지 않는다`() {
+        // 5분부터 10초 멈춤, 그 끝에서 바로 15초 일시정지. 006은 멈춘 채 일시정지하면 멈춤을 일시정지 시각에 닫는다.
+        val result = compute(run(AssessmentFixtures.SHORT_STOP_10S.spec).withPause(fromSec = 5 * 60 + 10, toSec = 5 * 60 + 25))
+
+        assertEquals(15L * 60_000 - 25_000, result.sustainedMs)
+        assertEquals(MeasurementEndReason.USER, result.endReason)
+    }
+
+    private fun RunRecord.withPause(
+        fromSec: Long,
+        toSec: Long,
+    ) = copy(
+        tracking = tracking.copy(pauses = listOf(Pause(startedAt.plusSeconds(fromSec), startedAt.plusSeconds(toSec), PauseKind.MANUAL))),
+    )
 
     @Test
     fun `20초 이하 앱 공백은 연속을 끊지 않되 공백 시간은 더하지 않고 넘으면 공백 시작에서 끝낸다`() {
