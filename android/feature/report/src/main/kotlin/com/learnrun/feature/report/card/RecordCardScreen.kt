@@ -117,7 +117,7 @@ fun RecordCardSection(
 }
 
 /**
- * 사진 카드 화면(T073, "인증하기" 시트). 사진 위에 값을 얹은 미리보기, 비교 문구 켜고 끄기, 공유. 공유를 누르면 미리보기를 기록해 [onShare]로 넘긴다.
+ * 사진 카드 화면(T073, "공유하기" 시트). 사진 위에 값을 얹은 미리보기, 비교 문구 켜고 끄기, 공유. 공유를 누르면 미리보기를 기록해 [onShare]로 넘긴다.
  * 미리보기를 이미지로 바꾸지 못하면 [onShareFailed]를 부른다.
  * 뒤로 가기·닫기 키·바깥 어둠막은 [onBack]으로 결과 화면에 돌아간다.
  * [onRetake]·[onPickFromAlbum]이 있으면 미리보기 아래에 "다시 찍기"·"앨범에서 고르기"를 둬 사진을 바꾼다(T141).
@@ -173,10 +173,12 @@ fun RecordCardScreen(
                     RecordCardPreview(content = content, photo = photo, modifier = Modifier.recordInto(layer))
                 }
                 if (onRetake != null || onPickFromAlbum != null) {
+                    // 공유하기로 사진 없이 연 창이면 아직 찍은 사진이 없어 "사진 촬영하기"로 쓴다(2026-11-16 UI 검수).
+                    val takeLabel = if (state.photoUri == null) R.string.report_card_take_photo else R.string.report_card_retake
                     Row(horizontalArrangement = Arrangement.spacedBy(spacing.sm)) {
                         onRetake?.let {
                             LearnRunSecondaryButton(
-                                text = stringResource(R.string.report_card_retake),
+                                text = stringResource(takeLabel),
                                 onClick = it,
                                 enabled = !state.sharing,
                                 modifier = Modifier.weight(1f).testTag(RecordCardTestTags.RETAKE),

@@ -87,7 +87,8 @@
     <!-- 비교 대상 축하(FR-011). 대상 이름은 011 이정표의 targetName -->
 
     <!-- 오늘의 한 장·기록 카드(FR-029~FR-032). 카드에는 위치·경로·이름을 넣지 않는다. -->
-    <string name="report_card_title">인증하기</string>
+    <!-- 결과 화면 "공유하기" 키로 여는 창이라 제목도 같게 쓴다(2026-11-16 UI 검수, 전에는 "인증하기"). -->
+    <string name="report_card_title">공유하기</string>
     <string name="report_card_auto_title">자동 기록 카드</string>
     <!-- 누르면 카메라가 열린다(T141). 탭 수는 오늘의 한 장 → 촬영 → 공유 3번(SC-008) -->
     <string name="report_card_pick">오늘의 한 장</string>
