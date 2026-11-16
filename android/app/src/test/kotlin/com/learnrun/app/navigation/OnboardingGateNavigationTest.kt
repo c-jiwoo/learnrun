@@ -95,6 +95,23 @@ class OnboardingGateNavigationTest {
         composeRule.onNodeWithText("온보딩을 마쳐요").assertDoesNotExist()
     }
 
+    // S15P31E104-628: 진행 상태를 읽기 전에는 홈(잠긴 스테이지)을 그리지 않는다. 그 사이 "측정 시작"이 눌려 보였다.
+    @Test
+    fun `앱을 켤 때 온보딩 진행 상태를 읽기 전에는 홈을 그리지 않고 미완료로 오면 이어 하기를 연다`() {
+        val source = MutableSharedFlow<Boolean>()
+        show(source = source)
+
+        composeRule.runOnIdle { assertEquals(LearnRunRoutes.STAGE, route()) }
+        composeRule.onNodeWithTag(NavigationTestTags.STAGE_LOCKED).assertDoesNotExist()
+        composeRule.onNodeWithTag(STAGE_LOADING).assertIsDisplayed()
+
+        composeRule.runOnIdle { runBlocking { source.emit(false) } }
+
+        composeRule.onNodeWithTag(COMPLETE).assertIsDisplayed()
+        composeRule.runOnIdle { assertEquals(OnboardingRoutes.RESUME, route()) }
+        composeRule.onNodeWithTag(NavigationTestTags.STAGE_LOCKED).assertDoesNotExist()
+    }
+
     @Test
     fun `켠 뒤 막힌 곳으로 가려 하면 온보딩으로 돌리고 안내를 보여 준다`() {
         show()
@@ -258,5 +275,8 @@ class OnboardingGateNavigationTest {
     private companion object {
         const val SIGNUP = "test_signup"
         const val COMPLETE = "test_onboarding_complete"
+
+        // feature/stage `StageHomeLoadStatus`의 읽는 중 표시.
+        const val STAGE_LOADING = "stage_loading"
     }
 }

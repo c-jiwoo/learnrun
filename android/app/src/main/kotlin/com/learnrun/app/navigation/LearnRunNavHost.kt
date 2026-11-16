@@ -645,6 +645,11 @@ fun LearnRunNavHost(
     // 스테이지가 준비된 계정은 온보딩과 첫 측정을 이미 마쳤다. 다시 로그인해 받은 계정 DB에는 온보딩 진행 상태 행이 없어도
     // 온보딩·첫 측정으로 보내지 않는다(S15P31E104-549). 계획을 읽는 중이면 null이다.
     val stageReady = todayPlan?.let { it.readiness == StageReadiness.READY }
+    // 앱을 켜면 시작 화면이 홈이라, 온보딩 진행 상태를 읽기 전에 홈(잠긴 스테이지)을 먼저 그렸다가 [OnboardingGate]가 온보딩으로
+    // 돌렸다. 알림 단계에서 앱을 다시 켜면 홈이 2초쯤 보였고 그 사이 "측정 시작"이 눌려 보였다(S15P31E104-628).
+    // 진행 상태를 모르거나, 마치지 않았고 스테이지도 없어 게이트가 곧 돌릴 계정이면 홈 대신 읽는 중 화면을 둔다.
+    // 온보딩 상태를 받지 않는 화면 뼈대 테스트(onboardingCompleted == null)와 스테이지가 있는 계정(S15P31E104-549)은 그대로 홈을 그린다.
+    val holdStageHome = signedIn && onboardingCompleted != null && completed != true && stageReady != true
     OnboardingGate(
         completed = if (signedIn) completed else null,
         stageReady = stageReady,
@@ -748,7 +753,7 @@ fun LearnRunNavHost(
                     key(stageAccountId) {
                         val plan = todayPlan
                         val homeFailure = homeLoadState as? StageHomeLoadState.Error
-                        if (plan == null || homeFailure != null) {
+                        if (plan == null || homeFailure != null || holdStageHome) {
                             StageHomeLoadStatus(homeFailure, { stageViewModel?.retry() })
                         } else {
                             StageHomeScreen(
