@@ -39,7 +39,7 @@
     <string name="settings_object_watch_off">화면이 꺼진 갤럭시 워치</string>
     <string name="settings_object_watch_on">하트가 뜬 갤럭시 워치</string>
     <string name="settings_object_shield">체크 표시가 있는 보라색 방패</string>
-    <string name="settings_object_perm">위치·동작 허용, 알림 꺼짐을 보여 주는 키캡 세 개</string>
+    <string name="settings_object_perm">위치·동작·알림 권한 상태를 보여 주는 키캡 세 개</string>
     <string name="settings_object_trash">뚜껑이 열린 휴지통</string>
     <string name="settings_object_perm_location">위치</string>
     <string name="settings_object_perm_motion">동작</string>
@@ -128,6 +128,7 @@
     <string name="number_wheel_integer">%1$s 정수 부분</string>
     <string name="number_wheel_fraction">%1$s 소수 부분</string>
     <string name="number_wheel_confirm">확인</string>
+    <string name="number_wheel_clear">비우기</string>
     <!-- 시간 휠·알림 시간 시트(LearnRunTimeInputPanel) -->
     <string name="time_am">오전</string>
     <string name="time_pm">오후</string>

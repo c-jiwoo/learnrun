@@ -9,7 +9,6 @@ import com.learnrun.feature.foundation.signup.HEIGHT_RANGE_CM
 import com.learnrun.feature.foundation.signup.WEIGHT_RANGE_KG
 import com.learnrun.feature.foundation.signup.formatBodyNumber
 import com.learnrun.feature.foundation.signup.parseBodyNumber
-import java.math.BigDecimal
 
 /**
  * 프로필 개인 정보에서 바꾼 값. [heightCm]·[sex]는 [Patch.Keep]이면 그대로 두고, `Patch.Set(null)`은 지운다는 뜻이다.
@@ -37,11 +36,11 @@ data class ProfileBodyForm(
 
 /**
  * 계정에 저장된 값으로 채운 입력 칸. 값이 없으면 비운다.
- * 체중은 Health Connect 값처럼 0.1kg보다 잘게 들어올 수 있어 휠과 같은 0.1kg 단위로 보인다.
+ * 키·체중은 휠과 같은 0.1 단위 소수 한 자리로 보인다(172 → "172.0"). 체중은 Health Connect 값처럼 0.1kg보다 잘게 들어올 수 있어 반올림한다.
  */
 internal fun AccountSnapshot.bodyForm(): ProfileBodyForm =
     ProfileBodyForm(
-        heightCm = heightCm?.let(::plainNumber).orEmpty(),
+        heightCm = heightCm?.let(::formatBodyNumber).orEmpty(),
         sex = sex,
         weightKg = weightKg?.let(::formatBodyNumber).orEmpty(),
     )
@@ -53,17 +52,15 @@ internal fun ProfileBodyForm.errors(): Set<BodyError> =
         if (parseBodyNumber(heightCm, HEIGHT_RANGE_CM) == BodyNumber.Invalid) add(BodyError.HEIGHT)
     }
 
-/** 저장된 값과 다른 칸만 담는다. 오류가 없을 때만 부른다. 체중은 보이는 값(0.1kg)이 바뀌었을 때만 새 기록을 남긴다. */
+/** 저장된 값과 다른 칸만 담는다. 오류가 없을 때만 부른다. 키·체중은 보이는 값(0.1 단위)이 바뀌었을 때만 저장한다. */
 internal fun ProfileBodyForm.changeFrom(account: AccountSnapshot): ProfileBodyChange {
     val height = (parseBodyNumber(heightCm, HEIGHT_RANGE_CM) as? BodyNumber.Value)?.value
     val weight = (parseBodyNumber(weightKg, WEIGHT_RANGE_KG) as? BodyNumber.Value)?.value
     val storedWeight = (parseBodyNumber(account.bodyForm().weightKg, WEIGHT_RANGE_KG) as? BodyNumber.Value)?.value
     return ProfileBodyChange(
-        heightCm = if (height != account.heightCm) Patch.Set(height) else Patch.Keep,
+        // 키도 체중처럼 보이는 값(0.1cm)이 그대로면 저장값을 건드리지 않는다(172.25 → "172.3"으로만 보였을 때).
+        heightCm = if (heightCm != account.bodyForm().heightCm) Patch.Set(height) else Patch.Keep,
         sex = if (sex != account.sex) Patch.Set(sex) else Patch.Keep,
         weightKg = weight?.takeIf { it != storedWeight },
     )
 }
-
-// 170.0 → "170", 170.5 → "170.5". 입력 칸과 비교할 때도 같은 모양을 쓴다.
-private fun plainNumber(value: Double): String = BigDecimal(value.toString()).stripTrailingZeros().toPlainString()

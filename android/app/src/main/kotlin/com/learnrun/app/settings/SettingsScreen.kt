@@ -26,6 +26,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
@@ -52,9 +53,12 @@ import com.learnrun.core.designsystem.component.StaggeredColumn
 import com.learnrun.core.designsystem.component.diorama.SettingsKeyTone
 import com.learnrun.core.designsystem.component.settingsBackdrop
 import com.learnrun.core.designsystem.theme.LearnRunTheme
+import com.learnrun.core.domain.watch.WatchStatus
 import java.math.BigDecimal
 import java.text.NumberFormat
+import java.time.DayOfWeek
 import java.time.LocalTime
+import java.time.format.TextStyle
 import java.util.Locale
 import com.learnrun.core.designsystem.R as DesignR
 
@@ -150,7 +154,17 @@ fun SettingsScreen(
                 .padding(horizontal = spacing.screenHorizontal)
                 .padding(top = spacing.xxl + spacing.xl + spacing.sm, bottom = spacing.xxl + LocalNavIslandInset.current),
     ) {
-        LearnRunPageHeading(eyebrow = stringResource(R.string.settings_eyebrow), title = stringResource(R.string.settings_title))
+        // 머리말 줄을 지워도 제목 높이는 기록 탭 제목과 같게 둔다(지운 줄 높이만큼 위를 띄운다).
+        val eyebrowHeight =
+            with(LocalDensity.current) {
+                LearnRunTheme.typography.labelSmall.lineHeight
+                    .toDp()
+            }
+        LearnRunPageHeading(
+            eyebrow = null,
+            title = stringResource(R.string.settings_title),
+            modifier = Modifier.padding(top = eyebrowHeight),
+        )
         StaggeredColumn(
             modifier = Modifier.fillMaxWidth().padding(top = spacing.xl + spacing.sm),
             // 원본 그룹 사이 간격은 22다.
@@ -287,27 +301,12 @@ private fun LinkRow(
     )
 }
 
-/** 행 제목 아래 설명. 없으면 null. */
+/** 행 제목 아래 설명. 오른쪽 값과 같은 말을 하는 설명은 두지 않는다. 없으면 null. */
 @Composable
 private fun SettingsItem.description(values: SettingsSummary): String? =
     when (this) {
-        SettingsItem.GOAL -> {
-            stringResource(R.string.settings_desc_goal)
-        }
-
         SettingsItem.VOICE_GUIDE -> {
             stringResource(R.string.settings_desc_voice_guide)
-        }
-
-        // 켜짐 여부는 저장된 알림 설정에서 읽는다. 스위치 없이 행 하나로 보여 주고 알림 화면에서 바꾼다.
-        SettingsItem.NOTIFICATION -> {
-            values.reminder?.let { reminder ->
-                if (reminder.enabled) {
-                    stringResource(R.string.settings_desc_run_reminder_on)
-                } else {
-                    stringResource(R.string.settings_desc_run_reminder_off)
-                }
-            }
         }
 
         SettingsItem.WEEKLY_REPORT -> {
@@ -320,10 +319,6 @@ private fun SettingsItem.description(values: SettingsSummary): String? =
 
         SettingsItem.WATCH -> {
             stringResource(R.string.settings_desc_watch)
-        }
-
-        SettingsItem.BATTERY -> {
-            stringResource(R.string.settings_desc_battery)
         }
 
         SettingsItem.CONSENT -> {
@@ -410,10 +405,10 @@ private fun SettingsItem.value(values: SettingsSummary): Pair<AnnotatedString, C
             if (!reminder.enabled) return plain(stringResource(R.string.settings_value_off))
             val time = reminder.time?.let { timeText(it) }
             val days =
-                if (reminder.days.isEmpty()) {
-                    stringResource(R.string.settings_value_no_days)
-                } else {
-                    stringResource(R.string.settings_value_days, reminder.days.size)
+                when (reminder.days.size) {
+                    0 -> stringResource(R.string.settings_value_no_days)
+                    DayOfWeek.entries.size -> stringResource(R.string.settings_value_every_day)
+                    else -> dayNames(reminder.days, stringResource(R.string.settings_value_days_separator))
                 }
             val separator = stringResource(R.string.settings_value_separator)
             buildAnnotatedString {
@@ -429,9 +424,19 @@ private fun SettingsItem.value(values: SettingsSummary): Pair<AnnotatedString, C
             } to colors.textSecondary
         }
 
+        // 워치 화면 상태 태그와 같은 이름을 쓴다.
         SettingsItem.WATCH -> {
-            values.watchConnected?.let {
-                plain(stringResource(if (it) R.string.settings_value_connected else R.string.settings_value_not_connected))
+            values.watchStatus?.let {
+                plain(
+                    stringResource(
+                        when (it) {
+                            WatchStatus.CONNECTED -> R.string.settings_value_connected
+                            WatchStatus.NO_PERMISSION -> R.string.settings_value_watch_no_permission
+                            WatchStatus.DISCONNECTED -> R.string.settings_value_watch_disconnected
+                            WatchStatus.NOT_PAIRED -> R.string.settings_value_not_connected
+                        },
+                    ),
+                )
             }
         }
 
@@ -470,6 +475,12 @@ private fun bold(
 ) = buildAnnotatedString {
     withStyle(SpanStyle(fontWeight = LearnRunTheme.typography.label.fontWeight)) { append(text) }
 } to color
+
+/** 고른 요일을 월요일부터 "월·수·금"처럼 잇는다. */
+internal fun dayNames(
+    days: Set<DayOfWeek>,
+    separator: String,
+): String = days.sorted().joinToString(separator) { it.getDisplayName(TextStyle.SHORT, Locale.KOREAN) }
 
 /** "오전 7:00"처럼 오전·오후와 12시간 시각. */
 @Composable

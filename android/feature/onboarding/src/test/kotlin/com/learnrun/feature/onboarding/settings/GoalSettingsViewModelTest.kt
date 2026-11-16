@@ -18,6 +18,7 @@ import com.learnrun.core.fixtures.fake.InMemoryProfileRepository
 import com.learnrun.core.fixtures.fake.SeededIdGenerator
 import com.learnrun.core.fixtures.onboarding.FakeGoalSettingsRepository
 import com.learnrun.core.fixtures.onboarding.OnboardingFixtures
+import com.learnrun.feature.onboarding.goal.settingsMissingRequired
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.first
@@ -122,15 +123,18 @@ class GoalSettingsViewModelTest {
         }
 
     @Test
-    fun `스테이지가 있어도 축과 빈 목표를 즉시 저장한다`() =
+    fun `스테이지가 있어도 축을 바꾸면 고정값을 채우지 않고 넣은 값을 즉시 저장한다`() =
         runTest {
             given()
             val vm = GoalSettingsViewModel(settings, clock)
             vm.selectAxis(Axis.DISTANCE)
+            // 빈 고정값은 기본값으로 채우지 않는다(T199, 2026-11-16).
+            assertEquals("", vm.state.value.goal.distanceKm)
+            vm.changeDistance("5")
             vm.submit()
             val profile = profiles.observe().first()
             assertEquals(Axis.DISTANCE, profile.axis)
-            assertEquals(null, profile.goal)
+            assertEquals(5_000.0, profile.goal?.distanceMeters)
             assertEquals(GoalSettingsSaved.Applied, vm.state.value.saved)
             assertTrue(
                 vm.state.value.goal.violations
@@ -190,7 +194,8 @@ class GoalSettingsViewModelTest {
                 settings.stage.value = currentStage
                 val vm = GoalSettingsViewModel(settings, clock)
                 vm.submit()
-                assertEquals(GoalSettingsSaved.Unchanged, vm.state.value.saved)
+                assertEquals(false, vm.state.value.changed)
+                assertEquals(null, vm.state.value.saved)
             }
             assertTrue(settings.applied.isEmpty())
         }
@@ -238,5 +243,54 @@ class GoalSettingsViewModelTest {
             viewModel.submit()
 
             assertEquals(Axis.DURATION, profiles.observe().first().axis)
+        }
+
+    @Test
+    fun `고정값이 비어 있으면 빈 칸으로 두고 주간 빈도만 바꿔도 목표는 저장하지 않는다`() =
+        runTest {
+            profiles.patch(ProfilePatch(axis = Patch.Set(Axis.DURATION), weeklyFrequency = Patch.Set(2)))
+            settings.stage.value = null
+            val vm = GoalSettingsViewModel(settings, clock)
+
+            assertEquals("", vm.state.value.goal.durationMinutes)
+            assertEquals(false, vm.state.value.changed)
+
+            vm.increase()
+            assertTrue(vm.state.value.changed)
+            vm.submit()
+
+            assertEquals(3, profiles.observe().first().weeklyFrequency)
+            assertEquals(null, profiles.observe().first().goal)
+            assertEquals(false, vm.state.value.changed)
+        }
+
+    @Test
+    fun `스테이지 뒤 고정 시간을 비우면 채우지 않고 필수 칸이 빈 것으로 본다`() =
+        runTest {
+            given()
+            val stored = Goal(Axis.DURATION, durationMs = Duration.ofMinutes(40).toMillis(), distanceMeters = 6_000.0)
+            profiles.patch(ProfilePatch(goal = Patch.Set(stored)))
+            val vm = GoalSettingsViewModel(settings, clock)
+
+            vm.changeDuration("")
+
+            // 빈 고정값은 기본값으로 채우지 않는다. 화면은 필수 칸이 비었으니 저장을 잠근다(T199).
+            assertEquals("", vm.state.value.goal.durationMinutes)
+            assertTrue(
+                vm.state.value.goal
+                    .settingsMissingRequired(vm.state.value.targetRequired),
+            )
+        }
+
+    @Test
+    fun `주간 빈도 키를 누르면 그 횟수로 바로 고른다`() =
+        runTest {
+            given()
+            val vm = GoalSettingsViewModel(settings, clock)
+
+            vm.selectWeeklyFrequency(5)
+
+            assertEquals(5, vm.state.value.weeklyFrequency)
+            assertTrue(vm.state.value.changed)
         }
 }

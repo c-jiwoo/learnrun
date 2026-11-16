@@ -51,11 +51,9 @@ import kotlinx.coroutines.launch
 import java.time.LocalDate
 import javax.inject.Inject
 
-/** 저장 결과 안내. [Reserved]면 적용일을 보여 준다. [Unchanged]는 바뀐 것이 없어 저장하지 않았다. */
+/** 저장 결과 안내. [Reserved]는 주간 빈도를 예약했다. 바뀐 것이 없으면 "저장"이 잠겨 안내도 없다. */
 sealed interface GoalSettingsSaved {
     data object Applied : GoalSettingsSaved
-
-    data object Unchanged : GoalSettingsSaved
 
     data object Cancelled : GoalSettingsSaved
 
@@ -150,8 +148,15 @@ data class GoalSettingsUiState(
     val goalBeforePick: GoalUiState? = null,
     // 여정 종료에 동의하고 저장해 새 여정이 생겼다. 화면은 홈으로 보낸 뒤 [GoalSettingsViewModel.consumeJourneyReplaced]로 지운다.
     val journeyReplaced: Boolean = false,
+    // 마지막으로 불러오거나 저장한 입력. 지금 입력과 같으면 "저장"을 잠근다.
+    val savedGoal: GoalUiState? = null,
+    val savedWeeklyFrequency: Int? = null,
 ) {
     val loaded: Boolean get() = snapshot != null
+
+    /** 불러오거나 저장한 뒤 목표나 주간 빈도를 바꿨는지. */
+    val changed: Boolean
+        get() = goal.copy(violations = emptyList()) != savedGoal?.copy(violations = emptyList()) || weeklyFrequency != savedWeeklyFrequency
     val hasStage: Boolean get() = snapshot?.stage != null
     val pending: List<GoalChangeReservation>
         get() = snapshot?.pending.orEmpty().filter { it.field == GoalChangeField.WEEKLY_FREQUENCY }
@@ -223,10 +228,15 @@ class GoalSettingsViewModel
                             current.copy(snapshot = snapshot)
                         } else {
                             val planned = snapshot.profile.withPending(snapshot.pending)
+                            // 비어 있는 고정값은 채우지 않는다. 빈 칸에는 범위 안내 글자만 보인다(T199, 2026-11-16 사용자 결정).
+                            val goal = GoalUiState(loaded = true).withFixedGoalProfile(planned)
+                            val frequency = planned.weeklyFrequency ?: OnboardingRules.WEEKLY_FREQUENCY.first
                             current.copy(
                                 snapshot = snapshot,
-                                goal = GoalUiState(loaded = true).withFixedGoalProfile(planned),
-                                weeklyFrequency = planned.weeklyFrequency ?: OnboardingRules.WEEKLY_FREQUENCY.first,
+                                goal = goal,
+                                weeklyFrequency = frequency,
+                                savedGoal = goal,
+                                savedWeeklyFrequency = frequency,
                             )
                         }
                     }
@@ -403,13 +413,10 @@ class GoalSettingsViewModel
             viewModelScope.launch {
                 val result = settings.cancel(reservationId)
                 _state.update {
+                    val applied = snapshot.profile.weeklyFrequency ?: OnboardingRules.WEEKLY_FREQUENCY.first
                     it.copy(
-                        weeklyFrequency =
-                            if (result is DomainResult.Success) {
-                                snapshot.profile.weeklyFrequency ?: OnboardingRules.WEEKLY_FREQUENCY.first
-                            } else {
-                                it.weeklyFrequency
-                            },
+                        weeklyFrequency = if (result is DomainResult.Success) applied else it.weeklyFrequency,
+                        savedWeeklyFrequency = if (result is DomainResult.Success) applied else it.savedWeeklyFrequency,
                         saving = false,
                         saveFailed = result is DomainResult.Failure,
                         saved = GoalSettingsSaved.Cancelled.takeIf { result is DomainResult.Success },
@@ -441,13 +448,10 @@ class GoalSettingsViewModel
                     return null
                 }
 
-                plan is GoalChangePlan.Reserve && plan.isEmpty -> {
-                    _state.update { it.copy(saveFailed = false, saved = GoalSettingsSaved.Unchanged) }
-                    return null
-                }
-
-                plan is GoalChangePlan.ImmediatePatch && plan.patch == ProfilePatch() && plan.cancelIds.isEmpty() -> {
-                    _state.update { it.copy(saveFailed = false, saved = GoalSettingsSaved.Unchanged) }
+                // 글자는 달라도 저장 값이 같으면(예: "30"과 빈 칸의 기본 30분) 바뀐 것이 없다. 저장한 값으로 보고 "저장"을 잠근다.
+                (plan is GoalChangePlan.Reserve && plan.isEmpty) ||
+                    (plan is GoalChangePlan.ImmediatePatch && plan.patch == ProfilePatch() && plan.cancelIds.isEmpty()) -> {
+                    _state.update { it.copy(saveFailed = false, savedGoal = it.goal, savedWeeklyFrequency = it.weeklyFrequency) }
                     return null
                 }
             }
@@ -490,6 +494,8 @@ class GoalSettingsViewModel
                         saveFailed = result is DomainResult.Failure,
                         saved = plan.toSaved().takeIf { result is DomainResult.Success },
                         journeyReplaced = replacesJourney && result is DomainResult.Success,
+                        savedGoal = if (result is DomainResult.Success) it.goal else it.savedGoal,
+                        savedWeeklyFrequency = if (result is DomainResult.Success) it.weeklyFrequency else it.savedWeeklyFrequency,
                     )
                 }
             }
@@ -545,7 +551,8 @@ private fun GoalChangePlan.toSaved(): GoalSettingsSaved =
         }
 
         is GoalChangePlan.Rejected -> {
-            GoalSettingsSaved.Unchanged
+            // prepareSave가 걸러 저장까지 오지 않는다.
+            GoalSettingsSaved.Applied
         }
     }
 

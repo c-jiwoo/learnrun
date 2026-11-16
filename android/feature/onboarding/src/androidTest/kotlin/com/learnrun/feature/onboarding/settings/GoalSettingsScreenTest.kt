@@ -246,7 +246,7 @@ class GoalSettingsScreenTest {
         composeRule.onNodeWithText(string(R.string.settings_goal_title_frequency)).assertExists()
         tag(GoalSettingsTestTags.WEEKLY_FREQUENCY).assertExists()
         tag(GoalSettingsTestTags.frequencyStepper.count).assertTextContains("3", substring = true)
-        tag(GoalSettingsTestTags.NOTICE).assertTextContains("다음 주 월요일(10월 26일)", substring = true)
+        tag(GoalSettingsTestTags.NOTICE).assertTextContains("10월 26일(월)", substring = true)
         composeRule.onNodeWithTag(GoalSettingsTestTags.AXIS).assertDoesNotExist()
         composeRule.onNodeWithTag(GoalSettingsTestTags.MEASUREMENT).assertDoesNotExist()
     }
@@ -300,7 +300,6 @@ class GoalSettingsScreenTest {
         ).assertTextEquals(
             composeRule.activity.getString(
                 R.string.settings_goal_saved_reserved,
-                composeRule.activity.getString(R.string.settings_goal_date, 10, 26),
             ),
         )
     }
@@ -365,7 +364,7 @@ class GoalSettingsScreenTest {
     fun withoutStageChangesApplyRightAway() {
         open(withStage = false)
 
-        tag(GoalSettingsTestTags.NOTICE).assertTextEquals(string(R.string.settings_goal_notice_immediate))
+        composeRule.onNodeWithTag(GoalSettingsTestTags.NOTICE).assertDoesNotExist()
         tag(GoalSettingsTestTags.axis(Axis.DISTANCE)).performClick()
         tag(GoalTestTags.DISTANCE_INPUT).performTextReplacement("5")
         tag(GoalSettingsTestTags.frequencyStepper.plus).performClick()

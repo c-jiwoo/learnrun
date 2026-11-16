@@ -113,6 +113,8 @@ object GoalSettingsTestTags {
 
     fun axis(axis: Axis) = "settings_goal_axis_${axis.name}"
 
+    fun frequencyChip(count: Int) = "settings_goal_frequency_chip_$count"
+
     fun pickOption(index: Int) = "settings_goal_pick_option_$index"
 
     fun pending(id: Id) = "settings_goal_pending_$id"
@@ -181,6 +183,7 @@ fun GoalSettingsRoute(
             ),
         onConfirmJourneyEnd = viewModel::confirmJourneyEnd,
         onDismissJourneyEnd = viewModel::dismissJourneyEnd,
+        onSelectFrequency = viewModel::selectWeeklyFrequency,
     )
 }
 
@@ -215,6 +218,7 @@ fun GoalSettingsScreen(
     pickActions: GoalPickActions = GoalPickActions(),
     onConfirmJourneyEnd: () -> Unit = {},
     onDismissJourneyEnd: () -> Unit = {},
+    onSelectFrequency: (Int) -> Unit = {},
 ) {
     if (state.snapshot == null) return
     val colors = LearnRunTheme.colors
@@ -240,10 +244,10 @@ fun GoalSettingsScreen(
             LearnRunKeycapButton(
                 text = stringResource(R.string.settings_goal_save),
                 onClick = goalActions.submit,
-                // 운동 목표 화면은 필수 칸(고정값, 첫 측정 뒤에는 목표도)이 비면 잠근다(T199). 주간 빈도만 보는 화면은
-                // 목표 칸을 고칠 수 없어 온보딩 규칙(최종 목표를 넣었을 때의 고정값)만 본다(019 FR-005).
+                // 바꾼 것이 없거나 필수 칸(고정값, 첫 측정 뒤에는 목표도)이 비면 잠근다(T199, 019 FR-005). 주간 빈도만 보는 화면은
+                // 목표 칸을 고칠 수 없어 온보딩 규칙(최종 목표를 넣었을 때의 고정값)만 본다.
                 enabled =
-                    !state.saving &&
+                    !state.saving && state.changed &&
                         if (showGoal) {
                             !state.goal.settingsMissingRequired(state.targetRequired)
                         } else {
@@ -270,6 +274,7 @@ fun GoalSettingsScreen(
                 canIncrease = state.canIncrease,
                 onDecrease = onDecrease,
                 onIncrease = onIncrease,
+                onSelect = onSelectFrequency,
             )
         }
         if (showGoal) MeasurementCard(onReassess)
@@ -284,19 +289,17 @@ fun GoalSettingsScreen(
                             stringResource(R.string.settings_goal_saved_applied)
                         }
 
-                        GoalSettingsSaved.Unchanged -> {
-                            stringResource(R.string.settings_goal_unchanged)
-                        }
-
                         GoalSettingsSaved.Cancelled -> {
                             stringResource(R.string.settings_goal_saved_cancelled)
                         }
 
+                        // 적용일은 바로 위 "적용 예정" 카드에 있어 주간 빈도만 예약했으면 다시 쓰지 않는다.
                         is GoalSettingsSaved.Reserved -> {
-                            stringResource(
-                                if (saved.appliedImmediately) R.string.settings_goal_saved_mixed else R.string.settings_goal_saved_reserved,
-                                dateText(saved.effectiveOn),
-                            )
+                            if (saved.appliedImmediately) {
+                                stringResource(R.string.settings_goal_saved_mixed, dateText(saved.effectiveOn))
+                            } else {
+                                stringResource(R.string.settings_goal_saved_reserved)
+                            }
                         }
                     },
                 style = LearnRunTheme.typography.label,
@@ -516,8 +519,8 @@ private fun RecordSuggestion(
 }
 
 /**
- * 언제 적용되는지 알리는 옅은 파랑 안내. 스테이지를 시작했으면 다음 주 월요일 날짜를 굵게 쓴다.
- * [frequencyOnly]면 주간 빈도 화면이라 목표 이야기를 빼고 주간 빈도 적용 시점만 쓴다.
+ * 언제 적용되는지 알리는 옅은 파랑 안내. 스테이지를 시작했을 때만 다음 주 월요일 날짜를 굵게 쓴다. 첫 측정 전에는 바로 적용돼 안내하지 않는다.
+ * [frequencyOnly]면 주간 빈도 화면이라 목표 이야기를 빼고 "11월 23일(월)"처럼 "적용 예정" 카드와 같은 날짜로 쓴다.
  */
 @Composable
 private fun Notice(
@@ -525,22 +528,24 @@ private fun Notice(
     today: LocalDate,
     frequencyOnly: Boolean,
 ) {
-    val text =
-        if (hasStage) {
-            val monday = today.with(TemporalAdjusters.next(DayOfWeek.MONDAY))
-            val bold = stringResource(R.string.settings_goal_notice_reserve_date, monday.monthValue, monday.dayOfMonth)
-            val sentence =
-                stringResource(
-                    if (frequencyOnly) R.string.settings_goal_notice_reserve_frequency else R.string.settings_goal_notice_reserve,
-                    bold,
-                )
-            val start = sentence.indexOf(bold)
-            buildAnnotatedString {
-                append(sentence)
-                if (start >= 0) addStyle(SpanStyle(fontWeight = LearnRunTheme.typography.label.fontWeight), start, start + bold.length)
-            }
+    if (!hasStage) return
+    val monday = today.with(TemporalAdjusters.next(DayOfWeek.MONDAY))
+    val bold =
+        if (frequencyOnly) {
+            dateText(monday)
         } else {
-            AnnotatedString(stringResource(R.string.settings_goal_notice_immediate))
+            stringResource(R.string.settings_goal_notice_reserve_date, monday.monthValue, monday.dayOfMonth)
+        }
+    val sentence =
+        stringResource(
+            if (frequencyOnly) R.string.settings_goal_notice_reserve_frequency else R.string.settings_goal_notice_reserve,
+            bold,
+        )
+    val start = sentence.indexOf(bold)
+    val text =
+        buildAnnotatedString {
+            append(sentence)
+            if (start >= 0) addStyle(SpanStyle(fontWeight = LearnRunTheme.typography.label.fontWeight), start, start + bold.length)
         }
     LearnRunSettingsNote(
         text = text,
@@ -688,7 +693,7 @@ private fun AxisKey(
     }
 }
 
-/** 주간 빈도 −/+(1~7회). 온보딩 주간 빈도 단계와 같은 스테퍼와 범위 눈금을 쓴다. 요일은 정하지 않는다. */
+/** 주간 빈도 −/+(1~7회). 온보딩 주간 빈도 단계와 같은 스테퍼를 쓰고, 아래 1~7 키를 누르면 그 값으로 바로 고른다. 요일은 정하지 않는다. */
 @Composable
 private fun FrequencyCard(
     count: Int,
@@ -696,19 +701,13 @@ private fun FrequencyCard(
     canIncrease: Boolean,
     onDecrease: () -> Unit,
     onIncrease: () -> Unit,
+    onSelect: (Int) -> Unit,
 ) {
     val colors = LearnRunTheme.colors
     val spacing = LearnRunTheme.spacing
     val range = OnboardingRules.WEEKLY_FREQUENCY
     SectionCard(
         title = stringResource(R.string.onboarding_frequency_title),
-        trailing = {
-            Text(
-                stringResource(R.string.settings_goal_flags, count),
-                style = LearnRunTheme.typography.labelSmall,
-                color = colors.textSecondary,
-            )
-        },
         modifier = Modifier.testTag(GoalSettingsTestTags.WEEKLY_FREQUENCY),
     ) {
         Column(
@@ -725,18 +724,18 @@ private fun FrequencyCard(
                 tags = GoalSettingsTestTags.frequencyStepper,
                 unit = stringResource(R.string.onboarding_frequency_times),
             )
-            // 고를 수 있는 범위 눈금. 숫자는 −/+로만 바꾸고 눈금은 보여 주기만 한다.
+            // 1~7회 키. 누르면 그 횟수로 바로 고른다.
             Row(
-                modifier = Modifier.fillMaxWidth().clearAndSetSemantics {},
+                modifier = Modifier.fillMaxWidth().selectableGroup(),
                 horizontalArrangement = Arrangement.spacedBy(spacing.sm),
             ) {
                 range.forEach { n ->
                     LearnRunChoiceChip(
                         text = n.toString(),
                         selected = n == count,
-                        onClick = null,
+                        onClick = { onSelect(n) },
                         numeric = true,
-                        modifier = Modifier.weight(1f),
+                        modifier = Modifier.weight(1f).testTag(GoalSettingsTestTags.frequencyChip(n)),
                     )
                 }
             }

@@ -186,7 +186,7 @@ fun LearnRunSettingsHeaderObject(
         SettingsObject(
             kind = kind,
             size = sizes.settingsObject,
-            modifier = Modifier.offset(x = if (kind == SettingsObjectKind.Perm) -spacing.xxs else spacing.xs, y = spacing.xs).floating(),
+            modifier = Modifier.offset(x = if (kind is SettingsObjectKind.Perm) -spacing.xxs else spacing.xs, y = spacing.xs).floating(),
         )
     }
 }

@@ -24,9 +24,6 @@
     <string name="onboarding_goal_card_distance">거리 고정</string>
     <string name="onboarding_goal_card_duration_desc">더 멀리</string>
     <string name="onboarding_goal_card_distance_desc">더 빠르게</string>
-    <!-- 설정 목표 화면의 축 설명. 고른 종류가 스테이지(004)의 축이 된다(FR-004). 온보딩은 카드 설명과 같은 말이라 쓰지 않는다 -->
-    <string name="onboarding_goal_howto_duration">매번 같은 시간을 달리고, 단계마다 거리를 조금씩 늘려요.</string>
-    <string name="onboarding_goal_howto_distance">매번 같은 거리를 달리고, 단계마다 기록을 조금씩 줄여요.</string>
     <string name="onboarding_goal_optional">선택</string>
     <string name="onboarding_goal_required">필수</string>
     <!-- 시간 고정 입력: 고정 시간과 선택 최종 목표 거리(FR-006·028·029) -->
@@ -128,7 +125,7 @@
     <string name="settings_goal_record_without_time">%1$s · 목표 기록 없음</string>
     <!-- US5 설정에서 바꾸기 (FR-017~020, research R5~R9) -->
     <string name="settings_goal_notice_reserve">목표는 바로 바뀌고, 주간 빈도는 %1$s부터 적용돼요.</string>
-    <string name="settings_goal_notice_reserve_frequency">바꾼 주간 빈도는 %1$s부터 적용돼요.</string>
+    <string name="settings_goal_notice_reserve_frequency">바꾸면 %1$s부터 적용돼요</string>
     <string name="settings_goal_notice_reserve_date">다음 주 월요일(%1$d월 %2$d일)</string>
     <string name="settings_goal_back">설정으로 돌아가기</string>
     <string name="settings_goal_reserve">변경 예약하기</string>
@@ -156,16 +153,11 @@
     <string name="settings_goal_duration_decrease">%1$d분 줄이기</string>
     <string name="settings_goal_duration_increase">%1$d분 늘리기</string>
     <string name="settings_goal_distance_title">목표 거리</string>
-    <string name="settings_goal_distance_note">1~42km, 0.5km 단위</string>
-    <string name="settings_goal_distance_decrease">0.5km 줄이기</string>
-    <string name="settings_goal_distance_increase">0.5km 늘리기</string>
     <string name="settings_goal_record_title">목표 기록</string>
     <string name="settings_goal_unit_seconds">초</string>
-    <string name="settings_goal_flags">깃발 %1$d개</string>
     <string name="settings_goal_times">회</string>
-    <string name="settings_goal_frequency_note">요일은 정하지 않아요. 그 주 안에 편한 날 달리면 돼요.</string>
+    <string name="settings_goal_frequency_note">편한 요일에 달리면 돼요</string>
     <string name="settings_goal_measurement">실력 재측정</string>
-    <string name="settings_goal_notice_immediate">첫 측정 전이라 바꾸면 바로 적용돼요</string>
     <string name="settings_goal_pending_title">적용 예정</string>
     <string name="settings_goal_pending_item">%1$s: %2$s</string>
     <string name="settings_goal_pending_effective">%1$s부터</string>
@@ -173,10 +165,8 @@
     <string name="settings_goal_cancel">예약 취소</string>
     <string name="settings_goal_edit">바꿀 목표</string>
     <string name="settings_goal_save">저장</string>
-    <string name="settings_goal_saved_applied">바로 적용했어요</string>
-    <string name="settings_goal_unchanged">바뀐 내용이 없어요</string>
-    <string name="settings_goal_error_goal_required">스테이지를 시작한 뒤에는 목표 값을 비울 수 없어요. 목표 값을 넣어 주세요</string>
-    <string name="settings_goal_saved_reserved">주간 빈도는 %1$s부터 적용돼요</string>
+    <string name="settings_goal_saved_applied">저장했어요</string>
+    <string name="settings_goal_saved_reserved">예약했어요</string>
     <string name="settings_goal_saved_mixed">목표는 바로 적용했어요. 주간 빈도는 %1$s부터 적용돼요</string>
     <string name="settings_goal_saved_cancelled">예약을 취소했어요</string>
     <string name="settings_goal_record_suggestion">예상 기록 %1$d:%2$02d 쓰기</string>
@@ -185,7 +175,7 @@
     <string name="settings_goal_weight">체중 줄이기</string>
     <string name="settings_goal_weight_target">체중 줄이기 · 목표 %1$skg</string>
     <!-- 설정 목표 저장 전 확인(T182, FR-018·029). 30단계로 닿지 않는 최종 목표면 닿는 목표를 고르게 한다 -->
-    <string name="settings_goal_pick_title">이번 여정에서 닿을 목표를 정해요</string>
+    <string name="settings_goal_pick_title">이번 여정 목표를 골라요</string>
     <!-- %1$s 넣은 목표 값(40분, 8km), %2$s 은/는 -->
     <string name="settings_goal_pick_notice">넣은 목표 %1$s%2$s 이번 여정에서 닿기 어려워요</string>
     <string name="settings_goal_pick_notice_plain">넣은 목표는 이번 여정에서 닿기 어려워요</string>
