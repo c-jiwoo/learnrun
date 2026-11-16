@@ -55,7 +55,6 @@ sealed interface WearRunUiState {
     data class PhoneWatch(
         val heartRateBpm: Int?,
         val paused: Boolean,
-        val startAckFailed: Boolean = false,
         val maxHeartRateBpm: Int? = null,
         val heartRateTrusted: Boolean = true,
         val display: WatchRunDisplaySnapshot? = null,

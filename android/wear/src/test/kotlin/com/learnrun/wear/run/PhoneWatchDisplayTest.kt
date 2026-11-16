@@ -141,18 +141,6 @@ class PhoneWatchDisplayTest {
     }
 
     @Test
-    fun `시작 ACK 실패 안내가 켜져도 심박 게이지와 기준을 유지한다`() {
-        display.start(200)
-        display.sample(heartRate(0, 150))
-        display.startAckDelivered(false)
-        display.pause(true)
-        display.tick()
-        assertTrue(display.state.value!!.startAckFailed)
-        assertEquals(200, display.state.value!!.maxHeartRateBpm)
-        assertEquals(0.75f, display.state.value!!.heartRateProgress)
-    }
-
-    @Test
     fun `시작 실패로 기준을 지우고 다음 시작은 실패 안내 없이 새 기준을 쓴다`() {
         display.start(200)
         display.sample(heartRate(0, 150))
@@ -162,7 +150,6 @@ class PhoneWatchDisplayTest {
         assertNull(display.failure.value)
         assertNull(display.state.value!!.heartRateProgress)
         assertEquals(180, display.state.value!!.maxHeartRateBpm)
-        assertFalse(display.state.value!!.startAckFailed)
     }
 
     @Test
@@ -216,20 +203,6 @@ class PhoneWatchDisplayTest {
         display.fail(WearStartFailure.SENSOR_START)
         display.start()
         assertNull(display.failure.value)
-    }
-
-    @Test
-    fun `시작 ACK만 실패하면 측정 표시를 지우지 않고 경고를 유지한다`() {
-        display.start()
-        display.startAckDelivered(false)
-        display.sample(heartRate(0, 150))
-        assertTrue(display.state.value!!.startAckFailed)
-        assertEquals(150, bpm)
-        display.startAckDelivered(true)
-        assertFalse(display.state.value!!.startAckFailed)
-        display.finish()
-        display.startAckDelivered(false)
-        assertNull(display.state.value)
     }
 
     @Test

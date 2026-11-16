@@ -183,4 +183,19 @@ class WearScreenPresentationTest {
         assertFalse(offerExerciseSettings(userInitiated = true, granted = true, mapOf("heart" to true, "activity" to true)))
         assertFalse(offerExerciseSettings(userInitiated = true, granted = true, emptyMap()))
     }
+
+    @Test
+    fun `위치를 막 잡기 시작했거나 잡았으면 다시 잡기를 숨기고 오래 걸리거나 실패하면 보인다`() {
+        assertFalse(showsGpsAction(WearGpsState.SEARCHING))
+        assertFalse(showsGpsAction(WearGpsState.READY))
+        for (gps in listOf(WearGpsState.SEARCHING_SLOW, WearGpsState.UNAVAILABLE, WearGpsState.FAILED, WearGpsState.LOCATION_OFF)) {
+            assertTrue(showsGpsAction(gps), gps.name)
+        }
+    }
+
+    @Test
+    fun `휴대폰이 받지 않은 요약은 완료 체크 대신 경고 표시를 쓴다`() {
+        assertEquals(R.drawable.ic_wear_alert, summarySymbol(rejected = true))
+        assertEquals(R.drawable.ic_wear_check, summarySymbol(rejected = false))
+    }
 }
