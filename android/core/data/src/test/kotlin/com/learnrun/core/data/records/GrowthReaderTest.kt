@@ -26,12 +26,15 @@ import kotlinx.coroutines.test.runTest
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
+import java.time.LocalDate
+import java.time.YearMonth
 import java.util.Optional
 import java.util.UUID
 
@@ -294,6 +297,46 @@ class GrowthReaderTest {
             assertEquals(JourneyKind.EXTEND, point.journeyKind)
             assertEquals(StageRuleConfig.RULE_VERSION, point.ruleVersion)
             assertTrue(account.outbox().isEmpty())
+        }
+
+    @Test fun `reader fills totals and first to latest month body signals from stored runs without refreshing cadence cache`() =
+        runTest {
+            val fixture = RecordsScenarios.generate(RecordsScenario.DISTANCE_LINE)
+            account.db.seedRecords(fixture)
+            val owner = RecordsScenarios.OWNER.toString()
+            val runs = fixture.foundation.runs
+            // 첫 run만 9월, 나머지는 11월로 옮겨 달별 묶음을 고정한다.
+            val moved =
+                runs.mapIndexed { index, run ->
+                    val date = if (index == 0) LocalDate.of(2026, 9, 3) else LocalDate.of(2026, 11, 2 + index)
+                    run.copy(
+                        start = run.start.copy(localDate = date),
+                        tracking = run.tracking.copy(cadenceValid = true),
+                        judgement = run.judgement.copy(promotionApplied = index == runs.lastIndex),
+                    )
+                }
+            moved.forEach { account.db.runDao().upsertAggregate(it.toAggregate()) }
+            val cached = moved.last().toAggregate().run
+            account.db.runCadenceSummaryDao().upsert(
+                RunCadenceSummaryEntity(cached.id, 170.0, 600_000, cached.sync.trackingRevision ?: 0, cached.sync.trackingLocalRevision),
+            )
+            val view = repository().observeGrowth(null, null).first()
+            val totals = view.totals!!
+            assertEquals(runs.size, totals.runCount)
+            assertEquals(runs.sumOf { it.tracking.distanceMeters }, totals.totalMeters, 0.001)
+            assertEquals(1, totals.promotedCount)
+            val body = view.bodySignals!!
+            val first = moved.first().tracking
+            assertEquals(YearMonth.of(2026, 9), body.first.month)
+            assertEquals(first.movingMs.toDouble() / first.distanceMeters, body.first.paceSecPerKm!!, 0.001)
+            assertNull(body.first.cadenceSpm)
+            val rest = moved.drop(1).map { it.tracking }
+            assertEquals(YearMonth.of(2026, 11), body.latest.month)
+            assertEquals(rest.sumOf { it.movingMs }.toDouble() / rest.sumOf { it.distanceMeters }, body.latest.paceSecPerKm!!, 0.001)
+            assertEquals(170.0, body.latest.cadenceSpm!!, 0.001)
+            assertEquals(listOf(body.first, body.latest), body.months)
+            // 성장세는 캐시를 읽기만 한다. 없던 캐시를 새로 만들지 않는다.
+            assertNull(account.db.runCadenceSummaryDao().getCurrent(owner, moved.first().id.toString()))
         }
 
     private companion object {
