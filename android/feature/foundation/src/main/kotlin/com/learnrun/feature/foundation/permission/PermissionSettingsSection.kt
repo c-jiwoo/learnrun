@@ -28,6 +28,7 @@ import com.learnrun.core.designsystem.component.LearnRunSettingsCard
 import com.learnrun.core.designsystem.component.LearnRunSettingsGroupHeader
 import com.learnrun.core.designsystem.component.LearnRunSettingsPage
 import com.learnrun.core.designsystem.component.LearnRunSettingsRow
+import com.learnrun.core.designsystem.component.diorama.PermBadge
 import com.learnrun.core.designsystem.component.diorama.SettingsKey
 import com.learnrun.core.designsystem.component.diorama.SettingsKeyTone
 import com.learnrun.core.designsystem.component.diorama.SettingsObjectKind
@@ -38,6 +39,7 @@ import com.learnrun.core.domain.model.PermissionAction
 import com.learnrun.core.domain.model.PermissionState
 import com.learnrun.core.domain.port.PermissionStateProvider
 import com.learnrun.feature.foundation.R
+import com.learnrun.feature.foundation.battery.rememberBatteryOptimizationOff
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.SharingStarted
@@ -106,10 +108,11 @@ fun PermissionSettingsRoute(
         onOpenSettings = viewModel::onOpenSettings,
         onOpenBatteryGuide = onOpenBatteryGuide,
         modifier = modifier,
+        batteryOptimizationOff = rememberBatteryOptimizationOff(),
     )
 }
 
-/** 설정 > 권한·기록 안정성(디자인 186). 머리 소품 아래 권한 카드와 "기록이 끊겨요" 구역을 둔다. */
+/** 설정 > 권한·기록 안정성(디자인 186). 머리 소품 아래 권한 카드와 "배터리" 구역을 둔다. 머리 소품 배지는 권한 상태를 따른다. */
 @Composable
 fun PermissionSettingsScreen(
     permission: PermissionState?,
@@ -117,21 +120,41 @@ fun PermissionSettingsScreen(
     onOpenSettings: () -> Unit,
     onOpenBatteryGuide: () -> Unit,
     modifier: Modifier = Modifier,
+    batteryOptimizationOff: Boolean? = null,
 ) {
     LearnRunSettingsPage(
         title = stringResource(R.string.permission_settings_title),
         onBack = onBack,
         backContentDescription = stringResource(R.string.permission_settings_back),
         modifier = modifier,
-        headerObject = SettingsObjectKind.Perm,
+        headerObject = permission?.headerObject() ?: SettingsObjectKind.Perm(),
     ) {
-        PermissionSettingsSection(permission = permission, onOpenSettings = onOpenSettings, onOpenBatteryGuide = onOpenBatteryGuide)
+        PermissionSettingsSection(
+            permission = permission,
+            onOpenSettings = onOpenSettings,
+            onOpenBatteryGuide = onOpenBatteryGuide,
+            batteryOptimizationOff = batteryOptimizationOff,
+        )
     }
 }
 
+/** 머리 소품 배지. 위치는 항상 허용 ✓, 사용 중에만 주황, 꺼짐 빨강이다. */
+internal fun PermissionState.headerObject(): SettingsObjectKind.Perm =
+    SettingsObjectKind.Perm(
+        location =
+            when (location) {
+                LocationPermission.ALWAYS -> PermBadge.GRANTED
+                LocationPermission.WHILE_IN_USE -> PermBadge.PARTIAL
+                LocationPermission.NONE -> PermBadge.OFF
+            },
+        motion = if (cadenceAvailable) PermBadge.GRANTED else PermBadge.OFF,
+        notification = if (notification == GrantState.GRANTED) PermBadge.GRANTED else PermBadge.OFF,
+    )
+
 /**
- * 권한 상태 카드와 "기록이 끊겨요"(배터리 안내 재진입, FR-011).
+ * 권한 상태 카드와 "배터리"(배터리 안내 재진입, FR-011). 배터리 행을 누르면 배터리 안내를 연다.
  * 비적용 동작 권한(API 28)은 행을 숨기고, 알림은 OS 버전과 관계없이 켜짐 여부를 보여 준다. 꺼진 권한 아래에는 휴대폰 설정으로 가는 키를 둔다.
+ * [batteryOptimizationOff]는 OS에서 읽은 배터리 최적화 제외 여부이고, 읽지 못하면 안내를 봤는지로 대신한다.
  */
 @Composable
 fun PermissionSettingsSection(
@@ -139,6 +162,7 @@ fun PermissionSettingsSection(
     onOpenSettings: () -> Unit,
     onOpenBatteryGuide: () -> Unit,
     modifier: Modifier = Modifier,
+    batteryOptimizationOff: Boolean? = null,
 ) {
     val colors = LearnRunTheme.colors
     val spacing = LearnRunTheme.spacing
@@ -154,10 +178,12 @@ fun PermissionSettingsSection(
                 tone = SettingsKeyTone.GREEN,
             )
             LearnRunSettingsCard {
-                val exempt = permission?.batteryGuideSeen == true
+                val exempt = batteryOptimizationOff ?: (permission?.batteryGuideSeen == true)
                 LearnRunSettingsRow(
                     title = stringResource(R.string.permission_settings_battery_exempt),
                     description = stringResource(R.string.permission_settings_battery_exempt_note),
+                    onClick = onOpenBatteryGuide,
+                    modifier = Modifier.testTag(PermissionSettingsTestTags.BATTERY_GUIDE),
                     trailing = {
                         Text(
                             text =
@@ -169,28 +195,8 @@ fun PermissionSettingsSection(
                         )
                     },
                 )
-                LearnRunSettingsRow(
-                    title = stringResource(R.string.permission_settings_battery_samsung),
-                    description = stringResource(R.string.permission_settings_battery_samsung_note),
-                    divider = true,
-                    onClick = onOpenBatteryGuide,
-                    modifier = Modifier.testTag(PermissionSettingsTestTags.BATTERY_GUIDE),
-                    trailing = {
-                        Text(
-                            text = stringResource(R.string.permission_settings_battery_guide),
-                            style = LearnRunTheme.typography.label,
-                            color = colors.primaryText,
-                        )
-                    },
-                )
             }
         }
-        Text(
-            text = stringResource(R.string.permission_settings_refresh_note),
-            style = LearnRunTheme.typography.caption,
-            color = colors.textSecondary,
-            modifier = Modifier.padding(horizontal = spacing.xs),
-        )
     }
 }
 

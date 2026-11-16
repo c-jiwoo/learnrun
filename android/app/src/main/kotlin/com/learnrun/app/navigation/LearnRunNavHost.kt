@@ -151,6 +151,7 @@ import com.learnrun.feature.assessment.guide.FirstAssessmentGuideCard
 import com.learnrun.feature.assessment.locked.StageLockedContent
 import com.learnrun.feature.feedback.AiFeedbackConsentNotice
 import com.learnrun.feature.foundation.battery.BatteryGuideRoute
+import com.learnrun.feature.foundation.battery.rememberBatteryOptimizationOff
 import com.learnrun.feature.foundation.permission.PermissionFlowRoute
 import com.learnrun.feature.foundation.permission.PermissionSettingsRoute
 import com.learnrun.feature.foundation.permission.rememberPermissionActionLauncher
@@ -1079,7 +1080,8 @@ fun LearnRunNavHost(
                     val voiceOn = voiceGuidance?.enabled?.collectAsStateWithLifecycle()
                     val scope = rememberCoroutineScope()
                     SettingsScreen(
-                        summary = settingsSummary?.invoke() ?: SettingsSummary(),
+                        // 배터리 최적화는 OS 값이라 화면에 돌아올 때마다 다시 읽는다.
+                        summary = (settingsSummary?.invoke() ?: SettingsSummary()).copy(batteryExempt = rememberBatteryOptimizationOff()),
                         onItemClick = { item -> navController.navigate(LearnRunRoutes.settingsItem(item)) },
                         voiceGuideOn = voiceOn?.value,
                         onVoiceGuideChange = { on -> voiceGuidance?.let { scope.launch { it.setEnabled(on) } } },
@@ -1496,7 +1498,7 @@ fun LearnRunNavHost(
 
                         // 설정에서 다시 연 배터리 안내는 끝나면 이전 화면으로 돌아간다(FR-011).
                         item == SettingsItem.BATTERY -> {
-                            BatteryGuideRoute(provider = permissionStateProvider, onFinished = onBack, onBack = onBack)
+                            BatteryGuideRoute(provider = permissionStateProvider, onFinished = onBack, onBack = onBack, fromSettings = true)
                         }
 
                         else -> {

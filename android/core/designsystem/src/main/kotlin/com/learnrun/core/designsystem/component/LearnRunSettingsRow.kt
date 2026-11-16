@@ -42,15 +42,15 @@ fun LearnRunSettingsCard(
     )
 }
 
-/** 탭 화면(설정·친구) 맨 위 머리말. 작은 설명 줄 아래에 큰 제목을 둔다. */
+/** 탭 화면(설정·친구) 맨 위 머리말. 작은 설명 줄([eyebrow], 없으면 생략) 아래에 큰 제목을 둔다. */
 @Composable
 fun LearnRunPageHeading(
-    eyebrow: String,
+    eyebrow: String?,
     title: String,
     modifier: Modifier = Modifier,
 ) {
     Column(modifier.padding(horizontal = LearnRunTheme.spacing.sm)) {
-        Text(text = eyebrow, style = LearnRunTheme.typography.labelSmall, color = LearnRunTheme.colors.textStrong)
+        if (eyebrow != null) Text(text = eyebrow, style = LearnRunTheme.typography.labelSmall, color = LearnRunTheme.colors.textStrong)
         Text(
             text = title,
             style = LearnRunTheme.typography.display,
@@ -199,6 +199,12 @@ private fun LearnRunSettingsRowLeadingPreview() {
 @Composable
 private fun LearnRunPageHeadingPreview() {
     PreviewScreen { LearnRunPageHeading(eyebrow = "같이 달리는 사람들", title = "친구") }
+}
+
+@Preview(name = "탭 화면 머리말 · 설명 줄 없음")
+@Composable
+private fun LearnRunPageHeadingNoEyebrowPreview() {
+    PreviewScreen { LearnRunPageHeading(eyebrow = null, title = "설정") }
 }
 
 @Preview(name = "그룹 머리 · 오른쪽 개수 · 작은 아바타 행")

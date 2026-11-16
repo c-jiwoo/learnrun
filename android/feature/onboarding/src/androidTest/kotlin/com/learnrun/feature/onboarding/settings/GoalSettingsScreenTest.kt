@@ -122,7 +122,6 @@ class GoalSettingsScreenTest {
         tag(GoalSettingsTestTags.NOTICE).assertTextContains("다음 주 월요일(10월 26일)", substring = true)
         tag(GoalSettingsTestTags.axis(Axis.DURATION)).assertIsSelected()
         composeRule.onNodeWithTag(GoalSettingsTestTags.axis(Axis.WEIGHT)).assertDoesNotExist()
-        tag(GoalSettingsTestTags.AXIS_DESCRIPTION).assertTextEquals(string(R.string.onboarding_goal_howto_duration))
     }
 
     @Test
@@ -143,7 +142,7 @@ class GoalSettingsScreenTest {
         composeRule.onNodeWithText(string(R.string.settings_goal_title_frequency)).assertExists()
         tag(GoalSettingsTestTags.WEEKLY_FREQUENCY).assertExists()
         tag(GoalSettingsTestTags.frequencyStepper.count).assertTextContains("3", substring = true)
-        tag(GoalSettingsTestTags.NOTICE).assertTextContains("다음 주 월요일(10월 26일)", substring = true)
+        tag(GoalSettingsTestTags.NOTICE).assertTextContains("10월 26일(월)", substring = true)
         composeRule.onNodeWithTag(GoalSettingsTestTags.AXIS).assertDoesNotExist()
         composeRule.onNodeWithTag(GoalSettingsTestTags.MEASUREMENT).assertDoesNotExist()
     }
@@ -197,7 +196,6 @@ class GoalSettingsScreenTest {
         ).assertTextEquals(
             composeRule.activity.getString(
                 R.string.settings_goal_saved_reserved,
-                composeRule.activity.getString(R.string.settings_goal_date, 10, 26),
             ),
         )
     }
@@ -245,10 +243,10 @@ class GoalSettingsScreenTest {
     fun blankGoalWithStageIsSavedImmediately() {
         open()
         tag(GoalSettingsTestTags.axis(Axis.DISTANCE)).performClick()
-        // 고정 거리 칸을 비워 두면 5km로 본다는 안내만 보이고 값은 비운 채 저장한다(FR-028).
+        // 고정 거리 칸은 기본값 5km로 채워져 보이고 그대로 저장된다(FR-028, 2026-11-16).
         tag(GoalSettingsTestTags.SAVE).performClick()
         composeRule.waitUntil { storedProfile().axis == Axis.DISTANCE }
-        assertEquals(null, storedProfile().goal)
+        assertEquals(5_000.0, storedProfile().goal?.distanceMeters)
         assertTrue(pending().isEmpty())
         composeRule.onNodeWithTag(GoalTestTags.ERROR).assertDoesNotExist()
         tag(GoalSettingsTestTags.SAVED).assertTextEquals(string(R.string.settings_goal_saved_applied))
@@ -258,7 +256,7 @@ class GoalSettingsScreenTest {
     fun withoutStageChangesApplyRightAway() {
         open(withStage = false)
 
-        tag(GoalSettingsTestTags.NOTICE).assertTextEquals(string(R.string.settings_goal_notice_immediate))
+        composeRule.onNodeWithTag(GoalSettingsTestTags.NOTICE).assertDoesNotExist()
         tag(GoalSettingsTestTags.axis(Axis.DISTANCE)).performClick()
         tag(GoalTestTags.DISTANCE_INPUT).performTextReplacement("5")
         tag(GoalSettingsTestTags.frequencyStepper.plus).performClick()

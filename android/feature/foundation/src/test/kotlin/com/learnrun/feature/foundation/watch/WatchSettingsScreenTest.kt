@@ -77,7 +77,7 @@ class WatchSettingsScreenTest {
 
         composeRule.onNodeWithTag(WatchSettingsTestTags.STATUS).assertTextEquals("연결 안 됨")
         assertText("이렇게 연결해요")
-        assertText("워치에 런런 앱 설치")
+        assertText("워치에 앱 설치")
         assertText("워치 측정 권한 허용")
         assertText("Health Connect 읽기 허용")
         composeRule.onNodeWithTag(WatchSettingsTestTags.CONNECT).assertIsEnabled()
@@ -116,14 +116,14 @@ class WatchSettingsScreenTest {
         show(state(WatchSetupIssue.UNREACHABLE))
 
         composeRule.onNodeWithTag(WatchSettingsTestTags.STATUS).assertTextEquals("끊김")
-        assertText("워치와 연결이 끊겼어요. 워치가 켜져 있고 휴대폰과 가까이 있는지 확인해 주세요")
+        assertText("워치가 켜져 있고 휴대폰 가까이 있는지 확인해 주세요")
     }
 
     @Test
     fun unreachableWatchOffersReconnectCheck() {
         show(state(WatchSetupIssue.UNREACHABLE))
 
-        assertText("워치와 연결이 끊겼어요. 워치가 켜져 있고 휴대폰과 가까이 있는지 확인해 주세요")
+        assertText("워치가 켜져 있고 휴대폰 가까이 있는지 확인해 주세요")
         clickTag(WatchSettingsTestTags.RECONNECT)
 
         assertEquals(listOf<WatchSettingsAction>(WatchSettingsAction.Reconnect), actions)
@@ -148,7 +148,7 @@ class WatchSettingsScreenTest {
         show(state(issue = null, heartRate = HealthPermissionUi.DENIED, weight = HealthPermissionUi.DENIED))
 
         composeRule.onNodeWithTag(WatchSettingsTestTags.STATUS).assertTextEquals("연결됨")
-        assertText("끊긴 구간 채우기와 체중 읽기는 Health Connect 권한이 있어야 해요")
+        composeRule.onNodeWithTag(WatchSettingsTestTags.HEALTH_CONNECT_GUIDE).assertDoesNotExist()
         composeRule.onNodeWithTag(WatchSettingsTestTags.HEART_RATE_VALUE).assertTextEquals("꺼짐")
         composeRule.onNodeWithTag(WatchSettingsTestTags.WEIGHT_VALUE).assertTextEquals("꺼짐")
 
@@ -198,5 +198,22 @@ class WatchSettingsScreenTest {
         composeRule.onNodeWithTag(WatchSettingsTestTags.BACK).performClick()
 
         assertEquals(listOf(WatchSettingsAction.Back), actions)
+    }
+
+    @Test
+    fun linkedButUnreachableWatchHidesConnectSteps() {
+        show(state(WatchSetupIssue.UNREACHABLE))
+
+        composeRule.onNodeWithText("이렇게 연결해요").assertDoesNotExist()
+    }
+
+    @Test
+    fun disconnectedWatchKeepsHealthConnectRequestWhenWeightIsOff() {
+        show(state(WatchSetupIssue.NOT_LINKED, heartRate = HealthPermissionUi.DENIED, weight = HealthPermissionUi.DENIED))
+
+        assertText("체중은 권한이 없어 읽지 못해요")
+        clickTag(WatchSettingsTestTags.HEALTH_CONNECT_REQUEST)
+
+        assertEquals(listOf(WatchSettingsAction.RequestHealthConnect), actions)
     }
 }

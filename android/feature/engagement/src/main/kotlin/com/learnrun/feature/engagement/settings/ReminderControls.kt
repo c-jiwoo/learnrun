@@ -40,16 +40,12 @@ import com.learnrun.core.designsystem.R as DesignR
 
 private val TIME: DateTimeFormatter = DateTimeFormatter.ofPattern("a h:mm", Locale.KOREAN)
 private val NEXT: DateTimeFormatter = DateTimeFormatter.ofPattern("EEEE a h:mm", Locale.KOREAN)
-private val PREVIEW_DATE: DateTimeFormatter = DateTimeFormatter.ofPattern("M월 d일 EEEE", Locale.KOREAN)
 
 /** "오전 7:00" */
 internal fun formatReminderTime(time: LocalTime): String = TIME.format(time)
 
 /** "화요일 오후 7:00" */
 internal fun formatNextReminder(at: ZonedDateTime): String = NEXT.format(at)
-
-/** "10월 20일 화요일" */
-internal fun formatPreviewDate(date: java.time.LocalDate): String = PREVIEW_DATE.format(date)
 
 internal val ALL_DAYS: Set<Int> = (1..7).toSet()
 
