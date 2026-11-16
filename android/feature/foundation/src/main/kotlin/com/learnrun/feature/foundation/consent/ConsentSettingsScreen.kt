@@ -92,7 +92,7 @@ fun ConsentSettingsRoute(
 }
 
 /**
- * 설정 > 개인정보·동의 > 동의 관리(FR-016, 디자인 188). 항목마다 지금 동의 상태 스위치와 보내는 것, 거둘 때 달라지는 것을 보여 준다.
+ * 설정 > 개인정보·동의 > 동의 관리(FR-016, 디자인 188). 항목마다 지금 동의 상태 스위치와 보내는 것을 보여 준다. 철회하면 달라지는 것은 철회 확인 창에서 알린다.
  * [onOpenHistory]가 있으면 맨 아래에 동의·철회 기록 보기 링크를 둔다.
  */
 @Composable
@@ -117,6 +117,7 @@ fun ConsentSettingsScreen(
         overlay = {
             WithdrawSheet(
                 visible = confirming != null,
+                kind = lastConfirming,
                 onConfirm = {
                     confirming = null
                     lastConfirming?.let(onWithdraw)
@@ -170,6 +171,7 @@ private fun HistoryLink(onClick: () -> Unit) {
 @Composable
 private fun WithdrawSheet(
     visible: Boolean,
+    kind: ConsentKind?,
     onConfirm: () -> Unit,
     onDismiss: () -> Unit,
 ) {
@@ -182,12 +184,14 @@ private fun WithdrawSheet(
             color = LearnRunTheme.colors.textPrimary,
             modifier = Modifier.semantics { heading() },
         )
-        Text(
-            text = stringResource(R.string.consent_withdraw_confirm_message),
-            style = LearnRunTheme.typography.body,
-            color = LearnRunTheme.colors.textStrong,
-            modifier = Modifier.padding(top = spacing.sm),
-        )
+        if (kind != null) {
+            Text(
+                text = stringResource(kind.withdrawMessage()),
+                style = LearnRunTheme.typography.body,
+                color = LearnRunTheme.colors.textStrong,
+                modifier = Modifier.padding(top = spacing.sm),
+            )
+        }
         Column(
             modifier = Modifier.fillMaxWidth().padding(top = spacing.xl),
             verticalArrangement = Arrangement.spacedBy(spacing.md),
@@ -280,12 +284,6 @@ private fun ConsentItemCard(
                     .background(colors.field)
                     .padding(horizontal = spacing.section, vertical = spacing.section),
         )
-        Text(
-            text = stringResource(item.kind.offNote()),
-            style = LearnRunTheme.typography.caption,
-            color = colors.textSecondary,
-            modifier = Modifier.padding(top = spacing.sm),
-        )
         if (item.awaitingSync) {
             Text(
                 text = stringResource(R.string.consent_awaiting_sync),
@@ -369,11 +367,12 @@ private fun ConsentKind.requirement(): Int =
         ConsentKind.TRAINING -> R.string.consent_settings_optional
     }
 
+// 철회 확인 창 본문. 철회하면 무엇이 달라지는지 동의마다 다르게 쓴다.
 @StringRes
-private fun ConsentKind.offNote(): Int =
+private fun ConsentKind.withdrawMessage(): Int =
     when (this) {
-        ConsentKind.AI_FEEDBACK -> R.string.consent_settings_ai_feedback_off
-        ConsentKind.TRAINING -> R.string.consent_settings_training_off
+        ConsentKind.AI_FEEDBACK -> R.string.consent_withdraw_confirm_message_ai_feedback
+        ConsentKind.TRAINING -> R.string.consent_withdraw_confirm_message_training
     }
 
 @Composable

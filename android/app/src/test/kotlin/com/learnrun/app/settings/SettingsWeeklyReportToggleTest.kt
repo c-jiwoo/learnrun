@@ -70,7 +70,7 @@ class SettingsWeeklyReportToggleTest {
             }
         }
 
-        composeRule.onNodeWithText("월요일 아침에 지난주 리포트가 나오면 알려 드려요").performScrollTo()
+        composeRule.onNodeWithText("월요일 아침에 알려 드려요").performScrollTo()
         composeRule
             .onNodeWithContentDescription("주간 리포트 알림")
             .performScrollTo()

@@ -89,7 +89,6 @@ import com.learnrun.core.designsystem.R as DesignR
 
 object GoalSettingsTestTags {
     const val AXIS = "settings_goal_axis"
-    const val AXIS_DESCRIPTION = "settings_goal_axis_description"
     const val VALUE = "settings_goal_value"
     const val WEEKLY_FREQUENCY = "settings_goal_weekly_frequency"
     const val NOTICE = "settings_goal_notice"
@@ -107,6 +106,8 @@ object GoalSettingsTestTags {
     val frequencyStepper = StepperTags("settings_goal_frequency_minus", "settings_goal_frequency_count", "settings_goal_frequency_plus")
 
     fun axis(axis: Axis) = "settings_goal_axis_${axis.name}"
+
+    fun frequencyChip(count: Int) = "settings_goal_frequency_chip_$count"
 
     fun pickOption(index: Int) = "settings_goal_pick_option_$index"
 
@@ -176,6 +177,7 @@ fun GoalSettingsRoute(
             ),
         onConfirmJourneyEnd = viewModel::confirmJourneyEnd,
         onDismissJourneyEnd = viewModel::dismissJourneyEnd,
+        onSelectFrequency = viewModel::selectWeeklyFrequency,
     )
 }
 
@@ -210,6 +212,7 @@ fun GoalSettingsScreen(
     pickActions: GoalPickActions = GoalPickActions(),
     onConfirmJourneyEnd: () -> Unit = {},
     onDismissJourneyEnd: () -> Unit = {},
+    onSelectFrequency: (Int) -> Unit = {},
 ) {
     if (state.snapshot == null) return
     val colors = LearnRunTheme.colors
@@ -233,8 +236,8 @@ fun GoalSettingsScreen(
             LearnRunKeycapButton(
                 text = stringResource(R.string.settings_goal_save),
                 onClick = goalActions.submit,
-                // 필수 칸(최종 목표를 넣었을 때의 고정값)이 비면 잠근다. 칸에 "필수"와 이유가 보인다(019 FR-005).
-                enabled = !state.saving && state.goal.missingRequired() == null,
+                // 바꾼 것이 없거나 필수 칸(최종 목표를 넣었을 때의 고정값)이 비면 잠근다. 칸에 "필수"와 이유가 보인다(019 FR-005).
+                enabled = !state.saving && state.changed && state.goal.missingRequired() == null,
                 modifier = Modifier.testTag(GoalSettingsTestTags.SAVE),
             )
         },
@@ -256,6 +259,7 @@ fun GoalSettingsScreen(
                 canIncrease = state.canIncrease,
                 onDecrease = onDecrease,
                 onIncrease = onIncrease,
+                onSelect = onSelectFrequency,
             )
         }
         if (showGoal) MeasurementCard(state, onReassess)
@@ -270,19 +274,17 @@ fun GoalSettingsScreen(
                             stringResource(R.string.settings_goal_saved_applied)
                         }
 
-                        GoalSettingsSaved.Unchanged -> {
-                            stringResource(R.string.settings_goal_unchanged)
-                        }
-
                         GoalSettingsSaved.Cancelled -> {
                             stringResource(R.string.settings_goal_saved_cancelled)
                         }
 
+                        // 적용일은 바로 위 "적용 예정" 카드에 있어 주간 빈도만 예약했으면 다시 쓰지 않는다.
                         is GoalSettingsSaved.Reserved -> {
-                            stringResource(
-                                if (saved.appliedImmediately) R.string.settings_goal_saved_mixed else R.string.settings_goal_saved_reserved,
-                                dateText(saved.effectiveOn),
-                            )
+                            if (saved.appliedImmediately) {
+                                stringResource(R.string.settings_goal_saved_mixed, dateText(saved.effectiveOn))
+                            } else {
+                                stringResource(R.string.settings_goal_saved_reserved)
+                            }
                         }
                     },
                 style = LearnRunTheme.typography.label,
@@ -484,8 +486,8 @@ private fun RecordSuggestion(
 }
 
 /**
- * 언제 적용되는지 알리는 옅은 파랑 안내. 스테이지를 시작했으면 다음 주 월요일 날짜를 굵게 쓴다.
- * [frequencyOnly]면 주간 빈도 화면이라 목표 이야기를 빼고 주간 빈도 적용 시점만 쓴다.
+ * 언제 적용되는지 알리는 옅은 파랑 안내. 스테이지를 시작했을 때만 다음 주 월요일 날짜를 굵게 쓴다. 첫 측정 전에는 바로 적용돼 안내하지 않는다.
+ * [frequencyOnly]면 주간 빈도 화면이라 목표 이야기를 빼고 "11월 23일(월)"처럼 "적용 예정" 카드와 같은 날짜로 쓴다.
  */
 @Composable
 private fun Notice(
@@ -493,22 +495,24 @@ private fun Notice(
     today: LocalDate,
     frequencyOnly: Boolean,
 ) {
-    val text =
-        if (hasStage) {
-            val monday = today.with(TemporalAdjusters.next(DayOfWeek.MONDAY))
-            val bold = stringResource(R.string.settings_goal_notice_reserve_date, monday.monthValue, monday.dayOfMonth)
-            val sentence =
-                stringResource(
-                    if (frequencyOnly) R.string.settings_goal_notice_reserve_frequency else R.string.settings_goal_notice_reserve,
-                    bold,
-                )
-            val start = sentence.indexOf(bold)
-            buildAnnotatedString {
-                append(sentence)
-                if (start >= 0) addStyle(SpanStyle(fontWeight = LearnRunTheme.typography.label.fontWeight), start, start + bold.length)
-            }
+    if (!hasStage) return
+    val monday = today.with(TemporalAdjusters.next(DayOfWeek.MONDAY))
+    val bold =
+        if (frequencyOnly) {
+            dateText(monday)
         } else {
-            AnnotatedString(stringResource(R.string.settings_goal_notice_immediate))
+            stringResource(R.string.settings_goal_notice_reserve_date, monday.monthValue, monday.dayOfMonth)
+        }
+    val sentence =
+        stringResource(
+            if (frequencyOnly) R.string.settings_goal_notice_reserve_frequency else R.string.settings_goal_notice_reserve,
+            bold,
+        )
+    val start = sentence.indexOf(bold)
+    val text =
+        buildAnnotatedString {
+            append(sentence)
+            if (start >= 0) addStyle(SpanStyle(fontWeight = LearnRunTheme.typography.label.fontWeight), start, start + bold.length)
         }
     LearnRunSettingsNote(
         text = text,
@@ -520,29 +524,18 @@ private fun Notice(
 private data class AxisOption(
     val axis: Axis,
     @param:StringRes val title: Int,
-    @param:StringRes val description: Int,
     @param:DrawableRes val icon: Int,
 )
 
-// 온보딩과 같은 시간 고정·거리 고정 두 개다(2026-11-09, FR-004). 이름·설명도 온보딩 카드와 같은 문구를 쓴다.
+// 온보딩과 같은 시간 고정·거리 고정 두 개다(2026-11-09, FR-004). 이름도 온보딩 카드와 같은 문구를 쓴다.
 private val axisOptions =
     listOf(
-        AxisOption(
-            Axis.DURATION,
-            R.string.onboarding_goal_card_duration,
-            R.string.onboarding_goal_howto_duration,
-            DesignR.drawable.ic_lucide_timer,
-        ),
-        AxisOption(
-            Axis.DISTANCE,
-            R.string.onboarding_goal_card_distance,
-            R.string.onboarding_goal_howto_distance,
-            DesignR.drawable.ic_lucide_route,
-        ),
+        AxisOption(Axis.DURATION, R.string.onboarding_goal_card_duration, DesignR.drawable.ic_lucide_timer),
+        AxisOption(Axis.DISTANCE, R.string.onboarding_goal_card_distance, DesignR.drawable.ic_lucide_route),
     )
 
 /**
- * 목표 종류 키 두 개를 한 줄에 두고, 고른 목표가 여정을 어떻게 바꾸는지 바로 아래에 보인다.
+ * 목표 종류 키 두 개를 한 줄에 둔다. 키 이름이 축을 말해 아래 축 설명 줄은 두지 않는다(2026-11-16).
  * 예전 기록 줄이기는 거리 고정, 예전 체중 줄이기는 시간 고정으로 보인다([fixedGoalAxis]).
  */
 @Composable
@@ -567,17 +560,6 @@ private fun AxisCard(
                     enabled = goal.loaded,
                     onClick = { actions.selectAxis(option.axis) },
                     modifier = Modifier.weight(1f).testTag(GoalSettingsTestTags.axis(option.axis)),
-                )
-            }
-        }
-        val selected = axisOptions.firstOrNull { it.axis == goal.axis?.fixedGoalAxis() }
-        AnimatedContent(targetState = selected, transitionSpec = { fadeIn() togetherWith fadeOut() }, label = "axisDescription") { option ->
-            if (option != null) {
-                Text(
-                    text = stringResource(option.description),
-                    style = LearnRunTheme.typography.caption,
-                    color = LearnRunTheme.colors.textSecondary,
-                    modifier = Modifier.padding(top = spacing.sm).testTag(GoalSettingsTestTags.AXIS_DESCRIPTION),
                 )
             }
         }
@@ -617,7 +599,7 @@ private fun AxisKey(
     }
 }
 
-/** 주간 빈도 −/+(1~7회). 온보딩 주간 빈도 단계와 같은 스테퍼와 범위 눈금을 쓴다. 요일은 정하지 않는다. */
+/** 주간 빈도 −/+(1~7회). 온보딩 주간 빈도 단계와 같은 스테퍼를 쓰고, 아래 1~7 키를 누르면 그 값으로 바로 고른다. 요일은 정하지 않는다. */
 @Composable
 private fun FrequencyCard(
     count: Int,
@@ -625,19 +607,13 @@ private fun FrequencyCard(
     canIncrease: Boolean,
     onDecrease: () -> Unit,
     onIncrease: () -> Unit,
+    onSelect: (Int) -> Unit,
 ) {
     val colors = LearnRunTheme.colors
     val spacing = LearnRunTheme.spacing
     val range = OnboardingRules.WEEKLY_FREQUENCY
     SectionCard(
         title = stringResource(R.string.onboarding_frequency_title),
-        trailing = {
-            Text(
-                stringResource(R.string.settings_goal_flags, count),
-                style = LearnRunTheme.typography.labelSmall,
-                color = colors.textSecondary,
-            )
-        },
         modifier = Modifier.testTag(GoalSettingsTestTags.WEEKLY_FREQUENCY),
     ) {
         Column(
@@ -654,18 +630,18 @@ private fun FrequencyCard(
                 tags = GoalSettingsTestTags.frequencyStepper,
                 unit = stringResource(R.string.onboarding_frequency_times),
             )
-            // 고를 수 있는 범위 눈금. 숫자는 −/+로만 바꾸고 눈금은 보여 주기만 한다.
+            // 1~7회 키. 누르면 그 횟수로 바로 고른다.
             Row(
-                modifier = Modifier.fillMaxWidth().clearAndSetSemantics {},
+                modifier = Modifier.fillMaxWidth().selectableGroup(),
                 horizontalArrangement = Arrangement.spacedBy(spacing.sm),
             ) {
                 range.forEach { n ->
                     LearnRunChoiceChip(
                         text = n.toString(),
                         selected = n == count,
-                        onClick = null,
+                        onClick = { onSelect(n) },
                         numeric = true,
-                        modifier = Modifier.weight(1f),
+                        modifier = Modifier.weight(1f).testTag(GoalSettingsTestTags.frequencyChip(n)),
                     )
                 }
             }
@@ -678,7 +654,7 @@ private fun FrequencyCard(
     }
 }
 
-/** 실력 측정(003 재측정) 진입. 마지막 유효 측정의 날짜와 이어 달린 시간을 함께 보인다. */
+/** 실력 측정(003 재측정) 진입. 마지막 유효 측정 날짜를 보인다. */
 @Composable
 private fun MeasurementCard(
     state: GoalSettingsUiState,
@@ -687,9 +663,8 @@ private fun MeasurementCard(
     val colors = LearnRunTheme.colors
     val spacing = LearnRunTheme.spacing
     val last = state.snapshot?.lastValidMeasurement
-    // 유효한 측정이 없으면 날짜·시간 안내 없이 제목만 둔다.
+    // 유효한 측정이 없으면 날짜 없이 제목만 둔다.
     val date = last?.measuredAt?.atZone(ZoneId.systemDefault())?.toLocalDate()
-    val minutes = last?.sustainedMs?.div(MS_PER_MINUTE)?.toInt()
     LearnRunCard(
         Modifier
             .fillMaxWidth()
@@ -705,9 +680,9 @@ private fun MeasurementCard(
                     style = LearnRunTheme.typography.title,
                     color = colors.textPrimary,
                 )
-                if (date != null && minutes != null) {
+                if (date != null) {
                     Text(
-                        text = stringResource(R.string.settings_goal_measurement_note, date.monthValue, date.dayOfMonth, minutes),
+                        text = stringResource(R.string.settings_goal_measurement_note, date.monthValue, date.dayOfMonth),
                         style = LearnRunTheme.typography.caption,
                         color = colors.textSecondary,
                     )

@@ -76,15 +76,18 @@ fun BatteryGuideRoute(
     modifier: Modifier = Modifier,
     manufacturer: String = Build.MANUFACTURER,
     onBack: (() -> Unit)? = null,
+    fromSettings: Boolean = false,
 ) {
     BatteryGuideRoute(
         viewModel = viewModel { BatteryGuideViewModel(provider, manufacturer) },
         onFinished = onFinished,
         modifier = modifier,
         onBack = onBack,
+        fromSettings = fromSettings,
     )
 }
 
+/** [fromSettings]면 설정에서 다시 연 것이라 아래 버튼을 "닫기"로 쓴다. 첫 실행 흐름은 "나중에"다. */
 @Composable
 fun BatteryGuideRoute(
     viewModel: BatteryGuideViewModel,
@@ -92,7 +95,10 @@ fun BatteryGuideRoute(
     modifier: Modifier = Modifier,
     launcherFactory: @Composable () -> BatterySettingsLauncher = { rememberBatterySettingsLauncher() },
     onBack: (() -> Unit)? = null,
+    fromSettings: Boolean = false,
 ) {
+    // 제목 "배터리 최적화가 꺼져 있어요"는 설정에서 다시 열었을 때만 쓴다. 첫 실행 흐름은 늘 같은 안내다.
+    val optimizationOff = fromSettings && rememberBatteryOptimizationOff() == true
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val launcher by rememberUpdatedState(launcherFactory())
     val currentOnFinished by rememberUpdatedState(onFinished)
@@ -112,6 +118,8 @@ fun BatteryGuideRoute(
         onSkip = viewModel::onSkip,
         modifier = modifier,
         onBack = onBack,
+        fromSettings = fromSettings,
+        optimizationOff = optimizationOff,
     )
 }
 
@@ -119,6 +127,7 @@ fun BatteryGuideRoute(
  * 배터리 안내 화면(Figma 212). 위에 설정 순서 3단계 카드, 삼성이면 절전 예외 앱 안내, 아래에 "설정으로 가기"와 "나중에"를 둔다.
  * "설정으로 가기"는 배터리 최적화 설정을 열고, 한 번 연 뒤에는 "설정했어요"로 바뀌어 [onDone]을 부른다.
  * 삼성 안내를 누르면 앱 정보(배터리 '제한 없음')를 연다.
+ * [fromSettings]면 아래 버튼이 "닫기"이고, [optimizationOff]면(이미 최적화에서 빠짐) 제목이 "배터리 최적화가 꺼져 있어요"다.
  */
 @Composable
 fun BatteryGuideScreen(
@@ -131,6 +140,8 @@ fun BatteryGuideScreen(
     onSkip: () -> Unit,
     modifier: Modifier = Modifier,
     onBack: (() -> Unit)? = null,
+    fromSettings: Boolean = false,
+    optimizationOff: Boolean = false,
 ) {
     val colors = LearnRunTheme.colors
     val spacing = LearnRunTheme.spacing
@@ -169,7 +180,7 @@ fun BatteryGuideScreen(
             val linkHeight = with(LocalDensity.current) { labelLineHeight.toDp() }
             Box(Modifier.padding(top = LearnRunTheme.spacing.sm).height(linkHeight), contentAlignment = Alignment.Center) {
                 LearnRunTextLink(
-                    text = stringResource(R.string.battery_guide_skip),
+                    text = stringResource(if (fromSettings) R.string.battery_guide_close else R.string.battery_guide_skip),
                     onClick = onSkip,
                     enabled = !finishing,
                     color = colors.textSecondary,
@@ -179,7 +190,7 @@ fun BatteryGuideScreen(
         },
     ) {
         FirstRunHeading(
-            title = stringResource(R.string.battery_guide_title),
+            title = stringResource(if (optimizationOff) R.string.battery_guide_title_done else R.string.battery_guide_title),
             modifier = Modifier.enterUp(),
             titleStyle = LearnRunTheme.typography.headlineLarge,
         )

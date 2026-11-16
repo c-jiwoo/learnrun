@@ -262,18 +262,12 @@ private fun TimeCard(
         contentPadding = PaddingValues(start = spacing.lg, end = spacing.md, top = spacing.section, bottom = spacing.section),
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Column(Modifier.weight(1f)) {
-                Text(
-                    text = stringResource(R.string.engagement_reminder_time_title),
-                    style = LearnRunTheme.typography.title,
-                    color = colors.textPrimary,
-                )
-                Text(
-                    text = stringResource(R.string.engagement_reminder_time_hint),
-                    style = LearnRunTheme.typography.caption,
-                    color = colors.textSecondary,
-                )
-            }
+            Text(
+                text = stringResource(R.string.engagement_reminder_time_title),
+                style = LearnRunTheme.typography.title,
+                color = colors.textPrimary,
+                modifier = Modifier.weight(1f),
+            )
             ReminderTimeButton(time, onTimeClick, Modifier.testTag(NotificationSettingsTestTags.TIME))
         }
     }
@@ -374,7 +368,7 @@ private fun PreviewCard(preview: ReminderPreview) {
         contentPadding = PaddingValues(spacing.lg),
     ) {
         Text(
-            text = stringResource(R.string.engagement_reminder_preview_title, formatPreviewDate(preview.fireDate)),
+            text = stringResource(R.string.engagement_reminder_preview_title),
             style = LearnRunTheme.typography.labelSmall,
             color = colors.textSecondary,
         )

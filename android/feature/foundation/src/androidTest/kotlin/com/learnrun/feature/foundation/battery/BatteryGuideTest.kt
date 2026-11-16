@@ -87,7 +87,7 @@ class BatteryGuideTest {
         composeRule.runOnIdle { assertEquals(listOf(BatterySettingsTarget.APP_DETAILS), launched) }
     }
 
-    // "나중에"로 건너뛰면 본 것으로 저장하고, 설정 "기록이 끊겨요"에서 다시 연다.
+    // "나중에"로 건너뛰면 본 것으로 저장하고, 설정 "배터리" 구역에서 다시 연다.
     @Test
     fun laterSavesSeenAndSettingsReopensGuide() {
         var showGuide by mutableStateOf(true)

@@ -154,7 +154,8 @@ fun WatchSettingsScreen(
         backButtonModifier = Modifier.testTag(WatchSettingsTestTags.BACK),
     ) {
         WatchStatusCard(state = state, onAction = onAction)
-        if (state.status != WatchStatus.CONNECTED) ConnectStepsCard()
+        // 연결을 시작하기 전(워치 없음·지원 안 함·아직 연결 안 함)에만 연결 순서를 보인다.
+        if (!state.linked) ConnectStepsCard()
         HealthConnectCard(state = state, onAction = onAction)
     }
 }
@@ -246,30 +247,33 @@ private fun ConnectStepsCard() {
         Column(Modifier.padding(top = spacing.xxs, bottom = spacing.xs)) {
             STEPS.forEachIndexed { index, (title, body) ->
                 if (index > 0) Divider()
-                StepRow(number = index + 1, title = stringResource(title), body = stringResource(body))
+                StepRow(number = index + 1, title = stringResource(title), body = body?.let { stringResource(it) })
             }
         }
     }
 }
 
-private val STEPS =
+// 이름만으로 뜻이 통하는 단계는 설명 줄을 두지 않는다.
+private val STEPS: List<Pair<Int, Int?>> =
     listOf(
         R.string.watch_step_install_title to R.string.watch_step_install_body,
-        R.string.watch_step_permission_title to R.string.watch_step_permission_body,
-        R.string.watch_step_health_title to R.string.watch_step_health_body,
+        R.string.watch_step_permission_title to null,
+        R.string.watch_step_health_title to null,
     )
 
 @Composable
 private fun StepRow(
     number: Int,
     title: String,
-    body: String,
+    body: String?,
 ) {
     val colors = LearnRunTheme.colors
     val spacing = LearnRunTheme.spacing
     Row(
         modifier = Modifier.fillMaxWidth().padding(top = spacing.md, bottom = spacing.sm),
         horizontalArrangement = Arrangement.spacedBy(spacing.md),
+        // 설명 줄이 없는 단계는 이름 한 줄만 남아 번호 키 가운데에 맞춘다.
+        verticalAlignment = if (body == null) Alignment.CenterVertically else Alignment.Top,
     ) {
         // 번호 키: 옅은 파랑 면 아래에 카드 lip을 깐다(LearnRunSoftIconTile과 같은 모양).
         val shape = LearnRunTheme.shapes.iconKey
@@ -292,7 +296,7 @@ private fun StepRow(
         }
         Column(Modifier.weight(1f)) {
             Text(text = title, style = LearnRunTheme.typography.label, color = colors.textPrimary)
-            Text(text = body, style = LearnRunTheme.typography.caption, color = colors.textSecondary)
+            if (body != null) Text(text = body, style = LearnRunTheme.typography.caption, color = colors.textSecondary)
         }
     }
 }
@@ -334,8 +338,8 @@ private fun PermissionValue(
 }
 
 /**
- * Health Connect가 없으면 설치 안내, 연결을 시작한 뒤 권한이 없으면 무엇이 안 되는지와 요청·설정 이동을 보여 준다(US1-7, US4-4).
- * 연결 전에는 워치 연결 순서에서 함께 묻기 때문에 따로 안내하지 않는다.
+ * Health Connect가 없으면 설치 안내, 권한이 꺼져 있으면 요청·설정 이동을 보여 준다(US1-7, US4-4). 꺼진 줄은 위 행 값("꺼짐")이 이미 말한다.
+ * 심박은 워치를 연결해야 쓰므로 연결 전에는 묻지 않는다. 체중은 워치와 상관없이 읽으므로 연결을 해제해도 꺼져 있으면 요청 버튼을 남긴다.
  */
 @Composable
 private fun HealthConnectGuide(
@@ -343,25 +347,29 @@ private fun HealthConnectGuide(
     onAction: (WatchSettingsAction) -> Unit,
 ) {
     val permissions = listOf(state.healthConnectHeartRate, state.healthConnectWeight)
+    val unavailable = HealthPermissionUi.UNAVAILABLE in permissions
+    val heartRateDenied = state.linked && state.healthConnectHeartRate == HealthPermissionUi.DENIED
+    val weightDenied = state.healthConnectWeight == HealthPermissionUi.DENIED
+    if (!unavailable && !heartRateDenied && !weightDenied) return
     val guide =
         when {
-            HealthPermissionUi.UNAVAILABLE in permissions -> R.string.health_connect_guide_unavailable
-            !state.linked -> null
-            state.healthConnectHeartRate == HealthPermissionUi.DENIED -> R.string.health_connect_guide_denied
-            state.healthConnectWeight == HealthPermissionUi.DENIED -> R.string.health_connect_guide_weight_denied
+            unavailable -> R.string.health_connect_guide_unavailable
+            weightDenied && !heartRateDenied -> R.string.health_connect_guide_weight_denied
             else -> null
-        } ?: return
+        }
     Column(
         modifier = Modifier.padding(bottom = LearnRunTheme.spacing.section),
         verticalArrangement = Arrangement.spacedBy(LearnRunTheme.spacing.md),
     ) {
-        Text(
-            text = stringResource(guide),
-            style = LearnRunTheme.typography.bodySmall,
-            color = LearnRunTheme.colors.cautionText,
-            modifier = Modifier.testTag(WatchSettingsTestTags.HEALTH_CONNECT_GUIDE),
-        )
-        if (guide != R.string.health_connect_guide_unavailable) {
+        if (guide != null) {
+            Text(
+                text = stringResource(guide),
+                style = LearnRunTheme.typography.bodySmall,
+                color = LearnRunTheme.colors.cautionText,
+                modifier = Modifier.testTag(WatchSettingsTestTags.HEALTH_CONNECT_GUIDE),
+            )
+        }
+        if (!unavailable) {
             SubAction(R.string.health_connect_action_request, WatchSettingsTestTags.HEALTH_CONNECT_REQUEST) {
                 onAction(WatchSettingsAction.RequestHealthConnect)
             }
