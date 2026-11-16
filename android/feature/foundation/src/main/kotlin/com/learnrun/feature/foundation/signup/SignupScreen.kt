@@ -408,7 +408,8 @@ private fun BodyField(
         label = stringResource(label),
         placeholder = stringResource(R.string.signup_body_unset),
         isError = isError,
-        modifier = modifier.testTag(tag),
+        modifier = modifier,
+        fieldModifier = Modifier.testTag(tag),
     )
 }
 

@@ -77,7 +77,8 @@ class GpsStartBarTest {
             state = state.copy(gps = GpsStatus.READY, primaryAction = PreRunPrimaryAction.Start(true))
             notice = true
         }
-        composeRule.onNodeWithText("위치를 잡았어요").performScrollTo().assertIsDisplayed()
+        // 잡힌 상태는 지도 태그가 알려 아래에는 튐 안내만 남는다.
+        composeRule.onNodeWithText("위치를 잡았어요").assertDoesNotExist()
         composeRule.onNodeWithText("바로 출발하면 첫 100~200m 기록이 튈 수 있어요").performScrollTo().assertIsDisplayed()
         composeRule
             .onNodeWithTag(PreRunTestTags.PRIMARY_ACTION)
@@ -96,17 +97,17 @@ class GpsStartBarTest {
     fun watchStartWaitReplacesGpsStatusAndKeepsStartDisabled() {
         state =
             state.copy(
-                gps = GpsStatus.READY,
+                gps = GpsStatus.SEARCHING,
                 waitingForWatchStart = true,
                 primaryAction = PreRunPrimaryAction.Start(false),
             )
         show()
         composeRule.onNodeWithText("워치 연결을 확인하고 있어요").performScrollTo().assertIsDisplayed()
-        composeRule.onNodeWithText("위치를 잡았어요").assertDoesNotExist()
+        composeRule.onNodeWithText("위치를 잡는 중이에요. 잡히면 시작할 수 있어요").assertDoesNotExist()
         composeRule.onNodeWithTag(PreRunTestTags.PRIMARY_ACTION).assertIsNotEnabled()
         composeRule.runOnIdle { state = state.copy(waitingForWatchStart = false) }
         composeRule.onNodeWithText("워치 연결을 확인하고 있어요").assertDoesNotExist()
-        composeRule.onNodeWithText("위치를 잡았어요").performScrollTo().assertIsDisplayed()
+        composeRule.onNodeWithText("위치를 잡는 중이에요. 잡히면 시작할 수 있어요").performScrollTo().assertIsDisplayed()
     }
 
     @Test
