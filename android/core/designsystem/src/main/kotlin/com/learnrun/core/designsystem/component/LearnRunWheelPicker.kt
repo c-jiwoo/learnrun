@@ -41,6 +41,7 @@ import androidx.compose.ui.semantics.ProgressBarRangeInfo
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.customActions
+import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.semantics.progressBarRangeInfo
 import androidx.compose.ui.semantics.setProgress
 import androidx.compose.ui.semantics.stateDescription
@@ -61,6 +62,7 @@ private const val WHEEL_SIDE_ROWS = WHEEL_VISIBLE_ROWS / 2
 /**
  * 위아래로 굴려 하나를 고르는 휠 한 열(019 research R2). 줄 높이는 `sizes.wheelRow`, 보이는 줄은 5개이고 가운데가 선택 줄이다.
  * 손을 떼면 가까운 줄에 맞춰 멈추고(snap), 멈춘 줄을 [onSelect]로 알린다. 위아래 줄을 누르면 그 값을 알리고 그 줄로 굴러간다.
+ * [onSelectedClick]을 주면 선택된 줄을 눌렀을 때 직접 입력 등의 동작을 열 수 있다. 접근성 클릭도 같은 동작이다.
  * [selectedIndex]를 밖에서 바꾸면(범위 끝 고정 등) 그 줄로 옮긴다. [items]가 바뀌어도 같다.
  *
  * 접근성 서비스에는 열 하나를 조절 가능한 값으로 보여 준다. [label]과 지금 값을 읽고, 늘리기·줄이기와 값 바로 정하기 동작을 준다.
@@ -76,6 +78,7 @@ fun LearnRunWheelPicker(
     onSelect: (Int) -> Unit,
     modifier: Modifier = Modifier,
     label: String? = null,
+    onSelectedClick: (() -> Unit)? = null,
 ) {
     require(items.isNotEmpty()) { "휠에 보일 값이 없다" }
     val colors = LearnRunTheme.colors
@@ -137,6 +140,12 @@ fun LearnRunWheelPicker(
                 .clearAndSetSemantics {
                     if (label != null) contentDescription = label
                     stateDescription = items[target]
+                    if (onSelectedClick != null) {
+                        onClick {
+                            onSelectedClick()
+                            true
+                        }
+                    }
                     progressBarRangeInfo =
                         ProgressBarRangeInfo(
                             current = target.toFloat(),
@@ -178,7 +187,7 @@ fun LearnRunWheelPicker(
                             .fillMaxWidth()
                             .height(sizes.wheelRow)
                             .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) {
-                                request(index)
+                                if (index == target && onSelectedClick != null) onSelectedClick() else request(index)
                             },
                     contentAlignment = Alignment.Center,
                 ) {

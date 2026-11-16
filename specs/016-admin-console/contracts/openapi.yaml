@@ -208,6 +208,7 @@ paths:
                 intervalDays: {type: integer, minimum: 1, maximum: 14}
                 aiFeedback: {type: boolean}
                 reason: {type: string, minLength: 1, maxLength: 200}
+                completeFirstAssessmentIfMissing: {type: boolean, default: true, description: 'S15P31E104-632. 첫 측정 전 계정이면 기록을 넣기 전에 앱과 같은 순서(측정 run → 측정 결과·제안 → 사다리 → 첫 여정·스테이지 → 첫 주 안내 → 프로필 최종 목표)로 첫 측정을 마친다. 측정 run은 가장 이른 기록보다 1시간 먼저 끝난다. false면 첫 측정 전 계정은 422 STAGE_NOT_READY다.'}
       responses:
         '200': {description: 넣은 기록, content: {application/json: {schema: {$ref: '#/components/schemas/InjectRunsResult'}}}}
         default: {$ref: '../../001-foundation/contracts/openapi.yaml#/components/responses/Failure'}
@@ -250,7 +251,7 @@ components:
     AccountStatus: {type: string, enum: [ACTIVE, DELETION_PENDING]}
     AuditKind:
       type: string
-      enum: [SEARCH, VIEW_USER, VIEW_ACTIVITY, REVOKE_SESSIONS, REQUEST_DELETION, SEND_WEEKLY_REPORT, SEND_TEST_PUSH, INJECT_RUNS]
+      enum: [SEARCH, VIEW_USER, VIEW_ACTIVITY, REVOKE_SESSIONS, REQUEST_DELETION, SEND_WEEKLY_REPORT, SEND_TEST_PUSH, INJECT_RUNS, COMPLETE_FIRST_ASSESSMENT]
     Operator:
       type: object
       additionalProperties: false
@@ -411,10 +412,25 @@ components:
     InjectRunsResult:
       type: object
       additionalProperties: false
-      required: [runIds, milestoneKeys]
+      required: [runIds, milestoneKeys, firstAssessment]
       properties:
         runIds: {type: array, items: {type: string, format: uuid}, minItems: 1, maxItems: 20, description: 시작 시각이 이른 것부터}
         milestoneKeys: {type: array, items: {type: string}, description: 이번에 새로 넘은 거리 이정표}
+        firstAssessment:
+          description: 이번에 마친 첫 측정. 이미 스테이지가 있었으면 null이다.
+          anyOf:
+            - type: 'null'
+            - type: object
+              additionalProperties: false
+              required: [runId, measuredAt, axis, journeyKind, firstStageGoal, journeyGoal, maxStageNumber]
+              properties:
+                runId: {type: string, format: uuid}
+                measuredAt: {type: string, format: date-time}
+                axis: {type: string, enum: [DURATION, DISTANCE]}
+                journeyKind: {type: string, enum: [EXTEND, REDUCE]}
+                firstStageGoal: {$ref: '../../001-foundation/contracts/openapi.yaml#/components/schemas/Goal'}
+                journeyGoal: {$ref: '../../001-foundation/contracts/openapi.yaml#/components/schemas/Goal'}
+                maxStageNumber: {type: integer, minimum: 1, maximum: 30}
     AuditEntry:
       type: object
       additionalProperties: false

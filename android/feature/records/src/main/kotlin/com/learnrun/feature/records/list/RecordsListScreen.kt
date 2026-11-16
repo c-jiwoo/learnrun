@@ -5,11 +5,9 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.aspectRatio
-import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -145,7 +143,7 @@ fun RecordsListScreen(
 }
 
 /**
- * 기록 탭. 지형 하늘 바탕에 제목·보상 세 칸·누적 거리·최근 7일 요약·성장세와 칼로리·체중 바로가기·앨범·최근 러닝을 차례로 쌓는다.
+ * 기록 탭. 지형 하늘 바탕에 제목·보상 세 칸·누적 거리·최근 7일 요약·성장세와 주간 리포트 바로가기·앨범·최근 러닝을 차례로 쌓는다.
  * 첫 유효 측정·시작 강도 선택 전에도 같은 구성으로 보여 주고, 미완료 절차 안내는 스테이지 탭(003 잠금 화면)에 맡긴다.
  * 실력 측정(003 재측정)은 스테이지 탭과 설정의 운동 목표에서 연다.
  * 최근 러닝은 [RECENT_RUNS]개만 먼저 보이고 "더보기"를 누를 때마다 [MORE_RUNS]개씩 펼친다.
@@ -198,7 +196,7 @@ fun RecordsListScreen(
             spaced { CumulativeDistanceCard(cumulativeDistance, onRotateComparison, onRetryCumulativeDistance) }
         }
         if (summary != null && !noRuns) spaced { WeeklySummarySection(summary) }
-        if (onOpenGrowth != null || onOpenWeight != null || onOpenWeeklyReport != null) {
+        if (onOpenGrowth != null || onOpenWeeklyReport != null) {
             spaced { RecordsShortcuts(onOpenGrowth, onOpenWeight, onOpenWeeklyReport) }
         }
         if (onOpenAlbum != null && records.itemCount > 0) {
@@ -417,9 +415,10 @@ internal const val RECENT_RUNS = 5
 internal const val MORE_RUNS = 10
 
 /**
- * 성장세·칼로리·체중·주간 리포트로 가는 바로가기. 성장세와 칼로리·체중은 한 줄에 나란히 두고(한쪽만 있으면 그 카드만 넓게),
- * 018 주간 리포트는 그 아래 가로로 긴 카드 한 장으로 둔다.
+ * 성장세·주간 리포트로 가는 바로가기. 둘 다 가로로 긴 카드 한 장씩 위아래로 둔다.
+ * 칼로리·체중 바로가기는 기록 탭에서 뺐다([onOpenWeight]는 호출하는 쪽 시그니처를 지키려고 받기만 한다).
  */
+@Suppress("UNUSED_PARAMETER")
 @Composable
 private fun RecordsShortcuts(
     onOpenGrowth: (() -> Unit)?,
@@ -428,7 +427,16 @@ private fun RecordsShortcuts(
 ) {
     val colors = LearnRunTheme.colors
     Column(verticalArrangement = Arrangement.spacedBy(LearnRunTheme.spacing.md)) {
-        if (onOpenGrowth != null || onOpenWeight != null) RecordsShortcutRow(onOpenGrowth, onOpenWeight)
+        if (onOpenGrowth != null) {
+            RecordsWideShortcutCard(
+                icon = DesignR.drawable.ic_lucide_activity,
+                tile = Triple(colors.surfaceTint, colors.cardLip, colors.primaryText),
+                title = "성장세",
+                body = "처음과 지금 비교하기",
+                onClick = onOpenGrowth,
+                modifier = Modifier.fillMaxWidth().testTag("records_open_growth"),
+            )
+        }
         if (onOpenWeeklyReport != null) {
             RecordsWideShortcutCard(
                 icon = DesignR.drawable.ic_lucide_chart_column,
@@ -439,66 +447,6 @@ private fun RecordsShortcuts(
                 modifier = Modifier.fillMaxWidth().testTag("records_weekly_entry"),
             )
         }
-    }
-}
-
-@Composable
-private fun RecordsShortcutRow(
-    onOpenGrowth: (() -> Unit)?,
-    onOpenWeight: (() -> Unit)?,
-) {
-    val colors = LearnRunTheme.colors
-    Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(LearnRunTheme.spacing.md)) {
-        if (onOpenGrowth != null) {
-            RecordsShortcutCard(
-                icon = DesignR.drawable.ic_lucide_activity,
-                tile = Triple(colors.surfaceTint, colors.cardLip, colors.primaryText),
-                title = "성장세",
-                body = "처음과 지금 비교하기",
-                onClick = onOpenGrowth,
-                modifier = Modifier.weight(1f).fillMaxHeight().testTag("records_open_growth"),
-            )
-        }
-        if (onOpenWeight != null) {
-            RecordsShortcutCard(
-                icon = DesignR.drawable.ic_lucide_flame,
-                tile = Triple(colors.successBackground, colors.successLip, colors.successText),
-                title = stringResource(R.string.weight_title),
-                body = null,
-                onClick = onOpenWeight,
-                modifier = Modifier.weight(1f).fillMaxHeight().testTag("records_weight_entry"),
-            )
-        }
-    }
-}
-
-@Composable
-private fun RecordsShortcutCard(
-    @DrawableRes icon: Int,
-    tile: Triple<Color, Color, Color>,
-    title: String,
-    body: String?,
-    onClick: () -> Unit,
-    modifier: Modifier = Modifier,
-) {
-    val colors = LearnRunTheme.colors
-    val spacing = LearnRunTheme.spacing
-    LearnRunCard(
-        modifier.clip(LearnRunTheme.shapes.card).clickable(onClickLabel = "$title 열기", role = Role.Button, onClick = onClick),
-        verticalArrangement = Arrangement.spacedBy(spacing.sm),
-    ) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            LearnRunSoftIconTile(icon, tile.first, tile.second, tile.third)
-            Box(Modifier.weight(1f))
-            Icon(
-                painterResource(DesignR.drawable.ic_lucide_chevron_right),
-                contentDescription = null,
-                tint = colors.textSecondary,
-                modifier = Modifier.size(LearnRunTheme.sizes.icon),
-            )
-        }
-        Text(title, style = LearnRunTheme.typography.title, color = colors.textPrimary)
-        if (body != null) Text(body, style = LearnRunTheme.typography.caption, color = colors.textSecondary)
     }
 }
 

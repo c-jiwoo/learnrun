@@ -3,8 +3,10 @@ package com.learnrun.admin.users;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 
 import com.fasterxml.jackson.databind.JsonNode;
@@ -156,6 +158,165 @@ class AdminQaRunIntegrationTest extends AdminApiTest {
     assertEquals(400, notEnded.getResponse().getStatus());
     assertEquals(
         0, jdbc.queryForObject("SELECT count(*) FROM admin_qa_runs", Integer.class).intValue());
+  }
+
+  @Test
+  @DisplayName("첫 측정 전 계정은 첫 측정·첫 여정을 앱과 같은 순서로 만든 뒤 그 스테이지로 기록을 넣는다")
+  void completesFirstAssessmentBeforeInjecting() {
+    JsonNode user = signedUp();
+    UUID userId = UUID.fromString(user.get("userId").asText());
+    String access = user.get("accessToken").asText();
+    onboard(access, "DURATION", Map.of("axis", "DURATION", "durationMs", 2_100_000));
+
+    MvcResult result = inject(operatorToken(), userId, body(5.0, 30, 3, 2, "QA 첫 측정"));
+
+    assertEquals(200, result.getResponse().getStatus(), body(result));
+    JsonNode first = json(result).get("firstAssessment");
+    assertEquals("DURATION", first.get("axis").asText());
+    assertEquals("EXTEND", first.get("journeyKind").asText());
+    assertEquals(2_100_000, first.at("/firstStageGoal/durationMs").asLong());
+    UUID assessmentRun = UUID.fromString(first.get("runId").asText());
+
+    // 앱이 처음 복원 때 받는 기반 상태. 스테이지 1·여정·적용한 제안·유효 첫 측정이 있다.
+    MvcResult foundation = call(get(API + "/me/foundation"), null, access);
+    assertEquals(200, foundation.getResponse().getStatus(), body(foundation));
+    JsonNode state = json(foundation);
+    JsonNode stage = state.get("stage");
+    assertEquals(1, stage.get("currentStageNumber").asInt());
+    assertEquals("EXTEND", stage.get("journeyKind").asText());
+    assertEquals(
+        first.at("/firstStageGoal/distanceMeters").asDouble(),
+        stage.at("/maintenanceGoal/distanceMeters").asDouble(),
+        1e-9);
+    assertEquals(1, state.get("journeys").size());
+    assertEquals("APPLIED", state.at("/ladderReservations/0/status").asText());
+    JsonNode measurement = state.at("/measurements/0");
+    assertEquals("FIRST", measurement.get("type").asText());
+    assertTrue(measurement.get("valid").asBoolean());
+    assertEquals(assessmentRun.toString(), measurement.get("runId").asText());
+
+    // 앱 복원(GET /me/stage-ladders)이 받는 사다리. 004 계약이라 여기서는 표를 본다.
+    assertEquals(
+        "FIRST_ASSESSMENT",
+        jdbc.queryForObject(
+            "SELECT source FROM stage_ladders WHERE id = ?",
+            String.class,
+            UUID.fromString(stage.get("ladderId").asText())));
+    assertEquals(1, count("weekly_run_guides", userId), "첫 주 안내도 앱처럼 만든다");
+
+    // 앱은 프로필 목표와 여정이 다르면 목표 변경 여정을 만든다. 여정 목표를 프로필 최종 목표로 저장한다.
+    Map<String, Object> profile =
+        jdbc.queryForMap(
+            "SELECT axis, goal ->> 'durationMs' AS duration, goal ->> 'distanceMeters' AS distance"
+                + " FROM user_profiles WHERE user_id = ?",
+            userId);
+    assertEquals("DURATION", profile.get("axis"));
+    assertEquals("2100000", profile.get("duration"));
+    assertEquals(
+        first.at("/journeyGoal/distanceMeters").asDouble(),
+        Double.parseDouble((String) profile.get("distance")),
+        1e-9);
+
+    // 측정 run은 가장 이른 기록보다 먼저 끝나고 넣은 run으로 표시된다. 유지 달리기는 첫 여정 스테이지 값으로 들어간다.
+    Map<String, Object> run =
+        jdbc.queryForMap("SELECT kind, ended_at FROM runs WHERE id = ?", assessmentRun);
+    assertEquals("ASSESSMENT", run.get("kind"));
+    UUID earliest = UUID.fromString(json(result).get("runIds").get(0).asText());
+    Map<String, Object> maintenance =
+        jdbc.queryForMap(
+            "SELECT started_at, start_snapshot ->> 'ladderId' AS ladder, completed FROM runs WHERE id = ?",
+            earliest);
+    assertTrue(
+        ((java.sql.Timestamp) run.get("ended_at"))
+            .toInstant()
+            .isBefore(((java.sql.Timestamp) maintenance.get("started_at")).toInstant()));
+    assertEquals(stage.get("ladderId").asText(), maintenance.get("ladder"));
+    assertEquals(
+        4,
+        jdbc.queryForObject(
+            "SELECT count(*) FROM admin_qa_runs q JOIN runs r ON r.id = q.run_id WHERE r.user_id = ?",
+            Integer.class,
+            userId));
+    List<String> kinds =
+        jdbc.queryForList(
+            "SELECT kind FROM admin_audit_log WHERE outcome = 'SUCCEEDED' ORDER BY occurred_at, kind",
+            String.class);
+    assertTrue(kinds.contains("COMPLETE_FIRST_ASSESSMENT"), kinds.toString());
+    assertTrue(kinds.contains("INJECT_RUNS"), kinds.toString());
+
+    // 스테이지가 생겼으니 다시 넣으면 첫 측정은 하지 않는다.
+    Map<String, Object> again = body(5.0, 30, 1, 1, "QA 다시");
+    again.put("latestStartedAt", LATEST.plus(Duration.ofHours(1)).toString());
+    MvcResult second = inject(operatorToken(), userId, again);
+    assertEquals(200, second.getResponse().getStatus(), body(second));
+    assertTrue(json(second).get("firstAssessment").isNull());
+  }
+
+  @Test
+  @DisplayName("거리 고정 기록 목표가 30단계로 닿지 않으면 닿을 수 있는 값을 1분 단위로 맞춘 여정을 만든다")
+  void completesReduceJourney() {
+    JsonNode user = signedUp();
+    UUID userId = UUID.fromString(user.get("userId").asText());
+    onboard(
+        user.get("accessToken").asText(),
+        "DISTANCE",
+        Map.of("axis", "DISTANCE", "distanceMeters", 10_000.0, "targetTimeMs", 1_800_000));
+
+    MvcResult result = inject(operatorToken(), userId, body(5.0, 35, 1, 1, "QA 줄이기"));
+
+    assertEquals(200, result.getResponse().getStatus(), body(result));
+    JsonNode first = json(result).get("firstAssessment");
+    assertEquals("REDUCE", first.get("journeyKind").asText());
+    assertEquals(10_000.0, first.at("/journeyGoal/distanceMeters").asDouble(), 1e-9);
+    assertEquals(0, first.at("/journeyGoal/targetTimeMs").asLong() % 60_000);
+    assertTrue(first.at("/journeyGoal/targetTimeMs").asLong() > 1_800_000);
+  }
+
+  @Test
+  @DisplayName("첫 측정 완료를 끄거나 온보딩 전이거나 기록 초기화 전 시각이면 아무것도 만들지 않고 실패한다")
+  void firstAssessmentFailures() {
+    String token = operatorToken();
+    JsonNode user = signedUp();
+    UUID userId = UUID.fromString(user.get("userId").asText());
+    onboard(
+        user.get("accessToken").asText(),
+        "DURATION",
+        Map.of("axis", "DURATION", "durationMs", 1_800_000));
+
+    Map<String, Object> off = body(5.0, 30, 1, 1, "QA");
+    off.put("completeFirstAssessmentIfMissing", false);
+    MvcResult disabled = inject(token, userId, off);
+    assertEquals(422, disabled.getResponse().getStatus(), body(disabled));
+    assertEquals("STAGE_NOT_READY", errorCode(disabled));
+
+    jdbc.update(
+        "UPDATE users SET data_reset_at = ? WHERE id = ?",
+        java.sql.Timestamp.from(LATEST.minus(Duration.ofMinutes(30))),
+        userId);
+    MvcResult stale = inject(token, userId, body(5.0, 30, 1, 1, "QA"));
+    assertEquals(400, stale.getResponse().getStatus(), body(stale));
+    assertEquals("VALIDATION_FAILED", errorCode(stale));
+    assertEquals(0, count("runs", userId));
+    assertEquals(0, count("measurement_results", userId));
+    assertNull(
+        jdbc.queryForList("SELECT 1 FROM stage_states WHERE user_id = ?", userId).stream()
+            .findFirst()
+            .orElse(null));
+  }
+
+  /** 앱 온보딩을 마친 프로필(러닝 경험·목표·주간 2회). */
+  private void onboard(String accessToken, String axis, Map<String, Object> goal) {
+    Map<String, Object> fields = new HashMap<>();
+    fields.put("experience", "PAST");
+    fields.put("axis", axis);
+    fields.put("goal", goal);
+    fields.put("weeklyFrequency", 2);
+    MvcResult result =
+        call(
+            patch(API + "/me/profile"),
+            Map.of("mutationId", UUID.randomUUID().toString(), "fields", fields),
+            accessToken);
+    assertEquals(200, result.getResponse().getStatus(), body(result));
   }
 
   private MvcResult inject(String token, UUID userId, Map<String, Object> body) {

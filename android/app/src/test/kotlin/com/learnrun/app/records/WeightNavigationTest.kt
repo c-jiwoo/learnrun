@@ -62,7 +62,7 @@ import java.util.UUID
 class WeightNavigationTest {
     @get:Rule val compose = createAndroidComposeRule<ComponentActivity>()
 
-    @Test fun `records entry reaches real weight form and account change clears it with missing port fallback`() {
+    @Test fun `weight route reaches real weight form and account change clears it with missing port fallback`() {
         var account by mutableStateOf(Id(UUID.randomUUID()))
         val day = LocalDate.of(2026, 10, 23)
         val clock =
@@ -205,8 +205,10 @@ class WeightNavigationTest {
             }
         }
         compose.runOnIdle { nav.navigate(RecordsDestinations.LIST) }
-        compose.onNodeWithTag("records_home").performScrollToNode(hasTestTag("records_weight_entry"))
-        compose.onNodeWithTag("records_weight_entry").performSemanticsAction(SemanticsActions.OnClick)
+        // 칼로리·체중 바로가기는 기록 탭에서 뺐다. 화면과 경로는 남아 있으므로 경로로 바로 연다.
+        compose.onNodeWithTag("records_home").performScrollToNode(hasTestTag("records_open_growth"))
+        compose.onNodeWithTag("records_weight_entry").assertDoesNotExist()
+        compose.runOnIdle { nav.navigate(RecordsDestinations.WEIGHT) }
         compose.runOnIdle { assertEquals(RecordsDestinations.WEIGHT, nav.currentDestination?.route) }
         compose.onNodeWithText("830 kcal · 추정").assertIsDisplayed()
         compose.onNodeWithTag("weight_toggle").performClick()

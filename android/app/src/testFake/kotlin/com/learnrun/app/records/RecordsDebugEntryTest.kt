@@ -63,7 +63,7 @@ class RecordsDebugEntryTest {
         }
         compose.onNodeWithTag("records_home").assertIsDisplayed()
         compose.onNodeWithText("나의 기록").assertDoesNotExist()
-        // 이번 주 카드는 지웠다(DEC-011-13). 요약 아래에는 성장세·칼로리·체중 바로가기가 이어진다.
+        // 이번 주 카드는 지웠다(DEC-011-13). 요약 아래에는 성장세·주간 리포트 바로가기가 이어진다.
         compose.onNodeWithTag("records_home").performScrollToNode(hasTestTag("records_open_growth"))
         compose.onNodeWithTag("records_open_growth").assertIsDisplayed()
         compose.onNodeWithTag("records_week_card").assertDoesNotExist()

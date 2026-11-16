@@ -19,6 +19,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.testTag
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import com.learnrun.core.designsystem.R
@@ -37,18 +38,23 @@ private const val BELL_TOP = 119f
 private val BUBBLE_TAIL_RADIUS = 6.dp
 private const val PILL_PERCENT = 50
 
+/** 알림 시각 말풍선의 test tag. */
+const val FIRST_RUN_REMINDER_BELL_TAG = "first_run_reminder_bell"
+
 /**
  * 알림 단계 머리 장면의 가로등 옆에 띄우는 "오전 7:00" 말풍선. [FirstRunScaffold] 내용의 맨 앞 항목(제목)을 [content]로 감싸면
  * 그 위쪽 장면 자리에 말풍선을 겹쳐 그린다. 말풍선은 레이아웃 크기를 차지하지 않는다. 장식이라 접근성 문구는 두지 않는다.
+ * [text]가 null이면(알림이 꺼져 있을 때 등) 말풍선 없이 [content]만 그린다. 감싼 내용의 자리는 그대로라 상태가 바뀌어도 다시 그려지지 않는다.
  */
 @Composable
 fun FirstRunReminderBell(
-    text: String,
+    text: String?,
     modifier: Modifier = Modifier,
     content: @Composable () -> Unit,
 ) {
     BoxWithConstraints(modifier.fillMaxWidth()) {
         content()
+        if (text == null) return@BoxWithConstraints
         // 내용 칸은 화면 좌우 여백만큼 좁다. 장면 좌표는 화면 폭 기준이라 여백을 더해 단위 길이를 구한다.
         val gutter = LearnRunTheme.spacing.screenHorizontal
         val unit = (maxWidth + gutter * 2) / VIEW_WIDTH
@@ -62,7 +68,8 @@ fun FirstRunReminderBell(
                         placeable.place(x, y)
                     }
                 }.floating()
-                .clearAndSetSemantics {},
+                // 장식이라 읽지 않는다. 테스트가 말풍선이 있는지만 찾을 수 있게 태그만 남긴다.
+                .clearAndSetSemantics { testTag = FIRST_RUN_REMINDER_BELL_TAG },
         ) {
             BellBubble(text)
         }

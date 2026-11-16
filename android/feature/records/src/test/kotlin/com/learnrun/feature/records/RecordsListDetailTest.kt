@@ -340,7 +340,7 @@ class RecordsListDetailTest {
     }
 
     @Test
-    fun `growth and weight shortcuts open their screens from the records list`() {
+    fun `growth wide shortcut opens growth and weight shortcut is gone from the records list`() {
         var growth = 0
         var weight = 0
         compose.setContent {
@@ -356,9 +356,11 @@ class RecordsListDetailTest {
         }
         compose.onNodeWithTag("records_home").performScrollToNode(hasTestTag("records_open_growth"))
         compose.onNodeWithTag("records_open_growth").assertIsDisplayed().performClick()
-        compose.onNodeWithTag("records_weight_entry").assertIsDisplayed().performClick()
-        compose.onNodeWithText("칼로리·체중").assertIsDisplayed()
-        compose.runOnIdle { assertEquals(1 to 1, growth to weight) }
+        compose.onNodeWithText("처음과 지금 비교하기").assertIsDisplayed()
+        // 칼로리·체중 바로가기는 기록 탭에서 뺐다. onOpenWeight를 넘겨도 카드가 생기지 않는다.
+        compose.onNodeWithTag("records_weight_entry").assertDoesNotExist()
+        compose.onNodeWithText("칼로리·체중").assertDoesNotExist()
+        compose.runOnIdle { assertEquals(1 to 0, growth to weight) }
     }
 
     @Test

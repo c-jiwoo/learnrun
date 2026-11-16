@@ -116,6 +116,7 @@ internal fun ReminderDayChips(
     dayTag: (Int) -> String,
     modifier: Modifier = Modifier,
     error: Boolean = false,
+    muted: Boolean = false,
 ) {
     Row(
         modifier = modifier.fillMaxWidth(),
@@ -127,6 +128,7 @@ internal fun ReminderDayChips(
                 onClick = { onDayToggle(day) },
                 error = error,
                 checkbox = true,
+                muted = muted,
                 modifier = Modifier.weight(1f).testTag(dayTag(day)),
             ) {
                 Text(text = DayOfWeek.of(day).getDisplayName(TextStyle.SHORT, Locale.KOREAN), style = LearnRunTheme.typography.label)
@@ -141,18 +143,35 @@ internal fun ReminderEveryDayChip(
     selected: Boolean,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
+    muted: Boolean = false,
 ) {
     val colors = LearnRunTheme.colors
     val spacing = LearnRunTheme.spacing
     Text(
         text = stringResource(R.string.engagement_reminder_every_day),
         style = LearnRunTheme.typography.label,
-        color = if (selected) colors.onAccent else colors.textStrong,
+        color =
+            if (muted) {
+                colors.textDisabled
+            } else if (selected) {
+                colors.onAccent
+            } else {
+                colors.textStrong
+            },
         modifier =
             modifier
                 .clip(LearnRunTheme.shapes.pill)
-                .background(if (selected) colors.primary.brush() else SolidColor(colors.surfaceSunken))
-                .toggleable(value = selected, role = Role.Checkbox, onValueChange = { onClick() })
+                .background(
+                    if (muted &&
+                        selected
+                    ) {
+                        SolidColor(colors.keyDisabled)
+                    } else if (selected) {
+                        colors.primary.brush()
+                    } else {
+                        SolidColor(colors.surfaceSunken)
+                    },
+                ).toggleable(value = selected, role = Role.Checkbox, onValueChange = { onClick() })
                 .padding(horizontal = spacing.section, vertical = spacing.sm),
     )
 }
@@ -168,6 +187,7 @@ internal fun ReminderTimeSheet(
     onDismiss: () -> Unit,
 ) {
     LearnRunTimeInputModalSheet(
+        skipPartiallyExpanded = true,
         title = stringResource(R.string.engagement_reminder_time_title),
         initial = initial,
         onConfirm = onConfirm,
