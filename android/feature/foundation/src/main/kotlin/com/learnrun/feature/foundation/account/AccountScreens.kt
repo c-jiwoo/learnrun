@@ -925,8 +925,7 @@ internal fun SheetMessage(
 ) {
     Text(
         text = stringResource(message),
-        // 시안 시트 본문은 14sp다. 본문 굵기에 label 크기를 쓴다.
-        style = LearnRunTheme.typography.body.copy(fontSize = LearnRunTheme.typography.label.fontSize),
+        style = LearnRunTheme.typography.bodySmall,
         color = LearnRunTheme.colors.textStrong,
         modifier = Modifier.padding(top = LearnRunTheme.spacing.sm),
     )

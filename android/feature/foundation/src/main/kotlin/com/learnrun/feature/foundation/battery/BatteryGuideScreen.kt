@@ -180,10 +180,8 @@ fun BatteryGuideScreen(
     ) {
         FirstRunHeading(
             title = stringResource(R.string.battery_guide_title),
-            message = stringResource(R.string.battery_guide_reason),
             modifier = Modifier.enterUp(),
             titleStyle = LearnRunTheme.typography.headlineLarge,
-            messageStyle = LearnRunTheme.typography.bodySmall,
         )
         LearnRunCard(
             Modifier.fillMaxWidth().enterUp(delayMillis = stagger),
@@ -232,7 +230,7 @@ private fun StepRow(
         ) {
             Text(text = number.toString(), style = LearnRunTheme.typography.numberSmall, color = colors.onAccent)
         }
-        Text(text = text, style = LearnRunTheme.typography.label.copy(fontWeight = FontWeight.Normal), color = colors.textPrimary)
+        Text(text = text, style = LearnRunTheme.typography.bodySmall, color = colors.textPrimary)
     }
 }
 
