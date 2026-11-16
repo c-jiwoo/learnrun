@@ -60,13 +60,15 @@ import com.learnrun.feature.onboarding.R
 import com.learnrun.core.designsystem.R as DesignR
 
 /**
- * 알림 단계 화면 틀. 012 알림 안내가 아래 버튼 칸 [actions]와 내용 [content]를 넘기면 질문 1~4와 같은 틀(디오라마,
- * 진행 막대 "질문 5 / 5", 뒤로 키)에 넣어 그린다. [modifier]는 틀(화면 전체)에 붙는다.
+ * 알림 단계 화면 틀. 012 알림 안내가 아래 버튼 칸 [actions], 내용 [content](제목), 가운데 칸 [centered](입력 카드)를 넘기면
+ * 질문 1~4와 같은 틀(디오라마, 진행 막대 "질문 5 / 5", 뒤로 키)에 넣어 그린다. [centered]는 제목 아래 남는 공간 가운데에 둔다.
+ * [modifier]는 틀(화면 전체)에 붙는다.
  */
 typealias ReminderFrame = @Composable (
     modifier: Modifier,
     actions: @Composable ColumnScope.() -> Unit,
     content: @Composable ColumnScope.() -> Unit,
+    centered: @Composable ColumnScope.() -> Unit,
 ) -> Unit
 
 /** 알림 단계 slot. 012 알림 안내는 [ReminderFrame]으로 화면 틀을 받아 그 안에 그린다. 결과는 onDone·onSkip으로 넘긴다. */
@@ -93,17 +95,19 @@ fun ReminderRoute(
         viewModel.backToStep.collect(onMissingStep)
     }
     val failed = state.failed
-    val frame: ReminderFrame = { frameModifier, actions, content ->
+    val frame: ReminderFrame = { frameModifier, actions, content, centered ->
         OnboardingFrame(
             step = OnboardingStep.REMINDER,
             scene = FirstRunScene.REMINDER,
             bottomBar = actions,
             modifier = frameModifier,
             onBack = onBack,
-        ) {
-            content()
-            if (failed) OnboardingNotice(stringResource(R.string.onboarding_complete_failed))
-        }
+            centered = {
+                centered()
+                if (failed) OnboardingNotice(stringResource(R.string.onboarding_complete_failed))
+            },
+            content = content,
+        )
     }
     reminderContent(viewModel::onDone, viewModel::onSkip, frame)
 }
@@ -148,13 +152,14 @@ fun ReminderScreen(
     onBack: (() -> Unit)? = null,
     initialEnabled: Boolean = false,
     initialDays: Set<Int> = emptySet(),
-    frame: ReminderFrame = { frameModifier, actions, content ->
+    frame: ReminderFrame = { frameModifier, actions, content, centered ->
         OnboardingFrame(
             step = OnboardingStep.REMINDER,
             scene = FirstRunScene.REMINDER,
             bottomBar = actions,
             modifier = frameModifier,
             onBack = onBack,
+            centered = centered,
             content = content,
         )
     },
@@ -175,13 +180,15 @@ fun ReminderScreen(
                 modifier = Modifier.testTag(ReminderTestTags.SKIP),
             )
         },
+        {
+            FirstRunReminderBell(text = timeText(minutes), modifier = Modifier.enterUp()) {
+                OnboardingHeading(
+                    title = stringResource(R.string.onboarding_reminder_title),
+                    message = stringResource(R.string.onboarding_reminder_description),
+                )
+            }
+        },
     ) {
-        FirstRunReminderBell(text = timeText(minutes), modifier = Modifier.enterUp()) {
-            OnboardingHeading(
-                title = stringResource(R.string.onboarding_reminder_title),
-                message = stringResource(R.string.onboarding_reminder_description),
-            )
-        }
         LearnRunCard(
             Modifier.fillMaxWidth().enterUp(delayMillis = LearnRunTheme.motion.staggerMillis),
             contentPadding = PaddingValues(start = spacing.lg, end = spacing.lg, top = spacing.xs, bottom = spacing.lg),

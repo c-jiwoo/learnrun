@@ -60,7 +60,7 @@ class FrequencyAndReminderTest {
             LearnRunTheme {
                 ReminderRoute(
                     viewModel = viewModel,
-                    reminderContent = { onDone, onSkip, frame -> frame(Modifier, {}) { FakeReminderPrompt(onDone, onSkip) } },
+                    reminderContent = { onDone, onSkip, frame -> frame(Modifier, {}, {}) { FakeReminderPrompt(onDone, onSkip) } },
                     onCompleted = { completedCount++ },
                 )
             }

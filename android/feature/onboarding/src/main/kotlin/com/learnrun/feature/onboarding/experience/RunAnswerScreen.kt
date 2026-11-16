@@ -5,7 +5,6 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -75,6 +74,7 @@ fun RunAnswerScreen(
         modifier = modifier,
         onBack = onBack,
         notice = if (state.invalidAnswer) stringResource(R.string.onboarding_run_answer_invalid) else null,
+        optionGap = LearnRunTheme.spacing.sm,
     ) {
         state.runAnswerChoices.forEach { choice ->
             RunAnswerOption(
@@ -110,7 +110,8 @@ private fun RunAnswerOption(
         contentPadding = PaddingValues(start = spacing.cardPadding, end = spacing.section),
     ) {
         Row(
-            modifier = Modifier.align(Alignment.CenterStart).padding(vertical = spacing.section),
+            // 답이 여섯 개까지 늘어나도 다음 키가 화면 안에 들도록 경험 카드보다 위아래를 조금 줄인다.
+            modifier = Modifier.align(Alignment.CenterStart).padding(vertical = spacing.md),
             horizontalArrangement = Arrangement.spacedBy(spacing.section),
             verticalAlignment = Alignment.CenterVertically,
         ) {
@@ -123,7 +124,8 @@ private fun RunAnswerOption(
                         selected -> colors.primaryText
                         else -> colors.textPrimary
                     },
-                modifier = Modifier.weight(LABEL_WEIGHT),
+                // 막대가 없는 답("잘 모르겠어요")은 라벨이 막대 자리까지 써서 한 줄에 든다.
+                modifier = Modifier.weight(if (length != null) LABEL_WEIGHT else LABEL_WEIGHT + BAR_WEIGHT),
             )
             if (length != null) {
                 // 고르면 막대가 주요 그라데이션으로 바뀌고, 길이는 처음 그릴 때 왼쪽부터 찬다.
@@ -144,8 +146,6 @@ private fun RunAnswerOption(
                             .background(fill),
                     )
                 }
-            } else {
-                Spacer(Modifier.weight(BAR_WEIGHT))
             }
             LearnRunRadioMark(selected = selected)
         }
