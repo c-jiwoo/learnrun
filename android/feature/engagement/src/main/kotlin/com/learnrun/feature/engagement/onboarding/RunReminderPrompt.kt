@@ -142,8 +142,7 @@ fun RunReminderPromptForm(
             title = stringResource(R.string.engagement_prompt_title),
             message = stringResource(R.string.engagement_prompt_body),
             titleStyle = LearnRunTheme.typography.headlineLarge,
-            // 시안 설명은 14sp다. 본문 굵기에 label 크기를 쓴다.
-            messageStyle = LearnRunTheme.typography.body.copy(fontSize = LearnRunTheme.typography.label.fontSize),
+            messageStyle = LearnRunTheme.typography.bodySmall,
             // spec 제목은 한 줄이라 시안 두 줄 제목의 둘째 줄 자리에 오도록 위를 비운다.
             modifier = Modifier.padding(top = spacing.xxl + spacing.sm),
         )
