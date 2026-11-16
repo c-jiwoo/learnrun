@@ -12,7 +12,7 @@
 
 | 필드 | 타입 | 규칙 |
 | --- | --- | --- |
-| `state` | `NOT_EVALUATED` / `NO_SIGNAL` / `HAS_SIGNAL` / `PENDING` | `PENDING`은 판정 요약이 아직 없는 상태로, "워치만" 기록이 넘어온 직후도 포함한다. |
+| `state` | `NOT_EVALUATED` / `NO_SIGNAL` / `HAS_SIGNAL` / `PENDING` | `PENDING`은 판정 요약이 아직 없는 상태다("워치만" 기록 수신 직후 경우는 2026-11-16 삭제). |
 | `notEvaluatedText?` | String | `TOO_SHORT` → "판정할 만큼 길지 않았어요", `NO_PACE_DATA` → "페이스 정보가 부족해 판정하지 못했어요". `NOT_EVALUATED`일 때만. |
 | `noSignalText?` | String | "이번엔 피로 신호가 없었어요". `NO_SIGNAL`일 때만. |
 | `firstSignal?` | `FirstSignalLine` | 첫 `FATIGUE` 신호. 없으면 첫 `OVERLOAD`. |

@@ -23,7 +23,7 @@
 | `JourneyKind` | (1.6.0) `EXTEND`(늘리기, `DURATION`), `REDUCE`(줄이기, `DISTANCE`), `HOLD`(버티기, 두 축 모두 가능). |
 | `Goal` | `{axis, durationMs?, distanceMeters?, targetTimeMs?, targetWeightKg?, periodWeeks?}`. 축에 맞는 값만 채운다. (1.1.0) RECORD는 distanceMeters 필수·targetTimeMs 선택, WEIGHT는 targetWeightKg·periodWeeks가 각각 선택이다. DURATION·DISTANCE는 해당 값 하나를 채운다. profile의 목표 값 자체는 선택이다. (1.6.0) DURATION은 durationMs(고정 시간)에 그 시간 안 목표 거리 distanceMeters를, DISTANCE는 distanceMeters(고정 거리)에 목표 기록 targetTimeMs를 선택으로 더 둘 수 있다. 스테이지 목표에서는 늘리기가 durationMs·distanceMeters, 줄이기가 distanceMeters·targetTimeMs를 모두 채우고, 버티기는 고정값 하나만 채운다. |
 | `PaceRange` | `{fastSecPerKm: Double, slowSecPerKm: Double}`, 0 < fast ≤ slow. |
-| `RunMode`, `PhonePosition` | `PHONE`, `PHONE_WATCH`, `WATCH`; `POCKET`, `ARMBAND`, `HAND`. |
+| `RunMode`, `PhonePosition` | `PHONE`, `PHONE_WATCH`, `WATCH`; `POCKET`, `ARMBAND`, `HAND`. `WATCH`(워치만)는 2026-11-16 삭제한 방식이라 이전 기록 읽기용으로만 남기고 새 러닝·`defaultRunMode`에는 쓰지 않는다(S15P31E104-622). |
 | 서버 메타데이터 | 동기화 엔티티에 `revision: Long`, `updatedAt: Instant`, `changeSeq: Long`. 서버가 발급하며 client 시각으로 덮어쓰지 않는다. |
 
 Room은 화면 조회의 기준이고 PostgreSQL은 계정 간 접근 통제와 다중 기기 복원의 원본이다. Room에서는 하위 표로 정규화하고 서버에서는 조회 키·상태는 열, 시작 snapshot·시계열은 검증된 JSONB로 저장한다. JSONB도 아래 타입과 OpenAPI 계약 검사를 통과해야 한다. 모든 목록에는 안정적인 순서 또는 sample id를 둔다.

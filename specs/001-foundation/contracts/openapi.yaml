@@ -567,7 +567,7 @@ components:
         weeklyFrequency: {type: [integer, 'null'], minimum: 1, maximum: 7}
         currentWeightKg: {type: [number, 'null'], exclusiveMinimum: 0}
         birthYear: {type: [integer, 'null'], minimum: 1}
-        defaultRunMode: {type: string, enum: [PHONE, PHONE_WATCH, WATCH]}
+        defaultRunMode: {type: string, enum: [PHONE, PHONE_WATCH, WATCH], description: 'WATCH(워치만)는 2026-11-16 삭제한 방식이다. 이전 값 읽기용으로만 enum에 남기고 새로 쓰지 않는다.'}
         defaultPhonePosition: {type: [string, 'null'], enum: [POCKET, ARMBAND, HAND, null], description: 1.1.0부터 nullable. 첫 사용자는 null이고 출발에 성공하면 005가 채운다.}
         notificationTime: {type: [string, 'null'], pattern: '^\d{2}:\d{2}:\d{2}$'}
         notificationDays: {type: array, uniqueItems: true, items: {type: integer, minimum: 1, maximum: 7}}
@@ -682,7 +682,7 @@ components:
       properties:
         kind: {type: string, enum: [ASSESSMENT, MAINTENANCE, CHALLENGE]}
         goalSnapshot: {$ref: '#/components/schemas/GoalSnapshot'}
-        mode: {type: string, enum: [PHONE, PHONE_WATCH, WATCH]}
+        mode: {type: string, enum: [PHONE, PHONE_WATCH, WATCH], description: 'WATCH(워치만)는 2026-11-16 삭제한 방식이다. 이전 기록 읽기용으로만 enum에 남기고 새 러닝에는 쓰지 않는다.'}
         startedAt: {$ref: '#/components/schemas/Instant'}
         axis: {$ref: '#/components/schemas/Axis'}
         targetDistanceMeters: {type: [number, 'null'], exclusiveMinimum: 0}
