@@ -341,7 +341,7 @@ LearnRunTheme {
 - 크기는 역할 순서대로 한 단계씩 줄어든다. 화면에서 `copy(fontSize = …)`·`copy(fontWeight = …)`로 크기나 굵기를 바꾸지 않고, 맞는 역할의 토큰을 고른다. 시안이 14sp 보통 굵기 설명이면 `bodySmall`(13sp)로 맞춘다.
 - 제목 줄 높이는 글자 크기의 1.3배다. Noto Sans KR은 한글이 위로 높아 줄 높이가 낮으면 윗부분이 잘린다.
 - `number*`·`countdown`도 Noto Sans KR이라 숫자 줄에 섞인 한글(단계·분)이 숫자와 같은 굵기로 나온다. 한글만 다른 글꼴로 바꾸는 처리는 하지 않는다.
-- Noto Sans KR 숫자 0~9는 굵기와 관계없이 폭이 모두 같다(100~900 전 구간 확인, 숫자끼리 커닝 없음). 그래서 시간·거리·페이스가 바뀌어도 폭이 흔들리지 않는다. 글꼴에 `tnum` 기능은 없지만 `number*`에 `fontFeatureSettings = "tnum"`은 남겨 둔다.
+- Noto Sans KR 숫자 0~9는 폭이 모두 같다(굵기 400·500·700·800·900에서 확인, 숫자가 들어가는 커닝 없음). 그래서 시간·거리·페이스가 바뀌어도 폭이 흔들리지 않는다. 글꼴에 `tnum` 기능은 없지만 `number*`에 `fontFeatureSettings = "tnum"`은 남겨 둔다.
 - `MaterialTheme.typography`도 같은 토큰을 쓴다. `display*`→`display`, `headlineLarge`·`headlineMedium`·`headlineSmall`→`headlineLarge`·`headline`·`headlineSmall`, `titleLarge`→`headlineSmall`, `titleMedium`→`title`, `titleSmall`·`labelLarge`→`label`, `bodyLarge`→`body`, `bodyMedium`→`bodySmall`, `bodySmall`→`caption`, `labelMedium`→`labelSmall`, `labelSmall`→`micro`다. `WhiteGlassTheme`도 같은 매핑을 쓴다.
 - 테마를 읽을 수 없는 그리기 코드(`DrawScope`에서 `TextMeasurer`로 직접 재는 글자)는 `LearnRunFontFamily`를 쓴다.
 - `brand`는 로그인 화면의 영문 서비스 이름 "Learn Run"에만 쓴다. 로고 글자처럼 둥근 Fredoka를 `skewX = -0.12`(약 7°)로 앞으로 기울이고, "Run"만 `primary.start`로 칠한다.
