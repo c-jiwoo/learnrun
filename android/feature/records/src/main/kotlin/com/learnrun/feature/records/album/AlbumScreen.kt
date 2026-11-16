@@ -38,6 +38,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
@@ -101,11 +102,20 @@ fun AlbumRoute(
     val state by viewModel.state.collectAsStateWithLifecycle()
     val day by viewModel.day.collectAsStateWithLifecycle()
     var originalId by remember(day.date) { mutableStateOf<Id?>(null) }
+    // 하루 시트에서 보던 러닝. 기록 상세에 다녀오는 동안 시트가 다시 그려져도 그 카드로 돌아오게 여기 둔다.
+    var currentRun by rememberSaveable(day.date) { mutableStateOf<String?>(null) }
     val original = day.runs?.flatMap { it.cards }?.firstOrNull { it.id == originalId }
     AlbumScreen(state, onBack, viewModel::moveMonth, viewModel::openDay, viewModel::openLatest, onSelectMonth = viewModel::selectMonth)
     // 크게 보기를 닫으면 보던 카드로 돌아가게 하루 시트를 내리지 않고 그 위에 띄운다.
     if (day.date != null) {
-        AlbumDaySheet(day, viewModel::closeDay, onOpenDetail) { originalId = it.id }
+        AlbumDaySheet(
+            state = day,
+            onDismiss = viewModel::closeDay,
+            onDetail = onOpenDetail,
+            onOriginal = { originalId = it.id },
+            currentRun = currentRun,
+            onCurrentRunChange = { currentRun = it.toString() },
+        )
     }
     original?.let { card ->
         val index = day.runs?.indexOfFirst { run -> run.cards.any { it.id == card.id } } ?: -1

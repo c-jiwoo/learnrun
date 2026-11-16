@@ -18,9 +18,11 @@ import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.BiasAlignment
 import androidx.compose.ui.Modifier
@@ -51,7 +53,6 @@ import com.learnrun.feature.records.R
 import com.learnrun.feature.records.RecordStat
 import com.learnrun.feature.records.detail.titleStageNumber
 import com.learnrun.feature.records.durationText
-import com.learnrun.feature.records.journeyStageText
 import com.learnrun.feature.records.kindText
 import com.learnrun.feature.records.verdictTextRes
 import com.learnrun.feature.records.verdictTone
@@ -77,15 +78,15 @@ private const val METERS_PER_KM = 1000.0
 internal fun AlbumRun.card(): RecordCard? = cards.firstOrNull { it.kind == CardKind.PHOTO } ?: cards.firstOrNull()
 
 /**
- * 러닝 줄 제목. 실력 측정은 "실력 측정", 그 밖에는 "늘리기 여정 스테이지 5 · 기록 유지"처럼 최근 러닝 목록과 같은 스테이지 표기를 쓴다.
- * 번호는 기록 상세 제목과 같다(기록 도전은 도전 대상, S15P31E104-595). 여정이 없는 예전 run은 "스테이지 N"만 쓴다.
+ * 러닝 줄 제목. 실력 측정은 "실력 측정", 그 밖에는 "스테이지 5 · 기록 유지"처럼 여정 종류 없이 스테이지 번호만 쓴다(2026-11-16).
+ * 번호는 기록 상세 제목과 같다(기록 도전은 도전 대상, S15P31E104-595).
  */
 @Composable
 internal fun runTitle(detail: RecordDetail?): String {
     if (detail == null) return ""
     val stage = titleStageNumber(detail)
     if (detail.kind == RunKind.ASSESSMENT || stage == null) return kindText(detail.kind)
-    return "${journeyStageText(detail.startConditions.journeyKind, stage)} · ${kindText(detail.kind)}"
+    return "${stringResource(R.string.record_stage_number, stage)} · ${kindText(detail.kind)}"
 }
 
 /** "11월 9일 일요일" */
@@ -94,8 +95,9 @@ internal fun dayTitle(date: LocalDate): String =
     stringResource(R.string.album_day_title, date.monthValue, date.dayOfMonth, date.dayOfWeek.getDisplayName(TextStyle.FULL, Locale.KOREAN))
 
 /**
- * 하루 시트(A안, DEC-011-16). 제목에 날짜와 횟수·합계 거리, 가운데에 러닝마다 저장된 카드를 한 장씩 두고 좌우로 넘긴다.
+ * 하루 시트(A안, DEC-011-16). 제목에 날짜, 가운데에 러닝마다 저장된 카드를 한 장씩 두고 좌우로 넘긴다.
  * 카드를 누르면 [onOriginal]로 크게 보기를 연다. 카드 아래에는 지금 카드의 러닝 줄과 기록 상세 이동이 있다.
+ * [currentRun]은 처음 펼칠 러닝 id이고, 넘길 때마다 [onCurrentRunChange]로 알린다. 기록 상세에 다녀와도 보던 카드에서 다시 연다.
  */
 @Composable
 fun AlbumDaySheet(
@@ -103,6 +105,8 @@ fun AlbumDaySheet(
     onDismiss: () -> Unit,
     onDetail: (Id) -> Unit,
     onOriginal: (RecordCard) -> Unit,
+    currentRun: String? = null,
+    onCurrentRunChange: (Id) -> Unit = {},
 ) {
     val spacing = LearnRunTheme.spacing
     // 끌어내리거나 뒤로 가기를 누르면 반쯤 펼친 상태에서 멈추지 않고 바로 닫는다.
@@ -110,22 +114,8 @@ fun AlbumDaySheet(
         val runs = state.runs
         Row(verticalAlignment = Alignment.Top) {
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(spacing.xxs)) {
+                // 날짜만 둔다. 횟수·합계 거리 줄은 2026-11-16에 뺐다.
                 state.date?.let { Text(dayTitle(it), style = LearnRunTheme.typography.headline, color = LearnRunTheme.colors.textPrimary) }
-                if (!runs.isNullOrEmpty()) {
-                    val total = runs.sumOf { it.detail?.distanceMeters ?: 0.0 } / METERS_PER_KM
-                    val km = String.format(Locale.KOREA, "%.2f", total)
-                    Text(
-                        if (runs.size >
-                            1
-                        ) {
-                            stringResource(R.string.album_day_sub_multi, runs.size, km)
-                        } else {
-                            stringResource(R.string.album_day_sub, km)
-                        },
-                        style = LearnRunTheme.typography.caption,
-                        color = LearnRunTheme.colors.textSecondary,
-                    )
-                }
             }
             LearnRunRoundIconButton(DesignR.drawable.ic_lucide_x, stringResource(R.string.album_close), onDismiss)
         }
@@ -135,7 +125,7 @@ fun AlbumDaySheet(
             runs == null -> AlbumMessage(stringResource(R.string.album_loading))
 
             // 러닝이 없으면 coerceIn(0, -1)이 터지므로 페이저를 그리지 않는다.
-            runs.isNotEmpty() -> DayPager(runs, onDetail, onOriginal)
+            runs.isNotEmpty() -> DayPager(runs, onDetail, onOriginal, currentRun, onCurrentRunChange)
         }
     }
 }
@@ -145,9 +135,15 @@ private fun DayPager(
     runs: List<AlbumRun>,
     onDetail: (Id) -> Unit,
     onOriginal: (RecordCard) -> Unit,
+    currentRun: String?,
+    onCurrentRunChange: (Id) -> Unit,
 ) {
     val spacing = LearnRunTheme.spacing
-    val pager = rememberPagerState { runs.size }
+    // 불러오는 동안 페이저가 빠졌다 다시 그려지면 넘긴 위치가 사라지므로, 보던 러닝 id로 처음 page를 정한다.
+    val pager = rememberPagerState(initialPage = runs.indexOfFirst { it.id.toString() == currentRun }.coerceAtLeast(0)) { runs.size }
+    LaunchedEffect(pager, runs) {
+        snapshotFlow { pager.currentPage }.collect { page -> runs.getOrNull(page)?.let { onCurrentRunChange(it.id) } }
+    }
     val scope = rememberCoroutineScope()
     val multi = runs.size > 1
     Column(verticalArrangement = Arrangement.spacedBy(spacing.md), modifier = Modifier.padding(vertical = spacing.sm)) {
@@ -186,14 +182,6 @@ private fun DayPager(
                     )
                 }
             }
-        }
-        if (multi) {
-            Text(
-                stringResource(R.string.album_day_position, pager.currentPage + 1, runs.size),
-                style = LearnRunTheme.typography.caption,
-                color = LearnRunTheme.colors.textSecondary,
-                modifier = Modifier.align(Alignment.CenterHorizontally),
-            )
         }
         val current = runs[pager.currentPage.coerceIn(0, runs.size - 1)]
         RunRow(current) { onDetail(current.id) }

@@ -670,8 +670,9 @@ fun LearnRunNavHost(
     // 아일랜드가 가리는 높이(내비게이션 바 포함). 홈 시트가 덮어 아일랜드가 내려가도 마지막 값을 둬서 홈이 다시 배치되지 않는다.
     var islandInset by remember { mutableStateOf(0.dp) }
     val underIsland = !hideBottomBar && LearnRunRoutes.drawsUnderNavIsland(currentRoute)
-    // 탭에서 하위 화면으로 넘어가는 동안 나가는 탭 화면은 아일랜드 위에서 끝나므로 피할 높이가 없다.
-    val tabInset = if (underIsland) islandInset else 0.dp
+    // 하위 화면으로 넘어가는 동안에도 탭 화면의 아래 여백을 그대로 둔다. 여기서 0으로 바꾸면 맨 아래까지 내린 스크롤이
+    // 여백만큼 잘린 채 저장돼, 뒤로 돌아왔을 때 맨 아래보다 위에서 멈춘다.
+    val tabInset = islandInset
     val layoutDirection = LocalLayoutDirection.current
     val tabSwitch = remember { TabSwitch() }
     val navTransitions = remember(tabSwitch) { NavFadeTransitions(instant = tabSwitch::isInstant) }

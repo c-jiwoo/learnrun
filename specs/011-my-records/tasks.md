@@ -124,6 +124,7 @@ Epic: S15P31E104-217
 ### 기록 시작 시각 표시 (2026-11-12)
 
 - [x] T256 [US1] 목록·상세 머리에 시작 당시 시간대의 날짜와 시작 시각을 표시한다. 목록 읽기 모델에 저장된 시간대를 전달하고, 오전·오후·자정 전후·같은 날 여러 기록과 목록·상세 연결을 검증한다. DB·API 저장 형식은 유지한다 (T028·T030·T032 변경) (S15P31E104-545)
+- [x] T275 [US1] 최근 러닝 항목에서 여정·스테이지 줄과 무효 사유 줄을 빼고, 무효 측정은 "실력 측정" 옆에 회색 "무효" 배지만 붙인다. 사유는 기록 상세에 그대로 둔다. 목록 UI 테스트를 바뀐 표시로 고친다 (T030·T120·T122·T130 변경, 009 T158의 목록 부분 변경) (android/feature/records/src/main/kotlin/com/learnrun/feature/records/list/RecordsListScreen.kt, android/feature/records/src/test/kotlin/com/learnrun/feature/records/RecordsListDetailTest.kt) (S15P31E104-658)
 
 **Checkpoint**: fakeDebug에서 목록·상세가 독립적으로 동작한다. 이 상태가 MVP다.
 
@@ -289,6 +290,7 @@ Epic: S15P31E104-217
 - [x] T261 [US5] 카드 원본 보기를 어두운 전체 화면 크게 보기로 바꾼다. 위에 닫기·카드 종류·날짜, 사진첩에 저장(Android 10 이상, MediaStore, 앱이 만든 카드 PNG만), 아래에 이 러닝 기록 상세 키를 둔다 (T068 변경) (android/feature/records/src/main/kotlin/com/learnrun/feature/records/album/OriginalCardViewer.kt) (S15P31E104-548)
 - [x] T262 [US5] 달 이동을 정리한다. 이번 달에서는 다음 달 키를 막고, 기록 없는 달에는 "최근 달린 달로 가기" 키로 기록이 있는 가장 최근 달을 연다 (T067 변경) (android/feature/records/src/main/kotlin/com/learnrun/feature/records/album/AlbumScreen.kt, AlbumViewModel.kt) (S15P31E104-548)
 - [x] T263 [US5] 달 이름을 누르면 화면 가운데 모달에 연도 휠과 월 휠을 나란히 놓고, 굴려서 가운데 줄에 맞춘 달을 "확인"으로 연다(취소·확인은 같은 폭). 고를 수 있는 범위는 2026년 1월부터 이번 달까지이고 2026년 1월에서는 이전 달 키를 막는다. 지금 보고 있는 달에는 보라 점을 붙인다. 기록 없는 달은 섬 그림·안내·"최근 달린 달로 가기"를 한 카드에 모으고, 기록 탭 앨범 카드의 제목 위치를 다른 카드와 맞춘다 (T067 변경) (android/feature/records/src/main/kotlin/com/learnrun/feature/records/album/AlbumScreen.kt, AlbumViewModel.kt) (S15P31E104-548)
+- [x] T276 [US5] 하루 시트에서 횟수·합계 거리 부제와 "러닝 n / m"을 빼고, 러닝 줄 제목을 "스테이지 N · 종류"로 쓴다. 보던 러닝 id를 앨범 화면에 저장해 기록 상세에 다녀와도 그 카드에서 다시 연다. 테스트 포함 (T260 변경) (android/feature/records/src/main/kotlin/com/learnrun/feature/records/album/AlbumDaySheet.kt, AlbumScreen.kt, android/feature/records/src/test/kotlin/com/learnrun/feature/records/AlbumDaySheetTest.kt, android/feature/records/src/androidTest/kotlin/com/learnrun/feature/records/AlbumScreenTest.kt) (S15P31E104-658)
 
 **Checkpoint**: 앨범이 독립적으로 동작한다.
 

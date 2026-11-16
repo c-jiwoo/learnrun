@@ -94,13 +94,13 @@ class AlbumDaySheetTest {
         cards: List<RecordCard> = emptyList(),
     ) = AlbumRun(detail.runId, detail, cards)
 
-    @Test fun `single run shows date title, distance subtitle and run row without pager position`() {
+    @Test fun `single run shows date title and run row without summary or pager position`() {
         val only = detail(stage = 3, meters = 3_210.0)
         compose.setContent { LearnRunTheme { AlbumDaySheet(AlbumDayState(date, listOf(run(only))), {}, {}, {}) } }
         compose.waitForIdle()
 
         compose.onNodeWithText("11월 9일 월요일").assertExists()
-        compose.onAllNodesWithText("3.21km").assertCountEquals(2) // 부제와 러닝 줄 거리 칸
+        compose.onAllNodesWithText("3.21km").assertCountEquals(1) // 러닝 줄 거리 칸만, 합계 부제는 없다
         compose.onNodeWithText("스테이지 3 · ${kindText(only.kind)}").assertExists()
         compose.onAllNodesWithText("러닝 1 / 1").assertCountEquals(0)
         compose.onAllNodesWithText("다음 러닝").assertCountEquals(0)
@@ -123,14 +123,15 @@ class AlbumDaySheetTest {
         compose.onAllNodesWithText("스테이지 1 · ${kindText(RunKind.CHALLENGE)}").assertCountEquals(0)
     }
 
-    // 여정이 있는 run은 최근 러닝 목록처럼 "늘리기 여정 스테이지 5"로 쓴다.
-    @Test fun `run row shows journey kind with stage like the recent runs list`() {
+    // 여정이 있는 run도 여정 종류 없이 "스테이지 5"만 쓴다.
+    @Test fun `run row shows only the stage number without the journey kind`() {
         val plain = detail(stage = 5, meters = 3_000.0)
         val extend = plain.copy(startConditions = plain.startConditions.copy(journeyKind = JourneyKind.EXTEND))
         compose.setContent { LearnRunTheme { AlbumDaySheet(AlbumDayState(date, listOf(run(extend))), {}, {}, {}) } }
         compose.waitForIdle()
 
-        compose.onNodeWithText("늘리기 여정 스테이지 5 · ${kindText(extend.kind)}").assertExists()
+        compose.onNodeWithText("스테이지 5 · ${kindText(extend.kind)}").assertExists()
+        compose.onAllNodesWithText("여정", substring = true).assertCountEquals(0)
     }
 
     @Test fun `two runs page with next and previous keys and run row follows the current card`() {
@@ -142,8 +143,8 @@ class AlbumDaySheetTest {
         }
         compose.waitForIdle()
 
-        compose.onNodeWithText("2번 달렸어요 · 합계 7.50km").assertExists()
-        compose.onNodeWithText("러닝 1 / 2").assertExists()
+        compose.onAllNodesWithText("달렸어요", substring = true).assertCountEquals(0)
+        compose.onAllNodesWithText("러닝 1 / 2").assertCountEquals(0)
         compose.onNodeWithText("스테이지 3 · ${kindText(first.kind)}").assertExists()
         compose.onAllNodesWithText("이전 러닝").assertCountEquals(0)
         compose.onNodeWithTag("album_run_row").performClick()
@@ -151,7 +152,6 @@ class AlbumDaySheetTest {
 
         compose.onNodeWithContentDescription("다음 러닝").performClick()
         compose.waitForIdle()
-        compose.onNodeWithText("러닝 2 / 2").assertExists()
         compose.onNodeWithText("스테이지 4 · ${kindText(second.kind)}").assertExists()
         compose.onNodeWithText("5.50km").assertExists()
         compose.onAllNodesWithText("다음 러닝").assertCountEquals(0)
@@ -160,7 +160,30 @@ class AlbumDaySheetTest {
 
         compose.onNodeWithContentDescription("이전 러닝").performClick()
         compose.waitForIdle()
-        compose.onNodeWithText("러닝 1 / 2").assertExists()
+        compose.onNodeWithText("스테이지 3 · ${kindText(first.kind)}").assertExists()
+    }
+
+    // 기록 상세에 다녀와 시트를 다시 그려도 보던 러닝 카드에서 연다.
+    @Test fun `sheet reopens on the run that was being viewed`() {
+        val first = detail(stage = 3, meters = 2_000.0)
+        val second = detail(stage = 4, meters = 5_500.0)
+        val seen = mutableListOf<Id>()
+        compose.setContent {
+            LearnRunTheme {
+                AlbumDaySheet(
+                    AlbumDayState(date, listOf(run(first), run(second))),
+                    {},
+                    {},
+                    {},
+                    currentRun = second.runId.toString(),
+                    onCurrentRunChange = { seen += it },
+                )
+            }
+        }
+        compose.waitForIdle()
+
+        compose.onNodeWithText("스테이지 4 · ${kindText(second.kind)}").assertExists()
+        assertEquals(second.runId, seen.last())
     }
 
     @Test fun `card with saved png opens the original viewer`() {
