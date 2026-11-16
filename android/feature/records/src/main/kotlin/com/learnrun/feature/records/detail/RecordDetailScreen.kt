@@ -401,7 +401,7 @@ private fun HeaderCard(detail: RecordDetail) {
         DetailLine("시작 목표 ${goalText(detail.goalSnapshot.goal)}")
         start.challengeGoal?.let { DetailLine("도전 목표 ${goalText(it)}") }
         start.targetPace?.let { DetailLine("목표 페이스 ${paceText(it.fastSecPerKm)} ~ ${paceText(it.slowSecPerKm)}") }
-        detail.assessment?.let { DetailLine(assessmentText(it)) }
+        detail.assessment?.let(::assessmentText)?.let { DetailLine(it) }
     }
 }
 

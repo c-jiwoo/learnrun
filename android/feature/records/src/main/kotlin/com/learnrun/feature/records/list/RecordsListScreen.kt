@@ -351,8 +351,8 @@ private fun RecordRow(
                     Text(journeyStageText(item.journeyKind, it), style = LearnRunTheme.typography.caption, color = colors.textSecondary)
                 }
             }
-            item.assessment?.let {
-                Text(assessmentText(it), style = LearnRunTheme.typography.caption, color = colors.textSecondary)
+            item.assessment?.let(::assessmentText)?.let {
+                Text(it, style = LearnRunTheme.typography.caption, color = colors.textSecondary)
             }
         }
         Text(
