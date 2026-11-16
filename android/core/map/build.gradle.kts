@@ -56,6 +56,14 @@ android {
         compose = true
         buildConfig = true
     }
+
+    // 지도 pause 덮개 테스트(MapPauseControllerTest)가 Robolectric View·Bitmap을 쓴다.
+    testOptions {
+        // Robolectric SDK 36 sandbox가 JDK 내부 SharedSecrets로 FileDescriptor를 만든다. JDK 17+에서는 export를 열어 줘야 한다.
+        unitTests.all {
+            it.jvmArgs("--add-exports=java.base/jdk.internal.access=ALL-UNNAMED")
+        }
+    }
 }
 
 // release 플래그 고정(KakaoMapBuildConfigTest)을 release BuildConfig로 확인하려고 release 단위 테스트를 켠다.
@@ -88,4 +96,7 @@ dependencies {
     testImplementation(platform(libs.junit5.bom))
     testImplementation(libs.junit5.jupiter)
     testRuntimeOnly(libs.junit5.platform.launcher)
+    testRuntimeOnly(libs.junit5.vintage.engine)
+    testImplementation(libs.junit4)
+    testImplementation(libs.robolectric)
 }

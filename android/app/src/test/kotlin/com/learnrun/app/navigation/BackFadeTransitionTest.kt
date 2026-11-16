@@ -2,6 +2,8 @@ package com.learnrun.app.navigation
 
 import androidx.activity.BackEventCompat
 import androidx.activity.ComponentActivity
+import androidx.compose.animation.EnterTransition
+import androidx.compose.animation.ExitTransition
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.ui.Modifier
@@ -17,6 +19,7 @@ import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -36,7 +39,14 @@ class BackFadeTransitionTest {
 
     private lateinit var nav: NavHostController
 
-    private fun show(appTransitions: Boolean) {
+    // 뒤로 제스처 중 NavHost가 고른 predictive 전환과, 같은 순간 pop 전환을 불렀을 때의 값.
+    private val predictiveExits = mutableListOf<Pair<ExitTransition, ExitTransition>>()
+    private val predictiveEnters = mutableListOf<Pair<EnterTransition, EnterTransition>>()
+
+    private fun show(
+        appTransitions: Boolean,
+        transitions: NavFadeTransitions = NavFadeTransitions(),
+    ) {
         compose.setContent {
             nav = rememberNavController()
             val content: androidx.navigation.NavGraphBuilder.() -> Unit = {
@@ -44,7 +54,7 @@ class BackFadeTransitionTest {
                 composable(DETAIL) { Box(Modifier.fillMaxSize().testTag(DETAIL)) }
             }
             if (appTransitions) {
-                val t = NavFadeTransitions()
+                val t = transitions
                 NavHost(
                     navController = nav,
                     startDestination = LIST,
@@ -53,8 +63,12 @@ class BackFadeTransitionTest {
                     exitTransition = t.exit,
                     popEnterTransition = t.popEnter,
                     popExitTransition = t.popExit,
-                    predictivePopEnterTransition = t.predictivePopEnter,
-                    predictivePopExitTransition = t.predictivePopExit,
+                    predictivePopEnterTransition = { edge ->
+                        t.predictivePopEnter(this, edge).also { predictiveEnters += it to t.popEnter(this) }
+                    },
+                    predictivePopExitTransition = { edge ->
+                        t.predictivePopExit(this, edge).also { predictiveExits += it to t.popExit(this) }
+                    },
                     builder = content,
                 )
             } else {
@@ -157,6 +171,32 @@ class BackFadeTransitionTest {
 
         assertEquals(LIST, nav.currentDestination?.route)
         compose.onNodeWithTag(DETAIL).assertDoesNotExist()
+    }
+
+    @Test
+    fun `뒤로 제스처 전환은 pop 전환과 같은 페이드다`() {
+        show(appTransitions = true)
+
+        startBackGesture(progress = 0.5f)
+
+        assertTrue(predictiveExits.isNotEmpty())
+        predictiveExits.forEach { (predictive, pop) ->
+            assertEquals(pop, predictive)
+            assertNotEquals(ExitTransition.None, predictive)
+        }
+        predictiveEnters.forEach { (predictive, pop) -> assertEquals(pop, predictive) }
+    }
+
+    @Test
+    fun `바로 바꾸는 탭 전환이면 뒤로 제스처 전환도 None이다`() {
+        // 탭 첫 화면끼리 바꿀 때처럼 instant가 참인 전환은 predictive back에서도 애니메이션이 없어야 한다(619 회귀 방지).
+        show(appTransitions = true, transitions = NavFadeTransitions(instant = { it.targetState.destination.route == LIST }))
+
+        startBackGesture(progress = 0.5f)
+
+        assertTrue(predictiveExits.isNotEmpty())
+        predictiveExits.forEach { (predictive, _) -> assertEquals(ExitTransition.None, predictive) }
+        predictiveEnters.forEach { (predictive, _) -> assertEquals(EnterTransition.None, predictive) }
     }
 
     private companion object {
