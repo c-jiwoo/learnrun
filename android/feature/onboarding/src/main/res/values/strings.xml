@@ -72,7 +72,7 @@
     <!-- 거리 고정 입력: 고정 거리와 선택 최종 목표 기록(분 단위, FR-007·008·028) -->
     <string name="onboarding_goal_distance_label">고정 거리(km)</string>
     <string name="onboarding_goal_distance_placeholder">예: 5</string>
-    <string name="onboarding_goal_distance_hint">1~42km, 0.5km 단위. 비우면 5km로 시작해요</string>
+    <string name="onboarding_goal_distance_hint">1~42.195km, 0.1km 단위. 비우면 5km로 시작해요</string>
     <string name="onboarding_goal_preset_km">%1$skm</string>
     <string name="onboarding_goal_preset_half">하프</string>
     <string name="onboarding_goal_preset_full">풀</string>
@@ -84,7 +84,7 @@
     <string name="onboarding_goal_error_duration_range">이어 달리는 시간은 10~120분 사이로 넣어 주세요</string>
     <string name="onboarding_goal_error_duration_step">이어 달리는 시간은 5분 단위로 넣어 주세요</string>
     <string name="onboarding_goal_error_distance_range">거리는 1~42km 사이로 넣거나 하프·풀을 골라 주세요</string>
-    <string name="onboarding_goal_error_distance_step">거리는 0.5km 단위로 넣거나 하프·풀을 골라 주세요</string>
+    <string name="onboarding_goal_error_distance_step">거리는 0.1km 단위로 넣거나 하프·풀을 골라 주세요</string>
     <string name="onboarding_goal_error_target_distance">기록 줄이기는 목표 거리를 꼭 정해 주세요</string>
     <string name="onboarding_goal_error_target_time_world_record">세계 기록보다 빠른 기록은 받을 수 없어요</string>
     <string name="onboarding_goal_error_target_time_too_slow">목표 기록은 1km당 15분보다 빠르게 넣어 주세요</string>
