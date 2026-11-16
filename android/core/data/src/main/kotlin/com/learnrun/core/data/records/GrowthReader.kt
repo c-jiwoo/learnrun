@@ -20,8 +20,7 @@ import com.learnrun.core.domain.records.SevenDaySummaryCalculator
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
-import kotlinx.coroutines.flow.map
-import java.time.LocalDate
+import kotlinx.coroutines.flow.flowOf
 import javax.inject.Inject
 
 /**
@@ -36,12 +35,19 @@ class GrowthReader
         private val builder = GrowthSeriesBuilder()
         private val bodySignals = GrowthBodySignalsCalculator()
 
+        /**
+         * 성장세를 관찰한다. 세 인자가 모두 null이면 메인 화면 호출로 보고 지금 여정 기준 성장세에 누적(`totals`)과
+         * 첫 달·최근 달 몸 신호(`bodySignals`)를 같이 채운다.
+         * 하나라도 null이 아니면 지난 여정 목표 보기 호출이다. 이때는 누적·몸 신호를 화면에 쓰지 않으므로
+         * 해당 쿼리(run 집계·누적 거리·케이던스 캐시)를 아예 구독하지 않고 두 값을 null로 둔다.
+         */
         fun observe(
             axis: Axis?,
             targetDistanceMeters: Double?,
             fixedDurationMs: Long? = null,
-        ): Flow<GrowthView> =
-            databases
+        ): Flow<GrowthView> {
+            val pastGoal = axis != null || targetDistanceMeters != null || fixedDurationMs != null
+            return databases
                 .observeAccount { db, userId ->
                     val owner = userId.toString()
                     val stored =
@@ -51,21 +57,25 @@ class GrowthReader
                             db.stageDao().observeStage(owner),
                             db.stageDao().observeHistory(owner),
                         ) { runs, measurements, stage, history -> GrowthRows(runs, measurements, stage, history) }
-                    // 최근 7일 요약과 같은 run 조건(무효 측정 제외)을 기간 없이 쓴다. 케이던스 캐시는 읽기만 한다.
-                    val activity =
-                        db.recordsDao().observeSevenDayRuns(owner, ALL_FROM, ALL_TO).map { runs ->
-                            GrowthActivity(
-                                runCount = runs.size,
-                                promotedCount = runs.count { it.run.judgement.promotionApplied },
-                                bodySignals = db.bodySignals(owner, runs),
-                            )
+                    val summary: Flow<GrowthSummary?> =
+                        if (pastGoal) {
+                            flowOf(null)
+                        } else {
+                            combine(
+                                db.recordsDao().observeGrowthActivity(owner),
+                                db.distanceMilestoneDao().observeTotal(owner),
+                            ) { runs, totalMeters ->
+                                GrowthSummary(
+                                    totals = GrowthTotals(runs.size, totalMeters, runs.count { it.promotionApplied }),
+                                    bodySignals = db.bodySignals(owner, runs),
+                                )
+                            }
                         }
                     combine(
                         stored,
                         db.journeyDao().observeJourneys(owner),
-                        activity,
-                        db.distanceMilestoneDao().observeTotal(owner),
-                    ) { rows, journeys, summary, totalMeters ->
+                        summary,
+                    ) { rows, journeys, activity ->
                         builder
                             .build(
                                 rows.runs.map { it.growthInput().toDomain() },
@@ -77,11 +87,12 @@ class GrowthReader
                                 fixedDurationMs,
                                 journeys.map { it.toDomain() },
                             ).copy(
-                                bodySignals = summary.bodySignals,
-                                totals = GrowthTotals(summary.runCount, totalMeters, summary.promotedCount),
+                                bodySignals = activity?.bodySignals,
+                                totals = activity?.totals,
                             )
                     }
                 }.distinctUntilChanged()
+        }
 
         /**
          * 저장된 케이던스 캐시만 읽고 계산·저장은 하지 않는다(`CadenceSummaryProjector`를 부르지 않는다).
@@ -89,11 +100,11 @@ class GrowthReader
          */
         private suspend fun LearnRunDatabase.bodySignals(
             owner: String,
-            runs: List<SevenDayRunRow>,
+            runs: List<GrowthActivityRow>,
         ): GrowthBodySignals? {
             val cadences =
                 runs
-                    .map { it.run.id }
+                    .map { it.id }
                     .distinct()
                     .chunked(BIND_CHUNK)
                     .flatMap { runCadenceSummaryDao().getCurrentBatch(owner, it) }
@@ -101,29 +112,25 @@ class GrowthReader
             return bodySignals.calculate(
                 runs.map { row ->
                     val cadence =
-                        cadences[row.run.id]
-                            ?.takeIf { row.run.tracking.cadenceValid != false }
-                            ?.let { RunCadenceSummary(row.run.id.toId(), it.avgSpm, it.validMs, it.trackingRevision) }
+                        cadences[row.id]
+                            ?.takeIf { row.cadenceValid != false }
+                            ?.let { RunCadenceSummary(row.id.toId(), it.avgSpm, it.validMs, it.trackingRevision) }
                     GrowthBodySignalsCalculator.Entry(
-                        row.run.start.localDate,
-                        SevenDaySummaryCalculator.Entry(row.run.tracking.distanceMeters, row.run.tracking.movingMs, cadence),
+                        row.localDate,
+                        SevenDaySummaryCalculator.Entry(row.distanceMeters, row.movingMs, cadence),
                     )
                 },
             )
         }
 
         private companion object {
-            val ALL_FROM: LocalDate = LocalDate.of(1970, 1, 1)
-            val ALL_TO: LocalDate = LocalDate.of(9999, 12, 31)
-
             // SQLite bind 한도(999) 안에서 나눠 읽는다. `CadenceSummaryProjector`와 같은 크기다.
             const val BIND_CHUNK = 900
         }
     }
 
-private data class GrowthActivity(
-    val runCount: Int,
-    val promotedCount: Int,
+private data class GrowthSummary(
+    val totals: GrowthTotals,
     val bodySignals: GrowthBodySignals?,
 )
 

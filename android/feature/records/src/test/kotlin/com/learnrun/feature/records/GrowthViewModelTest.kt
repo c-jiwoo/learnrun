@@ -214,12 +214,14 @@ class GrowthViewModelTest {
         }
 
     @Test
-    fun `past failure keeps main view and retry resubscribes the past goal`() =
+    fun `past failure retry resubscribes only the past goal and keeps main view`() =
         runTest(dispatcher) {
-            val repository = GrowthRepository(MutableStateFlow(GrowthSamples.duration()), past = MutableStateFlow(pastSource()))
+            val pastFlow = MutableStateFlow<GrowthView?>(null)
+            val repository = GrowthRepository(MutableStateFlow(GrowthSamples.duration()), pendingPast = pastFlow)
             repository.pastUnavailable = true
             val vm = model(repository)
-            backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { vm.state.collect() }
+            val states = mutableListOf<GrowthState>()
+            backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { vm.state.collect { states += it } }
             runCurrent()
             vm.openPastGoal(GrowthSamples.distanceJourney)
             runCurrent()
@@ -229,14 +231,47 @@ class GrowthViewModelTest {
             )
             assertFalse(vm.state.value.failed)
             assertEquals(GrowthSamples.duration(), vm.state.value.view)
+            states.clear()
+
             repository.pastUnavailable = false
             vm.retry()
             runCurrent()
-            val past = vm.state.value.past!!
-            assertFalse(past.failed)
-            assertNotNull(past.view)
-            assertTrue(repository.calls.count { it.axis == Axis.RECORD } >= 2)
-            assertTrue(repository.calls.count { it.axis == null } >= 2)
+            // 이전 목표 화면은 열린 채 불러오는 중이고, 지금 성장세는 다시 부르지 않는다.
+            val loading = vm.state.value.past!!
+            assertFalse(loading.failed)
+            assertNull(loading.view)
+            pastFlow.value = pastSource()
+            runCurrent()
+            assertNotNull(
+                vm.state.value.past!!
+                    .view,
+            )
+            // 다시 부르는 동안 성장세가 비거나 이전 목표 화면이 닫힌 적이 없다.
+            assertTrue(states.isNotEmpty())
+            assertTrue(states.all { it.view == GrowthSamples.duration() && it.past != null })
+            assertEquals(1, repository.calls.count { it.axis == null })
+            assertEquals(2, repository.calls.count { it.axis == Axis.RECORD })
+        }
+
+    @Test
+    fun `main retry does not touch an open past goal that loaded`() =
+        runTest(dispatcher) {
+            val repository = GrowthRepository(MutableStateFlow(GrowthSamples.duration()), past = MutableStateFlow(pastSource()))
+            val vm = model(repository)
+            backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { vm.state.collect() }
+            runCurrent()
+            vm.openPastGoal(GrowthSamples.distanceJourney)
+            runCurrent()
+            assertNotNull(
+                vm.state.value.past!!
+                    .view,
+            )
+            vm.retry()
+            runCurrent()
+            // 이전 목표 조회가 실패하지 않았으면 다시 시도는 지금 성장세 쪽이다.
+            assertEquals(2, repository.calls.count { it.axis == null })
+            assertEquals(GrowthSamples.duration(), vm.state.value.view)
+            assertNotNull(vm.state.value.past)
         }
 }
 

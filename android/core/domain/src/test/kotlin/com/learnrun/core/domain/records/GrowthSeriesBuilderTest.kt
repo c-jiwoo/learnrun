@@ -529,8 +529,8 @@ class GrowthSeriesBuilderTest {
 
     @Test fun `fixed time distance carries the run distance only while the stored value is incomplete`() {
         val stored = extendRun(1, FIXED_30, stored = 4_000.0)
-        val incomplete = extendRun(2, FIXED_30)
-        val calculating = extendRun(3, FIXED_30, calculating = true)
+        val incomplete = extendRun(2, FIXED_30, movingMs = FIXED_30 - 60_000)
+        val calculating = extendRun(3, FIXED_30, calculating = true, movingMs = FIXED_30 - 60_000)
         val result = builder.build(listOf(stored, incomplete, calculating), emptyList(), null, emptyList(), Axis.DURATION, null, FIXED_30)
         val points = result.series.single { it.key.metric == GrowthMetric.FIXED_TIME_DISTANCE }.points
         assertEquals(
@@ -543,12 +543,23 @@ class GrowthSeriesBuilderTest {
         assertTrue(moving.all { it.partialDistanceMeters == null })
     }
 
+    @Test fun `fixed time distance leaves partial distance empty when the run reached the fixed time but the stored row is missing`() {
+        val reached = extendRun(1, FIXED_30, movingMs = FIXED_30)
+        val over = extendRun(2, FIXED_30, movingMs = FIXED_30 + 120_000)
+        val result = builder.build(listOf(reached, over), emptyList(), null, emptyList(), Axis.DURATION, null, FIXED_30)
+        val points = result.series.single { it.key.metric == GrowthMetric.FIXED_TIME_DISTANCE }.points
+        assertEquals(listOf(GrowthValueState.INCOMPLETE, GrowthValueState.INCOMPLETE), points.map { it.valueState })
+        assertEquals(listOf(null, null), points.map { it.partialDistanceMeters })
+        assertTrue(points.all { it.value == null })
+    }
+
     private fun extendRun(
         day: Int,
         fixedDurationMs: Long,
         stored: Double? = null,
         calculating: Boolean = false,
         journeyId: Id = JOURNEY_A,
+        movingMs: Long? = null,
     ): RunRecord {
         val base =
             RecordsScenarios
@@ -586,6 +597,7 @@ class GrowthSeriesBuilderTest {
                 ),
             goalSnapshot = base.goalSnapshot.copy(goal = Goal(Axis.DURATION, durationMs = fixedDurationMs, distanceMeters = 4_600.0)),
             report = report,
+            tracking = movingMs?.let { base.tracking.copy(movingMs = it) } ?: base.tracking,
         )
     }
 

@@ -58,6 +58,9 @@ class GrowthViewModel(
     private val records: RecordsReadRepository,
 ) : ViewModel() {
     private val attempt = MutableStateFlow(0)
+
+    // 이전 목표 조회만 다시 부를 때 올린다. 지금 성장세는 그대로 두어 화면이 불러오는 중으로 깜빡이지 않게 한다.
+    private val pastAttempt = MutableStateFlow(0)
     private val pastJourneyId = MutableStateFlow<Id?>(null)
 
     // 지금 여정 기준 성장세. 축·거리·고정 시간은 저장소가 지금 여정으로 정하고, 조회로 사다리를 갱신하지 않는다.
@@ -76,7 +79,7 @@ class GrowthViewModel(
             val change = view.ladderHistory.firstOrNull { it.previousJourneyId == journey.id }
             PastRequest(journey, change?.previousLastStageNumber, journey.endedAt ?: change?.appliedAt)
         }.distinctUntilChanged()
-            .let { requests -> combine(requests, attempt) { request, _ -> request } }
+            .let { requests -> combine(requests, pastAttempt) { request, _ -> request } }
             .flatMapLatest { request -> request?.let(::observePast) ?: flowOf(null) }
 
     val state: StateFlow<GrowthState> =
@@ -110,8 +113,13 @@ class GrowthViewModel(
         pastJourneyId.value = null
     }
 
+    /** 이전 목표 기록을 열어 둔 채 그 조회가 실패했으면 그것만 다시 부르고, 아니면 지금 성장세를 다시 부른다. */
     fun retry() {
-        attempt.update { it + 1 }
+        if (state.value.past?.failed == true) {
+            pastAttempt.update { it + 1 }
+        } else {
+            attempt.update { it + 1 }
+        }
     }
 }
 

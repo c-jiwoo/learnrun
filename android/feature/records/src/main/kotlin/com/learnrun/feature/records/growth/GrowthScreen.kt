@@ -105,7 +105,7 @@ private fun GrowthMainContent(
 
         else -> {
             val track = growthTrack(view)
-            view.totals?.let { GrowthTotalsCard(it, growthSince(view)) }
+            view.totals?.let { GrowthTotalsCard(it) }
             GrowthCompareCard(track, view.startGoal)
             GrowthChartCard(track, view.startGoal)
             view.bodySignals?.let {

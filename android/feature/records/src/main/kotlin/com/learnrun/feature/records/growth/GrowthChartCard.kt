@@ -14,11 +14,13 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -89,8 +91,13 @@ private fun GrowthChartPages(track: GrowthTrack) {
             }
         }
     val pageCount = max(1, (points.size + PAGE_SIZE - 1) / PAGE_SIZE)
-    var page by remember(points) { mutableIntStateOf(0) }
-    var selectedId by remember(points) { mutableStateOf<Id?>(null) }
+    // 동기화나 새 기록으로 점이 바뀌어도 보던 쪽과 고른 점을 그대로 둔다. 다른 계열을 그릴 때만 처음으로 돌아간다.
+    var page by rememberSaveable(track.axis, track.fixedDurationMs, track.targetDistanceMeters) { mutableIntStateOf(0) }
+    var selectedId by remember(track.axis, track.fixedDurationMs, track.targetDistanceMeters) { mutableStateOf<Id?>(null) }
+    LaunchedEffect(points, pageCount) {
+        if (page > pageCount - 1) page = pageCount - 1
+        if (selectedId != null && points.none { it.sourceRunId == selectedId }) selectedId = null
+    }
     var plot by remember { mutableStateOf<ChartPlot?>(null) }
     val current = page.coerceIn(0, pageCount - 1)
     val end = points.size - current * PAGE_SIZE

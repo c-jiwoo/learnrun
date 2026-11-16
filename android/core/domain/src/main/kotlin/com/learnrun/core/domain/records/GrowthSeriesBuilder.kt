@@ -271,6 +271,8 @@ class GrowthSeriesBuilder {
     /**
      * 009가 저장한 고정 시간 안 거리만 쓴다. 행이 없으면 report 유무로 계산 중·고정 시간 미달을 가르고,
      * 총 거리나 평균 페이스로 채우지 않는다.
+     * 미달 거리(`partialDistanceMeters`)는 실제로 고정 시간 전에 멈춘 run(움직인 시간 < 고정 시간)에만 단다.
+     * 고정 시간을 채웠는데 저장 행만 없는 run(예전 기록)은 총 거리가 고정 시간 안 거리가 아니어서 비워 둔다.
      */
     private fun fixedTimeDistance(run: RunRecord): GrowthPoint? {
         val stored = run.report?.fixedTimeDistanceMeasurement
@@ -283,7 +285,12 @@ class GrowthSeriesBuilder {
                 else -> GrowthValueState.INCOMPLETE
             }
         return point(run, null, Axis.DURATION, GrowthMetric.FIXED_TIME_DISTANCE, stored?.distanceMeters, state, fixedDurationMs)
-            .copy(partialDistanceMeters = run.tracking.distanceMeters.takeIf { state == GrowthValueState.INCOMPLETE })
+            .copy(
+                partialDistanceMeters =
+                    run.tracking.distanceMeters.takeIf {
+                        state == GrowthValueState.INCOMPLETE && run.tracking.movingMs < fixedDurationMs
+                    },
+            )
     }
 
     private fun actual(

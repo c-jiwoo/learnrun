@@ -1,5 +1,8 @@
 package com.learnrun.feature.records
 
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.semantics.SemanticsProperties
@@ -265,6 +268,47 @@ class GrowthScreenTest {
     }
 
     @Test
+    fun `refreshed growth view keeps the earlier page`() {
+        var state by mutableStateOf(GrowthState(tenPoints()))
+        compose.setContent { LearnRunTheme { GrowthScreen(state = state, onBack = {}) } }
+        val chart = compose.onNodeWithTag("growth_chart").performScrollTo()
+        chart.performTouchInput { swipeRight() }
+        compose.waitForIdle()
+        chart.assert(SemanticsMatcher.expectValue(ChartSemantics.PointCount, 2))
+
+        // 동기화로 같은 계열에 더 이른 기록 하나가 더 들어온 새 성장세가 온다.
+        state = GrowthState(withOlderPoint(tenPoints()))
+        compose.waitForIdle()
+        chart.assert(SemanticsMatcher.expectValue(ChartSemantics.PointCount, 3))
+        val description = chartDescription()
+        assertTrue(description, description.contains("9월 30일:"))
+        assertTrue(description, description.contains("10월 1일:"))
+        assertFalse(description, description.contains("10월 3일:"))
+    }
+
+    @Test
+    fun `refreshed growth view keeps the selected point tooltip`() {
+        val view = tenPoints().let { it.copy(series = it.series.map { line -> line.copy(points = line.points.takeLast(8)) }) }
+        var state by mutableStateOf(GrowthState(view))
+        compose.setContent { LearnRunTheme { GrowthScreen(state = state, onBack = {}) } }
+        val chart = compose.onNodeWithTag("growth_chart").performScrollTo()
+        val values = (2 until 10).map { 3_000.0 + it * 100.0 }
+        chart.performTouchInput { click(pointOffset(chart.plotBounds(), 0, values)) }
+        compose.waitForIdle()
+        textIn("growth_point_tooltip", "10/3").assertExists()
+
+        // 값은 같지만 새로 만든 성장세가 와도 고른 기록이 남아 있으면 말풍선을 그대로 둔다.
+        state = GrowthState(view.copy(series = view.series.map { it.copy(points = it.points.toList()) }))
+        compose.waitForIdle()
+        textIn("growth_point_tooltip", "10/3").assertExists()
+
+        // 고른 기록이 빠지면 말풍선을 닫는다.
+        state = GrowthState(view.copy(series = view.series.map { it.copy(points = it.points.drop(1)) }))
+        compose.waitForIdle()
+        compose.onNodeWithTag("growth_point_tooltip", useUnmergedTree = true).assertDoesNotExist()
+    }
+
+    @Test
     fun `eight or fewer points have no swipe hint and tapping a point shows its tooltip`() {
         val view = tenPoints().let { it.copy(series = it.series.map { line -> line.copy(points = line.points.takeLast(8)) }) }
         show(view)
@@ -499,6 +543,16 @@ class GrowthScreenTest {
             }
         return GrowthSamples.duration().copy(series = listOf(GrowthSeries(key, points, true)))
     }
+
+    /** [view] 계열 맨 앞에 9월 30일 기록 하나를 더한다. */
+    private fun withOlderPoint(view: GrowthView): GrowthView =
+        view.copy(
+            series =
+                view.series.map { line ->
+                    val older = GrowthSamples.point(line.key, 50, LocalDate.of(2026, 9, 30), 2_900.0)
+                    line.copy(points = listOf(older) + line.points)
+                },
+        )
 
     /**
      * 끝난 여정 넷: 30분(9/20 끝), 5km(8/23 끝), 기록 없는 5km(7/12 끝), 10km(6/1 끝). 지금 여정은 끝나지 않았다.

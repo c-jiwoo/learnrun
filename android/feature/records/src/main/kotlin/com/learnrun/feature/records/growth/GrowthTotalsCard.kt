@@ -27,17 +27,13 @@ import com.learnrun.core.designsystem.theme.IconTileColors
 import com.learnrun.core.designsystem.theme.LearnRunTheme
 import com.learnrun.core.domain.records.GrowthTotals
 import com.learnrun.feature.records.R
-import java.time.LocalDate
 
 /**
  * 지금까지 달린 횟수·총 거리·승급 횟수를 같은 크기 타일 셋으로 보인다. 타일 안의 아이콘·숫자·이름은 가운데 맞춘다.
- * [since]는 화면이 넘겨 주지만 최종 시안에서 머리 오른쪽 시작 날짜를 뺐으므로 그리지 않는다.
  */
-@Suppress("UNUSED_PARAMETER")
 @Composable
 internal fun GrowthTotalsCard(
     totals: GrowthTotals,
-    since: LocalDate?,
     modifier: Modifier = Modifier,
 ) {
     val colors = LearnRunTheme.colors
@@ -116,14 +112,14 @@ private fun TotalTile(
 @Composable
 private fun GrowthTotalsCardPreview() {
     GrowthCardPreview {
-        GrowthTotalsCard(GrowthTotals(runCount = 14, totalMeters = 52_300.0, promotedCount = 3), LocalDate.of(2026, 9, 20))
+        GrowthTotalsCard(GrowthTotals(runCount = 14, totalMeters = 52_300.0, promotedCount = 3))
     }
 }
 
 @Preview(name = "누적 기록 · 기록 1개", widthDp = 390)
 @Composable
-private fun GrowthTotalsCardNoSincePreview() {
+private fun GrowthTotalsCardSingleRunPreview() {
     GrowthCardPreview {
-        GrowthTotalsCard(GrowthTotals(runCount = 1, totalMeters = 2_480.0, promotedCount = 0), since = null)
+        GrowthTotalsCard(GrowthTotals(runCount = 1, totalMeters = 2_480.0, promotedCount = 0))
     }
 }

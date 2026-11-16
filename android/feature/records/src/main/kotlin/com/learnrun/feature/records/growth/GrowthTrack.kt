@@ -69,16 +69,6 @@ internal fun growthTrack(
 /** 거리 고정은 시간이 줄수록, 나머지는 거리가 늘수록 좋아진 것이다. */
 internal fun Axis.isTimeValue(): Boolean = this == Axis.RECORD
 
-/** 지금까지 달린 기록의 시작 날짜. 여정 시작과 점의 저장 날짜 중 가장 이른 날이다. */
-internal fun growthSince(
-    view: GrowthView,
-    zone: ZoneId = ZoneId.systemDefault(),
-): LocalDate? =
-    (
-        view.journeys.values.map { it.startedAt.localDate(zone) } +
-            view.series.flatMap { line -> line.points.mapNotNull { it.localDate } }
-    ).minOrNull()
-
 internal fun Instant.localDate(zone: ZoneId = ZoneId.systemDefault()): LocalDate = atZone(zone).toLocalDate()
 
 /** "4.15", "5", "3.62"처럼 소수 둘째 자리까지, 끝의 0은 뺀다. */
