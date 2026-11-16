@@ -18,10 +18,10 @@
 | `Instant` | UTC RFC3339 문자열, Room epoch millis INTEGER, PostgreSQL timestamptz. 시각 비교는 UTC로 한다(FR-022). |
 | `LocalDate`, `ZoneId`, `LocalTime` | ISO 날짜, IANA zone id, HH:mm:ss. Room TEXT, PostgreSQL date/text/time. |
 | `DurationMs`, `Meters`, `Kg`, `Pace` | Long ms ≥0, Double m ≥0, Decimal kg >0, Double sec/km >0. NaN·Infinity는 거절한다. |
-| `Axis` | 프로필 목표 종류. `DURATION`, `DISTANCE`, `RECORD`, `WEIGHT`. 순서대로 이어 달리는 시간·달리는 거리·기록 줄이기·체중 줄이기다. 화면에서 고른 값을 그대로 저장한다. |
+| `Axis` | 프로필 목표 종류. 새로 저장하는 값은 `DURATION`(시간 고정)·`DISTANCE`(거리 고정) 둘이다(2026-11-09, 002 FR-004). 화면에서 고른 값을 그대로 저장한다. `RECORD`(기록 줄이기)·`WEIGHT`(체중 줄이기)는 예전에 저장한 프로필·기록을 읽으려고 남긴 읽기용 값이다. |
 | `StageAxis` | 스테이지·여정·사다리·주간 안내의 축. (1.6.0) `DURATION`(시간 고정)·`DISTANCE`(거리 고정)만 새로 쓴다. 프로필 → 스테이지 경계(앱 `ProfileStageTarget`, 서버 `Axis.stageAxis()`)에서 `DURATION` X분 → `DURATION` X분, `DISTANCE` Xkm → `DISTANCE` Xkm, `RECORD` Xkm Y분 → `DISTANCE` Xkm + `targetTimeMs` Y, `WEIGHT` → `DURATION` 30분으로 바꾼다. 시간·거리 값이 없으면 `DURATION` 30분, `DISTANCE` 5km다. 1.6.0 전에 저장된 스테이지 `RECORD`는 `DISTANCE` + 목표 기록으로 읽고 새로 쓰지 않는다. 체중 전용 스테이지는 없다. |
 | `JourneyKind` | (1.6.0) `EXTEND`(늘리기, `DURATION`), `REDUCE`(줄이기, `DISTANCE`), `HOLD`(버티기, 두 축 모두 가능). |
-| `Goal` | `{axis, durationMs?, distanceMeters?, targetTimeMs?, targetWeightKg?, periodWeeks?}`. 축에 맞는 값만 채운다. (1.1.0) RECORD는 distanceMeters 필수·targetTimeMs 선택, WEIGHT는 targetWeightKg·periodWeeks가 각각 선택이다. DURATION·DISTANCE는 해당 값 하나를 채운다. profile의 목표 값 자체는 선택이다. (1.6.0) DURATION은 durationMs(고정 시간)에 그 시간 안 목표 거리 distanceMeters를, DISTANCE는 distanceMeters(고정 거리)에 목표 기록 targetTimeMs를 선택으로 더 둘 수 있다. 스테이지 목표에서는 늘리기가 durationMs·distanceMeters, 줄이기가 distanceMeters·targetTimeMs를 모두 채우고, 버티기는 고정값 하나만 채운다. |
+| `Goal` | `{axis, durationMs?, distanceMeters?, targetTimeMs?, targetWeightKg?, periodWeeks?}`. 축에 맞는 값만 채운다. (1.1.0) RECORD는 distanceMeters 필수·targetTimeMs 선택, WEIGHT는 targetWeightKg·periodWeeks가 각각 선택이다(2026-11-09부터 두 값은 읽기용, 새 목표는 아래 DURATION·DISTANCE 규칙과 002 FR-005를 따른다). DURATION·DISTANCE는 해당 값 하나를 채운다. profile의 목표 값 자체는 선택이다. (1.6.0) DURATION은 durationMs(고정 시간)에 그 시간 안 목표 거리 distanceMeters를, DISTANCE는 distanceMeters(고정 거리)에 목표 기록 targetTimeMs를 선택으로 더 둘 수 있다. 스테이지 목표에서는 늘리기가 durationMs·distanceMeters, 줄이기가 distanceMeters·targetTimeMs를 모두 채우고, 버티기는 고정값 하나만 채운다. |
 | `PaceRange` | `{fastSecPerKm: Double, slowSecPerKm: Double}`, 0 < fast ≤ slow. |
 | `RunMode`, `PhonePosition` | `PHONE`, `PHONE_WATCH`, `WATCH`; `POCKET`, `ARMBAND`, `HAND`. `WATCH`(워치만)는 2026-11-16 삭제한 방식이라 이전 기록 읽기용으로만 남기고 새 러닝·`defaultRunMode`에는 쓰지 않는다(S15P31E104-622). |
 | 서버 메타데이터 | 동기화 엔티티에 `revision: Long`, `updatedAt: Instant`, `changeSeq: Long`. 서버가 발급하며 client 시각으로 덮어쓰지 않는다. |
@@ -51,7 +51,8 @@ Room은 화면 조회의 기준이고 PostgreSQL은 계정 간 접근 통제와 
 | 필드 | 타입 | 규칙 |
 | --- | --- | --- |
 | experience, continuousRunAnswerMinutes | `NEW/PAST/CURRENT`?, Int? | 온보딩 전 null. `continuousRunAnswerMinutes`는 002 맞춤 질문 삭제(2026-11-16, S15P31E104-622)로 쓰지 않는다. 이전 값은 읽기만 하고 온보딩 완료 검사에 넣지 않는다. |
-| axis, targetDistanceMeters, goal | Axis?, Meters?, Goal? | RECORD이면 targetDistanceMeters >0 필수. goal.axis는 axis와 같고 목표 기록의 거리도 일치한다. |
+| axis, targetDistanceMeters, goal | Axis?, Meters?, Goal? | 새로 저장하는 axis는 DURATION·DISTANCE다(2026-11-09). targetDistanceMeters는 예전 RECORD 프로필의 값이라 RECORD이면 >0 필수이고, 새 프로필에는 채우지 않는다.
+ goal.axis는 axis와 같고 목표 기록의 거리도 일치한다. |
 | weeklyFrequency | Int? | 온보딩 완료 시 필수, 1~7(2026-11-03, 계약 1.4.0에서 2~5를 넓힘). |
 | currentWeightKg, birthYear | Kg?, Int? | 체중은 선택. 생년은 현재 연도 이하 양수이며 심박 계산용 선택값이다. 가입 나이 검증을 대체하지 않는다. |
 | defaultRunMode, defaultPhonePosition | RunMode, PhonePosition? | 러닝 방식 기본 PHONE. (1.1.0) 휴대폰 위치는 첫 사용자 null이고 출발에 성공하면 005가 채운다. |
