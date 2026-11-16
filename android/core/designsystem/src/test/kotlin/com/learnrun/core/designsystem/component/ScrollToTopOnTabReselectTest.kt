@@ -194,6 +194,41 @@ class ScrollToTopOnTabReselectTest {
             .forEach { (prev, next) -> assertTrue("${next.first}ms에 멈춤: ${prev.second} → ${next.second}", prev.second - next.second >= 1f) }
     }
 
+    @Test fun `scroll column moves continuously through a tall card after taking over a drag`() {
+        val reselect = MutableSharedFlow<Unit>(extraBufferCapacity = 1)
+        lateinit var state: ScrollState
+        lateinit var scope: CoroutineScope
+        compose.setContent {
+            state = rememberScrollState()
+            scope = rememberCoroutineScope()
+            CompositionLocalProvider(LocalTabReselect provides reselect) {
+                ScrollToTopOnTabReselect(state)
+                Column(Modifier.height(VIEWPORT.dp).verticalScroll(state)) {
+                    Box(Modifier.height(TITLE.dp))
+                    Box(Modifier.height(TALL.dp))
+                    repeat(SMALL_COUNT) { Box(Modifier.height(SMALL.dp)) }
+                }
+            }
+        }
+        compose.runOnIdle { runBlocking { state.scrollTo(state.maxValue) } }
+        val drag = compose.runOnIdle { scope.launch { state.scroll(MutatePriority.UserInput) { awaitCancellation() } } }
+        compose.waitForIdle()
+        compose.mainClock.autoAdvance = false
+        compose.runOnIdle { reselect.tryEmit(Unit) }
+        val positions = mutableListOf<Int>()
+        val duration = LearnRunMotion().scrollToTop.durationMillis
+        repeat((duration / FRAME_MILLIS + 5).toInt()) {
+            compose.mainClock.advanceTimeByFrame()
+            positions += compose.runOnIdle { state.value }
+        }
+        assertTrue(drag.isCancelled)
+        assertEquals(0, positions.last())
+        positions.zipWithNext().forEach { (before, after) -> assertTrue("$before -> $after", after <= before) }
+        positions.take((duration / FRAME_MILLIS * 2 / 3).toInt()).drop(2).zipWithNext().forEach { (before, after) ->
+            assertTrue("paused at $before -> $after", after < before)
+        }
+    }
+
     private companion object {
         const val VIEWPORT = 600
         const val TITLE = 100

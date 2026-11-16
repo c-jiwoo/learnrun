@@ -125,6 +125,16 @@ class RecordCardMaker
             return save(run, CardKind.AUTO, content, image)
         }
 
+        /** 사진 없이 공유할 자동 카드를 저장한다. 같은 기록의 사진 카드는 유지한다. */
+        suspend fun saveAutoForShare(
+            runId: RunId,
+            comparisonText: String?,
+            image: CardImage,
+        ): DomainResult<RecordCard> {
+            val run = runs.observe(runId).first() ?: return missingRun()
+            return save(run, CardKind.AUTO, CardContentBuilder.build(run, comparisonText), image)
+        }
+
         /** 그 기록의 카드 이미지 경로. run을 지우기 전에 읽어 두었다가 지운 뒤 [deleteImages]로 지운다(행은 CASCADE로 지워진다). */
         suspend fun imagePaths(runId: RunId): List<String> = cards.observe(runId).first().flatMap { it.files() }
 

@@ -90,7 +90,7 @@ import com.learnrun.core.designsystem.R as DesignR
  * - [routeMap]: 009 경로 지도. "달린 경로" 카드 안에 그린다. 경로가 없을 때의 안내는 지도가 맡는다.
  *   상세가 이미 만든 판정 그래프([RecordDetail.paceChart])를 넘겨 지도가 같은 판정 기준으로 선 색을 칠한다.
  * - [fatigue]: 008 피로도 카드. 저장된 판정이 없는 기록이면 아무것도 그리지 않는다.
- * - [recordCard]: 009 오늘의 한 장 자동 카드 미리보기. [onShareCard]는 아래 "인증하기" 키로 카메라를 연다(009 T141).
+ * - [recordCard]: 009 오늘의 한 장 자동 카드 미리보기. [onShareCard]는 아래 "공유하기" 키로 카드 편집 화면을 연다.
  */
 class RecordDetailSlots(
     val routeMap: (@Composable (runId: Id, paceChart: PaceJudgementChart?, modifier: Modifier) -> Unit)? = null,
@@ -190,10 +190,10 @@ fun RecordDetailScreen(
             RecordsMessage(it)
             if (it.startsWith("열람 표시")) LearnRunTextButton("열람 표시 다시 시도", onRetry)
         }
-        // 결과 화면의 "인증하기" 키와 같다. 오늘의 한 장 카메라를 연다(009 T141).
+        // 사진 촬영과 공유를 구분한다. 사진 없이도 자동 카드를 공유할 수 있다.
         if (detail != null && slots.onShareCard != null) {
             LearnRunKeycapButton(
-                "인증하기",
+                "공유하기",
                 slots.onShareCard,
                 Modifier.padding(top = spacing.sm).testTag(RecordDetailTestTags.SHARE_CARD),
                 leadingIcon = DesignR.drawable.ic_lucide_send,

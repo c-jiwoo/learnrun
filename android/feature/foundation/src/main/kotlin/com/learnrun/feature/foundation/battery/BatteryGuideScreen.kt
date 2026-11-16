@@ -153,6 +153,7 @@ fun BatteryGuideScreen(
         scene = FirstRunScene.BATTERY,
         modifier = modifier,
         topBar = onBack?.let { readyTopBar(onBack = it) },
+        bottomBarBottomPadding = spacing.md,
         bottomBar = {
             AnimatedContent(targetState = opened, transitionSpec = { fadeIn() togetherWith fadeOut() }, label = "batteryCta") { done ->
                 if (done) {

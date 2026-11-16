@@ -91,6 +91,7 @@
     <string name="report_card_auto_title">자동 기록 카드</string>
     <!-- 누르면 카메라가 열린다(T141). 탭 수는 오늘의 한 장 → 촬영 → 공유 3번(SC-008) -->
     <string name="report_card_pick">오늘의 한 장</string>
+    <string name="report_card_take_photo">사진 촬영하기</string>
     <!-- 카메라 대신 앨범에서 고른다. 자동 카드 미리보기 아래와 카드 시트에 둔다(T141). -->
     <string name="report_card_pick_album">앨범에서 고르기</string>
     <string name="report_card_retake">다시 찍기</string>

@@ -159,6 +159,47 @@ class RecordCardScreenTest {
     }
 
     @Test
+    fun `share opens a card without a photo and requests sharing an automatic card`() {
+        val vm = viewModel()
+        composeRule.setContent {
+            LearnRunTheme {
+                val state by vm.uiState.collectAsState()
+                if (state.editing) {
+                    RecordCardScreen(
+                        state = state,
+                        photo = null,
+                        onToggleComparison = vm::toggleComparison,
+                        onShare = { vm.share(it) },
+                        onBack = vm::closeEditor,
+                        onShareFailed = vm::onShareFailed,
+                    )
+                }
+            }
+        }
+        composeRule.runOnIdle { vm.openEditor() }
+        composeRule.waitUntil { vm.uiState.value.content != null }
+        assertEquals(null, vm.uiState.value.photoUri)
+        drawFrame()
+        composeRule.onNodeWithTag(RecordCardTestTags.SHARE).performScrollTo().performClick()
+        composeRule.waitUntil { cards.cards.value.isNotEmpty() }
+        val request = runBlocking { vm.shareRequests.first() }
+        assertEquals(
+            CardKind.AUTO,
+            cards.cards.value
+                .single()
+                .kind,
+        )
+        assertEquals(
+            cards.cards.value
+                .single()
+                .id,
+            request.cardId,
+        )
+        composeRule.runOnIdle { vm.closeEditor() }
+        assertTrue(!vm.uiState.value.editing)
+    }
+
+    @Test
     fun `자동 카드에는 스테이지·달린 시간·목표 페이스를 지킨 시간만 있고 위치·경로·닉네임은 없다`() {
         var auto: CardImage? = null
         host(viewModel(), pickAnswer = null, onAuto = { auto = it })

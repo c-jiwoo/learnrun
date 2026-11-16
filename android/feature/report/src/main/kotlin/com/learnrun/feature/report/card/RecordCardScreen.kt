@@ -48,7 +48,6 @@ import com.learnrun.core.designsystem.component.LearnRunRoundIconButton
 import com.learnrun.core.designsystem.component.LearnRunSecondaryButton
 import com.learnrun.core.designsystem.component.LearnRunSheet
 import com.learnrun.core.designsystem.component.LearnRunSwitch
-import com.learnrun.core.designsystem.component.LearnRunTextButton
 import com.learnrun.core.designsystem.theme.LearnRunTheme
 import com.learnrun.core.domain.report.card.CardContent
 import com.learnrun.feature.report.R
@@ -65,7 +64,7 @@ import com.learnrun.core.designsystem.R as DesignR
  * 결과 화면 맨 아래 블록의 "오늘의 한 장"(T073). 자동 카드 미리보기를 그리고, 그린 이미지를 [onAutoCardRendered]로 넘긴다.
  * 사진 카드 없이 결과 화면을 떠나면 이 이미지가 `AUTO` 카드로 저장된다(T075).
  * [onAutoCardRendered]가 null이면(011 기록 상세) 이미지를 꺼내지 않는다. 자동 카드 저장은 결과 화면이 이미 했다.
- * [onPick]은 카메라를 열고, [onPickFromAlbum]이 있으면 그 아래 "앨범에서 고르기"를 둔다(T141).
+ * "앨범에서 고르기"와 "사진 촬영하기"를 한 줄에 두고 각각 [onPickFromAlbum]과 [onPick]을 부른다.
  */
 @Composable
 fun RecordCardSection(
@@ -94,16 +93,18 @@ fun RecordCardSection(
         RecordCardPreview(content = content, photo = null, modifier = Modifier.recordInto(layer) { draws.update { it + 1 } })
         SectionBody(stringResource(R.string.report_card_auto_notice))
         message?.let { CardMessageText(it) }
-        LearnRunSecondaryButton(
-            text = stringResource(R.string.report_card_pick),
-            onClick = onPick,
-            modifier = Modifier.fillMaxWidth().testTag(RecordCardTestTags.PICK),
-        )
-        onPickFromAlbum?.let {
-            LearnRunTextButton(
-                text = stringResource(R.string.report_card_pick_album),
-                onClick = it,
-                modifier = Modifier.align(Alignment.CenterHorizontally).testTag(RecordCardTestTags.PICK_ALBUM),
+        Row(horizontalArrangement = Arrangement.spacedBy(LearnRunTheme.spacing.sm)) {
+            onPickFromAlbum?.let {
+                LearnRunSecondaryButton(
+                    text = stringResource(R.string.report_card_pick_album),
+                    onClick = it,
+                    modifier = Modifier.weight(1f).testTag(RecordCardTestTags.PICK_ALBUM),
+                )
+            }
+            LearnRunSecondaryButton(
+                text = stringResource(R.string.report_card_take_photo),
+                onClick = onPick,
+                modifier = Modifier.weight(1f).testTag(RecordCardTestTags.PICK),
             )
         }
     }
@@ -200,7 +201,7 @@ fun RecordCardScreen(
                         }
                     },
                     leadingIcon = DesignR.drawable.ic_lucide_send,
-                    enabled = content != null && photo != null && !state.sharing,
+                    enabled = content != null && (state.photoUri == null || photo != null) && !state.sharing,
                     modifier = Modifier.fillMaxWidth().testTag(RecordCardTestTags.SHARE),
                 )
             }
@@ -256,7 +257,7 @@ private fun CardMessageText(message: CardMessage) {
 }
 
 /**
- * 결과 화면 밖에서 오늘의 한 장을 쓰는 진입점(011 기록 상세, 2026-11-06). 사진을 고르면 [content] 대신 [RecordCardScreen]을 그리고,
+ * 결과 화면 밖에서 오늘의 한 장을 쓰는 진입점(011 기록 상세). 공유하거나 사진을 고르면 [content] 대신 [RecordCardScreen]을 그리고,
  * 아니면 자동 카드 미리보기 자리와 사진 고르기를 [content]에 넘긴다. 기록을 아직 못 읽었으면 자리는 null이다.
  * 자동 카드 저장(T075)은 결과 화면이 맡았으므로 여기서는 미리보기 이미지를 받지 않는다.
  */
@@ -294,7 +295,7 @@ fun RecordCardHost(
                 )
             }
         }
-    content(section, card.pick)
+    content(section, viewModel::openEditor)
 }
 
 /**
@@ -308,6 +309,7 @@ class RecordCardController internal constructor(
     val pickFromAlbum: () -> Unit,
     // 미리보기 카드와 함께 사진만 담은 이미지(011 앨범 칸)를 저장한다.
     val share: (CardImage) -> Unit,
+    val openEditor: () -> Unit,
 )
 
 @Composable
@@ -350,6 +352,7 @@ fun rememberRecordCardController(viewModel: RecordCardViewModel): RecordCardCont
     val current = photo?.takeIf { it.first == uri }?.second
     return RecordCardController(
         state = state,
+        openEditor = viewModel::openEditor,
         photo = current,
         share = { image -> viewModel.share(image, current?.let { PhotoOnlyImage(it.asAndroidBitmap()) }) },
         pick = {

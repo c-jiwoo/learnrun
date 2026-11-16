@@ -229,12 +229,16 @@ fun LearnRunSettingsNote(
                 // lip 높이만큼 아래 여백을 줄여 전체 높이는 원본 그대로 둔다.
                 .padding(start = spacing.section, end = spacing.section, top = spacing.md, bottom = spacing.sm),
         horizontalArrangement = Arrangement.spacedBy(spacing.sm),
+        verticalAlignment = if (title == null && extra == null) Alignment.CenterVertically else Alignment.Top,
     ) {
         Icon(
             painter = painterResource(icon),
             contentDescription = null,
             tint = content,
-            modifier = Modifier.padding(top = spacing.xxs).size(LearnRunTheme.sizes.icon),
+            modifier =
+                Modifier
+                    .then(if (title != null || extra != null) Modifier.padding(top = spacing.xxs) else Modifier)
+                    .size(LearnRunTheme.sizes.icon),
         )
         Column(Modifier.weight(1f)) {
             if (title != null) Text(text = title, style = LearnRunTheme.typography.label, color = content)

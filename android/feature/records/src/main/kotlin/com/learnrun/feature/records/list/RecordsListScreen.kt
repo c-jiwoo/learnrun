@@ -33,8 +33,6 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.semantics.heading
-import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.paging.LoadState
@@ -45,6 +43,7 @@ import androidx.paging.compose.itemKey
 import com.learnrun.core.designsystem.component.LearnRunCard
 import com.learnrun.core.designsystem.component.LearnRunCardSegment
 import com.learnrun.core.designsystem.component.LearnRunCardSegmentPosition
+import com.learnrun.core.designsystem.component.LearnRunPageHeading
 import com.learnrun.core.designsystem.component.LearnRunSoftIconTile
 import com.learnrun.core.designsystem.component.LearnRunStatusPill
 import com.learnrun.core.designsystem.component.LearnRunStatusPillTone
@@ -257,15 +256,7 @@ private fun RecordsTitle() {
 
 @Composable
 private fun RecordsTitleText(modifier: Modifier = Modifier) {
-    Column(modifier) {
-        Text("나의 기록", style = LearnRunTheme.typography.labelSmall, color = LearnRunTheme.colors.textStrong)
-        Text(
-            "기록",
-            style = LearnRunTheme.typography.display,
-            color = LearnRunTheme.colors.textPrimary,
-            modifier = Modifier.semantics { heading() },
-        )
-    }
+    LearnRunPageHeading(eyebrow = "나의 기록", title = "기록", modifier = modifier)
 }
 
 /** 최근 러닝(2026-11-06까지 "지난 러닝"). 앞에서 [count]개를 위·가운데·아래 조각으로 이어 한 장의 카드처럼 그리고, 남은 기록이 있으면 아래 조각에 "더보기"를 둔다. */

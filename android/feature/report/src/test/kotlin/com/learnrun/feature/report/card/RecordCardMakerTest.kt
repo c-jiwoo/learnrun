@@ -44,6 +44,18 @@ class RecordCardMakerTest {
         CardContent(stageNumber = 3, elapsedMs = 1_800_000, inRangeRatioPercent = 88, comparisonText = null)
 
     @Test
+    fun `sharing an automatic card preserves an existing photo card`() =
+        runTest {
+            val photo = (maker.savePhoto(ResultFixtures.RUN_ID, null, fakeImage("photo")) as DomainResult.Success).value
+            val auto = (maker.saveAutoForShare(ResultFixtures.RUN_ID, null, fakeImage("auto")) as DomainResult.Success).value
+
+            assertEquals(CardKind.AUTO, auto.kind)
+            assertEquals(expectedContent, auto.content)
+            assertEquals(setOf(photo, auto), cards.cards.value.toSet())
+            assertEquals("photo", images.files.getValue(photo.imagePath).decodeToString())
+        }
+
+    @Test
     fun `카드 내용은 기록 값으로 만들고 선택한 비교 문구만 넣는다`() =
         runTest {
             assertEquals(expectedContent, maker.content(ResultFixtures.RUN_ID, null))
