@@ -29,10 +29,11 @@ import com.learnrun.core.designsystem.theme.LearnRunTheme
 import kotlin.math.roundToInt
 
 // 알림 장면(FirstRunScene.REMINDER) 가로등 옆 말풍선 자리. 캔버스 원본 390px 폭 기준 좌표이고, 장면 높이는 248px이다.
+// 시안 자리(258, 119)는 빌딩 오른쪽 위와 겹쳐 하늘 쪽(오른쪽 위)으로 조금 옮겼다(S15P31E104-645).
 private const val VIEW_WIDTH = 390f
 private const val REMINDER_SCENE_HEIGHT = 248f
-private const val BELL_LEFT = 258f
-private const val BELL_TOP = 119f
+private const val BELL_LEFT = 266f
+private const val BELL_TOP = 104f
 
 // 말풍선 왼쪽 아래 꼬리 쪽 모서리만 덜 둥글다(원본 border-bottom-left-radius 6px).
 private val BUBBLE_TAIL_RADIUS = 6.dp

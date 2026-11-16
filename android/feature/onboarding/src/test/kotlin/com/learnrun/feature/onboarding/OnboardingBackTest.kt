@@ -90,7 +90,7 @@ class OnboardingBackTest {
             LearnRunTheme(darkTheme = false) {
                 ReminderRoute(
                     viewModel,
-                    reminderContent = { _, _, frame -> frame(Modifier, { Text("다음") }) { Text("012") } },
+                    reminderContent = { _, _, frame -> frame(Modifier, { Text("다음") }, {}) { Text("012") } },
                     onCompleted = {},
                     onBack = { backs++ },
                 )

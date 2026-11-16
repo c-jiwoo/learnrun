@@ -1,12 +1,14 @@
 package com.learnrun.feature.onboarding.goal
 
 import androidx.compose.ui.test.assert
+import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import com.learnrun.core.designsystem.theme.LearnRunTheme
 import com.learnrun.core.domain.model.Axis
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -67,7 +69,22 @@ class GoalFieldHintTest {
         compose.onNodeWithTag(GoalTestTags.RECORD_MINUTES).assert(hasContentDescription("목표 기록"))
     }
 
+    // S15P31E104-645: 거리 프리셋 칩이 왼쪽 절반에만 모였다. 네 칩이 고정 거리 칸 폭을 나눠 채운다.
+    @Test
+    fun `거리 프리셋 칩은 고정 거리 칸 폭을 채운다`() {
+        show(GoalUiState(loaded = true, axis = Axis.DISTANCE))
+
+        val field = compose.onNodeWithTag(GoalTestTags.DISTANCE_INPUT).getUnclippedBoundsInRoot()
+        val first = compose.onNodeWithTag(GoalTestTags.preset(FIVE_KM)).getUnclippedBoundsInRoot()
+        val last = compose.onNodeWithTag(GoalTestTags.preset(FULL)).getUnclippedBoundsInRoot()
+
+        assertTrue("첫 칩 ${first.left} / 칸 ${field.left}", kotlin.math.abs((first.left - field.left).value) < 1f)
+        assertTrue("끝 칩 ${last.right} / 칸 ${field.right}", kotlin.math.abs((last.right - field.right).value) < 1f)
+    }
+
     private companion object {
+        const val FIVE_KM = 5_000.0
+        const val FULL = 42_195.0
         const val DURATION_OPTIONAL = "10~120분, 5분 단위. 비우면 30분으로 시작해요"
         const val DURATION_REQUIRED = "10~120분, 5분 단위"
         const val DISTANCE_OPTIONAL = "1~42.195km, 0.1km 단위. 비우면 5km로 시작해요"
