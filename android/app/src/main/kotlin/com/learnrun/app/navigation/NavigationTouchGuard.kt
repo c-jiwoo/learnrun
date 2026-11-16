@@ -3,14 +3,15 @@ package com.learnrun.app.navigation
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.currentStateAsState
 import androidx.navigation.NavController
 import androidx.navigation.compose.currentBackStackEntryAsState
 import kotlinx.coroutines.delay
@@ -24,14 +25,13 @@ import kotlinx.coroutines.delay
 @Composable
 internal fun Modifier.blockTouchesWhileNavigating(navController: NavController): Modifier {
     val entry by navController.currentBackStackEntryAsState()
-    val settled by produceState(entry?.lifecycle?.currentState.isSettled(), entry) {
-        val lifecycle = entry?.lifecycle
+    val lifecycle = entry?.lifecycle
+    val settled =
         if (lifecycle == null) {
-            value = true
+            true
         } else {
-            lifecycle.currentStateFlow.collect { value = it.isSettled() }
+            key(lifecycle) { lifecycle.currentStateAsState().value.isSettled() }
         }
-    }
     var timedOut by remember(entry) { mutableStateOf(false) }
     LaunchedEffect(entry, settled) {
         if (!settled) {
@@ -51,6 +51,6 @@ internal fun Modifier.blockTouchesWhileNavigating(navController: NavController):
     }
 }
 
-private fun Lifecycle.State?.isSettled(): Boolean = this == null || isAtLeast(Lifecycle.State.RESUMED)
+private fun Lifecycle.State.isSettled(): Boolean = isAtLeast(Lifecycle.State.RESUMED)
 
 internal const val MAX_BLOCK_MILLIS = 1_000L
