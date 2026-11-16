@@ -11,7 +11,6 @@ import com.learnrun.core.domain.onboarding.OnboardingProgress
 import com.learnrun.core.domain.onboarding.OnboardingRules
 import com.learnrun.core.domain.onboarding.OnboardingStep
 import com.learnrun.core.domain.onboarding.ReminderOutcome
-import com.learnrun.core.domain.onboarding.RunAnswerChoice
 import java.time.Duration
 import java.time.Instant
 import java.util.UUID
@@ -268,10 +267,6 @@ object OnboardingFixtures {
 
         var profile = UserProfile.initial(USER_ID)
         if (reached(OnboardingStep.EXPERIENCE)) profile = profile.copy(experience = experience)
-        if (reached(OnboardingStep.RUN_ANSWER)) {
-            profile =
-                profile.copy(continuousRunAnswerMinutes = OnboardingRules.RUN_ANSWER_MINUTES.getValue(runAnswerFor(experience)))
-        }
         if (reached(OnboardingStep.GOAL)) profile = withGoal(profile, axis)
         if (reached(OnboardingStep.WEEKLY_FREQUENCY)) profile = profile.copy(weeklyFrequency = weeklyFrequency)
 
@@ -280,7 +275,6 @@ object OnboardingFixtures {
                 lastSavedStep = lastSavedStep,
                 lastSavedAt = savedAt,
                 completedAt = if (reached(OnboardingStep.COMPLETED)) savedAt else null,
-                runAnswerChoice = if (reached(OnboardingStep.RUN_ANSWER)) runAnswerFor(experience) else null,
                 recommendedAxis = if (reached(OnboardingStep.GOAL)) OnboardingRules.DEFAULT_AXIS.getValue(experience) else null,
                 axisKeptDefault = if (reached(OnboardingStep.GOAL)) axis == OnboardingRules.DEFAULT_AXIS.getValue(experience) else null,
                 recommendedWeeklyFrequency = if (reached(OnboardingStep.WEEKLY_FREQUENCY)) weeklyFrequency else null,
@@ -354,12 +348,4 @@ object OnboardingFixtures {
                 GoalViolation(code, field)
             },
         )
-
-    // "잘 모르겠어요"는 NEW에서만 고를 수 있으므로 NEW 표본에 둔다.
-    private fun runAnswerFor(experience: Experience): RunAnswerChoice =
-        when (experience) {
-            Experience.NEW -> RunAnswerChoice.UNKNOWN
-            Experience.PAST -> RunAnswerChoice.FROM_5_TO_10
-            Experience.CURRENT -> RunAnswerChoice.OVER_30
-        }
 }

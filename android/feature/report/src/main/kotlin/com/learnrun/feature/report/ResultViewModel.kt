@@ -192,7 +192,6 @@ class ResultViewModel
                     finalizeStatus.value =
                         when (finalizing.await()) {
                             is FinalizeOutcome.Finalized, FinalizeOutcome.AlreadyFinalized -> FinalizeStatus.DONE
-                            FinalizeOutcome.AwaitingWatchData -> FinalizeStatus.AWAITING_WATCH_DATA
                             is FinalizeOutcome.Failed -> FinalizeStatus.FAILED
                         }
                     fillLevelGuidanceWhenJudged(runId)
@@ -249,7 +248,7 @@ class ResultViewModel
         }
 
         /**
-         * "보관": hold를 풀어 판정 없이 보관하고 보낸다. "워치만" 기록은 hold가 없어 답만 남긴다.
+         * "보관": hold를 풀어 판정 없이 보관하고 보낸다. hold가 없는 기록은 답만 남긴다.
          * 풀지 못하면 답을 저장하지 않고 질문을 남긴다. 화면을 떠나면 [onCleared]가 다시 푼다.
          */
         fun keep() {
@@ -264,7 +263,7 @@ class ResultViewModel
         }
 
         /**
-         * "버리기": hold가 있으면 로컬에서 지운다. 이미 서버에 반영된 기록(저장소가 KEPT)과 hold가 없는 "워치만" 기록은
+         * "버리기": hold가 있으면 로컬에서 지운다. 이미 서버에 반영된 기록(저장소가 KEPT)과 hold가 없는 기록은
          * 지우지 않고 "판정 없이 보관" 문구를 보인다.
          */
         fun discard() {

@@ -155,32 +155,27 @@ class ForegroundLeasesTest {
         }
 
     @Test
-    fun `서비스는 승격된 종류로 READY를 알리고 모두 거절되면 대체 종류로 계약만 지킨 뒤 내린다`() {
+    fun `서비스는 승격된 종류로 READY를 알리고 거절되면 계약을 지킬 수 없어 내리기만 한다`() {
         val health = WearExerciseService.TYPE_HEALTH
-        val location = WearExerciseService.TYPE_LOCATION
-        // 백그라운드라 위치 종류가 거절되면 심박 종류만 승격된다.
-        val partial = WearExerciseService.promote(health or location, false, true, true) { it == health }
-        assertEquals(WearExerciseService.Promotion(health, 0, true, true, false, false), partial)
+        val promoted = WearExerciseService.promote(health, false, true) { it == health }
+        assertEquals(WearExerciseService.Promotion(health, 0, true, true, false, false), promoted)
 
-        val fallback = WearExerciseService.promote(location, false, true, true) { it == health }
-        assertEquals(WearExerciseService.Promotion(0, health, false, false, true, true), fallback)
-
-        // 대체 종류도 거절되면 내리기만 한다(호출 쪽이 이 경우를 막는다).
-        val none = WearExerciseService.promote(location, false, true, true) { false }
+        // 다른 대체 종류가 없으니 거절되면 내리기만 한다(호출 쪽이 이 경우를 막는다).
+        val none = WearExerciseService.promote(health, false, true) { false }
         assertEquals(WearExerciseService.Promotion(0, 0, false, false, false, true), none)
 
-        val stop = WearExerciseService.promote(health, true, true, true) { true }
+        val stop = WearExerciseService.promote(health, true, true) { true }
         assertEquals(WearExerciseService.Promotion(health, 0, true, false, true, true), stop)
     }
 
     @Test
     fun `중지는 서비스가 떠 있거나 시작 요청이 처리 중이고 승격할 종류가 있을 때만 시작 요청으로 보낸다`() {
         val health = WearExerciseService.TYPE_HEALTH
-        assertTrue(WearExerciseService.stopWithStartRequest(health, true, true, running = true, pendingStarts = 0))
-        assertTrue(WearExerciseService.stopWithStartRequest(health, true, true, running = false, pendingStarts = 1))
-        assertFalse(WearExerciseService.stopWithStartRequest(health, true, true, running = false, pendingStarts = 0))
-        assertFalse(WearExerciseService.stopWithStartRequest(health, false, false, running = true, pendingStarts = 0))
-        assertFalse(WearExerciseService.stopWithStartRequest(0, false, false, running = true, pendingStarts = 1))
+        assertTrue(WearExerciseService.stopWithStartRequest(health, true, running = true, pendingStarts = 0))
+        assertTrue(WearExerciseService.stopWithStartRequest(health, true, running = false, pendingStarts = 1))
+        assertFalse(WearExerciseService.stopWithStartRequest(health, true, running = false, pendingStarts = 0))
+        assertFalse(WearExerciseService.stopWithStartRequest(health, false, running = true, pendingStarts = 0))
+        assertFalse(WearExerciseService.stopWithStartRequest(0, false, running = true, pendingStarts = 1))
     }
 
     @Test
@@ -188,22 +183,20 @@ class ForegroundLeasesTest {
         runTest {
             val stops = mutableListOf<Int>()
             val leases = ForegroundLeases({ it }, { stops += it })
-            leases.acquire(WearExerciseService.TYPE_LOCATION)
-            leases.release(WearExerciseService.TYPE_LOCATION)
+            leases.acquire(WearExerciseService.TYPE_HEALTH)
+            leases.release(WearExerciseService.TYPE_HEALTH)
 
-            assertEquals(listOf(WearExerciseService.TYPE_LOCATION), stops)
+            assertEquals(listOf(WearExerciseService.TYPE_HEALTH), stops)
         }
 
     @Test
-    fun `권한 없는 종류는 빼고 요청 종류가 모두 거절되면 권한 있는 다른 종류로 계약만 지킨다`() {
+    fun `권한 없는 종류는 빼고 요청한다`() {
         val health = WearExerciseService.TYPE_HEALTH
-        val location = WearExerciseService.TYPE_LOCATION
-        assertEquals(health, WearExerciseService.grantedTypes(health or location, hasLocation = false, hasHealth = true))
-        assertEquals(0, WearExerciseService.grantedTypes(health, hasLocation = true, hasHealth = false))
-        assertEquals(listOf(health or location, health, location), WearExerciseService.candidateTypes(health or location))
+        assertEquals(health, WearExerciseService.grantedTypes(health, hasHealth = true))
+        assertEquals(0, WearExerciseService.grantedTypes(health, hasHealth = false))
+        assertEquals(listOf(health), WearExerciseService.candidateTypes(health))
         assertEquals(emptyList<Int>(), WearExerciseService.candidateTypes(0))
-        assertEquals(listOf(health), WearExerciseService.lastResortTypes(location, hasLocation = true, hasHealth = true))
-        assertEquals(emptyList<Int>(), WearExerciseService.lastResortTypes(location, hasLocation = true, hasHealth = false))
-        assertEquals(listOf(health, location), WearExerciseService.lastResortTypes(0, hasLocation = true, hasHealth = true))
+        assertEquals(emptyList<Int>(), WearExerciseService.lastResortTypes(health, hasHealth = true))
+        assertEquals(listOf(health), WearExerciseService.lastResortTypes(0, hasHealth = true))
     }
 }

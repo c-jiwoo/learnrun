@@ -42,7 +42,6 @@ object SampleRunGenerator {
             SampleScenario.CHALLENGE_FAIL -> StageRunScenarios.challengeFail(factory)
             SampleScenario.FATIGUE -> FatigueSampleScenarios.fatigue(factory)
             SampleScenario.HIGH_HEART_RATE -> FatigueSampleScenarios.highHeartRate(factory)
-            SampleScenario.WATCH_ONLY -> DeviceScenarios.watchOnly(factory)
             SampleScenario.NO_CADENCE -> DeviceScenarios.noCadence(factory)
             SampleScenario.PERMISSION_REVOKED -> DeviceScenarios.permissionRevoked(factory)
             SampleScenario.NO_WEIGHT -> CalendarScenarios.noWeight(factory)

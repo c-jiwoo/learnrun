@@ -37,7 +37,6 @@ class GoalChangeReservationPolicyTest extends EmbeddedPostgresSpringTest {
     userId = UUID.fromString(json(send(get(API + "/me/profile"), null)).at("/user/id").asText());
     Map<String, Object> fields = new LinkedHashMap<>();
     fields.put("experience", "NEW");
-    fields.put("continuousRunAnswerMinutes", 5);
     fields.put("axis", "DURATION");
     fields.put("goal", Map.of("axis", "DURATION", "durationMs", 1_800_000L));
     fields.put("weeklyFrequency", 2);
@@ -162,7 +161,7 @@ class GoalChangeReservationPolicyTest extends EmbeddedPostgresSpringTest {
   @Test
   @DisplayName("스테이지가 있어도 예약 대상이 아닌 필드는 바로 바뀐다")
   void acceptsOtherFieldsWithStage() {
-    MvcResult result = patchProfile(Map.of("watchConnected", true));
+    MvcResult result = patchProfile(Map.of("birthYear", 1995));
 
     assertEquals(200, result.getResponse().getStatus(), body(result));
   }

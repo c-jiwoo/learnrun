@@ -54,7 +54,7 @@ internal object ChartRouteValidator {
         val nextSeq = (tracking.segments.maxOfOrNull { it.seq } ?: -1) + 1
         val cuts =
             unknown.mapIndexed { index, (a, b) ->
-                TrackSegment(nextSeq + index, TrackSegmentKind.SIGNAL_LOST, a.at, b.at, null, null, false)
+                TrackSegment(nextSeq + index, TrackSegmentKind.SIGNAL_LOST, a.at, b.at)
             }
         return tracking.copy(routePoints = accepted, segments = tracking.segments + cuts)
     }

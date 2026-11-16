@@ -135,8 +135,4 @@
     <string name="health_rationale_weight_body">프로필의 현재 체중과 체중 추이에만 써요. 같은 날 직접 입력한 체중이 있으면 그 값을 먼저 써요.</string>
     <string name="health_rationale_delete_title">연결 해제와 탈퇴</string>
     <string name="health_rationale_delete_body">워치 연결을 해제해도 이미 기록한 심박과 체중은 지우지 않아요. 탈퇴하면 휴대폰에 저장한 값과 Health Connect 동기화 기록을 지우고, 워치에 남은 기록도 다음에 연결될 때 지워요.</string>
-    <!-- 013 워치만 기록 결과 알림(US6, FR-026) -->
-    <string name="watch_result_channel">워치 러닝 결과</string>
-    <string name="watch_result_title">워치 러닝 결과가 도착했어요</string>
-    <string name="watch_result_body">눌러서 결과를 확인해 보세요</string>
 </resources>

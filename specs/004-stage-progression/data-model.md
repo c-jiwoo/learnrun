@@ -27,7 +27,7 @@
 | journeyIndex | Int? | ≥1. 사용자별 1부터 1씩 증가. 홈 요약 카드와 전체 여정 지도 부제에는 표시하지 않는다(2026-11-10 변경). `stage-1.x` 사다리는 null. 001 `Journey`에 같은 필드를 두는 것은 001 개정 후보 |
 | axis | StageAxis | DURATION(시간 고정)·DISTANCE(거리 고정)만 허용. RECORD는 `stage-1.x` 사다리 읽기 전용 |
 | kind | `EXTEND` / `REDUCE` / `HOLD` | 늘리기(DURATION 기본) / 줄이기(DISTANCE 기본) / 버티기(spec FR-036) |
-| fixedDurationMs | Long? | DURATION이면 필수, 1분~240분(2026-11-16 120분에서 올림, 서버 V57이 CHECK 제약을 넓힘). DISTANCE면 null |
+| fixedDurationMs | Long? | DURATION이면 필수, 1분~240분(2026-11-16 120분에서 올림, 서버 V60이 CHECK 제약을 넓힘). DISTANCE면 null |
 | targetDistanceMeters | Meters? | DISTANCE의 고정 거리. 필수, 100m~42,195m. DURATION이면 null. `stage-1.x` RECORD 사다리의 목표 거리와 같은 자리다 |
 | finalTargetDistanceMeters | Meters? | DURATION 최종 목표 거리. 비울 수 있다 |
 | finalTargetRecordMs | Long? | DISTANCE 최종 목표 기록. 비울 수 있다 |
@@ -155,7 +155,7 @@
 | --- | --- | --- |
 | kind | `CAN_CLEAR_HIGHER` / `TRY_AGAIN` / `NONE` | CAN_CLEAR_HIGHER: 009 FR-003 기준 통과이고 수준 > 현재(성공이면 새 현재). TRY_AGAIN: 도전 실패이고 수준 ≤ 현재. 그 외 NONE |
 | levelStageNumber | Int? | CAN_CLEAR_HIGHER일 때 결과 값이 목표를 채우는 가장 높은 단계(최대 maxStageNumber) |
-| basisValue | 시간 또는 거리 | HOLD = 최대 연속 이동 시간·거리, EXTEND = 판정 거리(`Report.fixedTimeDistanceMeasurement.gapDistanceMeters ?: distanceMeters`, 001 1.7.0 선택 필드·경사 보정 우선), REDUCE = 목표 거리 실측 기록 |
+| basisValue | 시간 또는 거리 | HOLD = 최대 연속 이동 시간·거리, EXTEND = 고정 시간 안 실제 거리(`Report.fixedTimeDistanceMeasurement.distanceMeters`, 2026-11-16 변경), REDUCE = 목표 거리 실측 기록 |
 
 009의 체감 강도·피로 억제 조건에 걸리면 009가 표시하지 않는다.
 
@@ -176,6 +176,6 @@
 | 도전 대상 ∈ (current, maxStageNumber], 주간 기본 배치는 current + 1, 마지막 단계면 없음 | FR-019, FR-020, FR-044 |
 | 측정 run은 guide·승급에서 제외 | FR-017 |
 | 승급 조건: CHALLENGE + 완료 + report.passed + 같은 여정 + 대상 > current | FR-011, FR-012, FR-021, FR-031 |
-| 늘리기 유지·도전 통과는 판정 거리(`gapDistanceMeters ?: distanceMeters`) ≥ 그 러닝 목표 거리 × 0.99(초안)를 포함(009 FR-043이 판정, 004는 `report.passed`를 읽음). 사다리 목표 거리는 깎지 않음 | FR-037 |
+| 늘리기 유지·도전 통과는 고정 시간 안 실제 거리 `distanceMeters` ≥ 그 러닝 목표 거리를 포함(2026-11-16 변경, 0.99 여유·경사 보정 거리 폐기)(009 FR-043이 판정, 004는 `report.passed`를 읽음). 사다리 목표 거리는 깎지 않음 | FR-037 |
 | 새 여정 뒤 늦게 온 이전 여정 기록도 `Tracking.completed`는 그대로 둔다 | FR-016 |
 | 주 경계 = 사용자 시간대 월요일 0시, 소속 주는 시작 시각 | FR-027 |

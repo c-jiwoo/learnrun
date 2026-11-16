@@ -71,7 +71,6 @@ fun PreRunDestination(
     // 워치 측정 권한 때문에 워치 방식이 잠겼을 때 그 자리에서 워치 앱을 열어 권한을 묻는다(013 FR-003, S15P31E104-597).
     onRequestWatchPermission: () -> Unit = onWatchSettings,
     // 워치로 보낸 뒤 "홈으로". 알림으로 들어왔어도 스테이지 홈으로 가도록 app이 뒤로 가기와 따로 넘긴다.
-    onHome: () -> Unit = onBack,
 ) {
     val lifecycleOwner = LocalLifecycleOwner.current
     LaunchedEffect(viewModel, lifecycleOwner) {
@@ -82,7 +81,6 @@ fun PreRunDestination(
     val windNotice by viewModel.windNotice.collectAsStateWithLifecycle()
     val checkInAdvance by viewModel.checkInAdvance.collectAsStateWithLifecycle()
     val gpsJumpNotice by viewModel.gpsJumpNotice.collectAsStateWithLifecycle()
-    val watchSent by viewModel.watchSent.collectAsStateWithLifecycle()
     val mapLocation by viewModel.mapLocation.collectAsStateWithLifecycle()
     PreRunScreen(
         state = state,
@@ -102,9 +100,7 @@ fun PreRunDestination(
         onPhonePosition = viewModel::onPhonePosition,
         onWatchSettings = onWatchSettings,
         onRequestWatchPermission = onRequestWatchPermission,
-        watchSent = watchSent,
         mapLocation = mapLocation,
-        onHome = onHome,
     )
     if (painNotice) LearnRunAlertDialog("오늘은 가볍게 가요", PreRunPhrases.text(PreRunPhrases.PAIN_NOTICE), "확인", viewModel::dismissPainNotice)
     // 두 안내가 겹치면 통증 안내를 먼저 보여 준다.

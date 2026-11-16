@@ -43,7 +43,7 @@ class FixedTimeDistanceMeasurerTest {
         val route = ReportTracks.route(RUN_START, listOf(Leg(1980, 400.0)), baseAltitude = null)
         val pause = Pause(RUN_START.plusSeconds(900), RUN_START.plusSeconds(1020), PauseKind.MANUAL)
         val stop =
-            TrackSegment(0, TrackSegmentKind.STOPPED_EXCLUDED, RUN_START.plusSeconds(960), RUN_START.plusSeconds(1080), null, null, false)
+            TrackSegment(0, TrackSegmentKind.STOPPED_EXCLUDED, RUN_START.plusSeconds(960), RUN_START.plusSeconds(1080))
 
         assertEquals(
             RUN_START.plusSeconds(1980),
@@ -81,7 +81,7 @@ class FixedTimeDistanceMeasurerTest {
         assertNull(measurer.measure(RUN_START, route, emptyList(), emptyList(), 601_000, endedAt))
         val pause = Pause(RUN_START.plusMillis(599_500), endedAt, PauseKind.MANUAL)
         assertNull(measurer.measure(RUN_START, route, listOf(pause), emptyList(), 600_000, endedAt))
-        val stop = TrackSegment(0, TrackSegmentKind.STOPPED_EXCLUDED, RUN_START.plusMillis(599_500), endedAt, null, null, false)
+        val stop = TrackSegment(0, TrackSegmentKind.STOPPED_EXCLUDED, RUN_START.plusMillis(599_500), endedAt)
         assertNull(measurer.measure(RUN_START, route, emptyList(), listOf(stop), 600_000, endedAt))
         // 종료 시각이 마지막 점보다 앞이면 꼬리 구간이 없다.
         assertNull(measurer.measure(RUN_START, route, emptyList(), emptyList(), 600_000, RUN_START.plusSeconds(598)))
@@ -235,7 +235,7 @@ class FixedTimeDistanceMeasurerTest {
         kind: TrackSegmentKind,
         from: Int,
         to: Int,
-    ) = TrackSegment(0, kind, at(from), at(to), null, null, false)
+    ) = TrackSegment(0, kind, at(from), at(to))
 
     /** 경선을 따라 북쪽으로 초속 3m, 10초마다 점을 찍는다. [record]가 false면 움직이기만 한다. */
     private fun track(build: Track.() -> Unit) = Track().apply { point(0) }.apply(build).points

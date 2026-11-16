@@ -103,18 +103,6 @@ class ProfileRepositoryImplTest {
         }
 
     @Test
-    fun `워치 연결 여부는 온보딩 뒤에도 바로 바꾸고 profile outbox로 보낸다`() =
-        runTest {
-            repository.patch(ProfilePatch(weeklyFrequency = Patch.Set(3)))
-
-            val result = repository.patch(ProfilePatch(watchConnected = Patch.Set(true)))
-
-            assertEquals(true, result.getOrNull()!!.watchConnected)
-            assertEquals(true, repository.observe().first().watchConnected)
-            assertTrue(account.outbox().any { it.payload.contains("\"watchConnected\":true") })
-        }
-
-    @Test
     fun `스테이지가 없으면 온보딩 뒤에도 축·목표·주간 빈도를 바로 바꾼다`() =
         runTest {
             repository.patch(onboarded)

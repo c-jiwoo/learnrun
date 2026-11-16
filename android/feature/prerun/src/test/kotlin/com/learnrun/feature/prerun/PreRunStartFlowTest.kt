@@ -6,9 +6,6 @@ import com.learnrun.core.domain.common.DomainResult
 import com.learnrun.core.domain.model.PhonePosition
 import com.learnrun.core.domain.model.RunId
 import com.learnrun.core.domain.model.RunMode
-import com.learnrun.core.domain.model.run.RunStartSnapshot
-import com.learnrun.core.domain.port.StageRepository
-import com.learnrun.core.domain.port.StartRequest
 import com.learnrun.core.domain.prerun.PreRunDraftRepository
 import com.learnrun.core.domain.prerun.model.GpsStatus
 import com.learnrun.core.domain.prerun.model.PreRunDraft
@@ -21,17 +18,11 @@ import com.learnrun.core.domain.watch.WatchStatus
 import com.learnrun.core.fixtures.SampleRunGenerator
 import com.learnrun.core.fixtures.SampleScenario
 import com.learnrun.core.fixtures.fake.FixedClock
-import com.learnrun.core.fixtures.fake.InMemoryProfileRepository
-import com.learnrun.core.fixtures.fake.InMemoryRunRepository
-import com.learnrun.core.fixtures.fake.InMemoryStageRepository
 import com.learnrun.core.fixtures.fake.SeededIdGenerator
 import com.learnrun.core.fixtures.prerun.FakeRunSessionController
 import com.learnrun.core.fixtures.prerun.PreRunPlans
-import com.learnrun.core.fixtures.tracking.TrackingStarts
-import com.learnrun.core.fixtures.watch.FakeWatchPrepSender
 import com.learnrun.feature.prerun.usecase.ObservePreRunState
 import com.learnrun.feature.prerun.usecase.PreRunDraftSession
-import com.learnrun.feature.prerun.usecase.SendToWatch
 import com.learnrun.feature.prerun.usecase.StartRun
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
@@ -104,7 +95,6 @@ class PreRunStartFlowTest {
         weatherFlow: Flow<WindForecast> = flowOf(WindForecast.Loading),
         onMetric: (PreRunMetric) -> Unit = {},
         nowMs: () -> Long = { 0L },
-        watchSender: SendToWatch? = null,
         // 정리가 실제로 도는지 보려면 테스트 scheduler에 묶인 scope를 넘긴다.
         cleanup: kotlinx.coroutines.CoroutineScope? = null,
     ) = PreRunViewModel(
@@ -123,7 +113,6 @@ class PreRunStartFlowTest {
         onOpenRun = { navigation.trySend(it).getOrThrow() },
         onMetric = onMetric,
         elapsedRealtimeMs = nowMs,
-        sendToWatch = watchSender,
         cleanupScope = cleanup ?: kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.SupervisorJob() + Dispatchers.Main.immediate),
     )
 
@@ -172,36 +161,6 @@ class PreRunStartFlowTest {
                     .start.checkIn
                     ?.recordedAt,
             )
-        }
-
-    @Test fun `워치 전달도 만료된 답으로 보내지 않고 재체크인 후에만 전송한다`() =
-        runTest {
-            val sender = FakeWatchPrepSender(clock)
-            val stageStore = InMemoryStageRepository(owner, clock, InMemoryRunRepository(owner, clock, ids))
-            val stages =
-                object : StageRepository by stageStore {
-                    override suspend fun prepareStart(request: StartRequest): DomainResult<RunStartSnapshot> =
-                        DomainResult.Success(
-                            TrackingStarts.maintenance25Min(startedAt = clock.now()).startSnapshot!!.copy(runId = request.runId!!),
-                        )
-                }
-            val send = SendToWatch(stages, sender, repository, InMemoryProfileRepository(owner, clock, ids), ids)
-            val vm = viewModel(mode = RunMode.WATCH, watchStatus = WatchStatus.CONNECTED, watchSender = send)
-            backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { vm.state.collect {} }
-            vm.checkIn()
-            runCurrent()
-            clock.advance(Duration.ofMinutes(31))
-            vm.start()
-            runCurrent()
-            assertTrue(sender.calls.isEmpty())
-            assertFalse((vm.state.value!!.primaryAction as PreRunPrimaryAction.SendToWatch).enabled)
-            assertEquals("CHECK_IN_EXPIRED", (vm.state.value!!.error as? DomainError.Validation)?.code)
-            vm.checkIn()
-            runCurrent()
-            vm.start()
-            runCurrent()
-            assertEquals(1, sender.calls.size)
-            assertTrue(vm.watchSent.value)
         }
 
     private fun delayedController(
@@ -603,77 +562,7 @@ class PreRunStartFlowTest {
         }
 
     @Test
-    fun `워치로 보낸 뒤에도 뒤로 가기와 홈으로는 바로 화면을 나간다`() =
-        runTest {
-            val sender = FakeWatchPrepSender(clock)
-            val stageStore = InMemoryStageRepository(owner, clock, InMemoryRunRepository(owner, clock, ids))
-            val stages =
-                object : StageRepository by stageStore {
-                    override suspend fun prepareStart(request: StartRequest): DomainResult<RunStartSnapshot> =
-                        DomainResult.Success(
-                            TrackingStarts.maintenance25Min(startedAt = clock.now()).startSnapshot!!.copy(runId = request.runId!!),
-                        )
-                }
-            val send = SendToWatch(stages, sender, repository, InMemoryProfileRepository(owner, clock, ids), ids)
-            val vm = viewModel(mode = RunMode.WATCH, watchStatus = WatchStatus.CONNECTED, watchSender = send)
-            backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { vm.state.collect {} }
-            vm.checkIn()
-            runCurrent()
-            vm.start()
-            runCurrent()
-            assertTrue(vm.watchSent.value)
-            assertFalse((vm.state.value!!.primaryAction as PreRunPrimaryAction.SendToWatch).enabled)
-            // 같은 준비를 다시 보내지 않는다.
-            vm.start()
-            runCurrent()
-            assertEquals(1, sender.calls.size)
-
-            repository.exitError = DomainError.Unavailable()
-            var left = 0
-            vm.leave { left++ }
-            assertEquals(1, left)
-            // 헤더 뒤로·시스템 뒤로·"홈으로"가 겹쳐도 한 번만 나간다.
-            vm.leave { left++ }
-            runCurrent()
-            assertEquals(1, left)
-        }
-
-    private fun watchSender(
-        sender: com.learnrun.core.domain.watch.WatchPrepSender,
-        profiles: InMemoryProfileRepository = InMemoryProfileRepository(owner, clock, ids),
-    ): SendToWatch {
-        val stageStore = InMemoryStageRepository(owner, clock, InMemoryRunRepository(owner, clock, ids))
-        val stages =
-            object : StageRepository by stageStore {
-                override suspend fun prepareStart(request: StartRequest): DomainResult<RunStartSnapshot> =
-                    DomainResult.Success(
-                        TrackingStarts.maintenance25Min(startedAt = clock.now()).startSnapshot!!.copy(runId = request.runId!!),
-                    )
-            }
-        return SendToWatch(stages, sender, repository, profiles, ids)
-    }
-
-    // 회귀(S15P31E104-382): origin/dev의 leave는 초안 정리가 끝난 뒤에야 onLeft를 불러, 정리가 멈추면 뒤로 가기가 먹지 않았다.
-    @Test
-    fun `워치로 보낸 뒤 초안 정리가 끝나지 않아도 뒤로 가기는 바로 나간다`() =
-        runTest {
-            val vm =
-                viewModel(mode = RunMode.WATCH, watchStatus = WatchStatus.CONNECTED, watchSender = watchSender(FakeWatchPrepSender(clock)))
-            backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { vm.state.collect {} }
-            vm.checkIn()
-            runCurrent()
-            vm.start()
-            runCurrent()
-            assertTrue(vm.watchSent.value)
-            repository.exitHangs = true
-            var left = 0
-            vm.leave { left++ }
-            runCurrent()
-            assertEquals(1, left)
-        }
-
-    @Test
-    fun `워치 화면이 아니어도 초안 정리가 끝나지 않으면 뒤로 가기는 바로 나간다`() =
+    fun `초안 정리가 끝나지 않아도 뒤로 가기는 바로 나간다`() =
         runTest {
             val vm = viewModel()
             backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { vm.state.collect {} }
@@ -683,58 +572,6 @@ class PreRunStartFlowTest {
             vm.leave { left++ }
             runCurrent()
             assertEquals(1, left)
-        }
-
-    // 회귀: origin/dev의 leave는 전달·시작 중(starting)이면 아무 일 없이 돌아갔다.
-    // 워치가 이미 준비를 받았을 수 있어 전달은 취소하지 않고 끝까지 둔 뒤 초안 정리를 이어서 돌린다.
-    @Test
-    fun `워치 전달이 끝나지 않아도 뒤로 가기는 바로 나가고 전달은 끝까지 마친 뒤 정리한다`() =
-        runTest {
-            val gate = CompletableDeferred<Unit>()
-            val waiting =
-                object : com.learnrun.core.domain.watch.WatchPrepSender {
-                    var calls = 0
-                    var finished = 0
-
-                    override suspend fun send(
-                        request: RunStartRequest,
-                        snapshot: RunStartSnapshot,
-                    ): DomainResult<Unit> {
-                        calls++
-                        gate.await()
-                        finished++
-                        return DomainResult.Success(Unit)
-                    }
-                }
-            val profiles = InMemoryProfileRepository(owner, clock, ids)
-            val vm =
-                viewModel(
-                    mode = RunMode.WATCH,
-                    watchStatus = WatchStatus.CONNECTED,
-                    watchSender = watchSender(waiting, profiles),
-                    cleanup = backgroundScope,
-                )
-            backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { vm.state.collect {} }
-            vm.checkIn()
-            runCurrent()
-            vm.start()
-            runCurrent()
-            assertEquals(1, waiting.calls)
-            var left = 0
-            vm.leave { left++ }
-            assertEquals(1, left)
-            runCurrent()
-            // 정리는 전달이 끝날 때까지 기다린다.
-            assertEquals(0, repository.exitCalls)
-            assertNotNull(repository.value)
-
-            gate.complete(Unit)
-            runCurrent()
-            assertEquals(1, waiting.finished)
-            assertTrue(vm.watchSent.value)
-            assertNull(repository.value)
-            assertEquals(RunMode.WATCH, profiles.observe().first().defaultRunMode)
-            assertEquals(1, repository.exitCalls)
         }
 
     @Test

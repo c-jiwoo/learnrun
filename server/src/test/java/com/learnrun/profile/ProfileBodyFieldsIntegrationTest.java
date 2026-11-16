@@ -73,7 +73,7 @@ class ProfileBodyFieldsIntegrationTest extends EmbeddedPostgresIntegrationTest {
   void keepsFieldsWhenOmitted() {
     patchProfile(Map.of("heightCm", 180.3, "sex", "FEMALE"));
 
-    MvcResult result = patchProfile(Map.of("watchConnected", true));
+    MvcResult result = patchProfile(Map.of("birthYear", 1995));
 
     assertEquals(200, result.getResponse().getStatus(), body(result));
     JsonNode fields = fields(get(account, PROFILE));

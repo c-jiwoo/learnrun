@@ -9,7 +9,6 @@ import com.learnrun.core.domain.model.GoalChangeReservation
 import com.learnrun.core.domain.model.Id
 import com.learnrun.core.domain.model.RunCalendar
 import com.learnrun.core.domain.model.RunId
-import com.learnrun.core.domain.model.RunMode
 import com.learnrun.core.domain.model.UserId
 import com.learnrun.core.domain.model.UserProfile
 import com.learnrun.core.domain.model.consent.ConsentKind
@@ -403,9 +402,7 @@ data class SampleBundle(
                 fatigueSignals = if (TrackingSupplementGroup.FATIGUE in supplemented) emptyList() else tracking.fatigueSignals,
                 fatigueEvaluation = if (TrackingSupplementGroup.FATIGUE in supplemented) null else tracking.fatigueEvaluation,
             )
-        // 워치만 달린 run은 013이 넘겨받아 저장하는 경로를 흉내 낸다.
-        val origin = if (run.mode == RunMode.WATCH) CompletionOrigin.WATCH_TRANSFER else CompletionOrigin.LOCAL_FINISH
-        runs.finish(run.id, TrackingResult(finishTracking), origin).orReturn { return it }
+        runs.finish(run.id, TrackingResult(finishTracking), CompletionOrigin.LOCAL_FINISH).orReturn { return it }
 
         run.report?.let { runs.supplementReport(run.id, ReportResult(it)).orReturn { failure -> return failure } }
         if (TrackingSupplementGroup.GAP in supplemented) {
@@ -493,7 +490,6 @@ private inline fun <T> DomainResult<T>.orReturn(onFailure: (DomainResult.Failure
 private fun UserProfile.toPatch(): ProfilePatch =
     ProfilePatch(
         experience = Patch.Set(experience),
-        continuousRunAnswerMinutes = Patch.Set(continuousRunAnswerMinutes),
         axis = Patch.Set(axis),
         targetDistanceMeters = Patch.Set(targetDistanceMeters),
         goal = Patch.Set(goal),

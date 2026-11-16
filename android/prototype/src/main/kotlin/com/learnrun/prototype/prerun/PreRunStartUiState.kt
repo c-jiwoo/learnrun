@@ -35,15 +35,14 @@ data class PreRunStartUiState(
 
     val positionNeeded: Boolean get() = runMode == RunMode.PHONE && phonePosition == null
 
-    // FR-006·FR-012·FR-017. 워치만이면 휴대폰 GPS를 기다리지 않는다(FR-016).
+    // FR-006·FR-012·FR-017.
     val canStart: Boolean
-        get() = checkInDone && runMode != null && !positionNeeded && (runMode == RunMode.WATCH || gps == GpsStatus.READY)
+        get() = checkInDone && runMode != null && !positionNeeded && gps == GpsStatus.READY
 
     // FR-011·FR-015. 잠금 이유마다 막는 방식이 다르다.
     fun isModeLocked(mode: RunMode): Boolean =
         when (modeLock) {
             null -> false
-            RunModeLock.ASSESSMENT_NEEDS_PHONE -> mode == RunMode.WATCH
             RunModeLock.WATCH_NOT_CONNECTED, RunModeLock.WATCH_PERMISSION, RunModeLock.WATCH_DISCONNECTED -> mode != RunMode.PHONE
         }
 }

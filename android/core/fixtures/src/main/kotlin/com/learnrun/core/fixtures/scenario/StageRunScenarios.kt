@@ -49,7 +49,6 @@ internal object StageRunScenarios {
                             TimelineGap(atMovingMs = 600_000, durationMs = 30_000, kind = GapKind.MANUAL_PAUSE),
                             TimelineGap(atMovingMs = 900_000, durationMs = 45_000, kind = GapKind.STOPPED),
                         ),
-                    headwind = 300_000L..420_000L,
                 ),
                 elevation = true,
             )

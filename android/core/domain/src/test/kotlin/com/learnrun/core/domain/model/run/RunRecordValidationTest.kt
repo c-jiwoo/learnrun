@@ -128,9 +128,6 @@ class RunRecordValidationTest {
         kind = kind,
         startedAt = at(from),
         endedAt = to?.let(::at),
-        headingDegrees = null,
-        headwindMps = null,
-        announced = false,
     )
 
     @Test
@@ -344,24 +341,6 @@ class RunRecordValidationTest {
 
             val inProgress = assessmentRun().let { it.copy(tracking = Tracking.empty().copy(segments = listOf(open))) }
             assertInstanceOf(DomainResult.Success::class.java, inProgress.validate())
-        }
-
-        @Test
-        fun `방향과 맞바람은 HEADWIND만 채운다`() {
-            val headwind =
-                segment(0, TrackSegmentKind.HEADWIND, 10, 20).copy(headingDegrees = 359.9, headwindMps = 4.5)
-            assertInstanceOf(DomainResult.Success::class.java, assessmentRun().withSegments(headwind).validate())
-            assertEquals(
-                ValidationCodes.OUT_OF_RANGE,
-                assessmentRun().withSegments(headwind.copy(headingDegrees = 360.0)).validate().validationCode(),
-            )
-            assertEquals(
-                ValidationCodes.NOT_ALLOWED,
-                assessmentRun()
-                    .withSegments(segment(0, TrackSegmentKind.SIGNAL_LOST, 10, 20).copy(headwindMps = 1.0))
-                    .validate()
-                    .validationCode(),
-            )
         }
 
         private fun RunRecord.withSegments(vararg segments: TrackSegment) = copy(tracking = tracking.copy(segments = segments.toList()))

@@ -29,13 +29,12 @@ class PreRunMapLocationTest {
     private val fix = LocationFix(0L, 37.5283, 126.9327, null, 5.0, null)
 
     @Test
-    fun `잡혔거나 찾는 중에 받은 위치는 지도에 넘기고 권한 없음·위치 꺼짐·워치만이면 넘기지 않는다`() {
+    fun `잡혔거나 찾는 중에 받은 위치는 지도에 넘기고 권한 없음·위치 꺼짐이면 넘기지 않는다`() {
         assertEquals(fix, mapLocationOf(PreRunGpsReading(GpsStatus.READY, fix)))
         assertEquals(fix, mapLocationOf(PreRunGpsReading(GpsStatus.SEARCHING, fix)))
         assertNull(mapLocationOf(PreRunGpsReading(GpsStatus.SEARCHING, null)))
         assertNull(mapLocationOf(PreRunGpsReading(GpsStatus.PERMISSION_REQUIRED, fix)))
         assertNull(mapLocationOf(PreRunGpsReading(GpsStatus.LOCATION_OFF, fix)))
-        assertNull(mapLocationOf(PreRunGpsReading(GpsStatus.NOT_USED, fix)))
     }
 
     @Test
@@ -66,7 +65,7 @@ class PreRunMapLocationTest {
             LearnRunTheme(darkTheme = false) {
                 PreRunMapCard(
                     weather = WindForecast.Unavailable,
-                    gps = GpsStatus.NOT_USED,
+                    gps = GpsStatus.PERMISSION_REQUIRED,
                     location = fix,
                     map = { dot, _, _, location, modifier ->
                         received = dot to location

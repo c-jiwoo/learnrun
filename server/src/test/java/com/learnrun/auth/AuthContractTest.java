@@ -250,33 +250,19 @@ class AuthContractTest extends EmbeddedPostgresSpringTest {
   }
 
   @Test
-  @DisplayName("PATCH me profile watchConnected는 다른 필드를 유지한 채 Profile.watchConnected를 바꾼다")
-  void patchWatchConnected() {
+  @DisplayName("PATCH me profile watchConnected(deprecated)는 받기만 하고 응답은 항상 false다")
+  void ignoresRetiredWatchConnected() {
     String access = signedUp().get("accessToken").asText();
     patchProfile(access, Map.of("weeklyReportNotificationReceive", false));
 
     JsonNode connected = json(patchProfile(access, Map.of("watchConnected", true))).get("profile");
-    JsonNode other =
-        json(patchProfile(access, Map.of("weeklyReportNotificationReceive", true))).get("profile");
-    JsonNode disconnected =
-        json(patchProfile(access, Map.of("watchConnected", false))).get("profile");
-
-    assertTrue(connected.get("watchConnected").asBoolean());
-    assertFalse(connected.get("fields").get("weeklyReportNotificationReceive").asBoolean());
-    assertFalse(connected.get("fields").has("watchConnected"));
-    assertTrue(other.get("watchConnected").asBoolean());
-    assertFalse(disconnected.get("watchConnected").asBoolean());
-  }
-
-  @Test
-  @DisplayName("PATCH me profile watchConnected null은 400이다")
-  void patchWatchConnectedNull() {
-    String access = signedUp().get("accessToken").asText();
-
-    MvcResult result =
+    MvcResult nullValue =
         patchProfile(access, mapOf("watchConnected", null), UUID.randomUUID(), false);
 
-    assertEquals(400, result.getResponse().getStatus());
+    assertFalse(connected.get("watchConnected").asBoolean());
+    assertFalse(connected.get("fields").get("weeklyReportNotificationReceive").asBoolean());
+    assertFalse(connected.get("fields").has("watchConnected"));
+    assertEquals(200, nullValue.getResponse().getStatus());
   }
 
   @Test

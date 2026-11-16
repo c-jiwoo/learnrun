@@ -171,7 +171,6 @@ object RecordFrameSource {
                             TrackSegmentKind.STOPPED_EXCLUDED -> Exclusion.STOPPED_EXCLUDED
                             TrackSegmentKind.APP_GAP -> Exclusion.APP_GAP
                             TrackSegmentKind.SIGNAL_LOST -> Exclusion.SIGNAL_LOST
-                            TrackSegmentKind.HEADWIND -> return@forEach
                         }
                     add(Triple(kind, it.startedAt, it.endedAt ?: end))
                 }

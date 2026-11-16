@@ -104,9 +104,6 @@ object ResultFixtures {
             kind = TrackSegmentKind.SIGNAL_LOST,
             startedAt = STARTED_AT.plusSeconds(fromSecond),
             endedAt = STARTED_AT.plusSeconds(toSecond),
-            headingDegrees = null,
-            headwindMps = null,
-            announced = false,
         )
 
     fun report(

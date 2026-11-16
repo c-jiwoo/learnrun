@@ -206,9 +206,6 @@ class FatigueSectionMapperTest {
                             com.learnrun.core.domain.model.run.TrackSegmentKind.STOPPED_EXCLUDED,
                             start.plusSeconds(330),
                             start.plusSeconds(390),
-                            null,
-                            null,
-                            false,
                         ),
                     ),
             )

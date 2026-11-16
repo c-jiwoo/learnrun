@@ -131,7 +131,7 @@ class PaceCoach(
         refreshPlayback()
     }
 
-    /** 휴대폰 발화 시작 또는 워치 단독 진동 전달을 확인한 시각. 음성 로그를 새로 만들지는 않는다. */
+    /** 휴대폰 발화 시작을 확인한 시각. 음성 로그를 새로 만들지는 않는다. */
     fun onStarted(
         request: GuidanceRequest,
         atMs: Long,

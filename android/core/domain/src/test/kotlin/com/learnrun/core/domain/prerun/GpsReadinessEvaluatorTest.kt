@@ -88,15 +88,6 @@ class GpsReadinessEvaluatorTest {
         assertEquals(GpsStatus.SLOW, evaluator.check(nanos(260_000), null))
     }
 
-    @Test fun `WATCH는 권한과 무관하게 NOT_USED이며 PHONE 복귀 시 이전 READY를 쓰지 않는다`() {
-        evaluator.check(nanos(0), fix(0))
-        assertEquals(
-            GpsStatus.NOT_USED,
-            evaluator.check(nanos(1_000), null, LocationPermission.NONE, LocationAvailability.OFF, RunMode.WATCH),
-        )
-        assertEquals(GpsStatus.SEARCHING, evaluator.check(nanos(2_000), null))
-    }
-
     @Test fun `화면 재진입 reset과 단조 시각 역행은 이전 유예를 버린다`() {
         evaluator.check(nanos(100_000), fix(100_000))
         evaluator.reset()

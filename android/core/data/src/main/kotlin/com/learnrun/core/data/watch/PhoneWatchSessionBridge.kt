@@ -10,6 +10,7 @@ import com.learnrun.core.domain.model.RunMode
 import com.learnrun.core.domain.port.ProfileRepository
 import com.learnrun.core.domain.tracking.RunEvent
 import com.learnrun.core.domain.tracking.RunSessionReader
+import com.learnrun.core.domain.tracking.RunSessionSnapshot
 import com.learnrun.core.domain.tracking.RunSessionState
 import com.learnrun.core.domain.tracking.RunStartRequest
 import com.learnrun.core.domain.watch.HeartRatePolicy
@@ -22,6 +23,8 @@ import com.learnrun.core.domain.watch.WatchCommandResult
 import com.learnrun.core.domain.watch.WatchCommandSequencer
 import com.learnrun.core.domain.watch.WatchMeasurementStarter
 import com.learnrun.core.domain.watch.WatchMessage
+import com.learnrun.core.domain.watch.WatchPaceCue
+import com.learnrun.core.domain.watch.WatchPaceCues
 import com.learnrun.core.domain.watch.WatchRunCommandType
 import com.learnrun.core.domain.watch.WatchStartDecision
 import kotlinx.coroutines.CancellationException
@@ -55,7 +58,7 @@ fun interface WatchMessageOutbox {
  * - [confirm]: 006이 기록을 만들기 전에 runId를 발급하고 시각 보정과 시작 명령을 보내 [timeout] 안에 확인을 기다린다.
  *   확인되면 같은 runId로 실시간 수신을 연다. 확인이 없으면 늦게 시작한 워치를 멈추도록 종료 명령을 보내고,
  *   방식만 PHONE(위치는 프로필 기본값, 없으면 주머니)으로 바꾼 요청을 돌려준다(FR-012).
- * - [start]: 확인한 run의 일시정지·재개·종료를 워치에 보낸다.
+ * - [start]: 확인한 run의 일시정지·재개·종료를 워치에 보낸다. 페이스 음성 안내가 재생되면 같은 때 진동 신호([WatchPaceCue])를 보낸다.
  *   종료하면 실시간 수신을 닫는다. 연결이 끊겨도 006 세션은 이어지고, 워치는 측정을 계속해 다시 연결되면 재전송한다(US3·US5).
  *   끊김 안내는 006이 워치 값이 끊긴 시간으로 한 번 띄운다(`RunSessionSnapshot.watchDisconnected`).
  * - [abort]: 확인 뒤 기록을 만들지 못했거나 [confirm]이 취소됐을 때, 또는 이전 실행에서 남은 run을 닫을 때 워치를 멈춘다.
@@ -182,6 +185,10 @@ class PhoneWatchSessionBridge(
                         outbox.sendQuietly(sequencer.next(runId, WatchRunCommandType.FINISH))
                     }
 
+                    is RunEvent.PaceCueSpoken -> {
+                        watchPaceCue(event.phraseKey, runId, reader.snapshot.value)?.let { outbox.sendQuietly(it) }
+                    }
+
                     is RunEvent.Finished -> {
                         if (event.runId == runId) {
                             displayClock = null
@@ -284,4 +291,20 @@ class PhoneWatchSessionBridge(
         val logger: Logger = Logger.getLogger(PhoneWatchSessionBridge::class.java.name)
         const val NANOS_PER_MILLI = 1_000_000L
     }
+}
+
+/**
+ * 휴대폰이 재생한 페이스 음성 안내([phraseKey])를 워치 진동 신호로 바꾼다(S15P31E104-622).
+ * 워치와 함께 측정 중인 휴대폰+워치 run([watchRun])이고 워치 값이 끊기지 않았을 때만 보낸다.
+ * 빠름·느림·범위 안 외의 안내는 보내지 않는다([WatchPaceCues]). 반복 제한은 음성 판정을 그대로 따른다.
+ */
+internal fun watchPaceCue(
+    phraseKey: String,
+    watchRun: RunId?,
+    snapshot: RunSessionSnapshot?,
+): WatchPaceCue? {
+    val kind = WatchPaceCues.fromPhrase(phraseKey) ?: return null
+    if (watchRun == null || snapshot == null || snapshot.runId != watchRun) return null
+    if (snapshot.mode != RunMode.PHONE_WATCH || snapshot.watchDisconnected) return null
+    return WatchPaceCue(watchRun, kind)
 }

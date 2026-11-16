@@ -74,7 +74,6 @@ class MetricDetailScreenTest {
                 add(Band(BandKind.TARGET_RANGE, start, end, ValueRange(350.0, 370.0)))
                 add(Band(BandKind.FIRST_KM, start, at(6)))
                 add(Band(BandKind.AFTER_FATIGUE, at(15), end))
-                add(Band(BandKind.HEADWIND, at(23), at(25)))
                 add(Band(BandKind.PAUSE, at(30), at(31)))
             }.sortedBy { it.start }
         return ChartData(
@@ -154,14 +153,13 @@ class MetricDetailScreenTest {
     @Test
     fun `띠는_기록_구간_목록_그대로_모든_차트에_칠한다`() {
         show(MetricDetailUiState.Ready(data(), heartRateRecorded = true))
-        // 처음 1km·피로·맞바람·일시정지 4개
-        chart(Metric.PACE).assert(SemanticsMatcher.expectValue(ChartSemantics.XBandCount, 3))
+        // 처음 1km·피로·일시정지 3개 가운데 처음 1km는 시간 띠로 그리지 않는다.
+        chart(Metric.PACE).assert(SemanticsMatcher.expectValue(ChartSemantics.XBandCount, 2))
         chart(Metric.PACE).assert(SemanticsMatcher.expectValue(ChartSemantics.YBandCount, 0))
         chart(Metric.PACE).assert(SemanticsMatcher.expectValue(ChartSemantics.YReversed, true))
         chart(Metric.GAP).assert(SemanticsMatcher.expectValue(ChartSemantics.YReversed, true))
         chart(Metric.CADENCE).assert(SemanticsMatcher.expectValue(ChartSemantics.YReversed, false))
         chart(Metric.CADENCE).assert(SemanticsMatcher.expectValue(ChartSemantics.YBandCount, 0))
-        compose.onNodeWithTag(MetricDetailTestTags.band(BandKind.HEADWIND), useUnmergedTree = true).assertDoesNotExist()
     }
 
     @Test

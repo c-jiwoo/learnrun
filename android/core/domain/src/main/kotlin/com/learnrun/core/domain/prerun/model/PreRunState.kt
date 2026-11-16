@@ -8,7 +8,6 @@ import com.learnrun.core.domain.prerun.PainArea
 import com.learnrun.core.domain.stage.model.ResolvedRunTarget
 import com.learnrun.core.domain.stage.model.RunSelection
 import com.learnrun.core.domain.stage.model.TodayRunPlan
-import com.learnrun.core.domain.watch.WatchBatteryPolicy
 
 /** 시작 화면 모드(data-model §2). REDIRECT_*는 화면을 그리지 않고 002·003으로 보낸다(FR-004). */
 enum class PreRunScreenMode {
@@ -55,10 +54,6 @@ sealed interface PreRunPrimaryAction {
         val enabled: Boolean,
     ) : PreRunPrimaryAction
 
-    data class SendToWatch(
-        val enabled: Boolean,
-    ) : PreRunPrimaryAction
-
     data class PermissionCard(
         val kind: PermissionCardKind,
     ) : PreRunPrimaryAction
@@ -85,7 +80,4 @@ data class PreRunState(
     val primaryAction: PreRunPrimaryAction = PreRunPrimaryAction.Start(enabled = false),
     // PHONE_WATCH 시작 응답을 기다리는 동안의 표시 전용 상태다. 실제 확인·fallback은 013·006이 맡는다.
     val waitingForWatchStart: Boolean = false,
-    val watchBatteryPercent: Int? = null,
-) {
-    val watchBatteryLow: Boolean get() = runModeSummary?.mode == RunMode.WATCH && WatchBatteryPolicy.isLow(watchBatteryPercent)
-}
+)

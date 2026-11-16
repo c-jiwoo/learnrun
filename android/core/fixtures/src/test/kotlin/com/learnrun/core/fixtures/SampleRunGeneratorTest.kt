@@ -9,7 +9,6 @@ import com.learnrun.core.domain.common.getOrNull
 import com.learnrun.core.domain.model.Axis
 import com.learnrun.core.domain.model.Id
 import com.learnrun.core.domain.model.RunCalendar
-import com.learnrun.core.domain.model.RunMode
 import com.learnrun.core.domain.model.consent.ConsentKind
 import com.learnrun.core.domain.model.consent.ConsentState
 import com.learnrun.core.domain.model.consent.ConsentStatus
@@ -258,15 +257,6 @@ class SampleRunGeneratorTest {
 
     @Nested
     inner class Device {
-        @Test
-        fun `WATCH_ONLY는 휴대폰 위치 없이 심박과 신호 끊김을 남긴다`() {
-            val run = generate(SampleScenario.WATCH_ONLY).single(RunKind.MAINTENANCE)
-            assertEquals(RunMode.WATCH, run.mode)
-            assertNull(run.phonePosition)
-            assertNotNull(run.tracking.heartRateSamples)
-            assertTrue(run.tracking.segments.any { it.kind == TrackSegmentKind.SIGNAL_LOST })
-        }
-
         @Test
         fun `NO_CADENCE는 케이던스를 비우고 판정에 쓰지 않는다`() {
             val run = generate(SampleScenario.NO_CADENCE).single(RunKind.MAINTENANCE)
@@ -687,11 +677,7 @@ class SampleRunGeneratorTest {
                 val finished = bundle.runs.filterNot { it.inProgress }
                 assertEquals(finished.map { it.id }.toSet(), events.map { it.runId }.toSet())
                 assertEquals(finished.size, events.size)
-                events.forEach { event ->
-                    val run = finished.single { it.id == event.runId }
-                    val origin = if (run.mode == RunMode.WATCH) CompletionOrigin.WATCH_TRANSFER else CompletionOrigin.LOCAL_FINISH
-                    assertEquals(origin, event.origin)
-                }
+                events.forEach { event -> assertEquals(CompletionOrigin.LOCAL_FINISH, event.origin) }
             }
 
         @Test

@@ -44,7 +44,6 @@ class ObservePreRunState(
     private val stages: Flow<StageState?> = flowOf(null),
     private val locations: LocationUpdates? = null,
     private val watchStatuses: Flow<WatchStatus> = flowOf(WatchStatus.NOT_PAIRED),
-    private val watchBattery: Flow<Int?> = flowOf(null),
 ) {
     /**
      * [selection]은 사용자가 고른 값이다. null이면 004 기본 선택을 쓴다.
@@ -122,7 +121,7 @@ class ObservePreRunState(
             combine(states, locations?.availability() ?: flowOf(LocationAvailability.AVAILABLE)) { state, availability ->
                 state.copy(gps = if (availability == LocationAvailability.OFF) GpsStatus.LOCATION_OFF else GpsStatus.SEARCHING)
             }
-        }.combine(watchBattery) { state, percent -> state.copy(watchBatteryPercent = percent) }
+        }
 
     private fun withRunMode(
         state: PreRunState,

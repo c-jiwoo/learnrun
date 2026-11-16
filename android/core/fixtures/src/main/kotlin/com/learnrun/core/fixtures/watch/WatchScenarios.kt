@@ -2,28 +2,13 @@ package com.learnrun.core.fixtures.watch
 
 import com.learnrun.core.domain.model.Id
 import com.learnrun.core.domain.model.RunId
-import com.learnrun.core.domain.model.RunMode
-import com.learnrun.core.domain.model.run.RunKind
-import com.learnrun.core.domain.model.run.RunStartSnapshot
-import com.learnrun.core.domain.port.StartRequest
-import com.learnrun.core.domain.tracking.RunStartRequest
 import com.learnrun.core.domain.watch.WatchLivePacket
 import com.learnrun.core.domain.watch.WatchStatus
 import com.learnrun.core.fixtures.tracking.TrackReplaySource
-import com.learnrun.core.fixtures.tracking.TrackingStarts
 import java.time.Instant
 import java.util.UUID
 
-/** [com.learnrun.core.domain.watch.WatchPrepSender]에 넘기는 인자 한 쌍. */
-data class WatchPrep(
-    val request: RunStartRequest,
-    val snapshot: RunStartSnapshot,
-)
-
-/**
- * 013 테스트와 005가 실제 워치 없이 쓰는 공통 표본. 준비값은 006 [TrackingStarts]의 기록 유지 25분을 WATCH로 바꾼 것이다.
- * 정상 준비값은 `request.start.runId`와 `snapshot.runId`가 같고, 나머지 함수는 계약 위반을 하나씩 만든다.
- */
+/** 013 테스트가 실제 워치 없이 쓰는 공통 표본. */
 object WatchScenarios {
     // Asia/Seoul 15:00. 10분 뒤는 같은 날, 하루 뒤는 다른 날이다.
     val STARTED_AT: Instant = TrackReplaySource.DEFAULT_START
@@ -43,26 +28,6 @@ object WatchScenarios {
 
     // 3분 단절 표본의 끊긴 시간(spec US3 Independent Test).
     const val DISCONNECT_SECONDS = 180L
-
-    fun watchPrep(
-        runId: RunId = RUN_ID,
-        startedAt: Instant = STARTED_AT,
-    ): WatchPrep {
-        val start = TrackingStarts.maintenance25Min(startedAt = startedAt, runId = runId, mode = RunMode.WATCH)
-        return WatchPrep(RunStartRequest(start.copy(startSnapshot = null)), requireNotNull(start.startSnapshot))
-    }
-
-    fun missingRunId(): WatchPrep = watchPrep().withStart { copy(runId = null) }
-
-    fun mismatchedRunId(): WatchPrep = watchPrep().let { it.copy(snapshot = it.snapshot.copy(runId = OTHER_RUN_ID)) }
-
-    fun phoneWatchPrep(): WatchPrep = watchPrep().withStart { copy(mode = RunMode.PHONE_WATCH) }
-
-    /** 측정은 WATCH로 준비하지 않는다. 종류만 바꾼 준비 값이다. */
-    fun assessmentPrep(): WatchPrep = watchPrep().withStart { copy(kind = RunKind.ASSESSMENT) }
-
-    private fun WatchPrep.withStart(change: StartRequest.() -> StartRequest): WatchPrep =
-        copy(request = request.copy(start = request.start.change()))
 
     /** 1초 간격으로 seq가 [fromSeq]부터 늘어나는 정상 live packet. */
     fun livePackets(

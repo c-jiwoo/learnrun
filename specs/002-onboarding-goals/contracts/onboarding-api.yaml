@@ -31,7 +31,8 @@ paths:
         baseRevision이 서버 revision과 다르면 409. 같은 mutationId/body는 원래 응답을 재사용한다.
         lastSavedStep 감소는 409 ONBOARDING_STEP_DECREASED, COMPLETED 이후 변경은 409 ONBOARDING_ALREADY_COMPLETED다.
         completedAt은 lastSavedStep=COMPLETED일 때만 넣을 수 있고 아니면 400이다.
-        COMPLETED 저장은 프로필에 experience, continuousRunAnswerMinutes, axis, weeklyFrequency가 있고
+        COMPLETED 저장은 프로필에 experience, axis, weeklyFrequency가 있고
+        (2026-11-16 맞춤 질문 삭제로 continuousRunAnswerMinutes 조건을 뺐다)
         RECORD면 targetDistanceMeters가 있어야 하며 아니면 422 ONBOARDING_INCOMPLETE다.
         WEIGHT 프로필도 COMPLETED로 저장할 수 있다(2026-10-29). 스테이지는 WEIGHT를 시간 고정 30분으로
         해석한다(2026-11-06). 서버는 현재 체중을 검사하지 않고 앱이 완료 전에 확인한다. GOAL_AXIS_UNAVAILABLE은 이전 서버 응답
@@ -47,10 +48,12 @@ components:
   schemas:
     OnboardingStep:
       type: string
+      description: RUN_ANSWER는 2026-11-16 맞춤 질문 삭제로 새로 저장하지 않는다. 이전 진행 상태 읽기용으로만 남기고 EXPERIENCE 다음 단계는 GOAL이다.
       enum: [EXPERIENCE, RUN_ANSWER, GOAL, WEEKLY_FREQUENCY, REMINDER, COMPLETED]
     RunAnswerChoice:
       type: string
-      description: 맞춤 질문 선택지 원문. UNKNOWN은 experience=NEW에서만 허용한다.
+      deprecated: true
+      description: 맞춤 질문 선택지 원문. 2026-11-16 맞춤 질문 삭제로 쓰지 않는다(이전 값 읽기용). UNKNOWN은 experience=NEW에서만 허용했다.
       enum: [UNDER_5, FROM_5_TO_10, FROM_10_TO_20, FROM_20_TO_30, OVER_30, UNKNOWN]
     OnboardingProgressFields:
       type: object

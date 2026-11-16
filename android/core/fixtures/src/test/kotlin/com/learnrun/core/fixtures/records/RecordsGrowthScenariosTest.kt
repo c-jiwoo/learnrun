@@ -160,7 +160,7 @@ class RecordsGrowthScenariosTest {
     @Test
     fun `RECORD_CALCULATING has completed watch tracking but no report or final judgement`() {
         val run = fixture("RECORD_CALCULATING").foundation.runs.single { it.kind == RunKind.CHALLENGE }
-        assertEquals(RunMode.WATCH, run.mode)
+        assertEquals(RunMode.PHONE_WATCH, run.mode)
         assertEquals(Axis.RECORD, run.start.axis)
         assertTrue(run.tracking.completed!!)
         assertNull(run.report)

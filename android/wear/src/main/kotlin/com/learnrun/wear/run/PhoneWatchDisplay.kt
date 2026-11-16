@@ -4,6 +4,8 @@ import com.learnrun.core.domain.common.DomainResult
 import com.learnrun.core.domain.model.RunId
 import com.learnrun.core.domain.tracking.RunSessionState
 import com.learnrun.core.domain.tracking.TrackingRuleConfig
+import com.learnrun.core.domain.watch.WatchPaceCue
+import com.learnrun.core.domain.watch.WatchProtocol
 import com.learnrun.core.domain.watch.WatchRunDisplaySnapshot
 import com.learnrun.wear.connection.WearStartFailure
 import com.learnrun.wear.sensor.WearSensorSample
@@ -81,6 +83,16 @@ class PhoneWatchDisplay(
         displaySeq = snapshot.seq
         mutable.value =
             current.copy(display = snapshot, paused = snapshot.state == RunSessionState.PAUSED)
+    }
+
+    /**
+     * 휴대폰이 보낸 페이스 안내 신호를 진동 종류로 바꾼다(S15P31E104-622). 지금 측정 중인 run의 신호만 받는다.
+     * 측정 중이 아니거나 다른 run이면 null이다. 반복 제한은 휴대폰 음성 판정이 지켰으므로 여기서 세지 않는다.
+     */
+    @Synchronized
+    fun paceCue(cue: WatchPaceCue): WearHaptic? {
+        if (mutable.value == null || runId == null || cue.runId != runId || !WatchProtocol.isCompatible(cue.protocolVersion)) return null
+        return WearHaptic.of(cue.kind)
     }
 
     @Synchronized

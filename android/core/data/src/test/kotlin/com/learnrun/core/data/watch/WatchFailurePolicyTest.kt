@@ -8,8 +8,6 @@ import com.learnrun.core.domain.model.GrantState
 import com.learnrun.core.domain.model.Id
 import com.learnrun.core.domain.model.run.HeartRateSample
 import com.learnrun.core.domain.model.run.HeartRateSource
-import com.learnrun.core.domain.port.Patch
-import com.learnrun.core.domain.port.ProfilePatch
 import com.learnrun.core.domain.watch.HeartRateGap
 import com.learnrun.core.domain.watch.WatchConnectionState
 import com.learnrun.core.domain.watch.WatchSampleMerge
@@ -19,7 +17,6 @@ import com.learnrun.core.fixtures.fake.FixedClock
 import com.learnrun.core.fixtures.fake.InMemoryProfileRepository
 import com.learnrun.core.fixtures.fake.SeededIdGenerator
 import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.advanceTimeBy
@@ -91,9 +88,8 @@ class WatchFailurePolicyTest {
         }
 
     @Test
-    fun `앱을 다시 설치하면 프로필 이력으로 연결 의도를 복원하고 권한은 다시 읽는다`() =
+    fun `앱을 다시 설치하면 연결 의도를 새로 맞추고 권한은 다시 읽는다`() =
         runTest {
-            profiles.patch(ProfilePatch(watchConnected = Patch.Set(true)))
             // 재설치로 기기 값과 Health Connect 허용이 모두 사라졌다.
             healthSource.granted = emptySet()
             pairedWatch()

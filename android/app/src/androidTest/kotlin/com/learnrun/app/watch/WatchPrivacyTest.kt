@@ -13,6 +13,7 @@ import com.learnrun.core.data.watch.WatchMessageInbox
 import com.learnrun.core.domain.common.RandomIdGenerator
 import com.learnrun.core.domain.common.SystemClock
 import com.learnrun.core.domain.model.Id
+import com.learnrun.core.domain.model.RunMode
 import com.learnrun.core.domain.model.run.HeartRateSample
 import com.learnrun.core.domain.model.run.HeartRateSource
 import com.learnrun.core.domain.model.run.Tracking
@@ -25,6 +26,7 @@ import com.learnrun.core.domain.watch.WatchDeletionState
 import com.learnrun.core.domain.watch.WatchMessage
 import com.learnrun.core.fixtures.fake.FixedClock
 import com.learnrun.core.fixtures.fake.InMemoryRunRepository
+import com.learnrun.core.fixtures.tracking.TrackingStarts
 import com.learnrun.core.fixtures.watch.FakeWatchDataLayer
 import com.learnrun.core.fixtures.watch.WatchScenarios
 import kotlinx.coroutines.CoroutineScope
@@ -102,8 +104,13 @@ class WatchPrivacyTest {
     fun disconnectKeepsStoredHeartRateAndSyncToken() =
         runBlocking {
             val runs = InMemoryRunRepository(userId, FixedClock(WatchScenarios.STARTED_AT, ZoneId.of("Asia/Seoul")), RandomIdGenerator)
-            val prep = WatchScenarios.watchPrep()
-            runs.start(prep.request.start.copy(startSnapshot = prep.snapshot))
+            runs.start(
+                TrackingStarts.maintenance25Min(
+                    startedAt = WatchScenarios.STARTED_AT,
+                    runId = WatchScenarios.RUN_ID,
+                    mode = RunMode.PHONE_WATCH,
+                ),
+            )
             val samples = listOf(HeartRateSample(0, WatchScenarios.STARTED_AT.plusSeconds(1), 140, true, HeartRateSource.WATCH_LIVE))
             val tracking =
                 Tracking.empty().copy(

@@ -729,7 +729,6 @@ class SelectionPolicyTest {
     private fun profile(ladder: StageLadder): UserProfile =
         UserProfile.initial(userId).copy(
             experience = Experience.CURRENT,
-            continuousRunAnswerMinutes = 20,
             axis = ladder.axis,
             targetDistanceMeters = ladder.targetDistanceMeters,
             goal = ladder.firstStageGoal,

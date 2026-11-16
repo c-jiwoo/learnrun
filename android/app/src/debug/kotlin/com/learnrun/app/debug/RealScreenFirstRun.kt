@@ -18,7 +18,6 @@ import com.learnrun.core.domain.model.consent.ConsentDocument
 import com.learnrun.core.domain.model.consent.ConsentKind
 import com.learnrun.core.domain.model.stage.JourneyKind
 import com.learnrun.core.domain.onboarding.OnboardingRules
-import com.learnrun.core.domain.onboarding.RunAnswerChoice
 import com.learnrun.core.fixtures.onboarding.OnboardingFixtures
 import com.learnrun.feature.assessment.recommend.LadderRecommendScreen
 import com.learnrun.feature.assessment.recommend.LadderRecommendUiState
@@ -39,7 +38,6 @@ import com.learnrun.feature.foundation.signup.SignupStep
 import com.learnrun.feature.foundation.signup.SignupUiState
 import com.learnrun.feature.onboarding.experience.ExperienceScreen
 import com.learnrun.feature.onboarding.experience.ExperienceUiState
-import com.learnrun.feature.onboarding.experience.RunAnswerScreen
 import com.learnrun.feature.onboarding.frequency.FrequencyScreen
 import com.learnrun.feature.onboarding.frequency.FrequencyUiState
 import com.learnrun.feature.onboarding.goal.GoalActions
@@ -176,31 +174,6 @@ internal fun firstRunGroup() =
                             experience("고르기 전", ExperienceUiState(loaded = true)),
                             experience("지금 달려요", ExperienceUiState(loaded = true, experience = Experience.CURRENT)),
                             experience("안 고르고 다음", ExperienceUiState(loaded = true, missing = true)),
-                        ),
-                ),
-                PrototypeScreen(
-                    title = R.string.debug_screens_run_answer,
-                    figmaNodes = listOf("207:2"),
-                    states =
-                        listOf(
-                            runAnswer(
-                                "10~20분 고름 (207:2)",
-                                ExperienceUiState(
-                                    loaded = true,
-                                    experience = Experience.CURRENT,
-                                    runAnswer = RunAnswerChoice.FROM_10_TO_20,
-                                ),
-                            ),
-                            runAnswer(
-                                "달려 본 답",
-                                ExperienceUiState(
-                                    loaded = true,
-                                    experience = Experience.CURRENT,
-                                    runAnswer = RunAnswerChoice.FROM_10_TO_20,
-                                ),
-                            ),
-                            runAnswer("처음 달려요 · 잘 모르겠어요 포함", ExperienceUiState(loaded = true, experience = Experience.NEW)),
-                            runAnswer("안 고르고 다음", ExperienceUiState(loaded = true, experience = Experience.PAST, missing = true)),
                         ),
                 ),
                 PrototypeScreen(
@@ -445,20 +418,6 @@ private fun experience(
     ExperienceScreen(
         state = state,
         onSelect = { state = state.copy(experience = it, missing = false) },
-        onNext = {},
-        onBack = {},
-        modifier = modifier,
-    )
-}
-
-private fun runAnswer(
-    name: String,
-    initial: ExperienceUiState,
-) = screenState(name) { modifier ->
-    var state by remember { mutableStateOf(initial) }
-    RunAnswerScreen(
-        state = state,
-        onSelect = { state = state.copy(runAnswer = it, missing = false) },
         onNext = {},
         onBack = {},
         modifier = modifier,

@@ -128,7 +128,7 @@ class StageLadderJourneyMigrationTest {
             "intermediate_goal = NULL",
             "fixed_duration_ms = NULL",
             "fixed_duration_ms = 59999",
-            // 고정 시간 상한은 240분이다(V57)
+            // 고정 시간 상한은 240분이다(V60)
             "fixed_duration_ms = 14400001",
             "journey_goal = '{\"axis\": \"DURATION\", \"durationMs\": 14400001,"
                 + " \"distanceMeters\": 5000}'",
