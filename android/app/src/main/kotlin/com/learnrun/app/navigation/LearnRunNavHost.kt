@@ -129,10 +129,7 @@ import com.learnrun.core.domain.stage.TodayRunPlanReader
 import com.learnrun.core.domain.stage.WeeklyRunGuideRepository
 import com.learnrun.core.domain.stage.model.StageReadiness
 import com.learnrun.core.domain.stage.model.TodayRunPlan
-import com.learnrun.core.domain.tracking.PolicyView
 import com.learnrun.core.domain.tracking.RunSessionController
-import com.learnrun.core.domain.watch.HeartRatePolicy
-import com.learnrun.core.domain.watch.WatchPrepSender
 import com.learnrun.core.domain.watch.WatchStatus
 import com.learnrun.core.domain.watch.WatchStatusProvider
 import com.learnrun.core.domain.weeklyreport.WeeklyReportRepository
@@ -155,7 +152,6 @@ import com.learnrun.feature.prerun.PreRunSlots
 import com.learnrun.feature.prerun.PreRunViewModel
 import com.learnrun.feature.prerun.usecase.ObservePreRunState
 import com.learnrun.feature.prerun.usecase.PreRunDraftSession
-import com.learnrun.feature.prerun.usecase.SendToWatch
 import com.learnrun.feature.prerun.usecase.StartRun
 import com.learnrun.feature.records.detail.RecordDetailRoute
 import com.learnrun.feature.records.detail.RecordDetailSlots
@@ -175,7 +171,6 @@ import com.learnrun.feature.records.weekly.WeeklyReportListRoute
 import com.learnrun.feature.records.weekly.WeeklyReportListViewModel
 import com.learnrun.feature.records.weight.WeightRoute
 import com.learnrun.feature.records.weight.WeightViewModel
-import com.learnrun.feature.report.ResultScreenSlots
 import com.learnrun.feature.report.navigation.ReportExitRoutes
 import com.learnrun.feature.report.navigation.ReportRoutes
 import com.learnrun.feature.report.navigation.closeReport
@@ -451,7 +446,6 @@ fun LearnRunNavHost(
     preRunGps: Flow<GpsStatus> = flowOf(GpsStatus.SEARCHING),
     preRunGpsMonitor: PreRunGpsMonitor? = null,
     preRunWatchStatus: WatchStatusProvider? = null,
-    preRunWatchSender: WatchPrepSender? = null,
     records: RecordsReadRepository? = null,
     albumCards: com.learnrun.core.domain.report.card.RecordCardRepository? = null,
     weightRecords: WeightRecordRepository? = null,
@@ -1133,7 +1127,6 @@ fun LearnRunNavHost(
                             gpsMonitor = preRunGpsMonitor,
                             permissions = permissionStateProvider,
                             watchStatus = preRunWatchStatus,
-                            watchSender = preRunWatchSender,
                             onWatchSettings = { navController.navigate(LearnRunRoutes.settingsItem(SettingsItem.WATCH)) },
                             onRequestWatchPermission = requestWatchPermission,
                             onOpenRun = {
@@ -1143,7 +1136,6 @@ fun LearnRunNavHost(
                                 }
                             },
                             onBack = { navController.popBackOrStageHome() },
-                            onHome = { navController.goStageHome() },
                             onSetNextGoal = { navController.navigate(LearnRunRoutes.nextGoal()) },
                             modifier = Modifier.testTag("run_start_stage"),
                         )
@@ -1203,7 +1195,6 @@ fun LearnRunNavHost(
                     gpsMonitor = preRunGpsMonitor,
                     permissions = permissionStateProvider,
                     watchStatus = preRunWatchStatus,
-                    watchSender = preRunWatchSender,
                     onWatchSettings = { navController.navigate(LearnRunRoutes.settingsItem(SettingsItem.WATCH)) },
                     onRequestWatchPermission = requestWatchPermission,
                     onOpenRun = {
@@ -1213,7 +1204,6 @@ fun LearnRunNavHost(
                         }
                     },
                     onBack = { navController.popBackOrStageHome() },
-                    onHome = { navController.goStageHome() },
                     onSetNextGoal = { navController.navigate(LearnRunRoutes.nextGoal()) },
                     modifier = Modifier.testTag("run_start_assessment_first"),
                 )
@@ -1234,7 +1224,6 @@ fun LearnRunNavHost(
                     gpsMonitor = preRunGpsMonitor,
                     permissions = permissionStateProvider,
                     watchStatus = preRunWatchStatus,
-                    watchSender = preRunWatchSender,
                     onWatchSettings = { navController.navigate(LearnRunRoutes.settingsItem(SettingsItem.WATCH)) },
                     onRequestWatchPermission = requestWatchPermission,
                     onOpenRun = {
@@ -1244,7 +1233,6 @@ fun LearnRunNavHost(
                         }
                     },
                     onBack = { navController.popBackOrStageHome() },
-                    onHome = { navController.goStageHome() },
                     onSetNextGoal = { navController.navigate(LearnRunRoutes.nextGoal()) },
                     modifier = Modifier.testTag("run_start_assessment_reassessment"),
                 )
@@ -1729,11 +1717,9 @@ private fun PreRunStart(
     gpsMonitor: PreRunGpsMonitor?,
     permissions: PermissionStateProvider?,
     watchStatus: WatchStatusProvider?,
-    watchSender: WatchPrepSender?,
     onWatchSettings: () -> Unit,
     onOpenRun: () -> Unit,
     onBack: () -> Unit,
-    onHome: () -> Unit,
     onSetNextGoal: () -> Unit,
     modifier: Modifier = Modifier,
     onRequestWatchPermission: (suspend () -> Boolean)? = null,
@@ -1743,7 +1729,6 @@ private fun PreRunStart(
     val stageFlow = remember(stages) { stages?.observe() ?: flowOf(null) }
     // production은 013의 실제 연결 상태를 주입한다. 테스트 등 port가 없는 진입만 미페어링으로 본다.
     val watchFlow = remember(watchStatus) { watchStatus?.observe() ?: flowOf(WatchStatus.NOT_PAIRED) }
-    val watchBattery = remember(watchStatus) { watchStatus?.observeBatteryPercent() ?: flowOf(null) }
     val viewModel =
         viewModel(key = "prerun-$accountId") {
             PreRunViewModel(
@@ -1753,16 +1738,9 @@ private fun PreRunStart(
                     profiles = profileFlow,
                     stages = stageFlow,
                     watchStatuses = watchFlow,
-                    watchBattery = watchBattery,
                 ),
                 if (accountId != null && drafts != null) PreRunDraftSession(accountId, entry, drafts, clock, ids) else null,
                 startRun = if (controller != null && drafts != null) StartRun(controller, drafts, profiles) else null,
-                sendToWatch =
-                    if (stages != null && watchSender != null && drafts != null && profiles != null) {
-                        SendToWatch(stages, watchSender, drafts, profiles, ids)
-                    } else {
-                        null
-                    },
                 profiles = profileFlow,
                 gps = gps,
                 // 저장소가 없으면(테스트·미로그인) 날씨 없이 시작할 수 있게 실패로 둔다.
@@ -1852,7 +1830,6 @@ private fun PreRunStart(
                 requestScope.launch { if (!request()) onWatchSettings() }
             }
         },
-        onHome = { viewModel.leave(onHome) },
         modifier = modifier,
     )
 }

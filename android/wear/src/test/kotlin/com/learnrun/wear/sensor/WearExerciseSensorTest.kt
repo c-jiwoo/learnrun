@@ -133,7 +133,7 @@ class WearExerciseSensorTest {
             sensor.start()
             client.startFailures = 1
 
-            val failed = runCatching { sensor.startStandalone() }
+            val failed = runCatching { sensor.start() }
 
             assertTrue(failed.isFailure)
             // 진행 중인 휴대폰+워치 운동을 끝내지 않고 다시 시도하지도 않는다.

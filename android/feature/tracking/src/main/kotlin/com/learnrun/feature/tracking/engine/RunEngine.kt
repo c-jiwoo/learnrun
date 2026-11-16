@@ -405,6 +405,8 @@ class RunEngine(
         val request = paceRequests.remove(result.ticket)
         if (request != null) {
             paceCoach.onGuidanceResult(request, result, atMs)
+            // 실제로 재생한 페이스 안내만 알린다. 휴대폰+워치면 워치 진동으로 이어진다.
+            if (result is GuidanceResult.Spoken) emit(RunEvent.PaceCueSpoken(request.phraseKey))
         } else if (result is GuidanceResult.Spoken) {
             paceCoach.noteOtherGuidance(atMs)
         }

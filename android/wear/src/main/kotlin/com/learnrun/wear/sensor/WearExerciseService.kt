@@ -52,13 +52,10 @@ class WearExerciseService : Service() {
         // 중지 요청이어도 먼저 startForeground를 불러야 시작 제한 시간 예외가 나지 않는다.
         val receiver = intent?.let { IntentCompat.getParcelableExtra(it, EXTRA_READY, ResultReceiver::class.java) }
         if (intent?.getBooleanExtra(EXTRA_COUNTED, false) == true) pendingStarts.decrementAndGet()
-        val hasLocation = hasAny(LOCATION_PERMISSIONS)
-        val hasHealth = hasAny(HEALTH_PERMISSIONS)
         val outcome =
             promote(
                 requested = intent?.getIntExtra(EXTRA_TYPES, TYPE_HEALTH) ?: TYPE_HEALTH,
                 stopRequested = intent?.action == ACTION_STOP,
-                hasLocation = hasAny(LOCATION_PERMISSIONS),
                 hasHealth = hasAny(HEALTH_PERMISSIONS),
                 accepts = { types -> tryStartForeground(notification, types) },
             )
@@ -117,19 +114,17 @@ class WearExerciseService : Service() {
         /**
          * 시작 요청 하나를 어떻게 처리할지 정한다. [accepts]는 그 종류로 startForeground를 불러 성공했는지 돌려준다.
          * - 권한 있는 요청 종류를 큰 묶음부터 시도해 승격되면 READY다. 중지 요청이면 승격한 뒤 바로 내린다.
-         * - 요청 종류가 모두 거절되면(예: 백그라운드의 위치 종류) startForeground 계약을 지키려고 권한 있는 다른 종류로
-         *   한 번 승격한 뒤 내리고 FAILED를 알린다.
-         * - 그 대체 승격까지 거절되면 계약을 지킬 수 없다. 호출 쪽이 권한 있는 종류만 요청하고([startAndAwait]·[stop]),
-         *   GPS 준비는 화면이 보일 때만 위치 종류를 요청해서 이 경우가 생기지 않게 막는다. 여기서는 방어로 내리기만 한다.
+         * - 요청 종류가 모두 거절되면 startForeground 계약을 지키려고 권한 있는 다른 종류로 한 번 승격한 뒤 내리고 FAILED를 알린다.
+         * - 그 대체 승격까지 거절되면 계약을 지킬 수 없다. 호출 쪽이 권한 있는 종류만 요청해([startAndAwait]·[stop])
+         *   이 경우가 생기지 않게 막는다. 여기서는 방어로 내리기만 한다.
          */
         internal fun promote(
             requested: Int,
             stopRequested: Boolean,
-            hasLocation: Boolean,
             hasHealth: Boolean,
             accepts: (Int) -> Boolean,
         ): Promotion {
-            val granted = grantedTypes(requested, hasLocation, hasHealth)
+            val granted = grantedTypes(requested, hasHealth)
             val promoted = candidateTypes(granted).firstOrNull(accepts) ?: 0
             if (promoted != 0) {
                 return Promotion(
@@ -141,19 +136,18 @@ class WearExerciseService : Service() {
                     stopSelf = stopRequested,
                 )
             }
-            val fallback = lastResortTypes(granted, hasLocation, hasHealth).firstOrNull(accepts) ?: 0
+            val fallback = lastResortTypes(granted, hasHealth).firstOrNull(accepts) ?: 0
             return Promotion(0, fallback, ready = false, running = false, stopForeground = fallback != 0, stopSelf = true)
         }
 
         /** 중지할 때 시작 요청(STOP)을 보낼지, 바로 내릴지. 시작 요청을 보내면 서비스가 startForeground를 불러야 한다. */
         internal fun stopWithStartRequest(
             types: Int,
-            hasLocation: Boolean,
             hasHealth: Boolean,
             running: Boolean,
             pendingStarts: Int,
         ): Boolean {
-            val startable = grantedTypes(types, hasLocation, hasHealth) != 0 || lastResortTypes(types, hasLocation, hasHealth).isNotEmpty()
+            val startable = grantedTypes(types, hasHealth) != 0 || lastResortTypes(types, hasHealth).isNotEmpty()
             return startable && (running || pendingStarts > 0)
         }
 
@@ -163,7 +157,6 @@ class WearExerciseService : Service() {
         private const val EXTRA_READY = "ready"
         private const val EXTRA_TYPES = "foreground_types"
         const val TYPE_HEALTH = ServiceInfo.FOREGROUND_SERVICE_TYPE_HEALTH
-        const val TYPE_LOCATION = ServiceInfo.FOREGROUND_SERVICE_TYPE_LOCATION
         private const val READY = 1
         private const val FAILED = 2
         private const val EXTRA_PROMOTED = "promoted_types"
@@ -183,17 +176,11 @@ class WearExerciseService : Service() {
             context.startForegroundService(Intent(context, WearExerciseService::class.java))
         }
 
-        /** 권한이 있는 종류만 남긴다. 위치 종류는 위치 권한, 심박 종류는 운동·심박 권한이 하나라도 있어야 띄울 수 있다. */
+        /** 권한이 있는 종류만 남긴다. 심박 종류는 운동·심박 권한이 하나라도 있어야 띄울 수 있다. */
         internal fun grantedTypes(
             types: Int,
-            hasLocation: Boolean,
             hasHealth: Boolean,
-        ): Int {
-            var granted = types
-            if (!hasLocation) granted = granted and TYPE_LOCATION.inv()
-            if (!hasHealth) granted = granted and TYPE_HEALTH.inv()
-            return granted
-        }
+        ): Int = if (hasHealth) types else types and TYPE_HEALTH.inv()
 
         /** 요청한 종류를 먼저 쓰고, 거절되면 그 안의 한 종류씩 시도한다. */
         internal fun candidateTypes(types: Int): List<Int> =
@@ -202,12 +189,10 @@ class WearExerciseService : Service() {
         /** 요청한 종류가 모두 거절됐을 때 계약만 지키려고 시도할, 요청에 없던 권한 있는 종류. */
         internal fun lastResortTypes(
             requested: Int,
-            hasLocation: Boolean,
             hasHealth: Boolean,
-        ): List<Int> = ALL_TYPES.filter { requested and it == 0 && grantedTypes(it, hasLocation, hasHealth) != 0 }
+        ): List<Int> = ALL_TYPES.filter { requested and it == 0 && grantedTypes(it, hasHealth) != 0 }
 
-        private val ALL_TYPES = listOf(TYPE_HEALTH, TYPE_LOCATION)
-        private val LOCATION_PERMISSIONS = listOf(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION)
+        private val ALL_TYPES = listOf(TYPE_HEALTH)
 
         // FOREGROUND_SERVICE_TYPE_HEALTH가 요구하는 권한 중 이 앱이 선언한 것(API 36부터 BODY_SENSORS 대신 READ_HEART_RATE).
         private val HEALTH_PERMISSIONS =
@@ -225,7 +210,7 @@ class WearExerciseService : Service() {
             requested: Int = TYPE_HEALTH,
         ): Int {
             // 남는 종류가 없으면 서비스를 띄우지 않고 실패로 알린다.
-            val types = grantedTypes(requested, context.hasAny(LOCATION_PERMISSIONS), context.hasAny(HEALTH_PERMISSIONS))
+            val types = grantedTypes(requested, context.hasAny(HEALTH_PERMISSIONS))
             check(types != 0) { "운동 서비스 종류에 필요한 권한 없음 requested=$requested" }
             val promoted =
                 withTimeoutOrNull(START_TIMEOUT_MS) {
@@ -275,7 +260,6 @@ class WearExerciseService : Service() {
             val withStart =
                 stopWithStartRequest(
                     types,
-                    context.hasAny(LOCATION_PERMISSIONS),
                     context.hasAny(HEALTH_PERMISSIONS),
                     running,
                     pendingStarts.get(),

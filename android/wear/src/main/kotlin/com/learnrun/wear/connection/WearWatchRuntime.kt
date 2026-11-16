@@ -1,33 +1,20 @@
 package com.learnrun.wear.connection
 
 import android.content.Context
-import android.location.LocationManager
 import android.os.SystemClock
 import android.util.Log
-import com.learnrun.core.data.watch.StoredWatchPrepStore
 import com.learnrun.core.data.watch.WatchLatencyTrace
-import com.learnrun.core.data.watch.WatchPrepReceiver
-import com.learnrun.core.domain.common.Clock
-import com.learnrun.core.domain.common.DomainResult
 import com.learnrun.core.domain.model.RunId
-import com.learnrun.core.domain.tracking.CadenceDiagnostics
-import com.learnrun.core.domain.tracking.LocationFix
 import com.learnrun.core.domain.watch.DeleteAccountData
 import com.learnrun.core.domain.watch.WatchCommandApplier
 import com.learnrun.core.domain.watch.WatchMeasurementStarter
 import com.learnrun.core.domain.watch.WatchMessage
+import com.learnrun.core.domain.watch.WatchPaceCue
 import com.learnrun.core.domain.watch.WatchRunDisplaySnapshot
-import com.learnrun.core.domain.watch.WatchRunRecordAck
 import com.learnrun.wear.run.PhoneWatchDisplay
-import com.learnrun.wear.run.WearHaptic
-import com.learnrun.wear.run.WearRunController
-import com.learnrun.wear.run.WearRunDevice
 import com.learnrun.wear.sensor.WearExerciseSensor
 import com.learnrun.wear.sensor.WearExerciseService
-import com.learnrun.wear.sensor.WearGpsState
-import com.learnrun.wear.sensor.WearSensorSample
 import com.learnrun.wear.storage.BufferedWatchSampleStore
-import com.learnrun.wear.storage.StoredWatchRunStore
 import com.learnrun.wear.storage.WearAccountDeletionHandler
 import com.learnrun.wear.ui.WearHaptics
 import kotlinx.coroutines.CancellationException
@@ -36,24 +23,18 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.delay
-import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.asStateFlow
-import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
 import java.io.File
 import java.util.logging.Logger
-import com.learnrun.core.domain.common.SystemClock as DomainSystemClock
 
 /**
  * 워치 프로세스 하나에 하나만 두는 PHONE_WATCH 실행 묶음(013 T017). 메시지 수신 서비스와 화면이 같은 router를 쓴다.
  *
- * - 받은 메시지는 [receive]로 큐에 넣고 도착 순서대로 하나씩 처리한다.
+ * - 받은 메시지는 [receive]로 큐에 넣고 도착 순서대로 하나씩 처리한다. 표시 snapshot과 페이스 안내 진동은 큐를 거치지 않고 바로 반영한다.
  * - PHONE_WATCH는 준비 정리·송신 구독·서비스 승격 확인·센서 시작을 모두 마친 뒤 ACK한다.
- *   시작 실패는 자원을 정리하고 실패 화면에 남긴다. GPS 준비와 심박 신선도 정책은 여기서 바꾸지 않는다.
+ *   시작 실패는 자원을 정리하고 실패 화면에 남긴다. 심박 신선도 정책은 여기서 바꾸지 않는다.
  * - 종료하면 센서가 마지막 묶음까지 낸 뒤(5초 안) 남은 샘플 전송은 큐 밖에서 이어 가고([PhoneWatchStream]), 끝나면 서비스를 내린다.
  * - 보낸 packet은 phone ACK까지 버퍼에 남긴다. phone 메시지를 받을 때, [RETRY_INTERVAL_MS]마다, 측정을 끝낼 때 남은 packet을
  *   다시 보낸다(US3). 측정 중인 run은 보내기에 실패한 packet만 다시 보내 이미 phone에 간 packet을 반복 전송하지 않는다.
@@ -79,41 +60,13 @@ class WearWatchRuntime private constructor(
     val phoneWatchDisplay = PhoneWatchDisplay(SystemClock::elapsedRealtimeNanos)
     private val queue = Channel<WatchMessage>(Channel.UNLIMITED)
     private val measurement = StreamingMeasurement()
-    private val prepStore = StoredWatchPrepStore(appContext.filesDir)
-    val prepReceiver = WatchPrepReceiver(prepStore, DomainSystemClock)
-    private val prepRevision = MutableStateFlow(0L)
-
-    /** 화면이 열려 있을 때만 관찰한다. 닫힌 동안의 수신도 다음 진입에서 최신 저장값을 읽게 한다. */
-    val preparationChanges: StateFlow<Long> = prepRevision.asStateFlow()
-    private val runStore = StoredWatchRunStore(File(appContext.filesDir, StoredWatchRunStore.DIRECTORY))
-    private val transfer = WearRunTransferSender(outbox, runStore, DomainSystemClock)
     private val haptics = WearHaptics(appContext)
 
-    // 계정 삭제 요청으로 준비값·실시간 버퍼·미전송 WATCH 기록을 지운다(T047).
-    // 지운 뒤 화면을 다시 계산해 지워진 기록 요약이 남지 않게 한다.
-    // 측정 중(PHONE_WATCH 송신 또는 WATCH 단독 기록)이면 지우지 않고 미룬다.
+    // 계정 삭제 요청으로 실시간 버퍼를 지운다(T047). 측정 중(PHONE_WATCH 송신)이면 지우지 않고 미룬다.
     private val deletion =
         WearAccountDeletionHandler(
-            prep = prepStore,
             buffer = buffer,
-            clearRecords = { runStore.clear().also { runController.onTransferred() } },
-            isMeasuring = { measurement.isBusy || runController.isRunning },
-        )
-
-    /** WATCH 단독 달리기(US6). 화면이 상태를 구독하고 조작을 넘긴다. */
-    val runController: WearRunController =
-        WearRunController(
-            prepReceiver = prepReceiver,
-            store = runStore,
-            device = StandaloneDevice(),
-            clock = DomainSystemClock as Clock,
-            scope = scope,
-            onFinished = { transfer.flushQuietly(force = true) },
-            cadenceDiagnostics = {
-                CadenceDiagnostics { message ->
-                    if (Log.isLoggable(CADENCE_TRACE_TAG, Log.DEBUG)) Log.d(CADENCE_TRACE_TAG, "mode=WATCH $message")
-                }
-            },
+            isMeasuring = { measurement.isBusy },
         )
 
     private val router =
@@ -124,32 +77,17 @@ class WearWatchRuntime private constructor(
             clockSync = WearClockSync(SystemClock::elapsedRealtimeNanos),
             elapsedRealtimeNanos = SystemClock::elapsedRealtimeNanos,
             onPacketAck = retry::onAck,
-            prepReceiver = prepReceiver,
-            canReceivePrep = { !runController.isRunning && phoneWatchDisplay.state.value == null },
-            onPrepStored = {
-                phoneWatchDisplay.clearFailure()
-                prepRevision.update { it + 1 }
-            },
             onStartAckDelivered = phoneWatchDisplay::startAckDelivered,
             onDeleteAccount = deletion::handle,
-            onAccountState = { runController.onAccountState(it.ownerId) },
-            onPrepCancel = { runController.cancelPrep(it.runId) },
-            onRecordAck = { ack ->
-                transfer.onAck(ack)
-                runController.onTransferred()
-            },
         )
 
     init {
-        // 워치만 복구 질문이 남아 있으면 그 운동이 사용자 기록일 수 있어, 휴대폰+워치 시작 실패를 고치려고 끝내지 않는다.
-        sensor.canEndLingeringExercise = { !runController.hasPendingRecovery() }
         // 종료 후에도 미확인 packet은 다음 주기에 보낸다. 마지막 ACK나 연결이 끊겨도 다음 묶음을 전송할 수 있다.
         scope.launch {
             var interval = RETRY_INTERVAL_MS
             while (isActive) {
                 delay(interval)
                 val sent = if (retry.hasPending()) retry.flushQuietly() else 0
-                if (transfer.hasPending()) transfer.flushQuietly()
                 val burst = sent == WearRetrySender.RETRY_BATCH_SIZE && measurement.streamingRun == null
                 interval = if (burst) RETRY_BURST_INTERVAL_MS else RETRY_INTERVAL_MS
             }
@@ -171,10 +109,7 @@ class WearWatchRuntime private constructor(
     @Volatile
     private var screenVisible = false
 
-    /**
-     * 워치 화면이 보이기 시작하거나 가려졌다. GPS 준비(위치 종류 서비스)는 보일 때만 시작한다.
-     * 보이기 시작하면 화면의 RESUMED 구독이 [WearRunController.refresh]를 불러 미뤄 둔 준비를 시작한다.
-     */
+    /** 워치 화면이 보이기 시작하거나 가려졌다. 지연 진단 로그에만 남긴다. */
     fun onScreenVisible(visible: Boolean) {
         if (screenVisible != visible) latencyTrace.screen(visible)
         screenVisible = visible
@@ -186,69 +121,15 @@ class WearWatchRuntime private constructor(
             phoneWatchDisplay.update(message)
             return
         }
+        // 페이스 안내 진동은 휴대폰 음성과 같은 때 울려야 해서 시작·종료 명령 처리를 기다리지 않는다(S15P31E104-622).
+        if (message is WatchPaceCue) {
+            phoneWatchDisplay.paceCue(message)?.let(haptics::vibrate)
+            return
+        }
         queue.trySend(message)
         // phone에서 메시지가 왔으면 연결된 것이다. 끊긴 동안 남은 packet을 보낸다. 계정 삭제 요청은 지울 데이터라 보내지 않는다.
         if (message is DeleteAccountData) return
-        scope.launch {
-            retry.flushQuietly(message)
-            if (message !is WatchRunRecordAck && transfer.hasPending()) transfer.flushQuietly()
-        }
-    }
-
-    private suspend fun WearRunTransferSender.flushQuietly(force: Boolean = false) {
-        try {
-            flush(force)
-        } catch (e: CancellationException) {
-            throw e
-        } catch (e: Exception) {
-            logger.warning("워치 기록 전송 실패: ${e.javaClass.simpleName}")
-        }
-    }
-
-    // WATCH 단독 달리기가 쓰는 센서·시계·서비스.
-    private inner class StandaloneDevice : WearRunDevice {
-        override val gpsState: StateFlow<WearGpsState> get() = sensor.gpsState
-
-        override fun locations(): Flow<LocationFix> = sensor.locations()
-
-        override fun samples(): Flow<WearSensorSample> = sensor.samples()
-
-        override fun speeds(): Flow<Pair<Long, Double>> = sensor.speeds()
-
-        override fun hasLocationPermission(): Boolean = WearStatusPublisher.hasLocationPermission(appContext)
-
-        override fun isLocationEnabled(): Boolean = appContext.getSystemService(LocationManager::class.java).isLocationEnabled
-
-        override suspend fun prepare() = sensor.prepare()
-
-        override suspend fun start() = sensor.startStandalone()
-
-        override suspend fun pause() = sensor.pause()
-
-        override suspend fun resume() = sensor.resume()
-
-        override suspend fun end() = sensor.endStandalone()
-
-        override fun elapsedRealtimeNanos(): Long = SystemClock.elapsedRealtimeNanos()
-
-        override fun vibrate(haptic: WearHaptic) = haptics.vibrate(haptic)
-
-        override suspend fun keepAlive(on: Boolean) {
-            val types = WearExerciseService.TYPE_HEALTH or WearExerciseService.TYPE_LOCATION
-            if (on) foregroundLeases.acquire(types) else foregroundLeases.release(types)
-        }
-
-        override fun isScreenVisible(): Boolean = screenVisible
-
-        override suspend fun keepLocating(on: Boolean) {
-            if (on) {
-                foregroundLeases.acquire(
-                    WearExerciseService.TYPE_LOCATION,
-                )
-            } else {
-                foregroundLeases.release(WearExerciseService.TYPE_LOCATION)
-            }
-        }
+        scope.launch { retry.flushQuietly(message) }
     }
 
     /** 보낸 packet 개수를 돌려준다. phone 메시지로 부른 재전송과 실패는 0이다. */
@@ -308,9 +189,7 @@ class WearWatchRuntime private constructor(
                     stopStreaming()
                 }
             },
-            onFailure = { reason ->
-                if (!runController.isRunning) phoneWatchDisplay.fail(reason)
-            },
+            onFailure = { reason -> phoneWatchDisplay.fail(reason) },
         )
 
         override suspend fun start() = start(maxHeartRateBpm = null)
@@ -329,7 +208,6 @@ class WearWatchRuntime private constructor(
             if (!WearStatusPublisher(appContext).hasExercisePermission()) {
                 throw SecurityException("워치 심박·운동 권한 없음")
             }
-            check(runController.enterPhoneWatch() is DomainResult.Success) { "기존 워치 준비를 정리하지 못했다" }
             onAcquired()
             val runId = checkNotNull(applier.runId)
             phoneWatchDisplay.start(maxHeartRateBpm, runId)
@@ -356,7 +234,6 @@ class WearWatchRuntime private constructor(
             } finally {
                 val held = foreground
                 foreground = false
-                runController.leavePhoneWatch()
                 phoneWatchDisplay.finish()
                 stream.finish {
                     if (retry.hasPending()) retry.flushQuietly()
@@ -368,7 +245,6 @@ class WearWatchRuntime private constructor(
         // 시작 실패 정리. 보낼 샘플이 없으므로 바로 내린다.
         private suspend fun stopStreaming() {
             stream.stopNow()
-            runController.leavePhoneWatch()
             phoneWatchDisplay.finish()
             scope.launch { if (retry.hasPending()) retry.flushQuietly() }
             val held = foreground
@@ -378,8 +254,6 @@ class WearWatchRuntime private constructor(
     }
 
     companion object {
-        private const val CADENCE_TRACE_TAG = "CadenceTrace"
-
         private val logger = Logger.getLogger(WearWatchRuntime::class.java.name)
         private const val RETRY_INTERVAL_MS = 30_000L
 

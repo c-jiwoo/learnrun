@@ -60,7 +60,7 @@ import com.learnrun.prototype.R
 import com.learnrun.core.designsystem.R as DesignR
 
 private val stageKinds = listOf(RunKind.MAINTENANCE, RunKind.CHALLENGE)
-private val runModes = listOf(RunMode.PHONE, RunMode.PHONE_WATCH, RunMode.WATCH)
+private val runModes = listOf(RunMode.PHONE, RunMode.PHONE_WATCH)
 private val phonePositions = listOf(PhonePosition.POCKET, PhonePosition.ARMBAND, PhonePosition.HAND)
 
 private const val SWATCH_FACE_ALPHA = 0.4f
@@ -236,10 +236,6 @@ private fun GpsTag(
                 showDot = true,
                 modifier = modifier,
             )
-        }
-
-        GpsStatus.NOT_USED -> {
-            LearnRunTag(stringResource(R.string.prerun_gps_watch), modifier = modifier)
         }
 
         GpsStatus.PERMISSION_REQUIRED, GpsStatus.LOCATION_OFF -> {
@@ -453,7 +449,7 @@ private fun MethodSection(
                     LearnRunSegmentOption(
                         label = modeLabel(mode),
                         enabled = !locked,
-                        icon = if (locked && mode == RunMode.WATCH) DesignR.drawable.ic_lucide_lock else null,
+                        icon = if (locked) DesignR.drawable.ic_lucide_lock else null,
                     )
                 },
             selectedIndex = state.runMode?.let(runModes::indexOf),
@@ -528,7 +524,6 @@ private fun StartFooter(
         when {
             !state.checkInDone -> stringResource(R.string.prerun_status_checkin) to colors.textSecondary
             state.positionNeeded -> stringResource(R.string.prerun_status_position) to colors.textSecondary
-            state.runMode == RunMode.WATCH -> PreRunPhrases.text(PreRunPhrases.WATCH_START) to colors.textSecondary
             state.gps == GpsStatus.READY -> stringResource(R.string.prerun_status_ready) to colors.successText
             state.gps == GpsStatus.SLOW -> PreRunPhrases.text(PreRunPhrases.GPS_SLOW) to colors.warningText
             else -> stringResource(R.string.prerun_status_wait_gps) to colors.textSecondary
@@ -540,7 +535,7 @@ private fun StartFooter(
         Text(status, style = LearnRunTheme.typography.labelSmall, color = statusColor)
         Spacer(Modifier.height(LearnRunTheme.spacing.md))
         LearnRunKeycapButton(
-            text = stringResource(if (state.runMode == RunMode.WATCH) R.string.prerun_send_to_watch else R.string.prerun_start),
+            text = stringResource(R.string.prerun_start),
             onClick = onStart,
             enabled = state.canStart,
             leadingIcon = DesignR.drawable.ic_lucide_play,
@@ -562,8 +557,11 @@ private fun modeLabel(mode: RunMode): String =
     stringResource(
         when (mode) {
             RunMode.PHONE -> R.string.prerun_mode_phone
+
             RunMode.PHONE_WATCH -> R.string.prerun_mode_phone_watch
-            RunMode.WATCH -> R.string.prerun_mode_watch
+
+            // 이전 기록 읽기용 값이라 선택지에 나오지 않는다(S15P31E104-622).
+            RunMode.WATCH -> R.string.prerun_mode_phone
         },
     )
 
@@ -579,7 +577,6 @@ private fun positionLabel(position: PhonePosition): String =
 
 private fun lockPhrase(lock: RunModeLock?): String? =
     when (lock) {
-        RunModeLock.ASSESSMENT_NEEDS_PHONE -> PreRunPhrases.ASSESSMENT_NEEDS_PHONE_LOCK
         RunModeLock.WATCH_PERMISSION -> PreRunPhrases.WATCH_PERMISSION_LOCK
         RunModeLock.WATCH_DISCONNECTED -> PreRunPhrases.WATCH_DISCONNECTED_LOCK
         RunModeLock.WATCH_NOT_CONNECTED, null -> null

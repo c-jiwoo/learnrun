@@ -57,7 +57,7 @@ object WeatherSectionTags {
 
 /**
  * 출발 전 지도에 실제 위치를 그리는 렌더러(017 US5). app이 카카오맵(못 쓰면 지도 배경 없는 화면)으로 그린다.
- * [location]이 null이면(위치 전·권한 없음·위치 꺼짐·워치만) 위치 표시 없이 그린다.
+ * [location]이 null이면(위치 전·권한 없음·위치 꺼짐) 위치 표시 없이 그린다.
  */
 typealias PreRunMapSlot = @Composable (
     dot: RunMapDot,
@@ -240,10 +240,6 @@ private fun GpsTag(
 
         GpsStatus.SLOW -> {
             LearnRunTag(stringResource(R.string.start_gps_slow_tag), modifier, LearnRunTagTone.WARNING, showDot = true)
-        }
-
-        GpsStatus.NOT_USED -> {
-            LearnRunTag(stringResource(R.string.start_gps_watch), modifier)
         }
 
         GpsStatus.PERMISSION_REQUIRED, GpsStatus.LOCATION_OFF -> {

@@ -2,19 +2,11 @@ package com.learnrun.wear.ui
 
 import com.learnrun.wear.run.WearRunUiState
 
-/** 기록 조회·포기·종료는 허용하고 센서를 시작하는 준비 화면과 조작에만 운동 권한을 요구한다. */
+/** 측정 중이 아닌 대기 화면에서만 운동 권한 안내를 먼저 보인다. 측정 중이거나 시작 실패 안내는 가리지 않는다. */
 internal fun showExercisePermission(
     state: WearRunUiState,
     granted: Boolean,
-): Boolean =
-    !granted &&
-        (
-            state is WearRunUiState.Ready || state is WearRunUiState.NeedsLocation ||
-                (state is WearRunUiState.NoPrep && state.pendingTransfers == 0)
-        )
-
-internal fun WearRunAction.requiresExercisePermission(): Boolean =
-    this == WearRunAction.Start || this == WearRunAction.Continue || this == WearRunAction.Resume || this == WearRunAction.RetryGps
+): Boolean = !granted && state is WearRunUiState.Idle
 
 /**
  * 앱을 열 때 시스템 권한 창을 바로 띄울지. 그냥 열었으면 띄우지 않고 권한 안내 화면(이유 + 허용)을 먼저 보인다.

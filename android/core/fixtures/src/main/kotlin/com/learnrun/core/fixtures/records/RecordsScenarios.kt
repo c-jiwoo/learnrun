@@ -400,7 +400,7 @@ object RecordsScenarios {
                     }
 
                     RecordsScenario.SUNDAY_WATCH_LATE -> {
-                        listOf(run(18, hour = 23).let { it.copy(mode = RunMode.WATCH) })
+                        listOf(run(18, hour = 23).let { it.copy(mode = RunMode.PHONE_WATCH) })
                     }
 
                     RecordsScenario.DUP_RESEND -> {

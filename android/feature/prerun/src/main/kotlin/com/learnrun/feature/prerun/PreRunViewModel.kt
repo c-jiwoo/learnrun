@@ -18,6 +18,7 @@ import com.learnrun.core.domain.prerun.PainArea
 import com.learnrun.core.domain.prerun.PreRunGpsMonitor
 import com.learnrun.core.domain.prerun.PreRunGpsReading
 import com.learnrun.core.domain.prerun.PreRunValidator
+import com.learnrun.core.domain.prerun.RunModePolicy
 import com.learnrun.core.domain.prerun.model.GpsStatus
 import com.learnrun.core.domain.prerun.model.PermissionCardKind
 import com.learnrun.core.domain.prerun.model.PreRunMode
@@ -30,7 +31,6 @@ import com.learnrun.feature.prerun.usecase.ObservePreRunState
 import com.learnrun.feature.prerun.usecase.PreRunDraftSession
 import com.learnrun.feature.prerun.usecase.PreRunStartRequestFactory
 import com.learnrun.feature.prerun.usecase.PreRunStartSuccess
-import com.learnrun.feature.prerun.usecase.SendToWatch
 import com.learnrun.feature.prerun.usecase.StartRun
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -77,18 +77,17 @@ class PreRunViewModel(
     private val onOpenRun: (OpenPreRunSession) -> Unit = {},
     private val gpsMonitor: PreRunGpsMonitor? = null,
     private val onGpsQuality: (LocationFix) -> Unit = {},
-    private val sendToWatch: SendToWatch? = null,
     onMetric: (PreRunMetric) -> Unit = {},
     elapsedRealtimeMs: () -> Long = { System.nanoTime() / 1_000_000L },
-    // 워치 전달과 화면을 나간 뒤 초안 정리용. onCleared에 취소되면 정리가 끊겨 초안·전달 결과가 어긋나므로 일부러 취소하지 않는다.
-    // ViewModel마다 하나이며 전달 1회·나가기 1회(left)에서만 쓰므로, 정리가 멈춰도 남는 작업은 화면당 최대 둘이다.
+    // 화면을 나간 뒤 초안 정리용. onCleared에 취소되면 정리가 끊겨 초안이 어긋나므로 일부러 취소하지 않는다.
+    // ViewModel마다 하나이며 나가기 1회(left)에서만 쓰므로, 정리가 멈춰도 남는 작업은 화면당 최대 하나다.
     private val cleanupScope: CoroutineScope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate),
 ) : ViewModel() {
     private val metrics = PreRunMetrics(elapsedRealtimeMs, onMetric)
     private val gpsReading = MutableStateFlow(PreRunGpsReading(GpsStatus.SEARCHING))
 
     /**
-     * 출발 전 지도 카드에 보일 지금 위치(017 US5). 위치를 받기 전·권한 없음·위치 꺼짐·워치만이면 null이라 임의 위치를 보이지 않는다.
+     * 출발 전 지도 카드에 보일 지금 위치(017 US5). 위치를 받기 전·권한 없음·위치 꺼짐이면 null이라 임의 위치를 보이지 않는다.
      * 좌표는 화면 안에서만 쓰고 로그·서버로 보내지 않는다.
      */
     val mapLocation: StateFlow<LocationFix?> =
@@ -112,8 +111,6 @@ class PreRunViewModel(
     private val starting = MutableStateFlow(false)
     private val watchStartPending = MutableStateFlow(false)
     private val expanded = MutableStateFlow(false)
-    private val mutableWatchSent = MutableStateFlow(false)
-    val watchSent = mutableWatchSent.asStateFlow()
     private val refresh = MutableStateFlow(0L)
     private val profile = profiles.stateIn(viewModelScope, SharingStarted.Eagerly, null)
 
@@ -150,7 +147,6 @@ class PreRunViewModel(
                 value.copy(
                     gps =
                         when {
-                            value.runModeSummary?.mode == RunMode.WATCH -> GpsStatus.NOT_USED
                             gpsMonitor == null && value.gps == GpsStatus.LOCATION_OFF -> GpsStatus.LOCATION_OFF
                             else -> gpsStatus
                         },
@@ -171,33 +167,18 @@ class PreRunViewModel(
             if (loading || value == null) {
                 null
             } else {
-                val watch = value.runModeSummary?.mode == RunMode.WATCH
                 if (profile != null && draft != null) {
                     val withoutGps = value.copy(gps = GpsStatus.READY)
-                    val selected =
-                        if (watch) {
-                            requests.createForWatch(
-                                draft,
-                                withoutGps,
-                                profile,
-                            )
-                        } else {
-                            requests.create(draft, withoutGps, profile)
-                        }
+                    val selected = requests.create(draft, withoutGps, profile)
                     metrics.observe(profile.defaultRunMode, profile.defaultPhonePosition, selected is DomainResult.Success)
                 }
                 val allowed =
                     !busy && profile != null && draft != null &&
-                        if (watch) {
-                            sendToWatch != null && requests.createForWatch(draft, value, profile) is DomainResult.Success
-                        } else {
-                            startRun != null && requests.create(draft, value, profile) is DomainResult.Success
-                        }
+                        startRun != null && requests.create(draft, value, profile) is DomainResult.Success
                 value.copy(
                     error = error ?: value.error,
                     primaryAction =
                         when {
-                            watch -> PreRunPrimaryAction.SendToWatch(allowed)
                             value.gps == GpsStatus.PERMISSION_REQUIRED -> PreRunPrimaryAction.PermissionCard(PermissionCardKind.PERMISSION)
                             value.gps == GpsStatus.LOCATION_OFF -> PreRunPrimaryAction.PermissionCard(PermissionCardKind.LOCATION_OFF)
                             else -> PreRunPrimaryAction.Start(allowed)
@@ -206,10 +187,8 @@ class PreRunViewModel(
             }
         }.combine(expanded) { value, open ->
             value?.copy(runModeSummary = value.runModeSummary?.let { it.copy(expanded = it.expanded || open) })
-        }.combine(mutableWatchSent) { value, sent ->
-            if (sent) value?.copy(primaryAction = PreRunPrimaryAction.SendToWatch(false)) else value
         }.combine(mutablePainNotice) { value, notice ->
-            // 통증 안내(FR-007)를 닫기 전에는 시작·전달을 열지 않는다.
+            // 통증 안내(FR-007)를 닫기 전에는 시작을 열지 않는다.
             if (notice) value?.copy(primaryAction = value.primaryAction.disabled()) else value
         }.combine(watchStartPending) { value, pending ->
             value?.copy(waitingForWatchStart = pending && value.runModeSummary?.mode == RunMode.PHONE_WATCH)
@@ -264,7 +243,7 @@ class PreRunViewModel(
     }
 
     fun onSelectionChange(next: RunSelection) {
-        if (starting.value || mutableWatchSent.value) return
+        if (starting.value) return
         if (session == null) {
             selection.value = next
         } else {
@@ -280,7 +259,7 @@ class PreRunViewModel(
 
     // 통증·피로도를 모두 고르면 "다음" 없이 바로 체크인을 확인한다(005 US1 AS2). 통증 안내는 확인 결과로 그대로 띄운다.
     private fun checkInCommand(action: suspend PreRunDraftSession.() -> DomainResult<Unit>) {
-        if (starting.value || mutableWatchSent.value) return
+        if (starting.value) return
         val drafts = session ?: return
         viewModelScope.launch {
             val result = drafts.action()
@@ -324,35 +303,22 @@ class PreRunViewModel(
     }
 
     // 초안 정리에 실패해도 화면에 가두지 않는다. 남은 초안은 30분 만료와 다음 진입 때의 정리 규칙이 처리한다.
-    // 워치로 보낸 뒤에는 초안이 이미 완료 처리됐으므로 정리를 기다리지 않고 바로 나간다.
-    // 나가기는 정리를 기다리지 않는다. Room·초안 잠금이 멈춰도 뒤로 가기·"홈으로"가 먹어야 한다(S15P31E104-382).
-    // 진행 중인 워치 전달은 취소하지 않는다. 워치가 이미 준비를 받았을 수 있어, 전달(기본값 저장·초안 완료 포함)을 끝까지 둔 뒤
-    // 초안 정리를 이어서 돌린다. 둘 다 ViewModel이 해제돼도 끝나도록 [cleanupScope]에서 돌린다.
+    // 나가기는 정리를 기다리지 않는다. Room·초안 잠금이 멈춰도 뒤로 가기가 먹어야 한다(S15P31E104-382).
+    // 초안 정리는 ViewModel이 해제돼도 끝나도록 [cleanupScope]에서 돌린다.
     // 휴대폰 시작은 006이 run을 저장한 뒤 취소되면 활성 run이 남으므로 끝날 때까지 나가지 않는다(워치 확인·위치 등록 각 10초 안).
-    // 헤더 뒤로·시스템 뒤로·"홈으로"가 겹쳐도 화면은 한 번만 나간다.
+    // 헤더 뒤로·시스템 뒤로가 겹쳐도 화면은 한 번만 나간다.
     fun leave(onLeft: () -> Unit) {
         if (left || phoneStartJob?.isActive == true) return
         left = true
         onLeft()
-        val sending = sendJob
-        session?.let {
-            cleanupScope.launch {
-                sending?.join()
-                it.leave()
-            }
-        }
+        session?.let { cleanupScope.launch { it.leave() } }
     }
 
     private var left = false
     private var phoneStartJob: Job? = null
-    private var sendJob: Job? = null
 
     fun start() {
         if (left || mutablePainNotice.value) return
-        if (state.value?.primaryAction is PreRunPrimaryAction.SendToWatch) {
-            sendWatch()
-            return
-        }
         if (starting.value || (state.value?.primaryAction as? PreRunPrimaryAction.Start)?.enabled != true) return
         val drafts = session ?: return
         val consumer = startRun ?: return
@@ -414,56 +380,6 @@ class PreRunViewModel(
             }
     }
 
-    private fun sendWatch() {
-        if (starting.value || (state.value?.primaryAction as? PreRunPrimaryAction.SendToWatch)?.enabled != true) return
-        val drafts = session ?: return
-        val sender = sendToWatch ?: return
-        starting.value = true
-        // 화면을 나가도 전달 결과(기본값 저장·초안 완료)를 버리지 않도록 viewModelScope가 아닌 cleanupScope에서 돌린다.
-        sendJob =
-            cleanupScope.launch {
-                try {
-                    commandError.value = null
-                    val result =
-                        drafts.useDraft { draft ->
-                            val current = preparedState.value ?: return@useDraft validationFailure(ValidationCodes.REQUIRED, "state")
-                            val owner = profile.value ?: return@useDraft validationFailure(ValidationCodes.REQUIRED, "profile")
-                            when (val request = requests.createForWatch(draft, current, owner)) {
-                                is DomainResult.Failure -> {
-                                    request
-                                }
-
-                                is DomainResult.Success -> {
-                                    sender(draft.draftId, request.value).also { result ->
-                                        if (result is DomainResult.Success) {
-                                            metrics.started(
-                                                request.value.start.mode,
-                                                request.value.start.phonePosition,
-                                            )
-                                        }
-                                    }
-                                }
-                            }
-                        }
-                    when (result) {
-                        is DomainResult.Failure -> {
-                            commandError.value = result.error
-                            val code = (result.error as? DomainError.Validation)?.code
-                            if (code == PreRunValidator.CHECK_IN_EXPIRED) mutablePainNotice.value = false
-                            if (code in setOf("SELECTION_STALE", "CHALLENGE_UNAVAILABLE", "STAGE_NOT_READY")) refresh.value += 1
-                        }
-
-                        is DomainResult.Success -> {
-                            mutableWatchSent.value = true
-                            commandError.value = result.value.profileSaveError ?: result.value.draftCleanupError
-                        }
-                    }
-                } finally {
-                    starting.value = false
-                }
-            }
-    }
-
     fun resume() {
         metrics.resume()
         session?.let {
@@ -504,7 +420,7 @@ class PreRunViewModel(
                 if (prepared == null || owner == null || loading) {
                     null
                 } else {
-                    prepared.runModeSummary?.mode ?: draft?.runMode ?: owner.defaultRunMode
+                    prepared.runModeSummary?.mode ?: RunModePolicy.forNewRun(draft?.runMode ?: owner.defaultRunMode)
                 }
             }.filterNotNull()
                 .distinctUntilChanged()
@@ -544,7 +460,7 @@ class PreRunViewModel(
     }
 
     private fun command(action: suspend PreRunDraftSession.() -> DomainResult<Unit>) {
-        if (starting.value || mutableWatchSent.value) return
+        if (starting.value) return
         session?.let { viewModelScope.launch { record(it.action()) } }
     }
 
@@ -560,13 +476,12 @@ class PreRunViewModel(
 private fun PreRunPrimaryAction.disabled(): PreRunPrimaryAction =
     when (this) {
         is PreRunPrimaryAction.Start -> PreRunPrimaryAction.Start(false)
-        is PreRunPrimaryAction.SendToWatch -> PreRunPrimaryAction.SendToWatch(false)
         is PreRunPrimaryAction.PermissionCard -> this
     }
 
-/** 지도에 보일 위치. 권한·위치 서비스·워치만 상태에서는 마지막 위치가 남아 있어도 보이지 않는다(017 FR-021). */
+/** 지도에 보일 위치. 권한·위치 서비스가 꺼진 상태에서는 마지막 위치가 남아 있어도 보이지 않는다(017 FR-021). */
 internal fun mapLocationOf(reading: PreRunGpsReading): LocationFix? =
     when (reading.status) {
-        GpsStatus.PERMISSION_REQUIRED, GpsStatus.LOCATION_OFF, GpsStatus.NOT_USED -> null
+        GpsStatus.PERMISSION_REQUIRED, GpsStatus.LOCATION_OFF -> null
         else -> reading.lastFix
     }

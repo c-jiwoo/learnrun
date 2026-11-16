@@ -1,16 +1,9 @@
 package com.learnrun.wear.ui
 
-import com.learnrun.core.domain.model.run.Tracking
 import com.learnrun.core.domain.tracking.PaceState
-import com.learnrun.core.domain.tracking.RunSessionState
-import com.learnrun.core.domain.watch.WatchPrepEnvelope
-import com.learnrun.core.fixtures.watch.WatchScenarios
 import com.learnrun.wear.R
 import com.learnrun.wear.connection.WearStartFailure
-import com.learnrun.wear.run.WearRecoveryPrompt
-import com.learnrun.wear.run.WearRunSnapshot
 import com.learnrun.wear.run.WearRunUiState
-import com.learnrun.wear.sensor.WearGpsState
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertNull
@@ -23,10 +16,7 @@ class WearScreenPresentationTest {
     fun `일시정지는 마지막 페이스나 목표 달성 문구와 함께 표시하지 않는다`() {
         for (pace in PaceState.entries) {
             val metrics =
-                WearRunningMetrics.standalone(
-                    snapshot.copy(state = RunSessionState.PAUSED, paceState = pace, goalCompleted = true),
-                    durationAxis = true,
-                )
+                WearRunningMetrics.phone(WearRunUiState.PhoneWatch(150, paused = true)).copy(paceState = pace, goalCompleted = true)
             assertEquals(R.string.run_pause, runningStatusMessage(metrics))
             assertEquals(R.string.run_goal_done, runningStatusMessage(metrics.copy(paused = false)))
         }
@@ -43,71 +33,6 @@ class WearScreenPresentationTest {
     }
 
     @Test
-    fun `늘리기는 시간 축이어도 남은 거리를 함께 보이고 다른 시간 여정은 숨긴다`() {
-        val extend = snapshot.copy(journeyKind = com.learnrun.core.domain.model.stage.JourneyKind.EXTEND)
-        assertTrue(showRemainingDistance(extend, durationAxis = true))
-        assertEquals(extend.remainingMeters, WearRunningMetrics.standalone(extend, durationAxis = true).remainingMeters)
-        assertFalse(showRemainingDistance(extend.copy(remainingMeters = null), durationAxis = true))
-        assertFalse(
-            showRemainingDistance(snapshot.copy(journeyKind = com.learnrun.core.domain.model.stage.JourneyKind.HOLD), durationAxis = true),
-        )
-        assertTrue(showRemainingDistance(snapshot, durationAxis = false))
-    }
-
-    @Test
-    fun `거리 버티기 링은 휴식 전 총 거리가 아닌 현재 구간 진행률이다`() {
-        val hold =
-            snapshot.copy(
-                journeyKind = com.learnrun.core.domain.model.stage.JourneyKind.HOLD,
-                distanceMeters = 1250.0,
-                currentContinuousDistanceMeters = 250.0,
-                remainingMeters = 750.0,
-                targetDistanceMeters = 1000.0,
-            )
-        assertEquals(0.25f, runProgress(hold, durationAxis = false))
-        assertEquals(0.25f, WearRunningMetrics.standalone(hold, durationAxis = false).progress)
-        assertEquals(0f, runProgress(hold.copy(currentContinuousDistanceMeters = 0.0, remainingMeters = 1000.0), durationAxis = false))
-    }
-
-    private val snapshot =
-        WearRunSnapshot(
-            state = RunSessionState.RUNNING,
-            pauseKind = null,
-            elapsedMs = 100_000,
-            movingMs = 90_000,
-            distanceMeters = 250.0,
-            currentPaceSecPerKm = null,
-            averagePaceSecPerKm = null,
-            heartRateBpm = null,
-            cadenceSpm = null,
-            paceState = null,
-            targetPace = null,
-            remainingMs = 75_000,
-            remainingMeters = 750.0,
-            goalCompleted = false,
-            signalLost = false,
-            targetDurationMs = 100_000,
-        )
-
-    @Test
-    fun `시간 목표 링은 누적 이동이 아닌 현재 연속 달리기의 남은 비율이다`() {
-        assertEquals(0.25f, runProgress(snapshot, durationAxis = true))
-        assertEquals(0f, runProgress(snapshot.copy(remainingMs = 100_000), durationAxis = true))
-    }
-
-    @Test
-    fun `거리 목표와 달성 링은 실제 진행량을 쓴다`() {
-        assertEquals(0.25f, runProgress(snapshot, durationAxis = false))
-        assertEquals(1f, runProgress(snapshot.copy(goalCompleted = true), durationAxis = true))
-    }
-
-    @Test
-    fun `목표가 없으면 가짜 진행률을 표시하지 않는다`() {
-        assertNull(runProgress(snapshot.copy(targetDurationMs = null), durationAxis = true))
-        assertNull(runProgress(snapshot.copy(remainingMeters = null), durationAxis = false))
-    }
-
-    @Test
     fun `없는 페이스나 비정상 페이스를 정상 수치로 보이지 않는다`() {
         assertEquals("--'--\"", formatPace(null))
         assertEquals("--'--\"", formatPace(Double.NaN))
@@ -118,15 +43,11 @@ class WearScreenPresentationTest {
     }
 
     @Test
-    fun `운동 권한이 없어도 저장된 기록과 실패 안내 및 진행 중 화면을 가리지 않는다`() {
+    fun `운동 권한이 없어도 실패 안내와 진행 중 화면을 가리지 않는다`() {
         val states =
             listOf(
-                WearRunUiState.Recovery(WearRecoveryPrompt(WatchScenarios.RUN_ID, 120_000, 300.0, WatchScenarios.STARTED_AT)),
-                WearRunUiState.Summary(Tracking.empty(), rejected = false),
                 WearRunUiState.StartFailed(WearStartFailure.PERMISSION),
-                WearRunUiState.NoPrep(pendingTransfers = 2),
                 WearRunUiState.PhoneWatch(152, paused = false),
-                WearRunUiState.Running(snapshot, durationAxis = true),
             )
         for (state in states) {
             assertFalse(showExercisePermission(state, granted = false), state.toString())
@@ -135,34 +56,9 @@ class WearScreenPresentationTest {
     }
 
     @Test
-    fun `측정 준비 화면은 운동 권한이 없으면 권한 안내를 보여 준다`() {
-        val prep = WatchScenarios.watchPrep()
-        val states =
-            listOf(
-                WearRunUiState.Ready(WatchPrepEnvelope(prep.request, prep.snapshot, WatchScenarios.STARTED_AT), WearGpsState.READY),
-                WearRunUiState.NeedsLocation(),
-                WearRunUiState.NoPrep(),
-            )
-        for (state in states) {
-            assertTrue(showExercisePermission(state, granted = false))
-            assertFalse(showExercisePermission(state, granted = true))
-        }
-    }
-
-    @Test
-    fun `측정 시작과 이어 가기에는 권한이 필요하지만 포기와 종료에는 필요하지 않다`() {
-        for (action in listOf(WearRunAction.Start, WearRunAction.Continue, WearRunAction.Resume)) {
-            assertTrue(action.requiresExercisePermission(), action.toString())
-        }
-        for (action in listOf(
-            WearRunAction.Discard,
-            WearRunAction.Finish,
-            WearRunAction.Pause,
-            WearRunAction.DismissStartFailure,
-            WearRunAction.AllowLocation,
-        )) {
-            assertFalse(action.requiresExercisePermission(), action.toString())
-        }
+    fun `대기 화면은 운동 권한이 없으면 권한 안내를 보여 준다`() {
+        assertTrue(showExercisePermission(WearRunUiState.Idle, granted = false))
+        assertFalse(showExercisePermission(WearRunUiState.Idle, granted = true))
     }
 
     @Test

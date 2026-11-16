@@ -6,7 +6,6 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
-import androidx.compose.ui.test.assertTextContains
 import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
@@ -42,7 +41,6 @@ import com.learnrun.core.fixtures.prerun.PreRunPlans
 import com.learnrun.core.fixtures.watch.FakeWatchStatusProvider
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
@@ -72,36 +70,11 @@ class PreRunStartNavigationTest {
     private val gps = MutableStateFlow(GpsStatus.READY)
     private lateinit var nav: NavHostController
 
-    private val watchSender =
-        com.learnrun.core.fixtures.watch
-            .FakeWatchPrepSender(clock)
-    private val stageStore =
-        com.learnrun.core.fixtures.fake.InMemoryStageRepository(
-            owner,
-            clock,
-            com.learnrun.core.fixtures.fake
-                .InMemoryRunRepository(owner, clock, ids),
-        )
-    private val watchStages =
-        object : com.learnrun.core.domain.port.StageRepository by stageStore {
-            override suspend fun prepareStart(
-                request: com.learnrun.core.domain.port.StartRequest,
-            ): DomainResult<com.learnrun.core.domain.model.run.RunStartSnapshot> =
-                DomainResult.Success(
-                    requireNotNull(
-                        com.learnrun.core.fixtures.tracking.TrackingStarts
-                            .maintenance25Min(startedAt = clock.now())
-                            .startSnapshot,
-                    ).copy(runId = requireNotNull(request.runId)),
-                )
-        }
-
     private fun show(
         consumer: RunSessionController = controller,
-        watchOnly: Boolean = false,
         phonePosition: PhonePosition? = PhonePosition.HAND,
-        mode: RunMode = if (watchOnly) RunMode.WATCH else RunMode.PHONE,
-        watch: WatchStatusProvider? = if (watchOnly) FakeWatchStatusProvider(WatchStatus.CONNECTED) else null,
+        mode: RunMode = RunMode.PHONE,
+        watch: WatchStatusProvider? = null,
         birthYear: Int? = null,
         openedFrom: String? = null,
     ) = runTest {
@@ -124,15 +97,14 @@ class PreRunStartNavigationTest {
                     navController = nav,
                     todayRunPlanReader = reader,
                     profiles = profiles,
-                    stages = if (watchOnly) watchStages else null,
+                    stages = null,
                     stageAccountId = owner,
                     preRunDrafts = drafts,
                     preRunClock = clock,
                     preRunIds = ids,
                     preRunController = consumer,
-                    preRunGps = if (watchOnly) flowOf(GpsStatus.PERMISSION_REQUIRED) else gps,
+                    preRunGps = gps,
                     preRunWatchStatus = watch,
-                    preRunWatchSender = if (watchOnly) watchSender else null,
                     runRequested = runRequested.value,
                 )
             }
@@ -142,8 +114,8 @@ class PreRunStartNavigationTest {
         composeRule.runOnUiThread { nav.navigate(LearnRunRoutes.STAGE_RUN_START) }
         composeRule.onNodeWithTag("checkin_pain_no").performScrollTo().performClick()
         composeRule.onNodeWithTag("checkin_fatigue_2").performScrollTo().performClick()
-        if (watchOnly || (gps.value == GpsStatus.READY && phonePosition != null)) {
-            composeRule.onNodeWithText(if (watchOnly) "워치로 보내기" else "러닝 시작").performScrollTo().assertIsEnabled()
+        if (gps.value == GpsStatus.READY && phonePosition != null) {
+            composeRule.onNodeWithText("러닝 시작").performScrollTo().assertIsEnabled()
         }
     }
 
@@ -225,54 +197,6 @@ class PreRunStartNavigationTest {
                 .single()
                 .start.kind,
         )
-    }
-
-    @Test
-    fun `워치 전달 성공은 달리기를 시작하지 않고 준비 화면에 안내를 남긴다`() {
-        show(watchOnly = true)
-        composeRule.onNodeWithText("워치로 보내기").performScrollTo().performClick()
-        composeRule.onNodeWithTag("prerun_watch_sent").assertIsDisplayed()
-        composeRule.runOnIdle { assertEquals(LearnRunRoutes.STAGE_RUN_START, nav.currentDestination?.route) }
-        assertEquals(0, controller.startRequests.size)
-        assertEquals(1, watchSender.calls.size)
-        assertEquals(
-            watchSender.calls
-                .single()
-                .snapshot.runId,
-            watchSender.calls
-                .single()
-                .request.start.runId,
-        )
-        assertNull(drafts.value)
-    }
-
-    @Test
-    fun `워치로 보낸 뒤 홈으로 키는 준비 화면을 나간다`() {
-        show(watchOnly = true)
-        composeRule.onNodeWithText("워치로 보내기").performScrollTo().performClick()
-        composeRule.onNodeWithTag("prerun_watch_sent_home").assertIsDisplayed().performClick()
-        composeRule.runOnIdle { assertEquals(LearnRunRoutes.STAGE, nav.currentDestination?.route) }
-        assertEquals(1, watchSender.calls.size)
-    }
-
-    @Test
-    fun `다른 화면 위에서 연 준비 화면도 워치로 보낸 뒤 홈으로 키는 스테이지 홈으로 간다`() {
-        show(watchOnly = true, openedFrom = LearnRunRoutes.SETTINGS)
-        composeRule.onNodeWithText("워치로 보내기").performScrollTo().performClick()
-        composeRule.onNodeWithTag("prerun_watch_sent_home").performClick()
-        composeRule.runOnIdle {
-            assertEquals(LearnRunRoutes.STAGE, nav.currentDestination?.route)
-            assertNull(nav.currentBackStack.value.firstOrNull { it.destination.route == LearnRunRoutes.SETTINGS })
-        }
-    }
-
-    @Test
-    fun `워치로 보낸 뒤 시스템 뒤로 가기는 준비 화면을 나간다`() {
-        show(watchOnly = true)
-        composeRule.onNodeWithText("워치로 보내기").performScrollTo().performClick()
-        composeRule.onNodeWithTag("prerun_watch_sent").assertIsDisplayed()
-        composeRule.runOnUiThread { composeRule.activity.onBackPressedDispatcher.onBackPressed() }
-        composeRule.runOnIdle { org.junit.Assert.assertNotEquals(LearnRunRoutes.STAGE_RUN_START, nav.currentDestination?.route) }
     }
 
     @Test

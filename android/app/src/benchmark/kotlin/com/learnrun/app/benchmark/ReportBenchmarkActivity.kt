@@ -131,7 +131,6 @@ class ReportBenchmarkActivity : ComponentActivity() {
                 completed = true,
                 durationGoalAchieved = true,
             )
-        val watch = scenario.mode == RunMode.WATCH
         val started =
             runs.start(
                 StartRequest(
@@ -147,7 +146,7 @@ class ReportBenchmarkActivity : ComponentActivity() {
                             safetyLimitMs = null,
                         ),
                     mode = scenario.mode,
-                    phonePosition = if (watch) null else PhonePosition.ARMBAND,
+                    phonePosition = PhonePosition.ARMBAND,
                     checkIn = null,
                     startedAt = startedAt,
                     startSnapshot = startSnapshot(runId, startedAt),
@@ -172,13 +171,12 @@ class ReportBenchmarkActivity : ComponentActivity() {
             .copy(localDate = placement.localDate, belongingWeek = placement.belongingWeek)
     }
 
-    /** 벤치마크가 고르는 기록. "워치만"(013 수신 완료 뒤)은 결과 알림으로 연다. */
+    /** 벤치마크가 고르는 기록. "워치만" 기록 시나리오는 "워치만" 러닝과 함께 없앴다(S15P31E104-622). */
     enum class Scenario(
         val mode: RunMode,
         val minutes: Int,
     ) {
         PHONE(RunMode.PHONE, 30),
-        WATCH_ONLY(RunMode.WATCH, 30),
 
         // dragCursor(SC-006)용 2시간 기록
         PHONE_TWO_HOURS(RunMode.PHONE, 120),

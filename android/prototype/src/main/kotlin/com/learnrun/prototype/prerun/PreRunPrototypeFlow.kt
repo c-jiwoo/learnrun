@@ -82,15 +82,7 @@ internal fun PreRunStartUiState.reduce(action: PreRunStartAction): PreRunStartUi
         }
 
         is PreRunStartAction.SelectMode -> {
-            copy(
-                runMode = action.mode,
-                gps =
-                    when {
-                        action.mode == RunMode.WATCH -> GpsStatus.NOT_USED
-                        gps == GpsStatus.NOT_USED -> GpsStatus.SEARCHING
-                        else -> gps
-                    },
-            )
+            copy(runMode = action.mode)
         }
 
         is PreRunStartAction.SelectPosition -> {

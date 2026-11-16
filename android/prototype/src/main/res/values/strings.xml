@@ -41,7 +41,6 @@
     <string name="prerun_section_method">달리기 방식</string>
     <string name="prerun_mode_phone">휴대폰만</string>
     <string name="prerun_mode_phone_watch">휴대폰+워치</string>
-    <string name="prerun_mode_watch">워치만</string>
     <string name="prerun_position">휴대폰 위치</string>
     <string name="prerun_position_pocket">주머니</string>
     <string name="prerun_position_armband">암밴드</string>
@@ -63,13 +62,11 @@
     <string name="prerun_gps_accuracy">%1$s · 오차 약 %2$dm</string>
     <string name="prerun_gps_ready_tag">GPS %1$s · 오차 %2$dm</string>
     <string name="prerun_gps_unavailable">위치를 쓸 수 없어요</string>
-    <string name="prerun_gps_watch">워치에서 GPS를 잡아요</string>
     <string name="prerun_map_description">지도. 강변 산책로 출발 지점이에요</string>
     <string name="prerun_map_tag_me">내 위치</string>
     <string name="prerun_map_tag_start">출발</string>
 
     <string name="prerun_start">러닝 시작</string>
-    <string name="prerun_send_to_watch">워치로 보내기</string>
     <string name="prerun_status_wait_gps">GPS가 잡히면 시작할 수 있어요</string>
     <string name="prerun_status_ready">준비됐어요</string>
     <string name="prerun_status_checkin">몸 상태를 먼저 알려 주세요</string>
