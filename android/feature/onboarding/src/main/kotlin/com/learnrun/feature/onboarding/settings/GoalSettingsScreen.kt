@@ -141,6 +141,7 @@ fun GoalSettingsRoute(
     onJourneyReplaced: () -> Unit = {},
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
+    LaunchedEffect(section) { viewModel.setGoalEditable(section != GoalSettingsSection.WEEKLY_FREQUENCY) }
     // 목표를 바꿔 새 여정이 생기면 홈으로 보내 새 여정을 바로 보게 한다(FR-018).
     LaunchedEffect(state.journeyReplaced) {
         if (state.journeyReplaced) {
@@ -246,13 +247,7 @@ fun GoalSettingsScreen(
                 onClick = goalActions.submit,
                 // 바꾼 것이 없거나 필수 칸(고정값, 첫 측정 뒤에는 목표도)이 비면 잠근다(T199, 019 FR-005). 주간 빈도만 보는 화면은
                 // 목표 칸을 고칠 수 없어 온보딩 규칙(최종 목표를 넣었을 때의 고정값)만 본다.
-                enabled =
-                    !state.saving && state.changed &&
-                        if (showGoal) {
-                            !state.goal.settingsMissingRequired(state.targetRequired)
-                        } else {
-                            state.goal.missingRequired() == null
-                        },
+                enabled = !state.saving && state.changed && !state.missingRequired,
                 modifier = Modifier.testTag(GoalSettingsTestTags.SAVE),
             )
         },

@@ -31,6 +31,8 @@ import com.learnrun.feature.onboarding.goal.GoalUiState
 import com.learnrun.feature.onboarding.goal.fixedGoalAxis
 import com.learnrun.feature.onboarding.goal.fixedGoalViolations
 import com.learnrun.feature.onboarding.goal.kmText
+import com.learnrun.feature.onboarding.goal.missingRequired
+import com.learnrun.feature.onboarding.goal.settingsMissingRequired
 import com.learnrun.feature.onboarding.goal.toFixedGoalInput
 import com.learnrun.feature.onboarding.goal.withAxis
 import com.learnrun.feature.onboarding.goal.withDistance
@@ -151,6 +153,8 @@ data class GoalSettingsUiState(
     // 마지막으로 불러오거나 저장한 입력. 지금 입력과 같으면 "저장"을 잠근다.
     val savedGoal: GoalUiState? = null,
     val savedWeeklyFrequency: Int? = null,
+    // 목표 칸을 고칠 수 있는 화면인지. 주간 빈도만 보는 화면은 false다(화면이 [GoalSettingsViewModel.setGoalEditable]로 알린다).
+    val goalEditable: Boolean = true,
 ) {
     val loaded: Boolean get() = snapshot != null
 
@@ -165,6 +169,14 @@ data class GoalSettingsUiState(
 
     /** 목표 거리·목표 기록이 필수인지. 유효 측정이 있을 때(첫 측정 뒤)만 필수이고, 그 전에는 온보딩처럼 비워도 된다(T199). */
     val targetRequired: Boolean get() = snapshot?.lastValidMeasurement != null
+
+    /**
+     * 저장을 막을 필수 칸이 비었는지. 저장 키와 [GoalSettingsViewModel.submit]이 같이 쓴다.
+     * 목표 화면은 고정값(첫 측정 뒤에는 목표도)이 비면 막고(T199), 주간 빈도만 보는 화면은 목표 칸을 고칠 수 없어
+     * 온보딩 규칙(최종 목표를 넣었을 때의 고정값)만 본다(019 FR-005).
+     */
+    val missingRequired: Boolean
+        get() = if (goalEditable) goal.settingsMissingRequired(targetRequired) else goal.missingRequired() != null
 
     /**
      * 거리 고정 목표 기록을 비웠을 때만 마지막 유효 측정의 예상 기록을 참고값으로 보여 준다(T080, FR-029).
@@ -286,9 +298,16 @@ class GoalSettingsViewModel
             if (_state.value.loaded && count in OnboardingRules.WEEKLY_FREQUENCY) edit { it.copy(weeklyFrequency = count) }
         }
 
+        /** 화면이 목표 칸을 보이는지 알린다. 주간 빈도만 보는 화면이면 false로 부른다. */
+        fun setGoalEditable(editable: Boolean) {
+            _state.update { it.copy(goalEditable = editable) }
+        }
+
         fun submit() {
             val current = _state.value
             if (current.saving || current.goalPick != null || current.confirmJourneyEnd) return
+            // 저장 키가 잠겨 있어도 다른 경로(접근성 동작 등)로 불릴 수 있어 여기서도 필수 칸을 본다.
+            if (current.missingRequired) return
             val prepared = prepareSave() ?: return
             // 첫 유효 측정 전이면 범위·세계 기록 검사만 한다(FR-029).
             if (!prepared.journeyChanged || prepared.snapshot.lastValidMeasurement == null) {

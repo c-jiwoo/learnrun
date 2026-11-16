@@ -146,12 +146,13 @@ class GoalSettingsScreenTest {
     }
 
     @Test
-    fun beforeMeasurementTargetsAreOptionalAndSaveStaysOpen() {
+    fun beforeMeasurementTargetsAreOptional() {
         open()
 
         composeRule.onAllNodesWithTag(GoalTestTags.REQUIRED).assertCountEquals(1)
         composeRule.onAllNodesWithTag(GoalTestTags.OPTIONAL).assertCountEquals(1)
-        tag(GoalSettingsTestTags.SAVE).assertIsEnabled()
+        // 처음에는 바꾼 것이 없어 저장이 잠겨 있다(S15P31E104-639).
+        tag(GoalSettingsTestTags.SAVE).assertIsNotEnabled()
 
         tag(GoalSettingsTestTags.axis(Axis.DISTANCE)).performClick()
         tag(GoalTestTags.DISTANCE_INPUT).performTextReplacement("5")
