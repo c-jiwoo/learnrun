@@ -49,7 +49,7 @@ const KINDS: Record<AuditKind, { label: string; tone: BadgeTone }> = {
   SEND_WEEKLY_REPORT: { label: "주간 리포트 보내기", tone: "neutral" },
   SEND_TEST_PUSH: { label: "테스트 알림", tone: "neutral" },
   INJECT_RUNS: { label: "러닝 기록 넣기", tone: "warning" },
-  COMPLETE_FIRST_ASSESSMENT: { label: "첫 측정 완료(QA)", tone: "warning" },
+  COMPLETE_FIRST_ASSESSMENT: { label: "실력 측정 완료(QA)", tone: "warning" },
 };
 
 type Query = {

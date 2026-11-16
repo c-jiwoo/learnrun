@@ -57,7 +57,7 @@ class AssessmentEntryUiTest {
         var started = 0
         composeRule.setContent { LearnRunTheme(darkTheme = false) { StageLockedContent(onStart = { started++ }) } }
 
-        composeRule.onNodeWithText("첫 측정을 마치면 스테이지가 열려요").assertIsDisplayed()
+        composeRule.onNodeWithText("실력 측정을 마치면 스테이지가 열려요").assertIsDisplayed()
         composeRule.onNodeWithText("측정 시작").performClick()
         assertEquals(1, started)
     }
@@ -73,9 +73,9 @@ class AssessmentEntryUiTest {
             }
         }
 
-        // 측정을 마쳤으면 굵은 줄 자리에 첫 여정 안내를 두고 "첫 측정을 마치면" 줄은 보이지 않는다(2026-11-16).
+        // 측정을 마쳤으면 굵은 줄 자리에 첫 여정 안내를 두고 "실력 측정을 마치면" 줄은 보이지 않는다(2026-11-16).
         composeRule.onNodeWithText("측정은 끝났어요. 첫 여정을 정하면 스테이지가 열려요").assertIsDisplayed()
-        composeRule.onNodeWithText("첫 측정을 마치면 스테이지가 열려요").assertDoesNotExist()
+        composeRule.onNodeWithText("실력 측정을 마치면 스테이지가 열려요").assertDoesNotExist()
         composeRule.onNodeWithText("시작 강도", substring = true).assertDoesNotExist()
         composeRule.onNodeWithText("이어서 첫 여정 시작하기").performClick()
         composeRule.onNodeWithText("다시 재기").performClick()

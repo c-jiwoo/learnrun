@@ -64,9 +64,9 @@ class FirstLadderFlowTest {
         composeRule.onNodeWithText("버틴 시간").assertIsDisplayed()
         composeRule.onNodeWithText("20:00").assertIsDisplayed()
         composeRule.onNodeWithText("2.86").assertIsDisplayed()
-        // 제목은 "첫 측정을 마쳤어요" 하나이고 "첫 측정 완료" 알약과 체감 강도 설명은 두지 않는다(2026-11-16).
-        composeRule.onNodeWithText("첫 측정을 마쳤어요").assertIsDisplayed()
-        composeRule.onNodeWithText("첫 측정 완료").assertDoesNotExist()
+        // 제목은 "실력 측정을 마쳤어요" 하나이고 "실력 측정 완료" 알약과 체감 강도 설명은 두지 않는다(2026-11-16).
+        composeRule.onNodeWithText("실력 측정을 마쳤어요").assertIsDisplayed()
+        composeRule.onNodeWithText("실력 측정 완료").assertDoesNotExist()
         composeRule.onNodeWithText("얼마나 힘들었나요?").performScrollTo().assertIsDisplayed()
         composeRule.onNodeWithText("체감 강도를 골라야", substring = true).assertDoesNotExist()
         composeRule.onNodeWithText("7'00\"").assertIsDisplayed()

@@ -137,6 +137,29 @@ object PaceJudgementChartBuilder {
         )
     }
 
+    /**
+     * 목표 페이스가 없는 실력 측정의 페이스 흐름(009 US7). 판정과 같은 1분 창·3분 이동 평균 선만 만들고 판정·목표 범위는 없다.
+     * 경사 보정 없이 실제 거리로 계산한다. 창이 [PaceJudgementChart.MIN_WINDOWS]개보다 적으면 null이다.
+     */
+    fun averageLine(
+        tracking: Tracking,
+        rules: ReportRules = ReportRules(),
+    ): List<PaceJudgementChart.Point>? {
+        val windows = MinutePaceSeries.build(tracking.routePoints, tracking.pauses, tracking.segments, null)
+        val windowRules = rules.judgementWindow
+        var elapsedMs = 0L
+        val points =
+            InRangeRatioCalculator
+                .series(windows, windowRules.copy(startExcludeMs = 0))
+                .mapNotNull { item ->
+                    val mid = (elapsedMs + item.window.movingMs / 2.0) / MS_PER_MINUTE
+                    elapsedMs += item.window.movingMs
+                    if (item.window.movingMs < PaceJudgementChart.MIN_POINT_MS) return@mapNotNull null
+                    PaceJudgementChart.Point(mid, item.smoothedPaceSecPerKm, judged = true)
+                }
+        return points.takeIf { it.size >= PaceJudgementChart.MIN_WINDOWS }
+    }
+
     /** 판정 창 규칙(처음 3분 제외·3분 평균·깊이 가드)이 들어간 report 규칙 버전. */
     const val WINDOW_RULES_SINCE = "report-1.1.0"
 

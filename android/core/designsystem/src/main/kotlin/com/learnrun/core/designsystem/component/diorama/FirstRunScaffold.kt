@@ -42,6 +42,8 @@ import com.learnrun.core.designsystem.theme.LearnRunTheme
  * 첫 실행 화면 틀. 하늘을 깔고 맨 위에 [scene] 디오라마, 그 위에 [topBar](뒤로·진행 막대), 아래로 [content]와 [bottomBar](키캡 CTA)를 둔다.
  * 기본은 [scene]·[topBar]·[content]만 스크롤되고 [bottomBar]는 스크롤 밖 화면 아래에 고정된다. [bottomBar]가 없으면 내용이 화면 끝까지 스크롤된다.
  * [bottomBarInScroll]이 true면 [bottomBar]를 내용 맨 끝에 두고 같이 스크롤한다. 내용이 화면보다 짧으면 [bottomBar]는 화면 맨 아래에 붙는다.
+ * [centered]를 주면 [content](제목) 아래 남는 세로 공간의 가운데에 둔다. 제목만 남은 짧은 화면에서 카드 아래가 크게 비지 않게 한다.
+ * 남는 공간이 없으면 [content] 바로 아래 lg 간격에 붙어 같이 스크롤한다.
  */
 @Composable
 fun FirstRunScaffold(
@@ -51,6 +53,7 @@ fun FirstRunScaffold(
     bottomBarInScroll: Boolean = false,
     topBar: (@Composable RowScope.() -> Unit)? = null,
     signText: String? = null,
+    centered: (@Composable ColumnScope.() -> Unit)? = null,
     content: @Composable ColumnScope.() -> Unit,
 ) {
     val spacing = LearnRunTheme.spacing
@@ -101,6 +104,16 @@ fun FirstRunScaffold(
                     verticalArrangement = Arrangement.spacedBy(spacing.lg),
                     content = content,
                 )
+                if (centered != null) {
+                    Spacer(Modifier.height(spacing.lg))
+                    Spacer(Modifier.weight(1f))
+                    Column(
+                        modifier = Modifier.fillMaxWidth().padding(horizontal = spacing.screenHorizontal),
+                        verticalArrangement = Arrangement.spacedBy(spacing.lg),
+                        content = centered,
+                    )
+                    Spacer(Modifier.weight(1f))
+                }
                 Spacer(Modifier.height(spacing.xxl))
                 when {
                     bottomBar == null -> {
@@ -108,7 +121,8 @@ fun FirstRunScaffold(
                     }
 
                     bottomBarInScroll -> {
-                        Spacer(Modifier.weight(1f))
+                        // 가운데 칸이 있으면 남는 공간은 그 위아래가 나눠 갖는다.
+                        if (centered == null) Spacer(Modifier.weight(1f))
                         bottom()
                     }
                 }
@@ -177,6 +191,21 @@ private fun FirstRunScaffoldSmallScreenPreview() {
         ) {
             FirstRunHeading("달려 본 적 있어요?", message = "지금 모습에 가장 가까운 걸 골라 주세요.")
             repeat(4) { FirstRunHeading("선택지 ${it + 1}") }
+        }
+    }
+}
+
+@Preview(name = "가운데 칸 · 제목 아래 남는 공간 가운데", widthDp = 390, heightDp = 844)
+@Composable
+private fun FirstRunScaffoldCenteredPreview() {
+    LearnRunTheme {
+        FirstRunScaffold(
+            scene = FirstRunScene.FREQUENCY,
+            bottomBarInScroll = true,
+            bottomBar = { LearnRunKeycapButton("다음", onClick = {}) },
+            centered = { FirstRunHeading("가운데 카드") },
+        ) {
+            FirstRunHeading("일주일에 몇 회 달릴까요?")
         }
     }
 }

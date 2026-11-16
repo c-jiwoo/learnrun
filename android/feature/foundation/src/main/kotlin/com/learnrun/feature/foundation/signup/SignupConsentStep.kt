@@ -413,9 +413,11 @@ private fun DocumentText(
             text = document?.text.orEmpty(),
             style = LearnRunTheme.typography.caption,
             color = LearnRunTheme.colors.textSecondary,
+            // 문구가 짧아도 칩처럼 보이지 않게 카드 폭을 채운 원문 상자로 둔다.
             modifier =
                 Modifier
                     .padding(top = LearnRunTheme.spacing.md)
+                    .fillMaxWidth()
                     .clip(LearnRunTheme.shapes.inset)
                     .background(LearnRunTheme.colors.field)
                     .padding(LearnRunTheme.spacing.md),

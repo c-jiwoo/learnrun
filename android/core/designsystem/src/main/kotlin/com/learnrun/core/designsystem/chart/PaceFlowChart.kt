@@ -39,11 +39,12 @@ import kotlin.math.roundToInt
  * @property keepLimitSecPerKm 유지 기준(느린 쪽 + 여유). 짧은 이동 평균이 이보다 빠른 시간을 센다. 없으면 선을 긋지 않는다.
  * @property collapseLimitSecPerKm 후반 페이스 기준(깊이 가드). 긴 이동 평균이 이보다 느려지면 실패다. 없으면 선을 긋지 않는다.
  * @property smoothingMinutes 짧은 이동 평균 길이(분). 옛 규칙 기록은 1이다.
+ * [fastSecPerKm]·[slowSecPerKm]은 목표 페이스 범위 띠다. 목표 페이스가 없는 실력 측정은 null이라 띠를 그리지 않는다.
  */
 data class PaceFlowChartModel(
     val points: List<ChartPoint>,
-    val fastSecPerKm: Double,
-    val slowSecPerKm: Double,
+    val fastSecPerKm: Double?,
+    val slowSecPerKm: Double?,
     val longPoints: List<ChartPoint> = emptyList(),
     val keepLimitSecPerKm: Double? = null,
     val collapseLimitSecPerKm: Double? = null,
@@ -94,11 +95,21 @@ fun PaceFlowChart(
         }
     LineChart(
         series = series,
-        contentDescription = stringResource(R.string.pace_flow_description, model.smoothingMinutes),
+        contentDescription =
+            stringResource(
+                if (model.fastSecPerKm != null &&
+                    model.slowSecPerKm != null
+                ) {
+                    R.string.pace_flow_description
+                } else {
+                    R.string.pace_flow_description_no_target
+                },
+                model.smoothingMinutes,
+            ),
         modifier = modifier.fillMaxWidth().height(LearnRunTheme.sizes.chartHeight).testTag(PaceFlowChartTestTags.CHART),
         xAxis = ChartAxis(range = xRange, formatter = { minuteFormat.format(it.roundToInt()) }),
         yAxis = ChartAxis(range = yRange, formatter = time::pace, reversed = true),
-        yBands = listOf(ChartYBand(model.fastSecPerKm, model.slowSecPerKm, ChartBandColor.TARGET)),
+        yBands = model.targetBand()?.let { (fast, slow) -> listOf(ChartYBand(fast, slow, ChartBandColor.TARGET)) } ?: emptyList(),
         showMarkers = false,
         describePoints = false,
         overlay = { plot ->
@@ -155,7 +166,7 @@ fun PaceFlowLegend(
         if (model.longPoints.isNotEmpty()) {
             PaceFlowLineLegend(ChartColor.SECONDARY.resolve(colors), stringResource(R.string.pace_flow_line, model.longSmoothingMinutes))
         }
-        ChartBandLegendItem(ChartBandColor.TARGET, stringResource(R.string.pace_flow_target))
+        if (model.targetBand() != null) ChartBandLegendItem(ChartBandColor.TARGET, stringResource(R.string.pace_flow_target))
         model.keepLimitSecPerKm?.let {
             PaceFlowLineLegend(colors.paceSlow.line, stringResource(R.string.pace_flow_keep_limit, time.pace(it)), dashed = true)
         }
@@ -190,11 +201,17 @@ private fun PaceFlowLineLegend(
     }
 }
 
+private fun PaceFlowChartModel.targetBand(): Pair<Double, Double>? {
+    val fast = fastSecPerKm ?: return null
+    val slow = slowSecPerKm ?: return null
+    return fast to slow
+}
+
 // 선과 목표 범위·기준선이 모두 보이게 위아래로 여유를 둔다.
 private fun PaceFlowChartModel.yRange(): ChartRange {
     val values =
         (points + longPoints).mapNotNull { it.y } +
-            listOfNotNull(keepLimitSecPerKm, collapseLimitSecPerKm) + listOf(fastSecPerKm, slowSecPerKm)
+            listOfNotNull(keepLimitSecPerKm, collapseLimitSecPerKm, fastSecPerKm, slowSecPerKm)
     val min = values.min() - Y_MARGIN_SEC
     val max = values.max() + Y_MARGIN_SEC
     return ChartRange(min, max)
@@ -249,6 +266,22 @@ private fun PaceFlowChartLegacyPreview() {
                     fastSecPerKm = 435.0,
                     slowSecPerKm = 465.0,
                     smoothingMinutes = 1,
+                ),
+            )
+        }
+    }
+}
+
+@Preview(name = "판정 그래프 · 실력 측정(목표 범위 없음)", widthDp = 390, showBackground = true)
+@Composable
+private fun PaceFlowChartAssessmentPreview() {
+    LearnRunTheme {
+        LearnRunCard {
+            PaceFlowChart(
+                PaceFlowChartModel(
+                    points = (1 until 18).map { ChartPoint(it + 0.5, 433.0 + it % 4 * 3) },
+                    fastSecPerKm = null,
+                    slowSecPerKm = null,
                 ),
             )
         }

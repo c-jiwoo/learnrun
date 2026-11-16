@@ -305,7 +305,7 @@ class StageHomeNavigationTest {
     fun `첫 측정 잠금은 제목과 문구·버튼을 한 묶음으로 화면 가운데에 둔다`() {
         show(FakeTodayRunPlanReader(TodayRunPlan(1L, StageReadiness.NEEDS_FIRST_ASSESSMENT)))
         val title = composeRule.onNodeWithText("스테이지가 아직 잠겨 있어요").getUnclippedBoundsInRoot()
-        val message = composeRule.onNodeWithText("첫 측정을 마치면 스테이지가 열려요").getUnclippedBoundsInRoot()
+        val message = composeRule.onNodeWithText("실력 측정을 마치면 스테이지가 열려요").getUnclippedBoundsInRoot()
         val screen = composeRule.onNodeWithTag(NavigationTestTags.STAGE_LOCKED).getUnclippedBoundsInRoot()
 
         // 제목 바로 아래(8dp 안쪽)에 문구가 오고, 제목은 화면 맨 위가 아니라 묶음째 가운데로 내려와 있다(2026-11-16).
@@ -317,7 +317,7 @@ class StageHomeNavigationTest {
     fun `첫 측정 잠금은 다른 탭 이용 후에도 유지되고 자유 달리기를 노출하지 않는다`() {
         show(FakeTodayRunPlanReader(TodayRunPlan(1L, StageReadiness.NEEDS_FIRST_ASSESSMENT)))
         composeRule.onNodeWithTag(StageLockedTestTags.LOCKED).assertIsDisplayed()
-        composeRule.onNodeWithText("첫 측정을 마치면 스테이지가 열려요").assertIsDisplayed()
+        composeRule.onNodeWithText("실력 측정을 마치면 스테이지가 열려요").assertIsDisplayed()
         composeRule.onNodeWithTag("stage_start_run").assertDoesNotExist()
         for (tab in listOf(TopLevelDestination.RECORDS, TopLevelDestination.SETTINGS)) {
             composeRule.onNodeWithTag(NavigationTestTags.tab(tab)).performClick()

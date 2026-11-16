@@ -165,7 +165,6 @@ import com.learnrun.feature.prerun.PreRunViewModel
 import com.learnrun.feature.prerun.usecase.ObservePreRunState
 import com.learnrun.feature.prerun.usecase.PreRunDraftSession
 import com.learnrun.feature.prerun.usecase.StartRun
-import com.learnrun.feature.records.detail.MeasurementResultCard
 import com.learnrun.feature.records.detail.RecordDetailRoute
 import com.learnrun.feature.records.detail.RecordDetailSlots
 import com.learnrun.feature.records.detail.RecordDetailViewModel
@@ -407,14 +406,13 @@ fun LearnRunNavHost(
         null,
     // 009 지표 그래프(결과 화면 "자세히 보기"·011 기록 상세 그래프). null이면 등록하지 않는다.
     metricsScreen: (@Composable (runId: String, onBack: () -> Unit) -> Unit)? = null,
-    // 011 기록 상세를 009 결과 화면(기록 상세 모드)으로 그린다(009 US6, 2026-11-16). 측정 기록이면 판정 자리에 [assessmentDetail](측정 결과 카드)을 둔다.
+    // 011 기록 상세를 009 결과 화면(기록 상세 모드)으로 그린다(009 US6, 2026-11-16). 실력 측정 기록도 같은 화면이다(009 US7).
     // null이면 예전 011 상세를 그대로 쓴다(화면 뼈대 테스트).
     recordResultScreen: (
         @Composable (
             runId: String,
             onBack: () -> Unit,
             onOpenConsentSettings: () -> Unit,
-            assessmentDetail: @Composable () -> Unit,
         ) -> Unit
     )? = null,
     // 011 기록 상세가 결과 화면(009)과 같이 보이는 자리(2026-11-06). null이면 그 카드를 그리지 않는다.
@@ -704,38 +702,46 @@ fun LearnRunNavHost(
         signedIn && onboardingCompleted != null && stageVisible && needsOnboarding(LearnRunRoutes.STAGE, completed, stageReady)
     val coverStartup =
         (showStartupLoading && (currentRoute == null || currentRoute == LearnRunRoutes.STAGE)) || redirectingToOnboarding
+    // 시작 덮개는 NavHost와 하단 탭을 따로 덮고, 그 위 가운데에 읽는 중 표시를 둔다. 빈 바탕만 2~3초 보이지 않게 한다(S15P31E104-645).
+    val coverColor = LearnRunTheme.colors.screen
     Scaffold(
-        modifier = modifier.startupCover(coverStartup, LearnRunTheme.colors.screen),
+        modifier = modifier,
         // 화면이 바뀌는 사이 NavHost가 비는 프레임에도 기본 검은 바탕 대신 앱 화면 바탕이 보이게 한다(019 FR-013).
         containerColor = LearnRunTheme.colors.screen,
         snackbarHost = { if (!hideBottomBar) SnackbarHost(snackbarHostState) },
         // 첫 실행 흐름·달리는 중·설정 하위 화면에서는 하단 탭을 숨긴다.
         bottomBar = {
             if (!hideBottomBar) {
-                LearnRunBottomBar(
-                    tabs = tabs,
-                    navController = navController,
-                    tabSwitch = tabSwitch,
-                    onMeasured = { islandInset = it },
-                    onReselectRoot = { tabReselect.tryEmit(Unit) },
-                    onTabEntered = tabEntrances::enter,
-                )
+                Box(Modifier.startupCover(coverStartup, coverColor)) {
+                    LearnRunBottomBar(
+                        tabs = tabs,
+                        navController = navController,
+                        tabSwitch = tabSwitch,
+                        onMeasured = { islandInset = it },
+                        onReselectRoot = { tabReselect.tryEmit(Unit) },
+                        onTabEntered = tabEntrances::enter,
+                    )
+                }
             }
         },
     ) { innerPadding ->
         // 탭 첫 화면은 아일랜드 아래까지 그리고 LocalNavIslandInset만큼만 피한다. 나머지 화면은 아일랜드 위에서 끝난다.
+        // 시작 덮개의 읽는 중 표시도 같은 영역 가운데에 두어 홈 계획을 읽는 중 표시와 자리가 맞는다.
+        val navHostArea =
+            Modifier.padding(
+                start = innerPadding.calculateStartPadding(layoutDirection),
+                top = innerPadding.calculateTopPadding(),
+                end = innerPadding.calculateEndPadding(layoutDirection),
+                bottom = if (underIsland) 0.dp else innerPadding.calculateBottomPadding(),
+            )
         NavHost(
             navController = navController,
             startDestination = startDestination,
             // 화면이 바뀌는 동안 버튼 연타로 같은 화면이 여러 겹 쌓이지 않게 터치를 막는다(S15P31E104-617).
             modifier =
-                Modifier
-                    .padding(
-                        start = innerPadding.calculateStartPadding(layoutDirection),
-                        top = innerPadding.calculateTopPadding(),
-                        end = innerPadding.calculateEndPadding(layoutDirection),
-                        bottom = if (underIsland) 0.dp else innerPadding.calculateBottomPadding(),
-                    ).blockTouchesWhileNavigating(navController),
+                navHostArea
+                    .blockTouchesWhileNavigating(navController)
+                    .startupCover(coverStartup, coverColor),
             // 하단 탭으로 탭 첫 화면끼리 바꿀 때만 겹쳐 보이지 않게 바로 바꾼다. 나머지는 NavHost 기본 crossfade 그대로다.
             // 홈 탭으로 갈 때는 popUpTo로 홈까지 되돌아가는 pop이라 pop 전환에도 같은 조건을 건다.
             // 뒤로 가기는 navigate를 거치지 않아 tabSwitch가 비어 있으므로 예전처럼 crossfade한다.
@@ -881,8 +887,7 @@ fun LearnRunNavHost(
                     CompositionLocalProvider(LocalNavIslandInset provides tabInset) {
                         val id = Id.parse(rawId).getOrNull()
                         if (signedIn && stageAccountId != null && id != null && records != null && resultSeen != null) {
-                            // 003 측정 결과(버틴 시간·편한 페이스·체감 강도)는 report가 아니라 MeasurementResult에 저장된다.
-                            // 첫 조회 전(null)과 "측정 기록 없음"을 나눠, 불러오는 동안 "찾을 수 없어요"가 깜박이지 않게 한다.
+                            // 003 측정 체감 강도는 report가 아니라 MeasurementResult에 저장된다(예전 측정 상세 대체 경로용).
                             val history =
                                 key(stageAccountId, id) {
                                     val historyFlow = remember(assessment) { assessment?.observeHistory() ?: flowOf(emptyList()) }
@@ -932,14 +937,12 @@ fun LearnRunNavHost(
                                 }
                             }
                             if (recordResultScreen != null) {
-                                // 기록 유지·기록 도전·측정 모두 결과 화면과 같은 화면이다. 측정은 판정 자리에 측정 결과를 둔다(2026-11-16).
-                                // 열람 표시는 011 상세가 하던 대로 남긴다.
+                                // 기록 유지·기록 도전·실력 측정은 결과 화면과 같은 화면이다. 열람 표시는 011 상세가 하던 대로 남긴다.
                                 LaunchedEffect(id, resultSeen) { resultSeen.markSeen(id, ViewOrigin.RECORD_DETAIL) }
                                 recordResultScreen(
                                     rawId,
                                     { navController.popBackStack() },
                                     { navController.navigate(LearnRunRoutes.settingsItem(SettingsItem.CONSENT)) },
-                                    { MeasurementResultCard(measurement, loading = history == null) },
                                 )
                             } else {
                                 oldDetail()
@@ -1532,6 +1535,7 @@ fun LearnRunNavHost(
                         .testTag(NavigationTestTags.TOP_SNACKBAR),
             )
         }
+        if (coverStartup) StartupLoading(navHostArea)
     }
     if (graphUnavailable) {
         com.learnrun.core.designsystem.component.LearnRunAlertDialog(
@@ -1788,8 +1792,8 @@ private fun TopLevelDestination.navIcon(): Int =
     }
 
 /**
- * 앱을 켤 때 기록 탭 카드를 미리 받는 동안 화면 전체(하단 탭 포함)를 앱 바탕색으로 덮고 터치를 막는다.
- * 화면 전체를 다른 레이아웃으로 감싸지 않고 그리기·입력만 가로채 NavHost 구성은 그대로 둔다.
+ * 앱을 켤 때 기록 탭 카드와 온보딩 판정을 기다리는 동안 NavHost와 하단 탭을 앱 바탕색으로 덮고 터치를 막는다.
+ * 감싸는 레이아웃을 바꾸지 않고 그리기·입력만 가로채 NavHost 구성은 그대로 둔다. 가운데 읽는 중 표시는 [StartupLoading]이 그린다.
  */
 private fun Modifier.startupCover(
     show: Boolean,
@@ -1802,8 +1806,19 @@ private fun Modifier.startupCover(
             .pointerInput(
                 Unit,
             ) { awaitPointerEventScope { while (true) awaitPointerEvent(PointerEventPass.Initial).changes.forEach { it.consume() } } }
-            .semantics { testTag = NavigationTestTags.STARTUP_LOADING }
     }
+
+/** 시작 덮개 위 가운데 읽는 중 표시. 홈 계획을 읽을 때(`StageHomeLoadStatus`)와 같은 모양이다. */
+@Composable
+private fun StartupLoading(modifier: Modifier = Modifier) {
+    val description = stringResource(com.learnrun.feature.stage.R.string.stage_loading)
+    Box(modifier.fillMaxSize().testTag(NavigationTestTags.STARTUP_LOADING), contentAlignment = Alignment.Center) {
+        CircularProgressIndicator(
+            modifier = Modifier.semantics { contentDescription = description },
+            color = LearnRunTheme.colors.primaryText,
+        )
+    }
+}
 
 /** NavHost 범위에서 만든 기록 탭 화면 모델. 탭을 떠나도 계정이 바뀌기 전까지 구독을 이어 간다. */
 private class RecordsTabModels(
