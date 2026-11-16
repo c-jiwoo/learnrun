@@ -295,6 +295,8 @@ object LearnRunRoutes {
             NEXT_GOAL,
             RUN,
             AssessmentRoutes.RESULT,
+            // 첫 여정·새 여정 제안도 측정 결과 흐름이라 탭을 숨긴다. 탭이 "여정 시작" 키를 가렸다(S15P31E104-634).
+            AssessmentRoutes.RECOMMEND,
             AssessmentRoutes.LEVEL,
         )
 
