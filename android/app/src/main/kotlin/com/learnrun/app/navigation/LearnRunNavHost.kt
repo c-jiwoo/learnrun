@@ -1669,7 +1669,7 @@ internal fun isRootReselect(
 private val TopLevelDestination.rootRoute: String
     get() = if (this == TopLevelDestination.RECORDS) RecordsDestinations.LIST else route
 
-// 다른 탭으로 가면 navigateToTab 규칙을 따른다(홈은 되살리지 않는다).
+// 다른 탭으로 가면 navigateToTab 규칙대로 그 탭 첫 화면을 새로 연다.
 // 이미 고른 탭을 다시 누르면 그 탭 첫 화면으로 돌아가고, 첫 화면이면 아무것도 하지 않는다.
 private fun NavHostController.selectTab(
     tab: TopLevelDestination,
@@ -1677,7 +1677,6 @@ private fun NavHostController.selectTab(
     tabSwitch: TabSwitch,
 ) {
     if (!reselected) {
-        // 첫 화면이 아니라 하위 화면이 되살아나면 목적지가 달라 tabSwitch가 지워지고 crossfade한다.
         tabSwitch.start(tab.rootRoute)
         navigateToTab(tab)
         return
@@ -1715,15 +1714,14 @@ internal fun NavController.homeRootId(): Int =
     }
 
 /**
- * 하단 탭 이동. 다른 탭은 저장해 둔 화면을 되살린다.
- * 홈(STAGE)은 시작 화면이라 pop되지 않고, 그 위에 쌓였던 화면(009 결과 등)이 홈 id로 저장된다.
- * 홈 탭에서 그 상태를 되살리면 결과 화면이 다시 올라와 홈으로 갈 수 없으므로 홈은 되살리지 않는다.
+ * 하단 탭 이동. 어느 탭이든 그 탭 첫 화면을 맨 위부터 새로 연다(S15P31E104-619).
+ * 전에는 탭별 화면과 스크롤을 저장했다가 되살려, 기록 탭 아래까지 내렸다 다른 탭에 다녀오면 아래에서 시작했다.
+ * 저장하지 않으니 버린 스택이 쌓이지 않는다. 기록 탭 ViewModel은 recordsOwner에 있어 데이터는 남는다.
  */
 internal fun NavController.navigateToTab(tab: TopLevelDestination) {
     navigate(tab.route) {
-        popUpTo(homeRootId()) { saveState = true }
+        popUpTo(homeRootId())
         launchSingleTop = true
-        restoreState = tab != TopLevelDestination.STAGE
     }
 }
 

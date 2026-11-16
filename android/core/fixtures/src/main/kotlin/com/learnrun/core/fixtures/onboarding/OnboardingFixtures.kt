@@ -56,7 +56,7 @@ object OnboardingFixtures {
             case("시간 125분", Axis.DURATION, GoalInput(durationMs = minutes(125)), "DURATION_OUT_OF_RANGE" to DURATION),
             case("시간 12분", Axis.DURATION, GoalInput(durationMs = minutes(12)), "DURATION_STEP_MISMATCH" to DURATION),
             case("시간 30분 30초", Axis.DURATION, GoalInput(durationMs = minutes(30) + 30_000), "DURATION_STEP_MISMATCH" to DURATION),
-            // DISTANCE: 프리셋 또는 1~42.195km·0.5km 단위. 비워 둘 수 있다.
+            // DISTANCE: 프리셋 또는 1~42.195km·0.1km 단위. 비워 둘 수 있다.
             case("거리 프리셋 5km", Axis.DISTANCE, GoalInput(distanceMeters = 5_000.0)),
             case("거리 프리셋 하프", Axis.DISTANCE, GoalInput(distanceMeters = 21_097.5)),
             case("거리 프리셋 풀", Axis.DISTANCE, GoalInput(distanceMeters = 42_195.0)),
@@ -64,7 +64,7 @@ object OnboardingFixtures {
             case("거리 하한 1km", Axis.DISTANCE, GoalInput(distanceMeters = 1_000.0)),
             case("거리 직접 42km", Axis.DISTANCE, GoalInput(distanceMeters = 42_000.0)),
             case("거리 비움", Axis.DISTANCE, GoalInput()),
-            case("거리 5.3km", Axis.DISTANCE, GoalInput(distanceMeters = 5_300.0), "DISTANCE_STEP_MISMATCH" to GOAL_DISTANCE),
+            case("거리 5.25km", Axis.DISTANCE, GoalInput(distanceMeters = 5_250.0), "DISTANCE_STEP_MISMATCH" to GOAL_DISTANCE),
             case("거리 0.5km", Axis.DISTANCE, GoalInput(distanceMeters = 500.0), "DISTANCE_OUT_OF_RANGE" to GOAL_DISTANCE),
             case("거리 43km", Axis.DISTANCE, GoalInput(distanceMeters = 43_000.0), "DISTANCE_OUT_OF_RANGE" to GOAL_DISTANCE),
             // RECORD: 목표 거리는 꼭 받고 목표 기록은 비워 둘 수 있다. 목표 기록은 세계 기록보다 느리고 1km당 15분 이하다.
@@ -73,7 +73,7 @@ object OnboardingFixtures {
             case("기록 5km 1km당 15분", Axis.RECORD, GoalInput(distanceMeters = 5_000.0, targetTimeMs = minutes(75))),
             case("기록 풀 632분", Axis.RECORD, GoalInput(distanceMeters = 42_195.0, targetTimeMs = minutes(632))),
             case("기록 목표 거리 누락", Axis.RECORD, GoalInput(targetTimeMs = minutes(30)), "TARGET_DISTANCE_REQUIRED" to TARGET_DISTANCE),
-            case("기록 5.3km", Axis.RECORD, GoalInput(distanceMeters = 5_300.0), "DISTANCE_STEP_MISMATCH" to TARGET_DISTANCE),
+            case("기록 5.25km", Axis.RECORD, GoalInput(distanceMeters = 5_250.0), "DISTANCE_STEP_MISMATCH" to TARGET_DISTANCE),
             case(
                 "기록 5km 9분",
                 Axis.RECORD,

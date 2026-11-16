@@ -102,7 +102,7 @@ class GoalViewModel
         /** 시간 칸에서 초점이 빠지면 5분 단위·10~120분으로 맞춘다(019 research R19). */
         fun snapDuration() = edit { it.withSnappedDuration() }
 
-        /** 거리 칸에서 초점이 빠지면 0.5km 단위·1~42.195km로 맞춘다. 프리셋 값은 그대로 둔다. */
+        /** 거리 칸에서 초점이 빠지면 0.1km 단위·1~42.195km로 맞춘다. 프리셋 값은 그대로 둔다. */
         fun snapDistance() = edit { it.withSnappedDistance() }
 
         fun submit() {
@@ -178,7 +178,7 @@ internal fun GoalUiState.withSnappedDuration(): GoalUiState {
     return copy(durationMinutes = snapped.toString())
 }
 
-/** 거리를 가장 가까운 0.5km로 맞추고 1~42.195km 안에 넣는다. 하프·풀처럼 프리셋과 같은 값은 그대로 둔다. */
+/** 거리를 가장 가까운 0.1km로 맞추고 1~42.195km 안에 넣는다. 하프·풀처럼 프리셋과 같은 값은 그대로 둔다. 42.2km 이상은 풀(42.195km)이 된다. */
 internal fun GoalUiState.withSnappedDistance(): GoalUiState {
     val meters = distanceKm.toBigDecimalOrNull()?.movePointRight(3)?.toDouble() ?: return this
     if (meters in OnboardingRules.DISTANCE_PRESETS_METERS) return this

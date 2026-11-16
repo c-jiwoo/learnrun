@@ -20,16 +20,23 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.Stable
 import androidx.compose.runtime.State
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.composed
@@ -128,6 +135,79 @@ fun StaggeredColumn(
         }
     }
 }
+
+/**
+ * 지연 목록(LazyColumn) 항목을 [StaggeredColumn]처럼 차례로 올라오게 하는 시계. [rememberStaggeredEntrance]로 화면에서 하나 만들고
+ * 항목마다 [staggeredEnter]에 순서를 넘긴다. 항목별 [enterUp]과 달리 시계가 화면에 있어,
+ * 스크롤로 화면 밖에 나갔다 돌아온 항목은 다시 올라오지 않고 끝난 모습으로 보인다(019 QA-11).
+ */
+@Stable
+class StaggeredEntrance internal constructor(
+    internal val delayMillis: Int,
+    played: Boolean,
+) {
+    // 시작 뒤 지난 시간(ms). 다 올라왔으면 MAX_VALUE다.
+    internal val elapsed = Animatable(if (played) Float.MAX_VALUE else 0f)
+
+    // 지금까지 그려진 항목 중 가장 뒤 순서. 시계를 얼마나 돌릴지 정한다. 다시 그릴 필요가 없어 상태로 두지 않는다.
+    internal var lastIndex = 0
+        private set
+
+    internal fun register(index: Int) {
+        if (index > lastIndex) lastIndex = index
+    }
+
+    internal val done: Boolean get() = elapsed.value == Float.MAX_VALUE
+}
+
+/**
+ * [StaggeredEntrance]를 만들고 시계를 돌린다. 같은 화면 기록(back stack entry)에서는 한 번만 재생해,
+ * 하위 화면에서 뒤로 돌아오면 끝난 모습이다. 탭을 옮겨 새로 열면 다시 재생한다.
+ * 미리보기는 끝 상태로 그리고, 시스템 애니메이션을 끄면 Compose 기본 동작대로 바로 끝난다.
+ */
+@Composable
+fun rememberStaggeredEntrance(delayMillis: Int = 0): StaggeredEntrance {
+    val motion = LearnRunTheme.motion
+    val inspection = LocalInspectionMode.current
+    var played by rememberSaveable { mutableStateOf(inspection) }
+    val entrance = remember { StaggeredEntrance(delayMillis, played) }
+    if (!entrance.done) {
+        LaunchedEffect(entrance) {
+            // 첫 프레임에 보이는 항목이 순서를 알린 뒤 시작한다.
+            withFrameNanos { }
+            // 도는 사이 더 뒤 항목이 그려지면 그 항목까지 이어서 돌린다.
+            while (true) {
+                val total = (entrance.delayMillis + motion.staggerMillis * entrance.lastIndex + motion.enter.durationMillis).toFloat()
+                if (entrance.elapsed.value >= total) break
+                val remaining = (total - entrance.elapsed.value).toInt().coerceAtLeast(1)
+                entrance.elapsed.animateTo(total, tween(durationMillis = remaining, easing = LinearEasing))
+            }
+            // 다 올라온 뒤 새로 그려지는 항목은 바로 보인다.
+            entrance.elapsed.snapTo(Float.MAX_VALUE)
+            played = true
+        }
+    }
+    return entrance
+}
+
+/** [entrance] 시계에 맞춰 [index]번째로 올라온다. 순서가 같은 항목(한 카드를 나눈 조각 등)은 함께 올라온다. */
+fun Modifier.staggeredEnter(
+    entrance: StaggeredEntrance,
+    index: Int,
+): Modifier =
+    composed {
+        val motion = LearnRunTheme.motion
+        entrance.register(index)
+        graphicsLayer {
+            val start = entrance.delayMillis + motion.staggerMillis * index
+            val linear = ((entrance.elapsed.value - start) / motion.enter.durationMillis).coerceIn(0f, 1f)
+            val fraction = motion.enter.easing.transform(linear)
+            alpha = fraction
+            translationY = (1f - fraction) * motion.enterOffset.toPx()
+            // enterUp과 같이 칸 밖 그림자가 잘리지 않게 오프스크린 버퍼 없이 투명도를 곱한다.
+            compositingStrategy = CompositingStrategy.ModulateAlpha
+        }
+    }
 
 /**
  * 섬처럼 떠 있는 그림을 위아래로 천천히 움직인다. 값을 넘기지 않으면 `floatAmplitude`·`floatPeriodMillis`를 쓴다.
@@ -248,6 +328,21 @@ private fun StaggeredColumnPreview() {
         StaggeredColumn(verticalArrangement = Arrangement.spacedBy(LearnRunTheme.spacing.md)) {
             listOf("첫째", "둘째", "셋째").forEach {
                 LearnRunTag(text = it)
+            }
+        }
+    }
+}
+
+@Preview(name = "staggeredEnter")
+@Composable
+private fun StaggeredEnterPreview() {
+    PreviewScreen {
+        val entrance = rememberStaggeredEntrance()
+        LazyColumn(verticalArrangement = Arrangement.spacedBy(LearnRunTheme.spacing.md)) {
+            itemsIndexed(listOf("첫째", "둘째", "셋째")) { index, text ->
+                LearnRunCard(Modifier.fillMaxWidth().staggeredEnter(entrance, index)) {
+                    Text(text, style = LearnRunTheme.typography.title, color = LearnRunTheme.colors.textPrimary)
+                }
             }
         }
     }
