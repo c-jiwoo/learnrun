@@ -47,6 +47,9 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
@@ -54,6 +57,7 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.testTag
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
@@ -330,6 +334,7 @@ enum class TopLevelDestination(
 fun visibleTopLevelDestinations(): List<TopLevelDestination> = TopLevelDestination.entries
 
 object NavigationTestTags {
+    const val STARTUP_LOADING = "startup_loading"
     const val BOTTOM_TAB = "bottom_tab_label"
     const val NAV_ISLAND = "nav_island"
     const val TOP_SNACKBAR = "top_snackbar"
@@ -515,6 +520,14 @@ fun LearnRunNavHost(
             }
         }
     }
+    // 기록 탭 누적 거리 카드. 계정이 열리면 홈에 있는 동안 미리 받아 두어 처음 기록 탭을 열 때도 장면이 첫 프레임부터 보이게 한다.
+    val cumulativeDistanceModel: CumulativeDistanceViewModel? =
+        distanceMilestones?.takeIf { signedIn && stageAccountId != null }?.let { repository ->
+            viewModel<CumulativeDistanceViewModel>(recordsOwner, key = "records-cumulative-distance") {
+                CumulativeDistanceViewModel(repository)
+            }
+        }
+    LaunchedEffect(cumulativeDistanceModel) { cumulativeDistanceModel?.prefetch() }
     var graphUnavailable by remember(stageAccountId, signedIn) { mutableStateOf(false) }
     val stageViewModel: StageHomeViewModel? =
         todayRunPlanReader?.let { reader ->
@@ -539,6 +552,63 @@ fun LearnRunNavHost(
                 override fun observe(): Flow<TodayRunPlan> = planFlow.filterNotNull()
             }
         }
+    // 기록 탭 화면 모델. 탭 안이 아니라 여기서 만들고 구독해 두어, 처음 기록 탭을 열 때도 모든 카드가 채워진 채로 보이게 한다.
+    val recordsModels: RecordsTabModels? =
+        stageAccountId?.takeIf { signedIn && records != null && recordsWeekly != null }?.let { account ->
+            key(account) {
+                val entryFlow =
+                    remember(account, profiles, planReader) {
+                        combine(
+                            planReader.observe(),
+                            profiles?.observe()?.map { it.userId } ?: flowOf(account),
+                        ) { plan, profileId ->
+                            profileId to
+                                RecordsEntry(readiness = plan.readiness, currentStageNumber = plan.currentStageNumber)
+                        }.filter { it.first == account }.map { it.second }
+                    }
+                val weeklyFlow =
+                    remember(account, recordsWeekly, recordsDate) {
+                        recordsDate.flatMapLatest { recordsWeekly!!.observeWeeklyGuide(it) }
+                    }
+                RecordsTabModels(
+                    account = account,
+                    list =
+                        viewModel<RecordsListViewModel>(recordsOwner, key = "records-list") {
+                            RecordsListViewModel(records!!, entryFlow, weeklyFlow, account)
+                        },
+                    summary = viewModel<SummaryViewModel>(recordsOwner, key = "records-summary") { SummaryViewModel(records!!) },
+                )
+            }
+        }
+    val recordsListState =
+        recordsModels
+            ?.list
+            ?.state
+            ?.collectAsStateWithLifecycle()
+            ?.value
+    val recordsSummaryState =
+        recordsModels
+            ?.summary
+            ?.state
+            ?.collectAsStateWithLifecycle()
+            ?.value
+    val recordsDistanceState = cumulativeDistanceModel?.state?.collectAsStateWithLifecycle()?.value
+    val recordsReady =
+        recordsModels == null ||
+            (
+                recordsListState?.loaded == true &&
+                    recordsSummaryState?.let { it.summary != null || it.failed } == true &&
+                    (cumulativeDistanceModel == null || recordsDistanceState?.let { it.card != null || it.failed } == true)
+            )
+    // 앱을 켜거나 로그인해 계정이 열리면 기록 탭 카드를 다 받을 때까지 로딩 화면을 덮는다. 카드가 하나씩 들어오며 화면이 덜컥거리지
+    // 않게 한다. 저장소가 늦어도 [STARTUP_LOADING_MAX_MILLIS] 뒤에는 걷는다. 한 번 걷으면 이 계정에서는 다시 덮지 않는다.
+    var startupLoaded by remember(recordsOwner) { mutableStateOf(false) }
+    LaunchedEffect(recordsOwner) {
+        delay(STARTUP_LOADING_MAX_MILLIS)
+        startupLoaded = true
+    }
+    LaunchedEffect(recordsReady) { if (recordsReady) startupLoaded = true }
+    val showStartupLoading = !startupLoaded && !recordsReady
     val tabs = visibleTopLevelDestinations()
     // 시작 화면은 처음 한 번만 정한다. 바꾸면 NavHost가 그래프를 새로 만들어 가입 도중 화면이 홈으로 튄다.
     // 009 결과 화면을 닫을 때 갈 곳. runId가 Id 형식이 아니면 003 화면을 열 수 없어 스테이지 화면으로 간다.
@@ -603,8 +673,10 @@ fun LearnRunNavHost(
         val id = Id.parse(runId).getOrNull()
         if (signedIn && stageAccountId != null && id != null) resultSeen?.markSeen(id, ViewOrigin.RESULT_SCREEN)
     }
+    // 가입·온보딩이나 이어 달리기 화면은 덮지 않고, 앱을 켜서 홈으로 들어갈 때만 덮는다.
+    val coverStartup = showStartupLoading && (currentRoute == null || currentRoute == LearnRunRoutes.STAGE)
     Scaffold(
-        modifier = modifier,
+        modifier = modifier.startupCover(coverStartup, LearnRunTheme.colors.screen),
         // 화면이 바뀌는 사이 NavHost가 비는 프레임에도 기본 검은 바탕 대신 앱 화면 바탕이 보이게 한다(019 FR-013).
         containerColor = LearnRunTheme.colors.screen,
         snackbarHost = { if (!hideBottomBar) SnackbarHost(snackbarHostState) },
@@ -625,13 +697,15 @@ fun LearnRunNavHost(
         NavHost(
             navController = navController,
             startDestination = startDestination,
+            // 화면이 바뀌는 동안 버튼 연타로 같은 화면이 여러 겹 쌓이지 않게 터치를 막는다(S15P31E104-617).
             modifier =
-                Modifier.padding(
-                    start = innerPadding.calculateStartPadding(layoutDirection),
-                    top = innerPadding.calculateTopPadding(),
-                    end = innerPadding.calculateEndPadding(layoutDirection),
-                    bottom = if (underIsland) 0.dp else innerPadding.calculateBottomPadding(),
-                ),
+                Modifier
+                    .padding(
+                        start = innerPadding.calculateStartPadding(layoutDirection),
+                        top = innerPadding.calculateTopPadding(),
+                        end = innerPadding.calculateEndPadding(layoutDirection),
+                        bottom = if (underIsland) 0.dp else innerPadding.calculateBottomPadding(),
+                    ).blockTouchesWhileNavigating(navController),
             // 하단 탭으로 탭 첫 화면끼리 바꿀 때만 겹쳐 보이지 않게 바로 바꾼다. 나머지는 NavHost 기본 crossfade 그대로다.
             // 홈 탭으로 갈 때는 popUpTo로 홈까지 되돌아가는 pop이라 pop 전환에도 같은 조건을 건다.
             // 뒤로 가기는 navigate를 거치지 않아 tabSwitch가 비어 있으므로 예전처럼 crossfade한다.
@@ -718,32 +792,10 @@ fun LearnRunNavHost(
             recordsGraph(
                 listScreen = {
                     CompositionLocalProvider(LocalNavIslandInset provides tabInset, LocalTabReselect provides tabReselect) {
-                        val account = stageAccountId
-                        if (signedIn && account != null && records != null && recordsWeekly != null) {
-                            key(account) {
-                                val entryFlow =
-                                    remember(account, profiles, planReader) {
-                                        combine(
-                                            planReader.observe(),
-                                            profiles?.observe()?.map { it.userId } ?: flowOf(account),
-                                        ) { plan, profileId ->
-                                            profileId to
-                                                RecordsEntry(readiness = plan.readiness, currentStageNumber = plan.currentStageNumber)
-                                        }.filter { it.first == account }.map { it.second }
-                                    }
-                                val weeklyFlow =
-                                    remember(account, recordsWeekly, recordsDate) {
-                                        recordsDate.flatMapLatest { recordsWeekly.observeWeeklyGuide(it) }
-                                    }
-                                val model =
-                                    viewModel<RecordsListViewModel>(recordsOwner, key = "records-list") {
-                                        RecordsListViewModel(
-                                            records,
-                                            entryFlow,
-                                            weeklyFlow,
-                                            account,
-                                        )
-                                    }
+                        val models = recordsModels
+                        if (models != null) {
+                            key(models.account) {
+                                val model = models.list
                                 RecordsListRoute(
                                     model,
                                     // 앨범은 기록 탭 안 앨범 카드의 "전체"로 연다.
@@ -760,7 +812,7 @@ fun LearnRunNavHost(
                                     // 018 주간 리포트는 저장소가 있을 때만 바로가기 카드로 연다.
                                     onOpenWeeklyReport = weeklyReports?.let { { navController.navigate(RecordsDestinations.WEEKLY) } },
                                     cumulativeDistanceViewModel =
-                                        distanceMilestones?.let { repository ->
+                                        cumulativeDistanceModel ?: distanceMilestones?.let { repository ->
                                             viewModel<CumulativeDistanceViewModel>(
                                                 recordsOwner,
                                                 key = "records-cumulative-distance",
@@ -768,13 +820,7 @@ fun LearnRunNavHost(
                                                 CumulativeDistanceViewModel(repository)
                                             }
                                         },
-                                    summaryViewModel =
-                                        viewModel<SummaryViewModel>(
-                                            recordsOwner,
-                                            key = "records-summary",
-                                        ) {
-                                            SummaryViewModel(records)
-                                        },
+                                    summaryViewModel = models.summary,
                                 )
                             }
                         } else {
@@ -1662,6 +1708,34 @@ private fun TopLevelDestination.navIcon(): Int =
         TopLevelDestination.RECORDS -> DesignR.drawable.ic_lucide_chart_column
         TopLevelDestination.SETTINGS -> DesignR.drawable.ic_lucide_settings
     }
+
+/**
+ * 앱을 켤 때 기록 탭 카드를 미리 받는 동안 화면 전체(하단 탭 포함)를 앱 바탕색으로 덮고 터치를 막는다.
+ * 화면 전체를 다른 레이아웃으로 감싸지 않고 그리기·입력만 가로채 NavHost 구성은 그대로 둔다.
+ */
+private fun Modifier.startupCover(
+    show: Boolean,
+    color: androidx.compose.ui.graphics.Color,
+): Modifier =
+    if (!show) {
+        this
+    } else {
+        drawWithContent { drawRect(color) }
+            .pointerInput(
+                Unit,
+            ) { awaitPointerEventScope { while (true) awaitPointerEvent(PointerEventPass.Initial).changes.forEach { it.consume() } } }
+            .semantics { testTag = NavigationTestTags.STARTUP_LOADING }
+    }
+
+/** NavHost 범위에서 만든 기록 탭 화면 모델. 탭을 떠나도 계정이 바뀌기 전까지 구독을 이어 간다. */
+private class RecordsTabModels(
+    val account: Id,
+    val list: RecordsListViewModel,
+    val summary: SummaryViewModel,
+)
+
+// 기록 탭 카드를 기다리는 시작 로딩 화면의 최대 시간.
+private const val STARTUP_LOADING_MAX_MILLIS = 3_000L
 
 @Composable
 private fun StagePlanLoading() {

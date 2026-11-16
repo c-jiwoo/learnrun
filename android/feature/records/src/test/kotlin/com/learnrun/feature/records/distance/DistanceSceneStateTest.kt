@@ -198,4 +198,62 @@ class DistanceSceneStateTest {
             assertFalse(state.celebrating)
             assertTrue(state.fresh.isEmpty())
         }
+
+    @Test
+    fun `목록 스크롤로 다시 만들어지면 옮겨 둔 위치와 표시줄 대상을 되살린다`() =
+        runTest {
+            val layout = DistanceSceneLayout()
+            val moon = layout.centeredScroll(layout.slotOf("MOON")!!.x, 390f)
+            val state =
+                DistanceSceneState(
+                    layout,
+                    12_000.0,
+                    null,
+                    false,
+                    backgroundScope,
+                    1f,
+                    { _, key -> key },
+                    entered = true,
+                    restoredScroll = moon,
+                )
+            state.attachViewport(390)
+            // 첫 프레임부터 옮겨 둔 곳이다. 내 위치로 갔다가 돌아오지 않는다.
+            assertEquals(moon, state.sceneScroll, 1f)
+            state.enter()
+            assertEquals(moon, state.sceneScroll, 1f)
+            assertFalse(state.atHome())
+            assertEquals("MOON", state.focusKey)
+        }
+
+    @Test
+    fun `새 방문이면 옮겨 둔 위치가 있어도 내 위치에서 등장한다`() =
+        runTest {
+            val layout = DistanceSceneLayout()
+            val moon = layout.centeredScroll(layout.slotOf("MOON")!!.x, 390f)
+            val state =
+                DistanceSceneState(layout, 12_000.0, null, true, backgroundScope, 1f, { _, key -> key }, restoredScroll = moon)
+            state.attachViewport(390)
+            state.enter()
+            assertTrue(state.atHome())
+            assertNull(state.focusKey)
+        }
+
+    @Test
+    fun `달려오기 연출이 끝나기 전에는 등장이 끝나지 않은 것으로 본다`() =
+        runTest {
+            val clock = clock()
+            val scope = CoroutineScope(coroutineContext + clock)
+            val state = DistanceSceneState(DistanceSceneLayout(), 84_000.0, 76_000.0, false, scope, 1f, { _, key -> key })
+            state.attachViewport(390)
+            assertFalse(state.entryDone)
+            val entry = launch(clock) { state.enter() }
+            advanceTimeBy(300)
+            runCurrent()
+            // 연출 중 위치는 목록 재생성 때 되살릴 위치로 남기지 않는다.
+            assertFalse(state.entryDone)
+            advanceTimeBy(10_000)
+            runCurrent()
+            assertTrue(entry.isCompleted)
+            assertTrue(state.entryDone)
+        }
 }

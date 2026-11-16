@@ -45,6 +45,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
@@ -120,6 +121,7 @@ internal fun DistanceScene(
     reduced: Boolean,
     modifier: Modifier = Modifier,
     onShown: () -> Unit = {},
+    canEnter: Boolean = true,
 ) {
     val layout = state.layout
     val palette = LearnRunTheme.distanceScene
@@ -131,11 +133,15 @@ internal fun DistanceScene(
     val decay = rememberSplineBasedDecay<Float>()
     val fling = remember(state, decay) { SceneSnapFling(state, decay) }
 
+    // 등장이 끝날 때의 콜백을 부른다. 탭에 다시 들어온 첫 프레임 콜백은 ViewModel이 이번 방문 것으로 바꾸기 전일 수 있다.
+    val shown by rememberUpdatedState(onShown)
+    // 남겨 둔 카드로 먼저 그릴 때는 이번 방문 조회가 올 때까지 등장을 미룬다. 거리가 바뀌어 오면 이 장면은 새 장면으로 바뀐다.
+    val enterAllowed by rememberUpdatedState(canEnter)
     LaunchedEffect(state) {
-        snapshotFlow { state.viewportPx > 0 && state.scroll.maxValue != Int.MAX_VALUE }.first { it }
+        snapshotFlow { state.viewportPx > 0 && state.scroll.maxValue != Int.MAX_VALUE && enterAllowed }.first { it }
         state.enter()
         withFrameNanos { }
-        onShown()
+        shown()
     }
     LaunchedEffect(state) {
         state.scroll.interactionSource.interactions.collect { interaction ->
@@ -517,6 +523,13 @@ private fun SceneBurst(
             style = Stroke(RING_STROKE * scale * unit),
         )
     }
+}
+
+/** 카드를 받기 전 장면 자리. 장면과 같은 높이를 미리 잡아 두어 장면이 들어올 때 아래 카드가 밀리지 않게 한다. */
+@Composable
+internal fun DistanceScenePlaceholder(modifier: Modifier = Modifier) {
+    val labelRow = labelRowHeight(rememberTextMeasurer())
+    Box(modifier.fillMaxWidth().height((H + labelRow).sceneDp))
 }
 
 // ── 아래 이름 줄 ──

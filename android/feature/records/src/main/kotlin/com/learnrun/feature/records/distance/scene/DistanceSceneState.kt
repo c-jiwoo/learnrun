@@ -38,6 +38,7 @@ internal data class SceneBurst(
  * 문구와 장면이 늘 같은 대상을 가리키게 한다(시안 tapMode "home", goalFocusMode "focus").
  * [phraseOf]는 (누적 거리, 대상 키) → 비교 문구다. [reduced]면 연출 없이 끝 상태만 보여 준다.
  * [entered]면 이번 방문에 이미 등장 연출을 본 것이라 등장만 건너뛰고 끝난 모습으로 시작한다(목록에서 스크롤로 나갔다 돌아온 경우).
+ * 이때 [restoredScroll](장면 단위 스크롤 위치, [sceneScroll])이 있으면 내 위치 대신 사용자가 옮겨 둔 곳에서 시작한다.
  */
 @Stable
 @Suppress("TooManyFunctions")
@@ -51,7 +52,11 @@ internal class DistanceSceneState(
     private val phraseOf: (Double, String) -> String,
     private val random: Random = Random.Default,
     private val entered: Boolean = false,
+    restoredScroll: Float? = null,
 ) {
+    /** 목록 스크롤로 다시 만들어질 때 돌아갈 위치. 새 방문(등장 연출을 다시 하는 경우)에는 내 위치에서 시작한다. */
+    private val restoreTo: Float? = restoredScroll?.takeIf { entered }
+
     /** 등장 연출 없이 끝 상태로 시작하는지. */
     private val instantEntry: Boolean get() = reduced || entered
 
@@ -86,6 +91,10 @@ internal class DistanceSceneState(
 
     var celebrating by mutableStateOf(false)
         private set
+
+    /** 등장 연출(또는 되살리기)이 끝났는지. 끝나기 전 위치는 연출이 만든 중간 위치라 목록 재생성 때 되살리지 않는다. */
+    var entryDone by mutableStateOf(false)
+        private set
     var goalVisible by mutableStateOf(true)
         private set
     var goalPops by mutableIntStateOf(0)
@@ -111,6 +120,9 @@ internal class DistanceSceneState(
     private val viewport: Float get() = viewportPx / unit
     private val centerX: Float get() = scroll.value / unit + viewport / 2
 
+    /** 지금 장면 스크롤 위치(장면 단위). 카드가 목록에서 나갔다 돌아올 때 [restoredScroll]로 되돌려 준다. */
+    val sceneScroll: Float get() = scroll.value / unit
+
     val goal: GoalInfo?
         get() = focusKey?.let { layout.focusGoal(it, total) } ?: layout.goal(total)
 
@@ -131,7 +143,8 @@ internal class DistanceSceneState(
         viewportPx = px
         if (first) {
             val x = if (runFrom != null && !instantEntry) layout.runStartX(runFrom, total) else layout.markerX(total)
-            scroll.dispatchRawDelta(px(layout.centeredScroll(x, viewport)) - scroll.value.toFloat())
+            val target = restoreTo?.let(::px) ?: px(layout.centeredScroll(x, viewport))
+            scroll.dispatchRawDelta(target - scroll.value.toFloat())
         }
     }
 
@@ -142,6 +155,14 @@ internal class DistanceSceneState(
         var completed = false
         try {
             when {
+                restoreTo != null -> {
+                    scroll.scrollTo(px(restoreTo))
+                    displayMeters = total
+                    reelLines = listOf(phraseOf(total, layout.homeKey(total)))
+                    // 표시줄도 옮겨 둔 곳 기준으로 맞춘다. 내 위치 근처면 다음 대상 기준(null)이다.
+                    if (total > 0 && !atHome()) focusKey = layout.nearestSlotKey(centerX)
+                }
+
                 instantEntry || total <= 0 -> {
                     scroll.scrollTo(px(layout.homeScroll(total, viewport)))
                     displayMeters = total
@@ -158,6 +179,7 @@ internal class DistanceSceneState(
             }
             rollJob?.join()
             completed = true
+            entryDone = true
         } finally {
             if (!completed) {
                 rollJob?.cancel()
