@@ -413,7 +413,6 @@ class LowerStageJudgementTest {
             profile =
                 UserProfile.initial(owner).copy(
                     experience = Experience.CURRENT,
-                    continuousRunAnswerMinutes = 20,
                     axis = axis,
                     goal = firstGoal,
                     targetDistanceMeters = ladder.targetDistanceMeters,

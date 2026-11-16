@@ -122,7 +122,6 @@ import com.learnrun.core.domain.records.DistanceMilestoneRepository
 import com.learnrun.core.domain.records.RecordsReadRepository
 import com.learnrun.core.domain.records.ResultSeenRepository
 import com.learnrun.core.domain.records.ViewOrigin
-import com.learnrun.core.domain.records.WeightPaceNoticeRepository
 import com.learnrun.core.domain.records.WeightRecordRepository
 import com.learnrun.core.domain.report.judge.PaceJudgementChart
 import com.learnrun.core.domain.stage.TodayRunPlanReader
@@ -449,7 +448,6 @@ fun LearnRunNavHost(
     records: RecordsReadRepository? = null,
     albumCards: com.learnrun.core.domain.report.card.RecordCardRepository? = null,
     weightRecords: WeightRecordRepository? = null,
-    weightNotices: WeightPaceNoticeRepository? = null,
     weeklyReports: WeeklyReportRepository? = null,
     // 018 주간 리포트 목록 위 동의 안내(US5). 기기에 저장된 동의 상태를 구독한다. 없으면(화면 뼈대 테스트) 안내를 보이지 않는다.
     weeklyConsents: ConsentRepository? = null,
@@ -914,11 +912,11 @@ fun LearnRunNavHost(
                 },
                 weightScreen = {
                     CompositionLocalProvider(LocalNavIslandInset provides tabInset) {
-                        if (signedIn && stageAccountId != null && records != null && weightRecords != null && weightNotices != null) {
+                        if (signedIn && stageAccountId != null && records != null && weightRecords != null) {
                             key(recordsOwner) {
                                 val model =
                                     viewModel<WeightViewModel>(recordsOwner, key = "records-weight") {
-                                        WeightViewModel(records, weightRecords, weightNotices, preRunClock)
+                                        WeightViewModel(records, weightRecords, preRunClock)
                                     }
                                 WeightRoute(model) { navController.popBackStack() }
                             }

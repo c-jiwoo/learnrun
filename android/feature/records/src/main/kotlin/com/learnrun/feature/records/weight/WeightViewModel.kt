@@ -8,29 +8,21 @@ import com.learnrun.core.domain.common.DomainResult
 import com.learnrun.core.domain.records.ManualWeightInput
 import com.learnrun.core.domain.records.RecordsReadRepository
 import com.learnrun.core.domain.records.WeeklySummary
-import com.learnrun.core.domain.records.WeightComparisonState
 import com.learnrun.core.domain.records.WeightEntryPoint
-import com.learnrun.core.domain.records.WeightPaceNoticeCandidate
-import com.learnrun.core.domain.records.WeightPaceNoticeRepository
 import com.learnrun.core.domain.records.WeightRecordRepository
 import com.learnrun.core.domain.records.WeightTrend
 import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Job
-import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
 import java.math.BigDecimal
-import java.time.DayOfWeek
 import java.time.LocalDate
 import java.time.LocalDateTime
 import java.time.LocalTime
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
-import java.time.temporal.TemporalAdjusters
 
 enum class WeightInputError { DATE, TIME, RANGE, FUTURE, SAVE }
 
@@ -54,26 +46,18 @@ data class WeightState(
     val summaryFailed: Boolean = false,
     val trendFailed: Boolean = false,
     val expanded: Boolean = false,
-    val visible: Boolean = false,
-    val notice: WeightPaceNoticeCandidate? = null,
-    val noticeFailed: Boolean = false,
     val input: WeightInputState? = null,
 )
 
 class WeightViewModel(
     private val records: RecordsReadRepository,
     private val weights: WeightRecordRepository,
-    private val notices: WeightPaceNoticeRepository,
     private val clock: Clock,
 ) : ViewModel() {
     private val mutableState = MutableStateFlow(WeightState())
     val state = mutableState.asStateFlow()
     private var summaryJob: Job? = null
     private var trendJob: Job? = null
-    private var preparing = false
-    private val attemptedWeeks = mutableSetOf<LocalDate>()
-    private var acknowledging = false
-    private val acknowledged = mutableSetOf<WeightPaceNoticeCandidate>()
 
     init {
         retry()
@@ -96,19 +80,7 @@ class WeightViewModel(
         trendJob =
             viewModelScope.launch {
                 try {
-                    records.observeWeightTrend().collect { trend ->
-                        mutableState.update {
-                            val candidate = it.notice
-                            val notice =
-                                candidate?.takeIf { notice ->
-                                    notice.weekStart == currentWeek() &&
-                                        (notice in acknowledged || notice.comparison == trend.weeklyComparison)
-                                }
-                            if (candidate != null && notice == null) attemptedWeeks.remove(candidate.weekStart)
-                            it.copy(trend = trend, notice = notice)
-                        }
-                        maybePrepareNotice()
-                    }
+                    records.observeWeightTrend().collect { trend -> mutableState.update { it.copy(trend = trend) } }
                 } catch (cancelled: CancellationException) {
                     throw cancelled
                 } catch (_: Exception) {
@@ -119,94 +91,6 @@ class WeightViewModel(
 
     fun toggleExpanded() {
         mutableState.update { it.copy(expanded = !it.expanded) }
-        maybePrepareNotice()
-    }
-
-    fun setVisible(visible: Boolean) {
-        mutableState.update {
-            it.copy(visible = visible, notice = it.notice?.takeIf { candidate -> candidate.weekStart == currentWeek() })
-        }
-        maybePrepareNotice()
-    }
-
-    fun noticeVisible(candidate: WeightPaceNoticeCandidate) {
-        val current = state.value
-        if (!current.visible || !current.expanded || current.notice != candidate ||
-            candidate.weekStart != currentWeek() || acknowledging || candidate in acknowledged
-        ) {
-            return
-        }
-        acknowledging = true
-        viewModelScope.launch(start = CoroutineStart.UNDISPATCHED) {
-            try {
-                // 표시 뒤의 짧은 저장만 완료한다. 준비 작업은 취소 가능하다.
-                val result = withContext(NonCancellable) { notices.markShown(candidate) }
-                if (result is DomainResult.Success) acknowledged += candidate
-                mutableState.update { it.copy(noticeFailed = result is DomainResult.Failure) }
-            } catch (cancelled: CancellationException) {
-                throw cancelled
-            } catch (_: Exception) {
-                mutableState.update { it.copy(noticeFailed = true) }
-            } finally {
-                acknowledging = false
-            }
-        }
-    }
-
-    fun dismissNotice() {
-        mutableState.update { it.copy(notice = null) }
-    }
-
-    fun retryNotice() {
-        attemptedWeeks.remove(currentWeek())
-        mutableState.update { it.copy(noticeFailed = false) }
-        state.value.notice?.let(::noticeVisible) ?: maybePrepareNotice()
-    }
-
-    private fun currentWeek() =
-        clock
-            .now()
-            .atZone(clock.zoneId())
-            .toLocalDate()
-            .with(TemporalAdjusters.previousOrSame(DayOfWeek.MONDAY))
-
-    private fun maybePrepareNotice() {
-        val current = state.value
-        val trend = current.trend ?: return
-        val week = currentWeek()
-        if (!current.visible || !current.expanded || current.trendFailed || preparing || current.notice != null ||
-            trend.noticeAlreadyShown || trend.weeklyComparison.state != WeightComparisonState.TOO_FAST || week in attemptedWeeks
-        ) {
-            return
-        }
-        preparing = true
-        attemptedWeeks += week
-        viewModelScope.launch {
-            try {
-                when (val result = notices.prepareNotice()) {
-                    is DomainResult.Success -> {
-                        mutableState.update {
-                            val candidate =
-                                result.value?.takeIf { candidate ->
-                                    candidate.weekStart == currentWeek() && candidate.comparison == it.trend?.weeklyComparison
-                                }
-                            if (candidate == null) attemptedWeeks.remove(week)
-                            it.copy(notice = candidate, noticeFailed = false)
-                        }
-                    }
-
-                    is DomainResult.Failure -> {
-                        mutableState.update { it.copy(noticeFailed = true) }
-                    }
-                }
-            } catch (cancelled: CancellationException) {
-                throw cancelled
-            } catch (_: Exception) {
-                mutableState.update { it.copy(noticeFailed = true) }
-            } finally {
-                preparing = false
-            }
-        }
     }
 
     fun openInput() {

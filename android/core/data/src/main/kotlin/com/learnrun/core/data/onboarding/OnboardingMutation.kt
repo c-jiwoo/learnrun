@@ -124,9 +124,7 @@ class OnboardingMutation
                 if (!hasNewer && current?.toDomain()?.toFieldsDto() == body.sent) {
                     val previous =
                         when (body.field) {
-                            "continuousRunAnswerMinutes" -> OnboardingStep.EXPERIENCE
-
-                            "axis", "targetDistanceMeters" -> OnboardingStep.RUN_ANSWER
+                            "axis", "targetDistanceMeters" -> OnboardingStep.EXPERIENCE
 
                             "weeklyFrequency" -> OnboardingStep.GOAL
 

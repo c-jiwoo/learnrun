@@ -150,7 +150,6 @@ private fun ProfilePatch.hasChanges(): Boolean =
     listOf(
         nickname,
         experience,
-        continuousRunAnswerMinutes,
         axis,
         targetDistanceMeters,
         goal,
@@ -164,13 +163,11 @@ private fun ProfilePatch.hasChanges(): Boolean =
         heightCm,
         sex,
         weeklyReportNotificationReceive,
-        watchConnected,
     ).any { it is Patch.Set<*> }
 
 private fun UserProfile.applyPatch(patch: ProfilePatch): UserProfile =
     copy(
         experience = patch.experience.or(experience),
-        continuousRunAnswerMinutes = patch.continuousRunAnswerMinutes.or(continuousRunAnswerMinutes),
         axis = patch.axis.or(axis),
         targetDistanceMeters = patch.targetDistanceMeters.or(targetDistanceMeters),
         goal = patch.goal.or(goal),
@@ -184,7 +181,6 @@ private fun UserProfile.applyPatch(patch: ProfilePatch): UserProfile =
         heightCm = patch.heightCm.or(heightCm),
         sex = patch.sex.or(sex),
         weeklyReportNotificationReceive = patch.weeklyReportNotificationReceive.or(weeklyReportNotificationReceive),
-        watchConnected = patch.watchConnected.or(watchConnected),
     )
 
 private fun <T> Patch<T>.or(current: T): T =

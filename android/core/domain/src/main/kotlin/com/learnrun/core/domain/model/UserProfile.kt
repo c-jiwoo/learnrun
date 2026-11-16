@@ -25,7 +25,6 @@ enum class Sex {
 data class UserProfile(
     val userId: Id,
     val experience: Experience?,
-    val continuousRunAnswerMinutes: Int?,
     val axis: Axis?,
     val targetDistanceMeters: Double?,
     val goal: Goal?,
@@ -37,7 +36,6 @@ data class UserProfile(
     val defaultPhonePosition: PhonePosition?,
     val notificationTime: LocalTime?,
     val notificationDays: Set<Int>,
-    val watchConnected: Boolean,
     // 1.3.0. 신장(cm, 0.1 단위)과 성별. 둘 다 선택값이다.
     val heightCm: Double? = null,
     val sex: Sex? = null,
@@ -46,7 +44,6 @@ data class UserProfile(
 ) {
     fun validate(currentYear: Int): DomainResult<UserProfile> =
         validated {
-            atLeast(continuousRunAnswerMinutes, 0, "continuousRunAnswerMinutes")
             number(targetDistanceMeters, "targetDistanceMeters", exclusiveMin = 0.0)
             goal?.let { nested("goal", it.validate()) }
             if (axis == Axis.RECORD) required(targetDistanceMeters, "targetDistanceMeters")
@@ -81,7 +78,6 @@ data class UserProfile(
             UserProfile(
                 userId = userId,
                 experience = null,
-                continuousRunAnswerMinutes = null,
                 axis = null,
                 targetDistanceMeters = null,
                 goal = null,
@@ -92,7 +88,6 @@ data class UserProfile(
                 defaultPhonePosition = null,
                 notificationTime = null,
                 notificationDays = emptySet(),
-                watchConnected = false,
                 heightCm = null,
                 sex = null,
             )

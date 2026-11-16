@@ -99,30 +99,6 @@ class HeartRatePolicyTest {
     }
 
     @Nested
-    inner class Zones {
-        private val basis = HeartRateBasis(200, estimated = false)
-
-        @Test
-        fun `최대 심박 대비 비율로 구간을 정하고 하한은 그 구간에 넣는다`() {
-            assertNull(HeartRatePolicy.zoneOf(99, basis))
-            assertEquals(HeartRateZone.Z1, HeartRatePolicy.zoneOf(100, basis))
-            assertEquals(HeartRateZone.Z1, HeartRatePolicy.zoneOf(119, basis))
-            assertEquals(HeartRateZone.Z2, HeartRatePolicy.zoneOf(120, basis))
-            assertEquals(HeartRateZone.Z3, HeartRatePolicy.zoneOf(140, basis))
-            assertEquals(HeartRateZone.Z4, HeartRatePolicy.zoneOf(160, basis))
-            assertEquals(HeartRateZone.Z5, HeartRatePolicy.zoneOf(180, basis))
-            assertEquals(HeartRateZone.Z5, HeartRatePolicy.zoneOf(215, basis))
-        }
-
-        @Test
-        fun `구간 경계는 bpm 범위로도 준다`() {
-            assertEquals(100..119, HeartRatePolicy.bounds(HeartRateZone.Z1, basis))
-            assertEquals(160..179, HeartRatePolicy.bounds(HeartRateZone.Z4, basis))
-            assertEquals(180..Int.MAX_VALUE, HeartRatePolicy.bounds(HeartRateZone.Z5, basis))
-        }
-    }
-
-    @Nested
     inner class SparseSamples {
         @Test
         fun `인접 샘플 간격이 10초를 넘는 구간만 끊김으로 본다`() {

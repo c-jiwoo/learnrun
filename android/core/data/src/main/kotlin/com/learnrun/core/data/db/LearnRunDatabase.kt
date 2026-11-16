@@ -76,8 +76,6 @@ import com.learnrun.core.data.records.RunCadenceSummaryDao
 import com.learnrun.core.data.records.RunCadenceSummaryEntity
 import com.learnrun.core.data.records.RunResultViewDao
 import com.learnrun.core.data.records.RunResultViewEntity
-import com.learnrun.core.data.records.WeightPaceNoticeDao
-import com.learnrun.core.data.records.WeightPaceNoticeEntity
 import com.learnrun.core.data.records.WeightRecordDao
 import com.learnrun.core.data.records.WeightRecordEntity
 import com.learnrun.core.data.report.RecordCardDao
@@ -131,9 +129,15 @@ import com.learnrun.core.data.weeklyreport.WeeklyReportEntity
  * - 27: 018 T131 feedback_results에 첫 측정 배치 요약 표시 placement 열 추가(기본 0, AutoMigration).
  * - 28: 014 친구 기능 제거. 친구 캐시 표와 user_profiles의 친구 알림 열을 지운다(AutoMigration + [FriendsRemovalMigrationSpec]).
  * - 29: 019 FR-019 users에 본인 프로필 사진 주소 avatar_url 열 추가(nullable 열만 늘어 AutoMigration).
+ * - 30: 011 주간 감량 속도 안내 제거. weight_pace_notices 표를 지운다(AutoMigration + [WeightPaceNoticeRemovalMigrationSpec]).
+ * - 31: 002 온보딩 맞춤 질문 제거. user_profiles.continuous_run_answer_minutes·onboarding_progress.run_answer_choice 열을 지우고
+ *   RUN_ANSWER까지 저장한 진행 상태를 EXPERIENCE로 바꾼다(AutoMigration + [RunAnswerRemovalMigrationSpec]).
+ * - 32: 001 프로필 워치 연결 이력 제거. user_profiles.watch_connected 열을 지운다(AutoMigration + [WatchConnectedRemovalMigrationSpec]).
+ * - 33: 006 맞바람 구간 저장 제거. run_segments의 heading_degrees·headwind_mps·announced 열과 HEADWIND 행을 지운다
+ *   (AutoMigration + [HeadwindSegmentRemovalMigrationSpec]).
  */
 @Database(
-    version = 29,
+    version = 33,
     exportSchema = true,
     views = [CompletedRecordView::class],
     autoMigrations = [
@@ -157,6 +161,10 @@ import com.learnrun.core.data.weeklyreport.WeeklyReportEntity
         AutoMigration(from = 26, to = 27),
         AutoMigration(from = 27, to = 28, spec = FriendsRemovalMigrationSpec::class),
         AutoMigration(from = 28, to = 29),
+        AutoMigration(from = 29, to = 30, spec = WeightPaceNoticeRemovalMigrationSpec::class),
+        AutoMigration(from = 30, to = 31, spec = RunAnswerRemovalMigrationSpec::class),
+        AutoMigration(from = 31, to = 32, spec = WatchConnectedRemovalMigrationSpec::class),
+        AutoMigration(from = 32, to = 33, spec = HeadwindSegmentRemovalMigrationSpec::class),
     ],
     entities = [
         UserEntity::class,
@@ -202,7 +210,6 @@ import com.learnrun.core.data.weeklyreport.WeeklyReportEntity
         RecordCardEntity::class,
         RunCadenceSummaryEntity::class,
         WeightRecordEntity::class,
-        WeightPaceNoticeEntity::class,
         RunResultViewEntity::class,
         RunCompletionOriginEntity::class,
         XpAwardEntity::class,
@@ -282,8 +289,6 @@ abstract class LearnRunDatabase : RoomDatabase() {
     abstract fun completedRecordsDao(): CompletedRecordsDao
 
     abstract fun runCadenceSummaryDao(): RunCadenceSummaryDao
-
-    abstract fun weightPaceNoticeDao(): WeightPaceNoticeDao
 
     abstract fun weightRecordDao(): WeightRecordDao
 

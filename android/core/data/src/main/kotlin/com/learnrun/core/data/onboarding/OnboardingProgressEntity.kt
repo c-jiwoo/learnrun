@@ -8,7 +8,6 @@ import com.learnrun.core.domain.model.Id
 import com.learnrun.core.domain.onboarding.OnboardingProgress
 import com.learnrun.core.domain.onboarding.OnboardingStep
 import com.learnrun.core.domain.onboarding.ReminderOutcome
-import com.learnrun.core.domain.onboarding.RunAnswerChoice
 import java.time.Instant
 import java.util.UUID
 
@@ -20,7 +19,6 @@ data class OnboardingProgressEntity(
     @ColumnInfo(name = "started_at") val startedAt: Instant,
     @ColumnInfo(name = "last_saved_at") val lastSavedAt: Instant?,
     @ColumnInfo(name = "completed_at") val completedAt: Instant?,
-    @ColumnInfo(name = "run_answer_choice") val runAnswerChoice: RunAnswerChoice?,
     @ColumnInfo(name = "recommended_axis") val recommendedAxis: Axis?,
     @ColumnInfo(name = "axis_kept_default") val axisKeptDefault: Boolean?,
     @ColumnInfo(name = "recommended_weekly_frequency") val recommendedWeeklyFrequency: Int?,
@@ -37,7 +35,6 @@ data class OnboardingProgressEntity(
             startedAt = startedAt,
             lastSavedAt = lastSavedAt,
             completedAt = completedAt,
-            runAnswerChoice = runAnswerChoice,
             recommendedAxis = recommendedAxis,
             axisKeptDefault = axisKeptDefault,
             recommendedWeeklyFrequency = recommendedWeeklyFrequency,
@@ -54,7 +51,6 @@ fun OnboardingProgress.toEntity(previous: OnboardingProgressEntity?): Onboarding
         startedAt = startedAt,
         lastSavedAt = lastSavedAt,
         completedAt = completedAt,
-        runAnswerChoice = runAnswerChoice,
         recommendedAxis = recommendedAxis,
         axisKeptDefault = axisKeptDefault,
         recommendedWeeklyFrequency = recommendedWeeklyFrequency,

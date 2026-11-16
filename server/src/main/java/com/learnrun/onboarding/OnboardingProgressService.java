@@ -24,10 +24,8 @@ import org.springframework.transaction.annotation.Transactional;
  *   <li>baseRevision이 서버 revision과 다르면 409 REVISION_CONFLICT, 같은 mutationId는 MutationLedger가 처리한다.
  *   <li>lastSavedStep 감소는 409 ONBOARDING_STEP_DECREASED, COMPLETED 이후 변경은 409
  *       ONBOARDING_ALREADY_COMPLETED다.
- *   <li>runAnswerChoice=UNKNOWN은 프로필 experience=NEW일 때만 받는다(422 RUN_ANSWER_INVALID, research R2).
- *   <li>COMPLETED는 프로필에 경험·맞춤 질문 답·축·주간 빈도(RECORD면 목표 거리)가 있어야 저장한다(422 ONBOARDING_INCOMPLETE).
- *       WEIGHT 축도 완료할 수 있다(2026-10-29, 스테이지는 목표 없는 DURATION으로 해석). WEIGHT의 현재 체중은 앱이 확인하고 서버는 검사하지
- *       않는다.
+ *   <li>COMPLETED는 프로필에 경험·축·주간 빈도(RECORD면 목표 거리)가 있어야 저장한다(422 ONBOARDING_INCOMPLETE). WEIGHT 축도
+ *       완료할 수 있다(2026-10-29, 스테이지는 목표 없는 DURATION으로 해석). WEIGHT의 현재 체중은 앱이 확인하고 서버는 검사하지 않는다.
  * </ul>
  *
  * <p>001 change log에는 온보딩 종류가 없어 기록하지 않는다. 다른 기기는 GET으로 복원한다(research R1).
@@ -38,7 +36,6 @@ public class OnboardingProgressService {
   public static final String SCOPE = "onboarding:put";
   public static final String STEP_DECREASED = "ONBOARDING_STEP_DECREASED";
   public static final String ALREADY_COMPLETED = "ONBOARDING_ALREADY_COMPLETED";
-  public static final String RUN_ANSWER_INVALID = "RUN_ANSWER_INVALID";
   public static final String ONBOARDING_INCOMPLETE = "ONBOARDING_INCOMPLETE";
 
   /** 이전 서버가 WEIGHT 완료를 거절하던 코드. 지금은 내지 않고 계약 enum 호환용으로만 남긴다. */
@@ -94,7 +91,6 @@ public class OnboardingProgressService {
           "이미 저장한 단계보다 앞 단계로 되돌릴 수 없어요.",
           Map.of("lastSavedStep", String.valueOf(entity.getLastSavedStep())));
     }
-    checkRunAnswer(userId, fields.runAnswerChoice());
     if (fields.lastSavedStep() == OnboardingStep.COMPLETED) {
       checkCompletion(userId);
     }
@@ -102,7 +98,6 @@ public class OnboardingProgressService {
     entity.setStartedAt(fields.startedAt());
     entity.setLastSavedAt(fields.lastSavedAt());
     entity.setCompletedAt(fields.completedAt());
-    entity.setRunAnswerChoice(fields.runAnswerChoice());
     entity.setRecommendedAxis(fields.recommendedAxis());
     entity.setAxisKeptDefault(fields.axisKeptDefault());
     entity.setRecommendedWeeklyFrequency(fields.recommendedWeeklyFrequency());
@@ -119,15 +114,13 @@ public class OnboardingProgressService {
     Map<String, Object> profile =
         jdbc.queryForMap(
             """
-            SELECT experience, continuous_run_answer_minutes, axis, weekly_frequency, target_distance_meters
+            SELECT experience, axis, weekly_frequency, target_distance_meters
             FROM user_profiles WHERE user_id = ?""",
             userId);
     String axis = (String) profile.get("axis");
     String missing = null;
     if (profile.get("experience") == null) {
       missing = "experience";
-    } else if (profile.get("continuous_run_answer_minutes") == null) {
-      missing = "continuousRunAnswerMinutes";
     } else if (axis == null) {
       missing = "axis";
     } else if (profile.get("weekly_frequency") == null) {
@@ -140,28 +133,6 @@ public class OnboardingProgressService {
           ONBOARDING_INCOMPLETE,
           "온보딩을 마치려면 빠진 답을 먼저 채워 주세요.",
           Map.of("code", ONBOARDING_INCOMPLETE, "field", missing));
-    }
-  }
-
-  // 같은 mutationId 재전송은 원래 응답을 받도록 MutationLedger 안에서 검사한다.
-  private void checkRunAnswer(UUID userId, @Nullable RunAnswerChoice choice) {
-    if (choice != RunAnswerChoice.UNKNOWN) {
-      return;
-    }
-    String experience =
-        jdbc
-            .query(
-                "SELECT experience FROM user_profiles WHERE user_id = ?",
-                (rs, rowNum) -> rs.getString("experience"),
-                userId)
-            .stream()
-            .findFirst()
-            .orElse(null);
-    if (!"NEW".equals(experience)) {
-      throw new BusinessRuleException(
-          RUN_ANSWER_INVALID,
-          "잘 모르겠어요는 처음 달리는 경우에만 고를 수 있어요.",
-          Map.of("code", RUN_ANSWER_INVALID, "field", "progress.runAnswerChoice"));
     }
   }
 

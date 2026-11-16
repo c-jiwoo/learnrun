@@ -15,7 +15,6 @@ import androidx.navigation.compose.composable
 import androidx.navigation.compose.navigation
 import com.learnrun.core.domain.onboarding.OnboardingStep
 import com.learnrun.feature.onboarding.experience.ExperienceRoute
-import com.learnrun.feature.onboarding.experience.RunAnswerRoute
 import com.learnrun.feature.onboarding.frequency.FrequencyRoute
 import com.learnrun.feature.onboarding.goal.GoalRoute
 import com.learnrun.feature.onboarding.reminder.ReminderRoute
@@ -74,14 +73,6 @@ fun NavGraphBuilder.onboardingGraph(
                 when (step) {
                     OnboardingStep.EXPERIENCE -> {
                         ExperienceRoute(
-                            hiltViewModel(),
-                            onNext = { navController.navigate(OnboardingRoutes.step(OnboardingStep.RUN_ANSWER)) },
-                            onBack = onBack,
-                        )
-                    }
-
-                    OnboardingStep.RUN_ANSWER -> {
-                        RunAnswerRoute(
                             hiltViewModel(),
                             onNext = { navController.navigate(OnboardingRoutes.step(OnboardingStep.GOAL)) },
                             onBack = onBack,

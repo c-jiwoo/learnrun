@@ -451,14 +451,12 @@ data class AlbumMonth(
 
 enum class WeightComparisonState {
     OK,
-    TOO_FAST,
     INSUFFICIENT,
 }
 
 data class WeeklyWeightComparison(
     val thisWeekKg: Double?,
     val lastWeekKg: Double?,
-    val lossKg: Double?,
     val state: WeightComparisonState,
 )
 
@@ -466,6 +464,5 @@ data class WeeklyWeightComparison(
 data class WeightTrend(
     val points: List<DailyWeight>,
     val weeklyComparison: WeeklyWeightComparison,
-    val noticeAlreadyShown: Boolean,
     val emptyGuide: Boolean,
 )

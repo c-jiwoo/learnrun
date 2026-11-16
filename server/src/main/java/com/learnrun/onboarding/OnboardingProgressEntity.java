@@ -44,11 +44,6 @@ public class OnboardingProgressEntity {
 
   @Nullable
   @Enumerated(EnumType.STRING)
-  @Column(name = "run_answer_choice")
-  private RunAnswerChoice runAnswerChoice;
-
-  @Nullable
-  @Enumerated(EnumType.STRING)
   @Column(name = "recommended_axis")
   private Axis recommendedAxis;
 

@@ -42,7 +42,6 @@ import com.learnrun.core.domain.model.Goal
 import com.learnrun.core.domain.model.Id
 import com.learnrun.core.domain.onboarding.OnboardingStepInput
 import com.learnrun.core.domain.onboarding.ReminderOutcome
-import com.learnrun.core.domain.onboarding.RunAnswerChoice
 import com.learnrun.core.domain.port.Patch
 import com.learnrun.core.domain.port.ProfilePatch
 import com.learnrun.core.domain.port.SyncCoordinator
@@ -107,7 +106,6 @@ class OnboardingExternalIntegrationTest {
                 )
             listOf(
                 OnboardingStepInput.ExperienceAnswer(Experience.PAST),
-                OnboardingStepInput.RunAnswer(RunAnswerChoice.FROM_5_TO_10),
                 OnboardingStepInput.GoalAnswer(
                     Axis.DURATION,
                     ProfilePatch(axis = Patch.Set(Axis.DURATION), goal = Patch.Set(Goal(Axis.DURATION, durationMs = 1_800_000))),

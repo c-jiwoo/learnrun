@@ -94,9 +94,6 @@ object ReportTracks {
             kind = kind,
             startedAt = start.plusSeconds(fromSecond),
             endedAt = start.plusSeconds(toSecond),
-            headingDegrees = if (kind == TrackSegmentKind.HEADWIND) 0.0 else null,
-            headwindMps = if (kind == TrackSegmentKind.HEADWIND) 4.0 else null,
-            announced = false,
         )
 
     /**

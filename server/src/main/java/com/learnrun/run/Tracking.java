@@ -44,6 +44,10 @@ public record Tracking(
     heartRateSamples = RunCollections.copyOrNull(heartRateSamples);
     fatigueSignals = RunCollections.copyOrNull(fatigueSignals);
     voiceLogs = RunCollections.copyOrNull(voiceLogs);
-    segments = RunCollections.copyOrEmpty(segments);
+    // 맞바람 구간은 저장하지 않는다(S15P31E104-622). 구버전 앱이 보낸 HEADWIND는 여기서 버린다.
+    segments =
+        RunCollections.copyOrEmpty(segments).stream()
+            .filter(it -> it.kind() != TrackSegmentKind.HEADWIND)
+            .toList();
   }
 }
