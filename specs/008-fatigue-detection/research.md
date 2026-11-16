@@ -2,6 +2,8 @@
 
 기준일: 2026-10-19. 공통 스택·저장·동기화는 001 [research.md](../001-foundation/research.md)를 따르고 여기서는 008 판정·코칭에 필요한 결정만 적는다. 초안 값은 모두 `shared/rules/fatigue-rules.json` 1.0.0에 넣고, 팀 확정 전 임시 값이다.
 
+> 2026-11-16 개정: "워치만" 러닝 방식은 없앴다(S15P31E104-622). 아래 결정의 "워치만" 기록은 이전 기록(`mode=WATCH`)을 읽을 때만 해당하고, 새 러닝은 늘 휴대폰에서 달리는 중에 판정한다.
+
 ## 1. 판정 위치와 실행 방식
 
 - **Decision**: 휴대폰 `core/domain/fatigue`의 `FatigueEngine`이 판정한다. `feature/fatigue`의 `FatigueSession`이 006 `RunSessionReader.samples`(1Hz)와 `events`·`snapshot`을 구독하고, `LiveFrameAssembler`가 샘플 5개를 5초 `LiveRunFrame` 하나로 묶어 `step(frame)`에 넣는다. 006은 008용 프레임을 따로 만들지 않는다. 엔진은 입력 프레임만으로 상태를 바꾸는 결정적 상태 기계이고, 저장된 기록을 같은 모양의 5초 프레임으로 바꿔 넣으면(`replay`, `RecordFrameSource`) 달리는 중과 같은 신호가 나온다.

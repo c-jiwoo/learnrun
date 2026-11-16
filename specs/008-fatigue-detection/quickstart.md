@@ -1,6 +1,6 @@
 # 008 검증 시나리오
 
-006 없이 001 `SampleRunGenerator` 기록을 `FatigueEngine.replay`에 넣어 검증한다. 001 시나리오(`FATIGUE`, `HIGH_HEART_RATE`, `NO_CADENCE`, `WATCH_ONLY`)에 008 전용 `FatigueScenarios`를 조합한다. 모든 시나리오는 seed `8008`, clock `2026-10-20T06:00:00Z`, `Asia/Seoul`로 고정한다.
+006 없이 001 `SampleRunGenerator` 기록을 `FatigueEngine.replay`에 넣어 검증한다. 001 시나리오(`FATIGUE`, `HIGH_HEART_RATE`, `NO_CADENCE`, `WATCH_ONLY`(이전 기록 읽기용))에 008 전용 `FatigueScenarios`를 조합한다. 모든 시나리오는 seed `8008`, clock `2026-10-20T06:00:00Z`, `Asia/Seoul`로 고정한다.
 
 ## 준비
 
@@ -57,7 +57,7 @@ cd android
 | 20분부터 40초 심박 끊김 | `HR_GAP_40S` | 끊긴 동안 심박 판정 없음, 복귀 후 다시 판정 | US3-3 |
 | birthYear 없음 | `NO_BIRTH_YEAR` | `hrLimitBpm=171`, `hrLimitSource=DEFAULT` | US3-4 |
 | 끊긴 구간을 013이 나중에 채움 | `HR_BACKFILL` | 달리는 중 신호는 그대로, `overloadTotalMs`·`decouplingPct`만 갱신 | Edge |
-| "워치만" 기록 | 001 `WATCH_ONLY` | `FatigueFinalizer.finish`가 재생으로 신호 생성, `voiceLogs` 빈 목록, `liveEvaluated=false` | Edge |
+| 예전 "워치만" 기록(`mode=WATCH`, 2026-11-16 폐기·읽기용) | 001 `WATCH_ONLY` | `FatigueFinalizer.finish`가 재생으로 신호 생성, `voiceLogs` 빈 목록, `liveEvaluated=false` | Edge |
 
 ## US4 리포트 값
 

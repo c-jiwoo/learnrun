@@ -1,6 +1,6 @@
 # 009 기술 결정
 
-기준일: 2026-10-19(2026-10-21 clarify 반영: 5·6·12·15절). 공통 스택·동기화·시간 규칙은 001 [research.md](../001-foundation/research.md)를 따른다. 초안 값은 `shared/rules/report-rules.json`(`version: "report-1.4.0"`, 2026-11-09 변경 예정)에 두고 팀 확정 전 임시 값이다. 버전 관리 방식은 008 research 10절과 같다.
+기준일: 2026-10-19(2026-10-21 clarify 반영: 5·6·12·15절). 공통 스택·동기화·시간 규칙은 001 [research.md](../001-foundation/research.md)를 따른다. 초안 값은 `shared/rules/report-rules.json`(`version: "report-1.3.0"`. 2026-11-09에 계획한 `report-1.4.0`은 2026-11-16 폐기, S15P31E104-622)에 두고 팀 확정 전 임시 값이다. 버전 관리 방식은 008 research 10절과 같다.
 
 ## 1. 판정 위치와 서버 역할
 
@@ -21,6 +21,8 @@
 - **Alternatives considered**: 최고 − 최저는 이상치 하나에 크게 흔들린다. 001 1.0.0 필드 `splitPaceVariationSecPerKm`는 초/km 단위라 0~1 변동계수를 넣지 않는다. 001 1.1.0에서 이 필드는 deprecated로 남기고(삭제·개명은 major라 하지 않음) 009는 쓰지 않는다.
 
 ## 4. 지표 그래프
+
+(2026-11-16 폐기: 결과·기록 상세의 별도 지표 그래프 화면과 진입을 없앴다(spec FR-012·FR-022~FR-028). 아래는 당시 결정이고, 카드 안 그래프는 spec FR-041·FR-049를 따른다.)
 
 - **Decision**: Compose Canvas로 직접 만든다. 선·막대 기본형(`LineChart`, `BarChart`)은 011이 자기 Foundational에서 `core/designsystem/chart`에 만들고, 009는 `LineChart`를 재사용·확장해 `core/designsystem/chart/SyncedMetricCharts`를 만든다. 009가 기본형에 더하는 것은 외부에서 주는 커서 시각, 시간 구간 배경 띠, y 범위 띠 옵션뿐이다. `SyncedMetricCharts`는 지표별 작은 차트를 세로로 쌓고, 끌기·누르기 위치를 시각 하나(`cursorAt`)로 올려 모든 차트가 공유한다. 선 `Path`는 데이터가 바뀔 때만 만들고, 커서는 `drawWithContent` 위 레이어에만 다시 그린다. 페이스는 5초 이동 평균 후 LTTB로 지표당 600점 이하로 줄이고, 커서 값은 원본 시계열에서 이진 탐색으로 찾는다. 배경 띠는 시각 구간 목록으로 그린다.
 - **Rationale**: 공유 커서·시간 구간 띠·지표별 y축이 핵심인데 Canvas면 모두 한 컴포넌트 안에서 해결된다. 지표당 600점이면 5개 차트를 그려도 프레임 예산 안에 든다(SC-006은 Macrobenchmark로 검증). 011 상세도 같은 컴포넌트를 쓴다(FR-028). 011 요약·성장세 화면이 P1이라 기본형이 009 그래프(P2)보다 먼저 필요하므로 011이 만든다.
@@ -128,7 +130,7 @@
 2. 고칠 점·GAP 출처·DEM 고도: 001 1.1.0 `Report.improvement`·`Report.gapSource`(`DEM`/`DEVICE`/`NONE`)·`Report.elevationProfile`([data-model.md](data-model.md) 1·2절).
 3. XP 자리: spec FR-008 순서에 넣었다(판정 줄 같은 줄, [contracts/screen-slots.md](contracts/screen-slots.md)). 추천·피로 자리와 "자세히 보기"(FR-012) 위치도 FR-008에 넣었다.
 4. 비교 대상 축하: spec Key Entities·FR-011을 011 누적 거리 이정표 참조로 고쳤다(11절).
-5. 맞바람 띠: 001 1.1.0 `Tracking.segments`의 `HEADWIND`로 그린다.
+5. 맞바람 띠: 001 1.1.0 `Tracking.segments`의 `HEADWIND`로 그린다. (2026-11-16 폐기, S15P31E104-622: 맞바람 구간은 저장하지 않고 지표 그래프도 없앴다. 달리는 중 맞바람 음성 안내만 남는다.)
 6. 멈춘 구간: spec Edge Cases·FR-001을 "006이 기록한 멈춤(판정 제외) 구간"으로 고쳤다. `Tracking.segments`의 `STOPPED_EXCLUDED`를 읽고 `Pause.kind`에 새 값을 요청하지 않는다.
 7. FR-006 버리기: 서버 반영 전에만 지우고 반영 뒤에는 판정 없이 보관한다고 spec에 넣었다(12절). 2026-10-21 clarify로 짧은 기록은 사용자가 답할 때까지 전송을 보류하도록 바꿨다(15절).
 8. GAP: 계산식은 006 `GapCalculator` 하나, 확정 `gapSplits`의 writer는 009 `FinalizeRunResultUseCase` 하나다(6절).
@@ -151,7 +153,7 @@
     2. 응답 없이 결과 화면을 나감: `ResultViewModel`이 화면 이탈(닫기·뒤로 가기, `onCleared`)에서 "보관"과 같은 처리를 한다.
     3. 앱 종료: 프로세스가 죽으면 위 두 경로가 돌지 않는다. 그래서 **다음 프로세스 시작 때** 남은 hold 행을 모두 풀고 보낸다. `Application.onCreate`에서 계정 DB를 연 직후 `ReleaseStaleUploadHolds`를 한 번 부르고, 그 뒤에 `SyncWorker`를 예약한다. 시작 시점에는 결과 화면이 열려 있을 수 없으므로 남은 hold는 모두 "응답 없음"이다. 시스템이 프로세스 종료 뒤 결과 화면 back stack을 복원해도 hold가 이미 풀렸으므로 "저장할까요?"를 다시 묻지 않고 판정 없이 보관된 상태로 보인다.
   - 버리기: 한 트랜잭션에서 hold 행, 그 run의 보내지 않은 outbox 행, run 집계(경로·구간 포함), 009 `run_report_details`를 지운다. 001 data-model 16절의 "outbox 삭제는 ack 반영과 같은 트랜잭션에서만"의 예외이며 이 경로 하나만 허용한다. 종료 tracking 영역이 이미 서버에 ack된 기록(hold 전에 다른 경로로 보낸 경우)은 지우지 않고 "보관"과 같이 처리하고 "판정 없이 보관" 문구를 보인다(FR-006). 지우는 outbox 행은 `PENDING`만이다. `SYNCING` 행(예: 시작 때 보낸 `START`가 아직 전송 중)은 건드리지 않는다. 그 뒤 ack가 왔을 때 대상 outbox 행이나 run 행이 없으면 001 sync는 오류 없이 무시한다. 그래야 늦게 온 ack 때문에 sync가 실패하거나 같은 행을 반복해서 보내지 않는다.
-  - "워치만" 기록: 013이 휴대폰으로 넘긴 뒤 저장하는 경로라 006 종료 처리를 거치지 않는다. 013이 정하기 전까지 hold를 만들지 않는다(임시). 대신 결과 화면은 짧은 기록이면 결과 알림 진입에서 똑같이 "저장할까요?"를 묻는다. hold가 없어 기록이 이미 서버로 나가므로 "버리기"를 골라도 지우지 않고 "판정 없이 보관" 안내 문구를 보인다(spec FR-006 예외). **확인 필요(후속: 013)**: 013 수신 저장에도 같은 hold를 걸지. 걸게 되면 이 예외를 없앤다.
+  - (2026-11-16 폐기, S15P31E104-622: "워치만" 방식을 없애 이 예외도 없다.) "워치만" 기록: 013이 휴대폰으로 넘긴 뒤 저장하는 경로라 006 종료 처리를 거치지 않는다. 013이 정하기 전까지 hold를 만들지 않는다(임시). 대신 결과 화면은 짧은 기록이면 결과 알림 진입에서 똑같이 "저장할까요?"를 묻는다. hold가 없어 기록이 이미 서버로 나가므로 "버리기"를 골라도 지우지 않고 "판정 없이 보관" 안내 문구를 보인다(spec FR-006 예외). **확인 필요(후속: 013)**: 013 수신 저장에도 같은 hold를 걸지. 걸게 되면 이 예외를 없앤다.
 - **Rationale**: clarify 결정을 그대로 따른다. 종료 순간 사용자는 아직 답하지 않았으므로 서버에 올리지 않아야 "버리기"가 로컬 삭제만으로 끝난다. 프로세스 종료 순간에는 코드를 확실히 돌릴 수 없으므로 "앱이 종료되면 보낸다"는 다음 실행 때 보내는 것으로 보장한다. hold를 outbox 행 상태가 아니라 별도 표로 두면 006 종료 뒤 009·004가 추가로 만드는 report·GAP 보충·judgement 행도 같은 조건 하나로 막힌다.
 - **Alternatives considered**: outbox `state`에 `HELD`를 더하면 run 하나에 행이 여러 개 생길 때마다 상태를 맞춰야 하고 001 상태 전이(`PENDING → SYNCING → SYNCED`)를 바꿔야 한다. 결과 화면에서 일정 시간(예: 5분) 뒤 자동 해제는 clarify 결정에 없는 규칙을 더한다. `ProcessLifecycleOwner` `ON_STOP`에서 푸는 방식은 앱을 잠깐 내려도 풀려 버려 "버리기"를 못 하게 된다. WorkManager 지연 작업으로 푸는 방식은 프로세스가 죽어도 돌지만 결과 화면이 열려 있는지 알 수 없다.
 - **결정(001 담당, 2026-10-26)**: 서버는 시작한 지 24시간이 지나도 종료되지 않은 run(`ended_at` 없음)을 만료로 표시한다(001 T179·T180, S15P31E104-264). 행은 지우지 않고 `expiredAt`을 붙여 다른 기기에 알리며, 다른 기기는 보낼 outbox 행이 없으면 그 run을 로컬에서 지운다. 만료 뒤 종료 tracking이 올라오면 서버는 받아서 만료를 푼다(오프라인으로 늦게 올라오는 "보관" 기록 보호). 009는 따로 구현하지 않는다. 만료 전 24시간 동안은 서버에 시작 영역이 남고, 001 `InitialRestore`는 `endedAt`이 없는 서버 run을 완료 기록으로 보지 않는다.
