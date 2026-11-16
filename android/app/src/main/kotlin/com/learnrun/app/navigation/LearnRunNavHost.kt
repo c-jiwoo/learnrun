@@ -14,7 +14,9 @@ import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.ExitTransition
 import androidx.compose.animation.core.MutableTransitionState
 import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInVertically
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -47,6 +49,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
@@ -330,6 +333,7 @@ enum class TopLevelDestination(
 fun visibleTopLevelDestinations(): List<TopLevelDestination> = TopLevelDestination.entries
 
 object NavigationTestTags {
+    const val STARTUP_LOADING = "startup_loading"
     const val BOTTOM_TAB = "bottom_tab_label"
     const val NAV_ISLAND = "nav_island"
     const val TOP_SNACKBAR = "top_snackbar"
@@ -547,6 +551,63 @@ fun LearnRunNavHost(
                 override fun observe(): Flow<TodayRunPlan> = planFlow.filterNotNull()
             }
         }
+    // 기록 탭 화면 모델. 탭 안이 아니라 여기서 만들고 구독해 두어, 처음 기록 탭을 열 때도 모든 카드가 채워진 채로 보이게 한다.
+    val recordsModels: RecordsTabModels? =
+        stageAccountId?.takeIf { signedIn && records != null && recordsWeekly != null }?.let { account ->
+            key(account) {
+                val entryFlow =
+                    remember(account, profiles, planReader) {
+                        combine(
+                            planReader.observe(),
+                            profiles?.observe()?.map { it.userId } ?: flowOf(account),
+                        ) { plan, profileId ->
+                            profileId to
+                                RecordsEntry(readiness = plan.readiness, currentStageNumber = plan.currentStageNumber)
+                        }.filter { it.first == account }.map { it.second }
+                    }
+                val weeklyFlow =
+                    remember(account, recordsWeekly, recordsDate) {
+                        recordsDate.flatMapLatest { recordsWeekly!!.observeWeeklyGuide(it) }
+                    }
+                RecordsTabModels(
+                    account = account,
+                    list =
+                        viewModel<RecordsListViewModel>(recordsOwner, key = "records-list") {
+                            RecordsListViewModel(records!!, entryFlow, weeklyFlow, account)
+                        },
+                    summary = viewModel<SummaryViewModel>(recordsOwner, key = "records-summary") { SummaryViewModel(records!!) },
+                )
+            }
+        }
+    val recordsListState =
+        recordsModels
+            ?.list
+            ?.state
+            ?.collectAsStateWithLifecycle()
+            ?.value
+    val recordsSummaryState =
+        recordsModels
+            ?.summary
+            ?.state
+            ?.collectAsStateWithLifecycle()
+            ?.value
+    val recordsDistanceState = cumulativeDistanceModel?.state?.collectAsStateWithLifecycle()?.value
+    val recordsReady =
+        recordsModels == null ||
+            (
+                recordsListState?.loaded == true &&
+                    recordsSummaryState?.let { it.summary != null || it.failed } == true &&
+                    (cumulativeDistanceModel == null || recordsDistanceState?.let { it.card != null || it.failed } == true)
+            )
+    // 앱을 켜거나 로그인해 계정이 열리면 기록 탭 카드를 다 받을 때까지 로딩 화면을 덮는다. 카드가 하나씩 들어오며 화면이 덜컥거리지
+    // 않게 한다. 저장소가 늦어도 [STARTUP_LOADING_MAX_MILLIS] 뒤에는 걷는다. 한 번 걷으면 이 계정에서는 다시 덮지 않는다.
+    var startupLoaded by remember(recordsOwner) { mutableStateOf(false) }
+    LaunchedEffect(recordsOwner) {
+        delay(STARTUP_LOADING_MAX_MILLIS)
+        startupLoaded = true
+    }
+    LaunchedEffect(recordsReady) { if (recordsReady) startupLoaded = true }
+    val showStartupLoading = !startupLoaded && !recordsReady
     val tabs = visibleTopLevelDestinations()
     // 시작 화면은 처음 한 번만 정한다. 바꾸면 NavHost가 그래프를 새로 만들어 가입 도중 화면이 홈으로 튄다.
     // 009 결과 화면을 닫을 때 갈 곳. runId가 Id 형식이 아니면 003 화면을 열 수 없어 스테이지 화면으로 간다.
@@ -611,842 +672,837 @@ fun LearnRunNavHost(
         val id = Id.parse(runId).getOrNull()
         if (signedIn && stageAccountId != null && id != null) resultSeen?.markSeen(id, ViewOrigin.RESULT_SCREEN)
     }
-    Scaffold(
-        modifier = modifier,
-        // 화면이 바뀌는 사이 NavHost가 비는 프레임에도 기본 검은 바탕 대신 앱 화면 바탕이 보이게 한다(019 FR-013).
-        containerColor = LearnRunTheme.colors.screen,
-        snackbarHost = { if (!hideBottomBar) SnackbarHost(snackbarHostState) },
-        // 첫 실행 흐름·달리는 중·설정 하위 화면에서는 하단 탭을 숨긴다.
-        bottomBar = {
-            if (!hideBottomBar) {
-                LearnRunBottomBar(
-                    tabs = tabs,
-                    navController = navController,
-                    tabSwitch = tabSwitch,
-                    onMeasured = { islandInset = it },
-                    onReselectRoot = { tabReselect.tryEmit(Unit) },
-                )
-            }
-        },
-    ) { innerPadding ->
-        // 탭 첫 화면은 아일랜드 아래까지 그리고 LocalNavIslandInset만큼만 피한다. 나머지 화면은 아일랜드 위에서 끝난다.
-        NavHost(
-            navController = navController,
-            startDestination = startDestination,
-            modifier =
-                Modifier.padding(
-                    start = innerPadding.calculateStartPadding(layoutDirection),
-                    top = innerPadding.calculateTopPadding(),
-                    end = innerPadding.calculateEndPadding(layoutDirection),
-                    bottom = if (underIsland) 0.dp else innerPadding.calculateBottomPadding(),
-                ),
-            // 하단 탭으로 탭 첫 화면끼리 바꿀 때만 겹쳐 보이지 않게 바로 바꾼다. 나머지는 NavHost 기본 crossfade 그대로다.
-            // 홈 탭으로 갈 때는 popUpTo로 홈까지 되돌아가는 pop이라 pop 전환에도 같은 조건을 건다.
-            // 뒤로 가기는 navigate를 거치지 않아 tabSwitch가 비어 있으므로 예전처럼 crossfade한다.
-            enterTransition = { if (tabSwitch.isInstant(this)) EnterTransition.None else DefaultNavTransitions.enterTransition(this) },
-            exitTransition = { if (tabSwitch.isInstant(this)) ExitTransition.None else DefaultNavTransitions.exitTransition(this) },
-            popEnterTransition = { if (tabSwitch.isInstant(this)) EnterTransition.None else DefaultNavTransitions.enterTransition(this) },
-            popExitTransition = { if (tabSwitch.isInstant(this)) ExitTransition.None else DefaultNavTransitions.exitTransition(this) },
-        ) {
-            composable(LearnRunRoutes.SIGNUP) {
-                signupScreen { newAccount ->
-                    // 새 계정은 002 온보딩으로, 기존 계정은 홈으로 간다(US1 AS1).
-                    navController.navigate(if (newAccount) LearnRunRoutes.ONBOARDING else LearnRunRoutes.STAGE) {
-                        popUpTo(LearnRunRoutes.SIGNUP) { inclusive = true }
+    Box(modifier) {
+        Scaffold(
+            modifier = Modifier.fillMaxSize(),
+            // 화면이 바뀌는 사이 NavHost가 비는 프레임에도 기본 검은 바탕 대신 앱 화면 바탕이 보이게 한다(019 FR-013).
+            containerColor = LearnRunTheme.colors.screen,
+            snackbarHost = { if (!hideBottomBar) SnackbarHost(snackbarHostState) },
+            // 첫 실행 흐름·달리는 중·설정 하위 화면에서는 하단 탭을 숨긴다.
+            bottomBar = {
+                if (!hideBottomBar) {
+                    LearnRunBottomBar(
+                        tabs = tabs,
+                        navController = navController,
+                        tabSwitch = tabSwitch,
+                        onMeasured = { islandInset = it },
+                        onReselectRoot = { tabReselect.tryEmit(Unit) },
+                    )
+                }
+            },
+        ) { innerPadding ->
+            // 탭 첫 화면은 아일랜드 아래까지 그리고 LocalNavIslandInset만큼만 피한다. 나머지 화면은 아일랜드 위에서 끝난다.
+            NavHost(
+                navController = navController,
+                startDestination = startDestination,
+                modifier =
+                    Modifier.padding(
+                        start = innerPadding.calculateStartPadding(layoutDirection),
+                        top = innerPadding.calculateTopPadding(),
+                        end = innerPadding.calculateEndPadding(layoutDirection),
+                        bottom = if (underIsland) 0.dp else innerPadding.calculateBottomPadding(),
+                    ),
+                // 하단 탭으로 탭 첫 화면끼리 바꿀 때만 겹쳐 보이지 않게 바로 바꾼다. 나머지는 NavHost 기본 crossfade 그대로다.
+                // 홈 탭으로 갈 때는 popUpTo로 홈까지 되돌아가는 pop이라 pop 전환에도 같은 조건을 건다.
+                // 뒤로 가기는 navigate를 거치지 않아 tabSwitch가 비어 있으므로 예전처럼 crossfade한다.
+                enterTransition = { if (tabSwitch.isInstant(this)) EnterTransition.None else DefaultNavTransitions.enterTransition(this) },
+                exitTransition = { if (tabSwitch.isInstant(this)) ExitTransition.None else DefaultNavTransitions.exitTransition(this) },
+                popEnterTransition = {
+                    if (tabSwitch.isInstant(
+                            this,
+                        )
+                    ) {
+                        EnterTransition.None
+                    } else {
+                        DefaultNavTransitions.enterTransition(this)
+                    }
+                },
+                popExitTransition = { if (tabSwitch.isInstant(this)) ExitTransition.None else DefaultNavTransitions.exitTransition(this) },
+            ) {
+                composable(LearnRunRoutes.SIGNUP) {
+                    signupScreen { newAccount ->
+                        // 새 계정은 002 온보딩으로, 기존 계정은 홈으로 간다(US1 AS1).
+                        navController.navigate(if (newAccount) LearnRunRoutes.ONBOARDING else LearnRunRoutes.STAGE) {
+                            popUpTo(LearnRunRoutes.SIGNUP) { inclusive = true }
+                        }
                     }
                 }
-            }
-            // 002 온보딩(T154). 마치면 권한 설명 → 배터리 안내 → 005 첫 측정 시작 순서로 간다(FR-006). 온보딩으로는 돌아오지 않는다.
-            // 012 RunReminderPrompt가 알림 설정을 저장하고, 002는 onDone·onSkip 결과로 온보딩을 완료한다. 첫 실행 흐름이라 하단 탭은 숨긴다.
-            if (onboardingGraph != null) {
-                onboardingGraph(
-                    this,
-                    navController,
-                    onboardingReminder,
-                    {
-                        navController.navigate(LearnRunRoutes.PERMISSION) {
-                            popUpTo(LearnRunRoutes.ONBOARDING) { inclusive = true }
+                // 002 온보딩(T154). 마치면 권한 설명 → 배터리 안내 → 005 첫 측정 시작 순서로 간다(FR-006). 온보딩으로는 돌아오지 않는다.
+                // 012 RunReminderPrompt가 알림 설정을 저장하고, 002는 onDone·onSkip 결과로 온보딩을 완료한다. 첫 실행 흐름이라 하단 탭은 숨긴다.
+                if (onboardingGraph != null) {
+                    onboardingGraph(
+                        this,
+                        navController,
+                        onboardingReminder,
+                        {
+                            navController.navigate(LearnRunRoutes.PERMISSION) {
+                                popUpTo(LearnRunRoutes.ONBOARDING) { inclusive = true }
+                            }
+                        },
+                    )
+                } else {
+                    composable(LearnRunRoutes.ONBOARDING) {
+                        DestinationPlaceholder(
+                            title = stringResource(R.string.onboarding_placeholder_title),
+                            onBack = { navController.popBackOrStageHome() },
+                        )
+                    }
+                }
+                composable(LearnRunRoutes.STAGE) {
+                    CompositionLocalProvider(LocalNavIslandInset provides tabInset, LocalTabReselect provides tabReselect) {
+                        key(stageAccountId) {
+                            val plan = todayPlan
+                            val homeFailure = homeLoadState as? StageHomeLoadState.Error
+                            if (plan == null || homeFailure != null) {
+                                StageHomeLoadStatus(homeFailure, { stageViewModel?.retry() })
+                            } else {
+                                StageHomeScreen(
+                                    plan = plan,
+                                    lockedContent = {
+                                        AssessmentLockedSlot(
+                                            assessment = assessment,
+                                            onStart = {
+                                                val route = LearnRunRoutes.assessmentStart(MeasurementType.FIRST)
+                                                navController.navigate(route) { launchSingleTop = true }
+                                            },
+                                            onPending = { navController.navigate(AssessmentRoutes.pending(it)) },
+                                        )
+                                    },
+                                    // 시트의 출발은 지난 단계(번호) 아니면 현재 스테이지 기록 유지(null)다. 현재 스테이지면 기록 유지를 명시한다(S15P31E104-594).
+                                    // 홈에서 여는 화면은 launchSingleTop으로 연다. 버튼을 빠르게 두 번 누르면 같은 준비 화면이 두 번 쌓여
+                                    // 뒤로가기를 두 번 눌러야 홈에 왔다(019 U9, 2026-11-15 S20 울트라).
+                                    onStartRun = { lower ->
+                                        navController.navigate(
+                                            LearnRunRoutes.stageRunStart(
+                                                lowerStage = lower,
+                                                currentMaintenance =
+                                                    lower == null,
+                                            ),
+                                        ) { launchSingleTop = true }
+                                    },
+                                    onStartChallenge = {
+                                        navController.navigate(
+                                            LearnRunRoutes.stageRunStart(it),
+                                        ) { launchSingleTop = true }
+                                    },
+                                    onSetNextGoal = { navController.navigate(LearnRunRoutes.nextGoal()) { launchSingleTop = true } },
+                                    isHomeVisible = signedIn && currentRoute == LearnRunRoutes.STAGE,
+                                    onLowerStageSuggestionShown = { stageViewModel?.onLowerStageSuggestionShown(it) },
+                                    modifier = Modifier.testTag(NavigationTestTags.STAGE_HOME),
+                                    topBarContent = homeTopBar,
+                                    progress = homeProgress?.invoke(),
+                                    stageSheetContent = homeStageSheetContent,
+                                    bottomCardContent = homeBottomCard,
+                                )
+                            }
+                        }
+                    }
+                }
+                recordsGraph(
+                    listScreen = {
+                        CompositionLocalProvider(LocalNavIslandInset provides tabInset, LocalTabReselect provides tabReselect) {
+                            val models = recordsModels
+                            if (models != null) {
+                                key(models.account) {
+                                    val model = models.list
+                                    RecordsListRoute(
+                                        model,
+                                        // 앨범은 기록 탭 안 앨범 카드의 "전체"로 연다.
+                                        onOpenAlbum = {
+                                            navController.navigate(
+                                                RecordsDestinations.album(
+                                                    java.time.YearMonth.from(preRunClock.now().atZone(preRunClock.zoneId())),
+                                                ),
+                                            )
+                                        },
+                                        onOpenDetail = { navController.navigate(RecordsDestinations.detail(it.toString())) },
+                                        onOpenGrowth = { navController.navigate(RecordsDestinations.GROWTH) },
+                                        onOpenWeight = { navController.navigate(RecordsDestinations.WEIGHT) },
+                                        // 018 주간 리포트는 저장소가 있을 때만 바로가기 카드로 연다.
+                                        onOpenWeeklyReport = weeklyReports?.let { { navController.navigate(RecordsDestinations.WEEKLY) } },
+                                        cumulativeDistanceViewModel =
+                                            cumulativeDistanceModel ?: distanceMilestones?.let { repository ->
+                                                viewModel<CumulativeDistanceViewModel>(
+                                                    recordsOwner,
+                                                    key = "records-cumulative-distance",
+                                                ) {
+                                                    CumulativeDistanceViewModel(repository)
+                                                }
+                                            },
+                                        summaryViewModel = models.summary,
+                                    )
+                                }
+                            } else {
+                                Column(modifier = Modifier.fillMaxSize()) {
+                                    // 011 기록 저장소가 없을 때만 012 상단 요약을 따로 붙인다. 있으면 011 상단이 RecordsRewardSource로 같은 값을 보인다.
+                                    recordsHeader?.invoke()
+                                    DestinationPlaceholder(
+                                        title = stringResource(R.string.records_home_title),
+                                        tag = NavigationTestTags.RECORDS_HOME,
+                                        modifier = Modifier.weight(1f),
+                                    )
+                                }
+                            }
+                        }
+                    },
+                    detailScreen = { rawId ->
+                        // 아일랜드 아래까지 그리므로 본문 끝을 아일랜드 높이만큼 띄운다.
+                        CompositionLocalProvider(LocalNavIslandInset provides tabInset) {
+                            val id = Id.parse(rawId).getOrNull()
+                            if (signedIn && stageAccountId != null && id != null && records != null && resultSeen != null) {
+                                // 003 측정 체감 강도는 report가 아니라 MeasurementResult에 저장된다.
+                                val assessmentExertion =
+                                    key(stageAccountId, id) {
+                                        val historyFlow = remember(assessment) { assessment?.observeHistory() ?: flowOf(emptyList()) }
+                                        val history by historyFlow.collectAsStateWithLifecycle(initialValue = emptyList())
+                                        history.firstOrNull { it.runId == id }?.perceivedExertion
+                                    }
+                                val model =
+                                    viewModel<RecordDetailViewModel>(recordsOwner, key = "record-detail-$id") {
+                                        RecordDetailViewModel(id, records, resultSeen) { runId, level -> updateRecordRpe(runId, level) }
+                                    }
+                                val detail: @Composable (RecordDetailSlots) -> Unit = { slots ->
+                                    RecordDetailRoute(
+                                        model,
+                                        onBack = { navController.popBackStack() },
+                                        onOpenGraph = { runId ->
+                                            when {
+                                                onOpenRecordGraph != null -> onOpenRecordGraph(runId)
+
+                                                // 011 상세에서 지난 기록의 009 지표 그래프를 연다(009 FR-028).
+                                                metricsScreen != null -> navController.navigate(ReportRoutes.metrics(runId.toString()))
+
+                                                else -> graphUnavailable = true
+                                            }
+                                        },
+                                        onContinueAssessment = { runId -> navController.navigate(AssessmentRoutes.result(runId)) },
+                                        assessmentExertion = assessmentExertion,
+                                        slots = slots,
+                                    )
+                                }
+                                // 오늘의 한 장은 사진을 고르면 상세 대신 카드 화면을 그리므로 상세 본문을 감싼다.
+                                val oldDetail: @Composable () -> Unit = {
+                                    if (detailRecordCard != null) {
+                                        detailRecordCard(id) { section, onShareCard ->
+                                            detail(
+                                                RecordDetailSlots(
+                                                    routeMap = detailRouteMap,
+                                                    fatigue = detailFatigue,
+                                                    recordCard = section,
+                                                    onShareCard = onShareCard,
+                                                ),
+                                            )
+                                        }
+                                    } else {
+                                        detail(RecordDetailSlots(routeMap = detailRouteMap, fatigue = detailFatigue))
+                                    }
+                                }
+                                if (recordResultScreen != null) {
+                                    // 기록 유지·기록 도전은 결과 화면과 같은 화면이다. 열람 표시는 011 상세가 하던 대로 남긴다.
+                                    LaunchedEffect(id, resultSeen) { resultSeen.markSeen(id, ViewOrigin.RECORD_DETAIL) }
+                                    recordResultScreen(
+                                        rawId,
+                                        { navController.popBackStack() },
+                                        { navController.navigate(LearnRunRoutes.settingsItem(SettingsItem.CONSENT)) },
+                                        oldDetail,
+                                    )
+                                } else {
+                                    oldDetail()
+                                }
+                            } else {
+                                DestinationPlaceholder(
+                                    title = stringResource(R.string.records_home_title),
+                                    onBack = { navController.popBackOrStageHome() },
+                                )
+                            }
+                        }
+                    },
+                    growthScreen = {
+                        CompositionLocalProvider(LocalNavIslandInset provides tabInset) {
+                            if (signedIn && stageAccountId != null && records != null) {
+                                key(stageAccountId) {
+                                    val model =
+                                        viewModel<GrowthViewModel>(recordsOwner, key = "records-growth") {
+                                            GrowthViewModel(records)
+                                        }
+                                    GrowthRoute(model, onBack = { navController.popBackStack() })
+                                }
+                            } else {
+                                DestinationPlaceholder(
+                                    title = stringResource(R.string.records_home_title),
+                                    onBack = { navController.popBackOrStageHome() },
+                                )
+                            }
+                        }
+                    },
+                    albumScreen = { rawMonth ->
+                        CompositionLocalProvider(LocalNavIslandInset provides tabInset) {
+                            val account = stageAccountId
+                            if (signedIn && account != null && records != null && albumCards != null) {
+                                key(recordsOwner) {
+                                    val model =
+                                        viewModel<com.learnrun.feature.records.album.AlbumViewModel>(
+                                            recordsOwner,
+                                            key = "records-album-$rawMonth",
+                                        ) {
+                                            com.learnrun.feature.records.album.AlbumViewModel(
+                                                records,
+                                                albumCards,
+                                                preRunClock,
+                                                account,
+                                                runCatching {
+                                                    java.time.YearMonth.parse(
+                                                        rawMonth,
+                                                    )
+                                                }.getOrElse { java.time.YearMonth.from(preRunClock.now().atZone(preRunClock.zoneId())) },
+                                            )
+                                        }
+                                    com.learnrun.feature.records.album.AlbumRoute(
+                                        model,
+                                        onBack = { navController.popBackStack() },
+                                        onOpenDetail = { navController.navigate(RecordsDestinations.detail(it.toString())) },
+                                    )
+                                }
+                            } else {
+                                DestinationPlaceholder(
+                                    title = stringResource(R.string.records_home_title),
+                                    onBack = { navController.popBackOrStageHome() },
+                                )
+                            }
+                        }
+                    },
+                    weightScreen = {
+                        CompositionLocalProvider(LocalNavIslandInset provides tabInset) {
+                            if (signedIn && stageAccountId != null && records != null && weightRecords != null && weightNotices != null) {
+                                key(recordsOwner) {
+                                    val model =
+                                        viewModel<WeightViewModel>(recordsOwner, key = "records-weight") {
+                                            WeightViewModel(records, weightRecords, weightNotices, preRunClock)
+                                        }
+                                    WeightRoute(model) { navController.popBackStack() }
+                                }
+                            } else {
+                                // 자리 표시 화면이 뒤로 키를 그리므로 따로 버튼을 두지 않는다.
+                                DestinationPlaceholder(
+                                    title = stringResource(com.learnrun.feature.records.R.string.weight_unavailable),
+                                    onBack = { navController.popBackOrStageHome() },
+                                )
+                            }
+                        }
+                    },
+                    weeklyListScreen = {
+                        CompositionLocalProvider(LocalNavIslandInset provides tabInset) {
+                            if (signedIn && stageAccountId != null && weeklyReports != null) {
+                                key(stageAccountId) {
+                                    val model =
+                                        viewModel<WeeklyReportListViewModel>(recordsOwner, key = "records-weekly") {
+                                            WeeklyReportListViewModel(
+                                                weeklyReports,
+                                                weeklyConsents?.observeEffective()?.map { it.isGranted(ConsentKind.AI_FEEDBACK) }
+                                                    ?: flowOf(true),
+                                            )
+                                        }
+                                    WeeklyReportListRoute(
+                                        model,
+                                        onBack = { navController.popBackStack() },
+                                        onOpen = { navController.navigate(RecordsDestinations.weekly(it)) },
+                                        consentNotice = {
+                                            AiFeedbackConsentNotice(
+                                                { navController.navigate(LearnRunRoutes.settingsItem(SettingsItem.CONSENT)) },
+                                            )
+                                        },
+                                    )
+                                }
+                            } else {
+                                DestinationPlaceholder(
+                                    title = stringResource(R.string.records_home_title),
+                                    onBack = { navController.popBackOrStageHome() },
+                                )
+                            }
+                        }
+                    },
+                    weeklyDetailScreen = { rawWeek ->
+                        CompositionLocalProvider(LocalNavIslandInset provides tabInset) {
+                            val week = runCatching { LocalDate.parse(rawWeek) }.getOrNull()
+                            if (signedIn && stageAccountId != null && weeklyReports != null && week != null) {
+                                key(stageAccountId, week) {
+                                    val model =
+                                        viewModel<WeeklyReportDetailViewModel>(recordsOwner, key = "records-weekly-$week") {
+                                            WeeklyReportDetailViewModel(week, weeklyReports)
+                                        }
+                                    WeeklyReportDetailRoute(
+                                        model,
+                                        onBack = { navController.popBackStack() },
+                                        onOpenRun = { navController.navigate(RecordsDestinations.detail(it.toString())) },
+                                    )
+                                }
+                            } else {
+                                DestinationPlaceholder(
+                                    title = stringResource(R.string.records_home_title),
+                                    onBack = { navController.popBackOrStageHome() },
+                                )
+                            }
                         }
                     },
                 )
-            } else {
-                composable(LearnRunRoutes.ONBOARDING) {
-                    DestinationPlaceholder(
-                        title = stringResource(R.string.onboarding_placeholder_title),
-                        onBack = { navController.popBackOrStageHome() },
-                    )
-                }
-            }
-            composable(LearnRunRoutes.STAGE) {
-                CompositionLocalProvider(LocalNavIslandInset provides tabInset, LocalTabReselect provides tabReselect) {
-                    key(stageAccountId) {
-                        val plan = todayPlan
-                        val homeFailure = homeLoadState as? StageHomeLoadState.Error
-                        if (plan == null || homeFailure != null) {
-                            StageHomeLoadStatus(homeFailure, { stageViewModel?.retry() })
-                        } else {
-                            StageHomeScreen(
-                                plan = plan,
-                                lockedContent = {
-                                    AssessmentLockedSlot(
-                                        assessment = assessment,
-                                        onStart = {
-                                            val route = LearnRunRoutes.assessmentStart(MeasurementType.FIRST)
-                                            navController.navigate(route) { launchSingleTop = true }
-                                        },
-                                        onPending = { navController.navigate(AssessmentRoutes.pending(it)) },
-                                    )
-                                },
-                                // 시트의 출발은 지난 단계(번호) 아니면 현재 스테이지 기록 유지(null)다. 현재 스테이지면 기록 유지를 명시한다(S15P31E104-594).
-                                // 홈에서 여는 화면은 launchSingleTop으로 연다. 버튼을 빠르게 두 번 누르면 같은 준비 화면이 두 번 쌓여
-                                // 뒤로가기를 두 번 눌러야 홈에 왔다(019 U9, 2026-11-15 S20 울트라).
-                                onStartRun = { lower ->
-                                    navController.navigate(
-                                        LearnRunRoutes.stageRunStart(
-                                            lowerStage = lower,
-                                            currentMaintenance =
-                                                lower == null,
-                                        ),
-                                    ) { launchSingleTop = true }
-                                },
-                                onStartChallenge = { navController.navigate(LearnRunRoutes.stageRunStart(it)) { launchSingleTop = true } },
-                                onSetNextGoal = { navController.navigate(LearnRunRoutes.nextGoal()) { launchSingleTop = true } },
-                                isHomeVisible = signedIn && currentRoute == LearnRunRoutes.STAGE,
-                                onLowerStageSuggestionShown = { stageViewModel?.onLowerStageSuggestionShown(it) },
-                                modifier = Modifier.testTag(NavigationTestTags.STAGE_HOME),
-                                topBarContent = homeTopBar,
-                                progress = homeProgress?.invoke(),
-                                stageSheetContent = homeStageSheetContent,
-                                bottomCardContent = homeBottomCard,
-                            )
-                        }
-                    }
-                }
-            }
-            recordsGraph(
-                listScreen = {
+                composable(LearnRunRoutes.SETTINGS) {
                     CompositionLocalProvider(LocalNavIslandInset provides tabInset, LocalTabReselect provides tabReselect) {
-                        val account = stageAccountId
-                        if (signedIn && account != null && records != null && recordsWeekly != null) {
-                            key(account) {
-                                val entryFlow =
-                                    remember(account, profiles, planReader) {
-                                        combine(
-                                            planReader.observe(),
-                                            profiles?.observe()?.map { it.userId } ?: flowOf(account),
-                                        ) { plan, profileId ->
-                                            profileId to
-                                                RecordsEntry(readiness = plan.readiness, currentStageNumber = plan.currentStageNumber)
-                                        }.filter { it.first == account }.map { it.second }
+                        val voiceOn = voiceGuidance?.enabled?.collectAsStateWithLifecycle()
+                        val scope = rememberCoroutineScope()
+                        SettingsScreen(
+                            summary = settingsSummary?.invoke() ?: SettingsSummary(),
+                            onItemClick = { item -> navController.navigate(LearnRunRoutes.settingsItem(item)) },
+                            voiceGuideOn = voiceOn?.value,
+                            onVoiceGuideChange = { on -> voiceGuidance?.let { scope.launch { it.setEnabled(on) } } },
+                            onWeeklyReportChange =
+                                profiles?.let { repository ->
+                                    { on: Boolean ->
+                                        scope.launch { repository.patch(ProfilePatch(weeklyReportNotificationReceive = Patch.Set(on))) }
+                                        Unit
                                     }
-                                val weeklyFlow =
-                                    remember(account, recordsWeekly, recordsDate) {
-                                        recordsDate.flatMapLatest { recordsWeekly.observeWeeklyGuide(it) }
-                                    }
-                                val model =
-                                    viewModel<RecordsListViewModel>(recordsOwner, key = "records-list") {
-                                        RecordsListViewModel(
-                                            records,
-                                            entryFlow,
-                                            weeklyFlow,
-                                            account,
-                                        )
-                                    }
-                                RecordsListRoute(
-                                    model,
-                                    // 앨범은 기록 탭 안 앨범 카드의 "전체"로 연다.
-                                    onOpenAlbum = {
-                                        navController.navigate(
-                                            RecordsDestinations.album(
-                                                java.time.YearMonth.from(preRunClock.now().atZone(preRunClock.zoneId())),
-                                            ),
-                                        )
-                                    },
-                                    onOpenDetail = { navController.navigate(RecordsDestinations.detail(it.toString())) },
-                                    onOpenGrowth = { navController.navigate(RecordsDestinations.GROWTH) },
-                                    onOpenWeight = { navController.navigate(RecordsDestinations.WEIGHT) },
-                                    // 018 주간 리포트는 저장소가 있을 때만 바로가기 카드로 연다.
-                                    onOpenWeeklyReport = weeklyReports?.let { { navController.navigate(RecordsDestinations.WEEKLY) } },
-                                    cumulativeDistanceViewModel =
-                                        cumulativeDistanceModel ?: distanceMilestones?.let { repository ->
-                                            viewModel<CumulativeDistanceViewModel>(
-                                                recordsOwner,
-                                                key = "records-cumulative-distance",
-                                            ) {
-                                                CumulativeDistanceViewModel(repository)
-                                            }
-                                        },
-                                    summaryViewModel =
-                                        viewModel<SummaryViewModel>(
-                                            recordsOwner,
-                                            key = "records-summary",
-                                        ) {
-                                            SummaryViewModel(records)
-                                        },
-                                )
-                            }
-                        } else {
-                            Column(modifier = Modifier.fillMaxSize()) {
-                                // 011 기록 저장소가 없을 때만 012 상단 요약을 따로 붙인다. 있으면 011 상단이 RecordsRewardSource로 같은 값을 보인다.
-                                recordsHeader?.invoke()
-                                DestinationPlaceholder(
-                                    title = stringResource(R.string.records_home_title),
-                                    tag = NavigationTestTags.RECORDS_HOME,
-                                    modifier = Modifier.weight(1f),
-                                )
-                            }
-                        }
-                    }
-                },
-                detailScreen = { rawId ->
-                    // 아일랜드 아래까지 그리므로 본문 끝을 아일랜드 높이만큼 띄운다.
-                    CompositionLocalProvider(LocalNavIslandInset provides tabInset) {
-                        val id = Id.parse(rawId).getOrNull()
-                        if (signedIn && stageAccountId != null && id != null && records != null && resultSeen != null) {
-                            // 003 측정 체감 강도는 report가 아니라 MeasurementResult에 저장된다.
-                            val assessmentExertion =
-                                key(stageAccountId, id) {
-                                    val historyFlow = remember(assessment) { assessment?.observeHistory() ?: flowOf(emptyList()) }
-                                    val history by historyFlow.collectAsStateWithLifecycle(initialValue = emptyList())
-                                    history.firstOrNull { it.runId == id }?.perceivedExertion
-                                }
-                            val model =
-                                viewModel<RecordDetailViewModel>(recordsOwner, key = "record-detail-$id") {
-                                    RecordDetailViewModel(id, records, resultSeen) { runId, level -> updateRecordRpe(runId, level) }
-                                }
-                            val detail: @Composable (RecordDetailSlots) -> Unit = { slots ->
-                                RecordDetailRoute(
-                                    model,
-                                    onBack = { navController.popBackStack() },
-                                    onOpenGraph = { runId ->
-                                        when {
-                                            onOpenRecordGraph != null -> onOpenRecordGraph(runId)
-
-                                            // 011 상세에서 지난 기록의 009 지표 그래프를 연다(009 FR-028).
-                                            metricsScreen != null -> navController.navigate(ReportRoutes.metrics(runId.toString()))
-
-                                            else -> graphUnavailable = true
-                                        }
-                                    },
-                                    onContinueAssessment = { runId -> navController.navigate(AssessmentRoutes.result(runId)) },
-                                    assessmentExertion = assessmentExertion,
-                                    slots = slots,
-                                )
-                            }
-                            // 오늘의 한 장은 사진을 고르면 상세 대신 카드 화면을 그리므로 상세 본문을 감싼다.
-                            val oldDetail: @Composable () -> Unit = {
-                                if (detailRecordCard != null) {
-                                    detailRecordCard(id) { section, onShareCard ->
-                                        detail(
-                                            RecordDetailSlots(
-                                                routeMap = detailRouteMap,
-                                                fatigue = detailFatigue,
-                                                recordCard = section,
-                                                onShareCard = onShareCard,
-                                            ),
-                                        )
-                                    }
-                                } else {
-                                    detail(RecordDetailSlots(routeMap = detailRouteMap, fatigue = detailFatigue))
-                                }
-                            }
-                            if (recordResultScreen != null) {
-                                // 기록 유지·기록 도전은 결과 화면과 같은 화면이다. 열람 표시는 011 상세가 하던 대로 남긴다.
-                                LaunchedEffect(id, resultSeen) { resultSeen.markSeen(id, ViewOrigin.RECORD_DETAIL) }
-                                recordResultScreen(
-                                    rawId,
-                                    { navController.popBackStack() },
-                                    { navController.navigate(LearnRunRoutes.settingsItem(SettingsItem.CONSENT)) },
-                                    oldDetail,
-                                )
-                            } else {
-                                oldDetail()
-                            }
-                        } else {
-                            DestinationPlaceholder(
-                                title = stringResource(R.string.records_home_title),
-                                onBack = { navController.popBackOrStageHome() },
-                            )
-                        }
-                    }
-                },
-                growthScreen = {
-                    CompositionLocalProvider(LocalNavIslandInset provides tabInset) {
-                        if (signedIn && stageAccountId != null && records != null) {
-                            key(stageAccountId) {
-                                val model =
-                                    viewModel<GrowthViewModel>(recordsOwner, key = "records-growth") {
-                                        GrowthViewModel(records)
-                                    }
-                                GrowthRoute(model, onBack = { navController.popBackStack() })
-                            }
-                        } else {
-                            DestinationPlaceholder(
-                                title = stringResource(R.string.records_home_title),
-                                onBack = { navController.popBackOrStageHome() },
-                            )
-                        }
-                    }
-                },
-                albumScreen = { rawMonth ->
-                    CompositionLocalProvider(LocalNavIslandInset provides tabInset) {
-                        val account = stageAccountId
-                        if (signedIn && account != null && records != null && albumCards != null) {
-                            key(recordsOwner) {
-                                val model =
-                                    viewModel<com.learnrun.feature.records.album.AlbumViewModel>(
-                                        recordsOwner,
-                                        key = "records-album-$rawMonth",
-                                    ) {
-                                        com.learnrun.feature.records.album.AlbumViewModel(
-                                            records,
-                                            albumCards,
-                                            preRunClock,
-                                            account,
-                                            runCatching {
-                                                java.time.YearMonth.parse(
-                                                    rawMonth,
-                                                )
-                                            }.getOrElse { java.time.YearMonth.from(preRunClock.now().atZone(preRunClock.zoneId())) },
-                                        )
-                                    }
-                                com.learnrun.feature.records.album.AlbumRoute(
-                                    model,
-                                    onBack = { navController.popBackStack() },
-                                    onOpenDetail = { navController.navigate(RecordsDestinations.detail(it.toString())) },
-                                )
-                            }
-                        } else {
-                            DestinationPlaceholder(
-                                title = stringResource(R.string.records_home_title),
-                                onBack = { navController.popBackOrStageHome() },
-                            )
-                        }
-                    }
-                },
-                weightScreen = {
-                    CompositionLocalProvider(LocalNavIslandInset provides tabInset) {
-                        if (signedIn && stageAccountId != null && records != null && weightRecords != null && weightNotices != null) {
-                            key(recordsOwner) {
-                                val model =
-                                    viewModel<WeightViewModel>(recordsOwner, key = "records-weight") {
-                                        WeightViewModel(records, weightRecords, weightNotices, preRunClock)
-                                    }
-                                WeightRoute(model) { navController.popBackStack() }
-                            }
-                        } else {
-                            // 자리 표시 화면이 뒤로 키를 그리므로 따로 버튼을 두지 않는다.
-                            DestinationPlaceholder(
-                                title = stringResource(com.learnrun.feature.records.R.string.weight_unavailable),
-                                onBack = { navController.popBackOrStageHome() },
-                            )
-                        }
-                    }
-                },
-                weeklyListScreen = {
-                    CompositionLocalProvider(LocalNavIslandInset provides tabInset) {
-                        if (signedIn && stageAccountId != null && weeklyReports != null) {
-                            key(stageAccountId) {
-                                val model =
-                                    viewModel<WeeklyReportListViewModel>(recordsOwner, key = "records-weekly") {
-                                        WeeklyReportListViewModel(
-                                            weeklyReports,
-                                            weeklyConsents?.observeEffective()?.map { it.isGranted(ConsentKind.AI_FEEDBACK) }
-                                                ?: flowOf(true),
-                                        )
-                                    }
-                                WeeklyReportListRoute(
-                                    model,
-                                    onBack = { navController.popBackStack() },
-                                    onOpen = { navController.navigate(RecordsDestinations.weekly(it)) },
-                                    consentNotice = {
-                                        AiFeedbackConsentNotice(
-                                            { navController.navigate(LearnRunRoutes.settingsItem(SettingsItem.CONSENT)) },
-                                        )
-                                    },
-                                )
-                            }
-                        } else {
-                            DestinationPlaceholder(
-                                title = stringResource(R.string.records_home_title),
-                                onBack = { navController.popBackOrStageHome() },
-                            )
-                        }
-                    }
-                },
-                weeklyDetailScreen = { rawWeek ->
-                    CompositionLocalProvider(LocalNavIslandInset provides tabInset) {
-                        val week = runCatching { LocalDate.parse(rawWeek) }.getOrNull()
-                        if (signedIn && stageAccountId != null && weeklyReports != null && week != null) {
-                            key(stageAccountId, week) {
-                                val model =
-                                    viewModel<WeeklyReportDetailViewModel>(recordsOwner, key = "records-weekly-$week") {
-                                        WeeklyReportDetailViewModel(week, weeklyReports)
-                                    }
-                                WeeklyReportDetailRoute(
-                                    model,
-                                    onBack = { navController.popBackStack() },
-                                    onOpenRun = { navController.navigate(RecordsDestinations.detail(it.toString())) },
-                                )
-                            }
-                        } else {
-                            DestinationPlaceholder(
-                                title = stringResource(R.string.records_home_title),
-                                onBack = { navController.popBackOrStageHome() },
-                            )
-                        }
-                    }
-                },
-            )
-            composable(LearnRunRoutes.SETTINGS) {
-                CompositionLocalProvider(LocalNavIslandInset provides tabInset, LocalTabReselect provides tabReselect) {
-                    val voiceOn = voiceGuidance?.enabled?.collectAsStateWithLifecycle()
-                    val scope = rememberCoroutineScope()
-                    SettingsScreen(
-                        summary = settingsSummary?.invoke() ?: SettingsSummary(),
-                        onItemClick = { item -> navController.navigate(LearnRunRoutes.settingsItem(item)) },
-                        voiceGuideOn = voiceOn?.value,
-                        onVoiceGuideChange = { on -> voiceGuidance?.let { scope.launch { it.setEnabled(on) } } },
-                        onWeeklyReportChange =
-                            profiles?.let { repository ->
-                                { on: Boolean ->
-                                    scope.launch { repository.patch(ProfilePatch(weeklyReportNotificationReceive = Patch.Set(on))) }
-                                    Unit
-                                }
-                            },
-                    )
-                }
-            }
-            composable(LearnRunRoutes.PERMISSION) {
-                if (permissionStateProvider != null) {
-                    // 온보딩을 지우고 들어오므로 뒤에 화면이 없다. 뒤로 가면 홈으로 간다(019 FR-010).
-                    PermissionFlowRoute(
-                        provider = permissionStateProvider,
-                        onFinished = {
-                            navController.navigate(LearnRunRoutes.BATTERY_GUIDE) {
-                                popUpTo(LearnRunRoutes.PERMISSION) { inclusive = true }
-                            }
-                        },
-                        onBack = { navController.popBackOrStageHome() },
-                    )
-                } else {
-                    DestinationPlaceholder(
-                        title = stringResource(R.string.settings_item_permission),
-                        onBack = { navController.popBackOrStageHome() },
-                    )
-                }
-            }
-            composable(LearnRunRoutes.BATTERY_GUIDE) {
-                if (permissionStateProvider != null) {
-                    BatteryGuideRoute(
-                        provider = permissionStateProvider,
-                        onFinished = {
-                            // 스테이지가 이미 있으면 첫 측정을 다시 권하지 않고 홈으로 보낸다(S15P31E104-549).
-                            navController.navigate(firstRunFlowExit(stageReady)) {
-                                popUpTo(LearnRunRoutes.BATTERY_GUIDE) { inclusive = true }
-                                launchSingleTop = true
-                            }
-                        },
-                        onBack = { navController.popBackOrStageHome() },
-                    )
-                } else {
-                    DestinationPlaceholder(
-                        title = stringResource(R.string.settings_item_battery),
-                        onBack = { navController.popBackOrStageHome() },
-                    )
-                }
-            }
-            // 기존 호출의 run-start는 첫 측정 준비로 이어 준다.
-            composable(LearnRunRoutes.RUN_START) {
-                LaunchedEffect(Unit) {
-                    navController.navigate(LearnRunRoutes.assessmentStart(MeasurementType.FIRST)) {
-                        popUpTo(LearnRunRoutes.RUN_START) { inclusive = true }
-                    }
-                }
-            }
-            composable(
-                LearnRunRoutes.STAGE_RUN_START,
-                arguments =
-                    listOf(
-                        // 문자열로 받아 숫자가 아니면 도전 대상 없이(기본 선택) 연다.
-                        navArgument(LearnRunRoutes.STAGE_RUN_CHALLENGE) {
-                            type = NavType.StringType
-                            nullable = true
-                            defaultValue = null
-                        },
-                        navArgument(LearnRunRoutes.STAGE_RUN_LOWER) {
-                            type = NavType.StringType
-                            nullable = true
-                            defaultValue = null
-                        },
-                        navArgument(LearnRunRoutes.STAGE_RUN_MAINTENANCE) {
-                            type = NavType.StringType
-                            nullable = true
-                            defaultValue = null
-                        },
-                    ),
-            ) { backStackEntry ->
-                val challengeTarget = backStackEntry.arguments?.getString(LearnRunRoutes.STAGE_RUN_CHALLENGE)?.toIntOrNull()
-                val lowerStage = backStackEntry.arguments?.getString(LearnRunRoutes.STAGE_RUN_LOWER)?.toIntOrNull()
-                val currentMaintenance = backStackEntry.arguments?.getString(LearnRunRoutes.STAGE_RUN_MAINTENANCE) == "true"
-                val plan = todayPlan
-                when {
-                    plan == null -> {
-                        StagePlanLoading()
-                    }
-
-                    plan.readiness == StageReadiness.NEEDS_ONBOARDING -> {
-                        LaunchedEffect(Unit) {
-                            navController.navigate(LearnRunRoutes.ONBOARDING) {
-                                popUpTo(LearnRunRoutes.STAGE_RUN_START) { inclusive = true }
-                            }
-                        }
-                    }
-
-                    plan.readiness == StageReadiness.NEEDS_FIRST_ASSESSMENT -> {
-                        LaunchedEffect(Unit) {
-                            navController.navigate(LearnRunRoutes.FIRST_ASSESSMENT_START) {
-                                popUpTo(LearnRunRoutes.STAGE_RUN_START) { inclusive = true }
-                            }
-                        }
-                    }
-
-                    plan.readiness == StageReadiness.NEEDS_LADDER_SELECTION -> {
-                        PendingSelectionRedirect(
-                            assessment = assessment,
-                            onPending = {
-                                navController.navigate(AssessmentRoutes.pending(it)) {
-                                    popUpTo(LearnRunRoutes.STAGE_RUN_START) { inclusive = true }
-                                }
-                            },
-                            onBack = { navController.popBackStack() },
+                                },
                         )
                     }
-
-                    else -> {
-                        PreRunStart(
-                            entry = PreRunRoute.stage(challengeTarget, lowerStage, currentMaintenance),
-                            reader = planReader,
-                            profiles = profiles,
-                            stages = stages,
-                            accountId = stageAccountId,
-                            drafts = preRunDrafts,
-                            weather = preRunWeather,
-                            clock = preRunClock,
-                            ids = preRunIds,
-                            controller = preRunController,
-                            gps = preRunGps,
-                            gpsMonitor = preRunGpsMonitor,
-                            permissions = permissionStateProvider,
-                            watchStatus = preRunWatchStatus,
-                            watchSender = preRunWatchSender,
-                            onWatchSettings = { navController.navigate(LearnRunRoutes.settingsItem(SettingsItem.WATCH)) },
-                            onRequestWatchPermission = requestWatchPermission,
-                            onOpenRun = {
-                                navController.navigate(LearnRunRoutes.RUN) {
-                                    popUpTo(LearnRunRoutes.STAGE_RUN_START) { inclusive = true }
+                }
+                composable(LearnRunRoutes.PERMISSION) {
+                    if (permissionStateProvider != null) {
+                        // 온보딩을 지우고 들어오므로 뒤에 화면이 없다. 뒤로 가면 홈으로 간다(019 FR-010).
+                        PermissionFlowRoute(
+                            provider = permissionStateProvider,
+                            onFinished = {
+                                navController.navigate(LearnRunRoutes.BATTERY_GUIDE) {
+                                    popUpTo(LearnRunRoutes.PERMISSION) { inclusive = true }
+                                }
+                            },
+                            onBack = { navController.popBackOrStageHome() },
+                        )
+                    } else {
+                        DestinationPlaceholder(
+                            title = stringResource(R.string.settings_item_permission),
+                            onBack = { navController.popBackOrStageHome() },
+                        )
+                    }
+                }
+                composable(LearnRunRoutes.BATTERY_GUIDE) {
+                    if (permissionStateProvider != null) {
+                        BatteryGuideRoute(
+                            provider = permissionStateProvider,
+                            onFinished = {
+                                // 스테이지가 이미 있으면 첫 측정을 다시 권하지 않고 홈으로 보낸다(S15P31E104-549).
+                                navController.navigate(firstRunFlowExit(stageReady)) {
+                                    popUpTo(LearnRunRoutes.BATTERY_GUIDE) { inclusive = true }
                                     launchSingleTop = true
                                 }
                             },
                             onBack = { navController.popBackOrStageHome() },
-                            onHome = { navController.goStageHome() },
-                            onSetNextGoal = { navController.navigate(LearnRunRoutes.nextGoal()) },
-                            modifier = Modifier.testTag("run_start_stage"),
+                        )
+                    } else {
+                        DestinationPlaceholder(
+                            title = stringResource(R.string.settings_item_battery),
+                            onBack = { navController.popBackOrStageHome() },
                         )
                     }
                 }
-            }
-            composable(
-                LearnRunRoutes.NEXT_GOAL,
-                arguments =
-                    listOf(
-                        navArgument(LearnRunRoutes.NEXT_GOAL_MEASUREMENT) {
-                            type = NavType.StringType
-                            nullable = true
-                            defaultValue = null
-                        },
-                    ),
-            ) { entry ->
-                val measurementId =
-                    entry.arguments
-                        ?.getString(LearnRunRoutes.NEXT_GOAL_MEASUREMENT)
-                        ?.let { Id.parse(it).getOrNull() }
-                val preview = previewNextJourney
-                val start = startNextJourney
-                if (preview != null && start != null) {
-                    val nextGoalViewModel =
-                        viewModel(key = "next-goal-$stageAccountId-$measurementId") {
-                            NextGoalViewModel(preview, start, planReader, measurementId)
+                // 기존 호출의 run-start는 첫 측정 준비로 이어 준다.
+                composable(LearnRunRoutes.RUN_START) {
+                    LaunchedEffect(Unit) {
+                        navController.navigate(LearnRunRoutes.assessmentStart(MeasurementType.FIRST)) {
+                            popUpTo(LearnRunRoutes.RUN_START) { inclusive = true }
                         }
-                    NextGoalRoute(
-                        viewModel = nextGoalViewModel,
-                        onBack = { navController.popBackOrStageHome() },
-                        onReassess = { navController.navigate(AssessmentRoutes.REASSESS) },
-                        onStarted = { navController.goStageHome() },
-                        modifier = Modifier.testTag(NavigationTestTags.NEXT_GOAL),
-                    )
-                } else {
-                    DestinationPlaceholder(
-                        title = stringResource(com.learnrun.feature.stage.R.string.next_goal_title),
-                        tag = NavigationTestTags.NEXT_GOAL,
-                        onBack = { navController.popBackOrStageHome() },
-                    )
-                }
-            }
-            composable(LearnRunRoutes.FIRST_ASSESSMENT_START) {
-                PreRunStart(
-                    entry = PreRunRoute.assessment(MeasurementType.FIRST),
-                    reader = planReader,
-                    profiles = profiles,
-                    stages = stages,
-                    accountId = stageAccountId,
-                    drafts = preRunDrafts,
-                    weather = preRunWeather,
-                    clock = preRunClock,
-                    ids = preRunIds,
-                    controller = preRunController,
-                    gps = preRunGps,
-                    gpsMonitor = preRunGpsMonitor,
-                    permissions = permissionStateProvider,
-                    watchStatus = preRunWatchStatus,
-                    watchSender = preRunWatchSender,
-                    onWatchSettings = { navController.navigate(LearnRunRoutes.settingsItem(SettingsItem.WATCH)) },
-                    onRequestWatchPermission = requestWatchPermission,
-                    onOpenRun = {
-                        navController.navigate(LearnRunRoutes.RUN) {
-                            popUpTo(LearnRunRoutes.FIRST_ASSESSMENT_START) { inclusive = true }
-                            launchSingleTop = true
-                        }
-                    },
-                    onBack = { navController.popBackOrStageHome() },
-                    onHome = { navController.goStageHome() },
-                    onSetNextGoal = { navController.navigate(LearnRunRoutes.nextGoal()) },
-                    modifier = Modifier.testTag("run_start_assessment_first"),
-                )
-            }
-            composable(LearnRunRoutes.REASSESSMENT_START) {
-                PreRunStart(
-                    entry = PreRunRoute.assessment(MeasurementType.REASSESSMENT),
-                    reader = planReader,
-                    profiles = profiles,
-                    stages = stages,
-                    accountId = stageAccountId,
-                    drafts = preRunDrafts,
-                    weather = preRunWeather,
-                    clock = preRunClock,
-                    ids = preRunIds,
-                    controller = preRunController,
-                    gps = preRunGps,
-                    gpsMonitor = preRunGpsMonitor,
-                    permissions = permissionStateProvider,
-                    watchStatus = preRunWatchStatus,
-                    watchSender = preRunWatchSender,
-                    onWatchSettings = { navController.navigate(LearnRunRoutes.settingsItem(SettingsItem.WATCH)) },
-                    onRequestWatchPermission = requestWatchPermission,
-                    onOpenRun = {
-                        navController.navigate(LearnRunRoutes.RUN) {
-                            popUpTo(LearnRunRoutes.REASSESSMENT_START) { inclusive = true }
-                            launchSingleTop = true
-                        }
-                    },
-                    onBack = { navController.popBackOrStageHome() },
-                    onHome = { navController.goStageHome() },
-                    onSetNextGoal = { navController.navigate(LearnRunRoutes.nextGoal()) },
-                    modifier = Modifier.testTag("run_start_assessment_reassessment"),
-                )
-            }
-            composable(LearnRunRoutes.RUN) {
-                if (runScreen != null) {
-                    val scope = rememberCoroutineScope()
-                    val discardedMessage = stringResource(R.string.run_discarded_short)
-                    val backBlockedMessage = stringResource(R.string.run_back_blocked)
-                    // 달리는 중(일시정지 포함)에는 시스템 뒤로가기로 나가지 않는다. 실수로 나가면 기록이 끊기므로 화면 안 일시정지·종료로만
-                    // 나간다(019 QA 하단 탭 없는 화면 표). 누를 때만 짧게 안내하고, 연달아 눌러도 안내가 쌓이지 않게 앞 안내는 거둔다.
-                    var backBlockedHint by remember { mutableStateOf<Job?>(null) }
-                    BackHandler {
-                        backBlockedHint?.cancel()
-                        backBlockedHint = scope.launch { snackbarHostState.showSnackbar(backBlockedMessage) }
                     }
-                    runScreen(
-                        { runId ->
-                            navController.navigate(LearnRunRoutes.runResult(runId)) {
-                                popUpTo(LearnRunRoutes.RUN) { inclusive = true }
-                            }
-                        },
-                        {
-                            // 워밍업 3분을 못 채운 기록은 저장하지 않았다. 결과 화면 없이 홈으로 돌아가 알린다(009 FR-006, 2026-11-06).
-                            navController.goStageHome()
-                            scope.launch { snackbarHostState.showSnackbar(discardedMessage) }
-                        },
-                        { runId ->
-                            // 측정은 009 결과를 거치면 그 화면이 하단 탭 있는 화면이라 한 프레임 탭과 아래 여백이 생겨 검게 깜빡인다(019 FR-013, QA-08).
-                            // 003 결과로 바로 가고, 009가 하던 결과 열람 기록만 남긴다.
-                            scope.launch { markResultSeen(runId) }
-                            val id = Id.parse(runId).getOrNull()
-                            // runId는 006이 만든 값이라 늘 읽힌다. 못 읽으면 009가 "기록을 찾을 수 없어요"로 받아 주도록 예전 경로로 보낸다.
-                            navController.navigate(id?.let(AssessmentRoutes::result) ?: LearnRunRoutes.runResult(runId)) {
-                                popUpTo(LearnRunRoutes.RUN) { inclusive = true }
-                            }
-                        },
-                    )
-                } else {
-                    DestinationPlaceholder(title = stringResource(R.string.run_title), onBack = { navController.popBackOrStageHome() })
                 }
-            }
-            // 009 결과 화면. resultScreen이 없으면(화면 뼈대 테스트) 009 자리 표시 화면이다.
-            // 닫기는 들어온 경로와 측정 기록 여부로 정한다(FR-037, T047 closeReport). 측정 기록은 003 결과 route로 넘긴다.
-            reportGraph(
-                resultScreen =
-                    resultScreen?.let { screen ->
-                        { runId ->
-                            CompositionLocalProvider(LocalNavIslandInset provides tabInset) {
-                                LaunchedEffect(runId, recordsOwner, resultSeen) { markResultSeen(runId) }
-                                screen(
-                                    runId,
-                                    { navController.closeReport(runId, isAssessment = false, routes = reportExitRoutes) },
-                                    { id -> navController.closeReport(id, isAssessment = true, routes = reportExitRoutes) },
-                                    { navController.navigate(ReportRoutes.metrics(runId)) },
-                                    { navController.navigate(LearnRunRoutes.settingsItem(SettingsItem.CONSENT)) },
-                                )
-                            }
-                        }
-                    },
-                metricsScreen =
-                    metricsScreen?.let { screen ->
-                        { runId ->
-                            CompositionLocalProvider(LocalNavIslandInset provides tabInset) {
-                                screen(runId) { navController.popBackStack() }
-                            }
-                        }
-                    },
-            )
-            // 003 측정 결과·사다리 제안·실력 측정.
-            assessmentGraph(
-                repository = assessment,
-                navigation =
-                    AssessmentNavigation(
-                        toProposal = { reservationId ->
-                            navController.navigate(AssessmentRoutes.recommend(reservationId)) {
-                                popUpTo(AssessmentRoutes.RESULT) { inclusive = true }
-                            }
-                        },
-                        // 재측정이 지금 여정 1단계 이상이면 수준 안내로 간다. 결과 화면은 뒤로 가기에 남기지 않는다(T127).
-                        toLevel = { runId ->
-                            navController.navigate(AssessmentRoutes.level(runId)) {
-                                popUpTo(AssessmentRoutes.RESULT) { inclusive = true }
-                            }
-                        },
-                        // 004 다음 목표 대기 중 재측정은 수준 판단 없이 다음 목표 정하기로 측정을 넘긴다(003 T115, 004 contracts §6).
-                        toNextGoal = { measurementId ->
-                            navController.navigate(LearnRunRoutes.nextGoal(measurementId)) {
-                                popUpTo(AssessmentRoutes.RESULT) { inclusive = true }
-                            }
-                        },
-                        // 실력 측정 진입(assessment/reassess)은 뒤로 가기에 남기지 않는다.
-                        toMeasurementStart = {
-                            val type =
-                                if (
-                                    navController.currentDestination?.route == AssessmentRoutes.REASSESS ||
-                                    todayPlan?.readiness == StageReadiness.READY
-                                ) {
-                                    MeasurementType.REASSESSMENT
-                                } else {
-                                    MeasurementType.FIRST
-                                }
-                            navController.navigateToMeasurementStart(type)
-                        },
-                        onFinished = {
-                            navController.navigate(LearnRunRoutes.STAGE) {
-                                popUpTo(navController.homeRootId())
-                                launchSingleTop = true
-                            }
-                        },
-                        runRouteMap = assessmentRouteMap,
-                        // 결과·수준 안내를 그냥 닫으면 홈으로 간다(019 FR-011). 첫 실행 흐름은 앞 화면을 모두 지우고 와서 뒤에 화면이 없다.
-                        onClose = { navController.goStageHome() },
-                    ),
-            )
-            // 스위치 항목(음성 안내)은 메인에서 바로 바꿔 따로 route가 없다.
-            visibleSettingsItems().filter { !it.toggle }.forEach { item ->
-                composable(LearnRunRoutes.settingsItem(item)) {
-                    val onBack: () -> Unit = { navController.popBackStack() }
+                composable(
+                    LearnRunRoutes.STAGE_RUN_START,
+                    arguments =
+                        listOf(
+                            // 문자열로 받아 숫자가 아니면 도전 대상 없이(기본 선택) 연다.
+                            navArgument(LearnRunRoutes.STAGE_RUN_CHALLENGE) {
+                                type = NavType.StringType
+                                nullable = true
+                                defaultValue = null
+                            },
+                            navArgument(LearnRunRoutes.STAGE_RUN_LOWER) {
+                                type = NavType.StringType
+                                nullable = true
+                                defaultValue = null
+                            },
+                            navArgument(LearnRunRoutes.STAGE_RUN_MAINTENANCE) {
+                                type = NavType.StringType
+                                nullable = true
+                                defaultValue = null
+                            },
+                        ),
+                ) { backStackEntry ->
+                    val challengeTarget = backStackEntry.arguments?.getString(LearnRunRoutes.STAGE_RUN_CHALLENGE)?.toIntOrNull()
+                    val lowerStage = backStackEntry.arguments?.getString(LearnRunRoutes.STAGE_RUN_LOWER)?.toIntOrNull()
+                    val currentMaintenance = backStackEntry.arguments?.getString(LearnRunRoutes.STAGE_RUN_MAINTENANCE) == "true"
+                    val plan = todayPlan
                     when {
-                        // 계정은 프로필 화면 하나에서 닉네임·로그아웃·기록 초기화·계정 삭제를 한다(디자인 177~180).
-                        accountScreen != null && item.group == SettingsGroup.ACCOUNT -> {
-                            accountScreen(item, onBack) {
+                        plan == null -> {
+                            StagePlanLoading()
+                        }
+
+                        plan.readiness == StageReadiness.NEEDS_ONBOARDING -> {
+                            LaunchedEffect(Unit) {
                                 navController.navigate(LearnRunRoutes.ONBOARDING) {
-                                    popUpTo(navController.homeRootId()) { inclusive = true }
+                                    popUpTo(LearnRunRoutes.STAGE_RUN_START) { inclusive = true }
                                 }
                             }
                         }
 
-                        item == SettingsItem.CONSENT && consentSettings != null -> {
-                            consentSettings(onBack)
+                        plan.readiness == StageReadiness.NEEDS_FIRST_ASSESSMENT -> {
+                            LaunchedEffect(Unit) {
+                                navController.navigate(LearnRunRoutes.FIRST_ASSESSMENT_START) {
+                                    popUpTo(LearnRunRoutes.STAGE_RUN_START) { inclusive = true }
+                                }
+                            }
                         }
 
-                        // 012 설정 > 달리기 알림(FR-021).
-                        item == SettingsItem.NOTIFICATION && notificationSettings != null -> {
-                            notificationSettings(onBack)
-                        }
-
-                        // 013 워치·Health Connect 연결(US1).
-                        item == SettingsItem.WATCH && watchSettings != null -> {
-                            watchSettings(onBack)
-                        }
-
-                        // 019 FR-012: 앱 안 처리방침 화면. 권한 저장소 없이도 그린다.
-                        item == SettingsItem.PRIVACY_POLICY -> {
-                            PrivacyPolicyScreen(onBack = onBack)
-                        }
-
-                        permissionStateProvider == null -> {
-                            DestinationPlaceholder(title = stringResource(item.title), onBack = { navController.popBackOrStageHome() })
-                        }
-
-                        // 권한 상태 안의 "기록이 끊겨요"도 설정 목록의 같은 항목 route로 보낸다.
-                        item == SettingsItem.PERMISSION -> {
-                            PermissionSettingsRoute(
-                                provider = permissionStateProvider,
-                                onOpenBatteryGuide = { navController.navigate(LearnRunRoutes.settingsItem(SettingsItem.BATTERY)) },
-                                onBack = onBack,
+                        plan.readiness == StageReadiness.NEEDS_LADDER_SELECTION -> {
+                            PendingSelectionRedirect(
+                                assessment = assessment,
+                                onPending = {
+                                    navController.navigate(AssessmentRoutes.pending(it)) {
+                                        popUpTo(LearnRunRoutes.STAGE_RUN_START) { inclusive = true }
+                                    }
+                                },
+                                onBack = { navController.popBackStack() },
                             )
-                        }
-
-                        // 002 설정 "운동 목표"·"주간 빈도". 두 행은 각자 자기 항목만 보이는 화면을 연다.
-                        item == SettingsItem.GOAL || item == SettingsItem.WEEKLY_FREQUENCY -> {
-                            GoalSettingsRoute(
-                                viewModel = hiltViewModel(),
-                                onBack = onBack,
-                                onReassess = { navController.navigate(AssessmentRoutes.REASSESS) },
-                                section =
-                                    if (item == SettingsItem.GOAL) GoalSettingsSection.GOAL else GoalSettingsSection.WEEKLY_FREQUENCY,
-                                onJourneyReplaced = { navController.goStageHome() },
-                            )
-                        }
-
-                        // 설정에서 다시 연 배터리 안내는 끝나면 이전 화면으로 돌아간다(FR-011).
-                        item == SettingsItem.BATTERY -> {
-                            BatteryGuideRoute(provider = permissionStateProvider, onFinished = onBack, onBack = onBack)
                         }
 
                         else -> {
-                            DestinationPlaceholder(title = stringResource(item.title), onBack = { navController.popBackOrStageHome() })
+                            PreRunStart(
+                                entry = PreRunRoute.stage(challengeTarget, lowerStage, currentMaintenance),
+                                reader = planReader,
+                                profiles = profiles,
+                                stages = stages,
+                                accountId = stageAccountId,
+                                drafts = preRunDrafts,
+                                weather = preRunWeather,
+                                clock = preRunClock,
+                                ids = preRunIds,
+                                controller = preRunController,
+                                gps = preRunGps,
+                                gpsMonitor = preRunGpsMonitor,
+                                permissions = permissionStateProvider,
+                                watchStatus = preRunWatchStatus,
+                                watchSender = preRunWatchSender,
+                                onWatchSettings = { navController.navigate(LearnRunRoutes.settingsItem(SettingsItem.WATCH)) },
+                                onRequestWatchPermission = requestWatchPermission,
+                                onOpenRun = {
+                                    navController.navigate(LearnRunRoutes.RUN) {
+                                        popUpTo(LearnRunRoutes.STAGE_RUN_START) { inclusive = true }
+                                        launchSingleTop = true
+                                    }
+                                },
+                                onBack = { navController.popBackOrStageHome() },
+                                onHome = { navController.goStageHome() },
+                                onSetNextGoal = { navController.navigate(LearnRunRoutes.nextGoal()) },
+                                modifier = Modifier.testTag("run_start_stage"),
+                            )
+                        }
+                    }
+                }
+                composable(
+                    LearnRunRoutes.NEXT_GOAL,
+                    arguments =
+                        listOf(
+                            navArgument(LearnRunRoutes.NEXT_GOAL_MEASUREMENT) {
+                                type = NavType.StringType
+                                nullable = true
+                                defaultValue = null
+                            },
+                        ),
+                ) { entry ->
+                    val measurementId =
+                        entry.arguments
+                            ?.getString(LearnRunRoutes.NEXT_GOAL_MEASUREMENT)
+                            ?.let { Id.parse(it).getOrNull() }
+                    val preview = previewNextJourney
+                    val start = startNextJourney
+                    if (preview != null && start != null) {
+                        val nextGoalViewModel =
+                            viewModel(key = "next-goal-$stageAccountId-$measurementId") {
+                                NextGoalViewModel(preview, start, planReader, measurementId)
+                            }
+                        NextGoalRoute(
+                            viewModel = nextGoalViewModel,
+                            onBack = { navController.popBackOrStageHome() },
+                            onReassess = { navController.navigate(AssessmentRoutes.REASSESS) },
+                            onStarted = { navController.goStageHome() },
+                            modifier = Modifier.testTag(NavigationTestTags.NEXT_GOAL),
+                        )
+                    } else {
+                        DestinationPlaceholder(
+                            title = stringResource(com.learnrun.feature.stage.R.string.next_goal_title),
+                            tag = NavigationTestTags.NEXT_GOAL,
+                            onBack = { navController.popBackOrStageHome() },
+                        )
+                    }
+                }
+                composable(LearnRunRoutes.FIRST_ASSESSMENT_START) {
+                    PreRunStart(
+                        entry = PreRunRoute.assessment(MeasurementType.FIRST),
+                        reader = planReader,
+                        profiles = profiles,
+                        stages = stages,
+                        accountId = stageAccountId,
+                        drafts = preRunDrafts,
+                        weather = preRunWeather,
+                        clock = preRunClock,
+                        ids = preRunIds,
+                        controller = preRunController,
+                        gps = preRunGps,
+                        gpsMonitor = preRunGpsMonitor,
+                        permissions = permissionStateProvider,
+                        watchStatus = preRunWatchStatus,
+                        watchSender = preRunWatchSender,
+                        onWatchSettings = { navController.navigate(LearnRunRoutes.settingsItem(SettingsItem.WATCH)) },
+                        onRequestWatchPermission = requestWatchPermission,
+                        onOpenRun = {
+                            navController.navigate(LearnRunRoutes.RUN) {
+                                popUpTo(LearnRunRoutes.FIRST_ASSESSMENT_START) { inclusive = true }
+                                launchSingleTop = true
+                            }
+                        },
+                        onBack = { navController.popBackOrStageHome() },
+                        onHome = { navController.goStageHome() },
+                        onSetNextGoal = { navController.navigate(LearnRunRoutes.nextGoal()) },
+                        modifier = Modifier.testTag("run_start_assessment_first"),
+                    )
+                }
+                composable(LearnRunRoutes.REASSESSMENT_START) {
+                    PreRunStart(
+                        entry = PreRunRoute.assessment(MeasurementType.REASSESSMENT),
+                        reader = planReader,
+                        profiles = profiles,
+                        stages = stages,
+                        accountId = stageAccountId,
+                        drafts = preRunDrafts,
+                        weather = preRunWeather,
+                        clock = preRunClock,
+                        ids = preRunIds,
+                        controller = preRunController,
+                        gps = preRunGps,
+                        gpsMonitor = preRunGpsMonitor,
+                        permissions = permissionStateProvider,
+                        watchStatus = preRunWatchStatus,
+                        watchSender = preRunWatchSender,
+                        onWatchSettings = { navController.navigate(LearnRunRoutes.settingsItem(SettingsItem.WATCH)) },
+                        onRequestWatchPermission = requestWatchPermission,
+                        onOpenRun = {
+                            navController.navigate(LearnRunRoutes.RUN) {
+                                popUpTo(LearnRunRoutes.REASSESSMENT_START) { inclusive = true }
+                                launchSingleTop = true
+                            }
+                        },
+                        onBack = { navController.popBackOrStageHome() },
+                        onHome = { navController.goStageHome() },
+                        onSetNextGoal = { navController.navigate(LearnRunRoutes.nextGoal()) },
+                        modifier = Modifier.testTag("run_start_assessment_reassessment"),
+                    )
+                }
+                composable(LearnRunRoutes.RUN) {
+                    if (runScreen != null) {
+                        val scope = rememberCoroutineScope()
+                        val discardedMessage = stringResource(R.string.run_discarded_short)
+                        val backBlockedMessage = stringResource(R.string.run_back_blocked)
+                        // 달리는 중(일시정지 포함)에는 시스템 뒤로가기로 나가지 않는다. 실수로 나가면 기록이 끊기므로 화면 안 일시정지·종료로만
+                        // 나간다(019 QA 하단 탭 없는 화면 표). 누를 때만 짧게 안내하고, 연달아 눌러도 안내가 쌓이지 않게 앞 안내는 거둔다.
+                        var backBlockedHint by remember { mutableStateOf<Job?>(null) }
+                        BackHandler {
+                            backBlockedHint?.cancel()
+                            backBlockedHint = scope.launch { snackbarHostState.showSnackbar(backBlockedMessage) }
+                        }
+                        runScreen(
+                            { runId ->
+                                navController.navigate(LearnRunRoutes.runResult(runId)) {
+                                    popUpTo(LearnRunRoutes.RUN) { inclusive = true }
+                                }
+                            },
+                            {
+                                // 워밍업 3분을 못 채운 기록은 저장하지 않았다. 결과 화면 없이 홈으로 돌아가 알린다(009 FR-006, 2026-11-06).
+                                navController.goStageHome()
+                                scope.launch { snackbarHostState.showSnackbar(discardedMessage) }
+                            },
+                            { runId ->
+                                // 측정은 009 결과를 거치면 그 화면이 하단 탭 있는 화면이라 한 프레임 탭과 아래 여백이 생겨 검게 깜빡인다(019 FR-013, QA-08).
+                                // 003 결과로 바로 가고, 009가 하던 결과 열람 기록만 남긴다.
+                                scope.launch { markResultSeen(runId) }
+                                val id = Id.parse(runId).getOrNull()
+                                // runId는 006이 만든 값이라 늘 읽힌다. 못 읽으면 009가 "기록을 찾을 수 없어요"로 받아 주도록 예전 경로로 보낸다.
+                                navController.navigate(id?.let(AssessmentRoutes::result) ?: LearnRunRoutes.runResult(runId)) {
+                                    popUpTo(LearnRunRoutes.RUN) { inclusive = true }
+                                }
+                            },
+                        )
+                    } else {
+                        DestinationPlaceholder(title = stringResource(R.string.run_title), onBack = { navController.popBackOrStageHome() })
+                    }
+                }
+                // 009 결과 화면. resultScreen이 없으면(화면 뼈대 테스트) 009 자리 표시 화면이다.
+                // 닫기는 들어온 경로와 측정 기록 여부로 정한다(FR-037, T047 closeReport). 측정 기록은 003 결과 route로 넘긴다.
+                reportGraph(
+                    resultScreen =
+                        resultScreen?.let { screen ->
+                            { runId ->
+                                CompositionLocalProvider(LocalNavIslandInset provides tabInset) {
+                                    LaunchedEffect(runId, recordsOwner, resultSeen) { markResultSeen(runId) }
+                                    screen(
+                                        runId,
+                                        { navController.closeReport(runId, isAssessment = false, routes = reportExitRoutes) },
+                                        { id -> navController.closeReport(id, isAssessment = true, routes = reportExitRoutes) },
+                                        { navController.navigate(ReportRoutes.metrics(runId)) },
+                                        { navController.navigate(LearnRunRoutes.settingsItem(SettingsItem.CONSENT)) },
+                                    )
+                                }
+                            }
+                        },
+                    metricsScreen =
+                        metricsScreen?.let { screen ->
+                            { runId ->
+                                CompositionLocalProvider(LocalNavIslandInset provides tabInset) {
+                                    screen(runId) { navController.popBackStack() }
+                                }
+                            }
+                        },
+                )
+                // 003 측정 결과·사다리 제안·실력 측정.
+                assessmentGraph(
+                    repository = assessment,
+                    navigation =
+                        AssessmentNavigation(
+                            toProposal = { reservationId ->
+                                navController.navigate(AssessmentRoutes.recommend(reservationId)) {
+                                    popUpTo(AssessmentRoutes.RESULT) { inclusive = true }
+                                }
+                            },
+                            // 재측정이 지금 여정 1단계 이상이면 수준 안내로 간다. 결과 화면은 뒤로 가기에 남기지 않는다(T127).
+                            toLevel = { runId ->
+                                navController.navigate(AssessmentRoutes.level(runId)) {
+                                    popUpTo(AssessmentRoutes.RESULT) { inclusive = true }
+                                }
+                            },
+                            // 004 다음 목표 대기 중 재측정은 수준 판단 없이 다음 목표 정하기로 측정을 넘긴다(003 T115, 004 contracts §6).
+                            toNextGoal = { measurementId ->
+                                navController.navigate(LearnRunRoutes.nextGoal(measurementId)) {
+                                    popUpTo(AssessmentRoutes.RESULT) { inclusive = true }
+                                }
+                            },
+                            // 실력 측정 진입(assessment/reassess)은 뒤로 가기에 남기지 않는다.
+                            toMeasurementStart = {
+                                val type =
+                                    if (
+                                        navController.currentDestination?.route == AssessmentRoutes.REASSESS ||
+                                        todayPlan?.readiness == StageReadiness.READY
+                                    ) {
+                                        MeasurementType.REASSESSMENT
+                                    } else {
+                                        MeasurementType.FIRST
+                                    }
+                                navController.navigateToMeasurementStart(type)
+                            },
+                            onFinished = {
+                                navController.navigate(LearnRunRoutes.STAGE) {
+                                    popUpTo(navController.homeRootId())
+                                    launchSingleTop = true
+                                }
+                            },
+                            runRouteMap = assessmentRouteMap,
+                            // 결과·수준 안내를 그냥 닫으면 홈으로 간다(019 FR-011). 첫 실행 흐름은 앞 화면을 모두 지우고 와서 뒤에 화면이 없다.
+                            onClose = { navController.goStageHome() },
+                        ),
+                )
+                // 스위치 항목(음성 안내)은 메인에서 바로 바꿔 따로 route가 없다.
+                visibleSettingsItems().filter { !it.toggle }.forEach { item ->
+                    composable(LearnRunRoutes.settingsItem(item)) {
+                        val onBack: () -> Unit = { navController.popBackStack() }
+                        when {
+                            // 계정은 프로필 화면 하나에서 닉네임·로그아웃·기록 초기화·계정 삭제를 한다(디자인 177~180).
+                            accountScreen != null && item.group == SettingsGroup.ACCOUNT -> {
+                                accountScreen(item, onBack) {
+                                    navController.navigate(LearnRunRoutes.ONBOARDING) {
+                                        popUpTo(navController.homeRootId()) { inclusive = true }
+                                    }
+                                }
+                            }
+
+                            item == SettingsItem.CONSENT && consentSettings != null -> {
+                                consentSettings(onBack)
+                            }
+
+                            // 012 설정 > 달리기 알림(FR-021).
+                            item == SettingsItem.NOTIFICATION && notificationSettings != null -> {
+                                notificationSettings(onBack)
+                            }
+
+                            // 013 워치·Health Connect 연결(US1).
+                            item == SettingsItem.WATCH && watchSettings != null -> {
+                                watchSettings(onBack)
+                            }
+
+                            // 019 FR-012: 앱 안 처리방침 화면. 권한 저장소 없이도 그린다.
+                            item == SettingsItem.PRIVACY_POLICY -> {
+                                PrivacyPolicyScreen(onBack = onBack)
+                            }
+
+                            permissionStateProvider == null -> {
+                                DestinationPlaceholder(title = stringResource(item.title), onBack = { navController.popBackOrStageHome() })
+                            }
+
+                            // 권한 상태 안의 "기록이 끊겨요"도 설정 목록의 같은 항목 route로 보낸다.
+                            item == SettingsItem.PERMISSION -> {
+                                PermissionSettingsRoute(
+                                    provider = permissionStateProvider,
+                                    onOpenBatteryGuide = { navController.navigate(LearnRunRoutes.settingsItem(SettingsItem.BATTERY)) },
+                                    onBack = onBack,
+                                )
+                            }
+
+                            // 002 설정 "운동 목표"·"주간 빈도". 두 행은 각자 자기 항목만 보이는 화면을 연다.
+                            item == SettingsItem.GOAL || item == SettingsItem.WEEKLY_FREQUENCY -> {
+                                GoalSettingsRoute(
+                                    viewModel = hiltViewModel(),
+                                    onBack = onBack,
+                                    onReassess = { navController.navigate(AssessmentRoutes.REASSESS) },
+                                    section =
+                                        if (item == SettingsItem.GOAL) GoalSettingsSection.GOAL else GoalSettingsSection.WEEKLY_FREQUENCY,
+                                    onJourneyReplaced = { navController.goStageHome() },
+                                )
+                            }
+
+                            // 설정에서 다시 연 배터리 안내는 끝나면 이전 화면으로 돌아간다(FR-011).
+                            item == SettingsItem.BATTERY -> {
+                                BatteryGuideRoute(provider = permissionStateProvider, onFinished = onBack, onBack = onBack)
+                            }
+
+                            else -> {
+                                DestinationPlaceholder(title = stringResource(item.title), onBack = { navController.popBackOrStageHome() })
+                            }
                         }
                     }
                 }
             }
+            // Scaffold 본문은 왼쪽 위에 놓이므로 가로로만 가운데에 맞춘다.
+            if (hideBottomBar) {
+                SnackbarHost(
+                    hostState = snackbarHostState,
+                    modifier =
+                        Modifier
+                            .fillMaxWidth()
+                            .wrapContentWidth(Alignment.CenterHorizontally)
+                            .statusBarsPadding()
+                            .testTag(NavigationTestTags.TOP_SNACKBAR),
+                )
+            }
         }
-        // Scaffold 본문은 왼쪽 위에 놓이므로 가로로만 가운데에 맞춘다.
-        if (hideBottomBar) {
-            SnackbarHost(
-                hostState = snackbarHostState,
-                modifier =
-                    Modifier
-                        .fillMaxWidth()
-                        .wrapContentWidth(Alignment.CenterHorizontally)
-                        .statusBarsPadding()
-                        .testTag(NavigationTestTags.TOP_SNACKBAR),
-            )
+        // 가입·온보딩이나 이어 달리기 화면은 덮지 않고, 앱을 켜서 홈으로 들어갈 때만 덮는다.
+        AnimatedVisibility(
+            visible = showStartupLoading && (currentRoute == null || currentRoute == LearnRunRoutes.STAGE),
+            enter = EnterTransition.None,
+            exit = fadeOut(),
+        ) {
+            StartupLoading()
         }
     }
     if (graphUnavailable) {
@@ -1670,6 +1726,31 @@ private fun TopLevelDestination.navIcon(): Int =
         TopLevelDestination.RECORDS -> DesignR.drawable.ic_lucide_chart_column
         TopLevelDestination.SETTINGS -> DesignR.drawable.ic_lucide_settings
     }
+
+/** 앱을 켤 때 기록 탭 카드를 미리 받는 동안 덮는 로딩 화면. 아래 화면 터치는 막는다. */
+@Composable
+private fun StartupLoading() {
+    Box(
+        Modifier
+            .fillMaxSize()
+            .background(LearnRunTheme.colors.screen)
+            .pointerInput(Unit) { awaitPointerEventScope { while (true) awaitPointerEvent().changes.forEach { it.consume() } } }
+            .testTag(NavigationTestTags.STARTUP_LOADING),
+        contentAlignment = Alignment.Center,
+    ) {
+        CircularProgressIndicator()
+    }
+}
+
+/** NavHost 범위에서 만든 기록 탭 화면 모델. 탭을 떠나도 계정이 바뀌기 전까지 구독을 이어 간다. */
+private class RecordsTabModels(
+    val account: Id,
+    val list: RecordsListViewModel,
+    val summary: SummaryViewModel,
+)
+
+// 기록 탭 카드를 기다리는 시작 로딩 화면의 최대 시간.
+private const val STARTUP_LOADING_MAX_MILLIS = 3_000L
 
 @Composable
 private fun StagePlanLoading() {
