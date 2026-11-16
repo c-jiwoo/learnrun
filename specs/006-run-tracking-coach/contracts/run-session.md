@@ -66,7 +66,7 @@
 | `suspend fun finish(reason: FinishReason = USER)` | 종료. 길게 누르기 판정은 화면 책임. 일시정지 방치 자동 종료(FR-032)는 엔진이 `PAUSE_TIMEOUT`으로 직접 부르고 `endedAt`을 일시정지 시작 시각으로 둔다. 001 `TrackingEndReason`에 맞는 값이 생기기 전까지 기록에는 `USER`로 남긴다. |
 | `suspend fun setMetronome(enabled: Boolean)` | 사용자 조작. false면 `userTurnedOff=true`. |
 | `suspend fun recover(decision: RecoveryDecision)` | 복구 화면 응답(`RESUME` / `FINISH`). |
-| `fun observeRecovery(): Flow<RecoveryPrompt?>` | 앱 실행 때 복구할 세션이 있으면 값. 013의 "워치만" 결과 화면보다 먼저 보여 준다(013 FR-026). |
+| `fun observeRecovery(): Flow<RecoveryPrompt?>` | 앱 실행 때 복구할 세션이 있으면 값. 013의 "워치만" 결과 화면보다 먼저 보여 준다(013 FR-026. 워치만은 2026-11-16 폐기돼 지금은 앞설 화면이 없다). |
 
 `RunStartRequest`는 001 `StartRequest`에 `policy`와 `policyInput`을 더한 것이다. 시작 버튼 연결은 005가 맡고, 006은 이 명령만 제공한다. 워치 실시간 연결은 `mode=PHONE_WATCH`일 때 013이 `RunEvent.Started`를 보고 시작한다.
 
@@ -118,4 +118,4 @@
 - `snapshot`의 시간·거리는 중간 저장 값과 같은 계산에서 나온다. 복구 뒤에도 같은 runId로 이어진다.
 - 상태 확정 뒤 `PaceStateConfirmed` 이벤트와 해당 음성 요청은 같은 tick에서 나온다.
 - 프로세스가 죽으면 Flow는 사라진다. 구독자는 재구독 때 snapshot이 null이면 `observeRecovery`를 보고 판단한다.
-- 008은 끝난 뒤(워치만 기록 포함) 같은 판정을 샘플 재생으로 해야 하므로 실시간 Flow에만 의존하지 않는다(008 소유).
+- 008은 끝난 뒤 같은 판정을 샘플 재생으로 해야 하므로 실시간 Flow에만 의존하지 않는다(008 소유).

@@ -8,7 +8,7 @@
 
 006은 시작 버튼부터 종료까지 휴대폰에서 도는 러닝 엔진이다. 위치 타입 foreground service 안에서 FusedLocationProvider 1Hz 위치, 걸음 센서, 워치(013) 실시간 값을 받아 거리·이동 시간·페이스·케이던스를 계산하고, TextToSpeech 음성 안내와 AudioTrack 메트로놈을 낸다. 10초마다 Room에 중간 저장해 앱이 죽어도 이어 달리기와 003 측정의 20초 규칙을 처리한다. 종료하면 001 `RunRecord`의 tracking 영역을 확정하고 FR-038 최대 연속 이동 시간, FR-039 축별 완료 여부를 남겨 004·009로 넘긴다.
 
-판정 규칙(위치 필터, 멈춤 감지, 연속 이동, 케이던스 유효성, GAP, 맞바람)은 순수 Kotlin으로 `core/domain/tracking`에 두어 워치 단독 기록(013 FR-023)이 같은 기준을 쓰게 한다. GAP 계산식은 `gap/GapCalculator` 하나다. 006은 달리는 중 기기 고도로 `LiveGap`을 1Hz 샘플에 담고 종료 때 잠정 `gapSplits`를 쓰며, 009가 결과 확정 때 DEM 고도로 같은 계산식을 불러 확정값으로 바꾼다. 멈춤·맞바람·신호 불량·앱 공백 구간(`segments`)은 006만 쓴다. 003 측정은 `RunPolicy` 확장점으로 엔진에 붙고(시작 저장은 `initialRecord`), 008은 1Hz 샘플·음성 요청 API·메트로놈 요청으로 엔진을 쓰고 `SharedFlow<FatigueSignal>`을 공개해 엔진이 구독한다. 시작 버튼 연결은 005가 맡는다.
+판정 규칙(위치 필터, 멈춤 감지, 연속 이동, 케이던스 유효성, GAP, 맞바람)은 순수 Kotlin으로 `core/domain/tracking`에 둔다(워치 단독 기록(013 FR-023)과 같은 기준을 나누려던 목적은 2026-11-16 워치만 폐기로 없어졌다). GAP 계산식은 `gap/GapCalculator` 하나다. 006은 달리는 중 기기 고도로 `LiveGap`을 1Hz 샘플에 담고 종료 때 잠정 `gapSplits`를 쓰며, 009가 결과 확정 때 DEM 고도로 같은 계산식을 불러 확정값으로 바꾼다. 멈춤·신호 불량·앱 공백 구간(`segments`)은 006만 쓴다(맞바람 구간 저장은 2026-11-16 폐기, 안내는 유지). 003 측정은 `RunPolicy` 확장점으로 엔진에 붙고(시작 저장은 `initialRecord`), 008은 1Hz 샘플·음성 요청 API·메트로놈 요청으로 엔진을 쓰고 `SharedFlow<FatigueSignal>`을 공개해 엔진이 구독한다. 시작 버튼 연결은 005가 맡는다.
 
 ## Technical Context
 
@@ -22,11 +22,11 @@
 - `NotificationCompat` 진행 중 알림, `BatteryManager`, `LocationManager.PROVIDERS_CHANGED_ACTION`
 - 워치 실시간 심박·케이던스는 013의 `WatchLiveDataSource` Flow를 쓴다.
 
-**Storage**: 001 Room `runs`와 하위 표(`run_route_points`, `run_cadence_samples`, `run_pauses`, `run_voice_logs` 등)에 10초마다 추가분만 쓴다. 엔진 재개용 `run_sessions`(로컬 전용)를 더하고, 구간 목록(신호 불량·멈춤·맞바람·앱 공백)은 001 1.1.0 `run_segments`에 쓴다. 음성 안내 켜기·끄기는 기기 DataStore에 둔다. 자세한 필드는 [data-model.md](data-model.md).
+**Storage**: 001 Room `runs`와 하위 표(`run_route_points`, `run_cadence_samples`, `run_pauses`, `run_voice_logs` 등)에 10초마다 추가분만 쓴다. 엔진 재개용 `run_sessions`(로컬 전용)를 더하고, 구간 목록(신호 불량·멈춤·앱 공백. 맞바람은 2026-11-16부터 쓰지 않음)은 001 1.1.0 `run_segments`에 쓴다. 음성 안내 켜기·끄기는 기기 DataStore에 둔다. 자세한 필드는 [data-model.md](data-model.md).
 
 **Testing**: 001 테스트 스택. 규칙은 `core/fixtures`의 위치·센서 재생 스트림으로 JUnit5 단위 테스트, 엔진은 fake clock·fake 위치 소스로 coroutines-test, 서비스는 에뮬레이터 GPX 재생·`setMockMode` instrumentation, 화면 끔·배터리·GPS 끊김은 실기기 현장 테스트([quickstart.md](quickstart.md)).
 
-**Target Platform**: Android phone(001 범위). 현장 기준 기기는 Galaxy S 시리즈(One UI)와 Pixel 각 1대. 워치 단독 기록은 013이 같은 `core/domain/tracking` 규칙으로 구현한다.
+**Target Platform**: Android phone(001 범위). 현장 기준 기기는 Galaxy S 시리즈(One UI)와 Pixel 각 1대. 워치는 휴대폰+워치 측정만 하고 기록은 늘 휴대폰이 한다(워치 단독 기록은 2026-11-16 폐기, S15P31E104-622).
 
 **Project Type**: 001 monorepo의 `android/feature/tracking` + `android/core/domain/tracking`. 서버 엔드포인트 추가 없음.
 

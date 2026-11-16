@@ -11,7 +11,7 @@
 | `StageRuleEngine.prepare(state, reservations, clock): StartDecision` | 저장된 프로필·여정·근거 기록을 받는 확장 입력으로 축·고정값·최종 목표 변경을 계산한다(spec FR-042). 주 전환·주간 빈도와 기존 만기 예약도 평가한다. 순수 함수이며 기존 세 인자 호출은 호환용으로 유지한다. |
 | `StageRuleEngine.applyJudgement(state, run): StageDecision` | research §4 규칙. 결과에 run 판정 영역·StageState 변경·guide 추가를 담는다. |
 | `StageRuleEngine.createInitialLadder(reservation: LadderReservation, choice: LadderChoice, weeklyFrequency: Int, clock: Clock, journeyGoal: Goal? = null): InitialLadder` | 첫 측정 결과의 "시작" 확정용. `JourneyRules.firstJourney`로 만든 첫 여정(`journeyIndex = 1`, 1단계 목표·목표 페이스, 도전 목표), 001 `Journey`, `WeeklyPlanner`로 계산한 적용 주 첫 guide를 돌려준다. `choice`는 2.0.0부터 항상 기본값이며 다른 값은 `Validation`이다. `journeyGoal`은 30단계로 최종 목표에 못 닿을 때 003 측정 결과 화면에서 사용자가 고른 중간 목표다. 004가 `firstJourney`의 범위 안인지 다시 검사하고, 중간 목표가 필요한데 비었거나 범위 밖이거나 닿는 여정에 최종 목표와 다른 값이 오면 `Validation`이다. 이 인자는 001 port(`createInitialLadder`·`selectLadder`) 개정이 필요하다. 처음 달려요 측정의 `longestContinuous` 인자는 2026-11-09에 없앴다(§5). 순수 함수. 저장은 001 `StageRepository.selectLadder`가 하고 004는 `selectLadder`를 구현하지 않는다(§5). |
-| `StageRepository.prepareStart(StartRequest): RunStartSnapshot` | 001 `StageRepositoryImpl`(`android/core/data/.../repository/`)에 004가 규칙 연결을 더한다. 한 Room 트랜잭션에서 현재 프로필·기존 만기 예약 평가 → 목표 변경 여정 생성(필요할 때) → `RunSelection` 재해석 → snapshot 반환. 측정 출발은 stage 값을 비운 snapshot을 돌려준다. 006 `RunSessionController.start`가 부르고, 005가 "워치만"으로 넘길 때도 `mode = WATCH`로 직접 부른다(아래). |
+| `StageRepository.prepareStart(StartRequest): RunStartSnapshot` | 001 `StageRepositoryImpl`(`android/core/data/.../repository/`)에 004가 규칙 연결을 더한다. 한 Room 트랜잭션에서 현재 프로필·기존 만기 예약 평가 → 목표 변경 여정 생성(필요할 때) → `RunSelection` 재해석 → snapshot 반환. 측정 출발은 stage 값을 비운 snapshot을 돌려준다. 006 `RunSessionController.start`가 부른다. 005가 "워치만"으로 넘길 때 `mode = WATCH`로 직접 부르던 경로는 2026-11-16 워치만 폐기(S15P31E104-622)로 없다. |
 | `StageRepository.finalizeJudgement(runId, result)` | `JudgementApplier`가 호출. 최신 Room 값으로 재계산해 저장하며, 반환형은 `DomainResult<Unit>`이다. 이미 최종 상태이거나 아직 확정할 수 없으면 저장 없이 성공할 수 있다. 실제 확정 여부는 저장된 `judgement.status`로 확인한다. |
 
 `StartRequest`의 004 관련 필드: `selection: RunSelection?`(측정이면 null), `preparedPlanVersion: Long`(아래 `TodayRunPlan.version`). 나머지 필드는 005 `PreRunStartRequestFactory`([prerun-handoff.md](../../005-pre-run-checkin/contracts/prerun-handoff.md))가 006 `RunStartRequest`로 채운다.
@@ -20,7 +20,7 @@
 
 `StartRequest.selection` 기본값은 null이고 `preparedPlanVersion` 기본값은 0이다. 측정 외 출발에서 selection을 생략하면 요청 종류와 현재 스테이지로 해석한다. 버전 차이만으로 Current 선택을 거절하지 않고, 저장된 최신 여정에서 선택을 다시 검증한다.
 
-워치만 경로: 005가 워치로 넘기기 직전 `prepareStart(mode = WATCH)`를 부른다. 휴대폰 run은 만들지 않지만 스테이지 러닝 출발과 같이 목표 변경 여정을 적용하고 새 여정 기준 snapshot을 돌려준다. 005는 이 snapshot의 스테이지·목표를 워치로 보내고(005 FR-016), 013은 그 값으로 시작 조건을 고정한다. 같은 draft로 다시 불러도 여정을 두 번 만들지 않는다.
+(2026-11-16 폐기, S15P31E104-622: 워치만 러닝 방식을 없애 이 경로는 쓰지 않는다. 아래는 이전 설계다.) 워치만 경로: 005가 워치로 넘기기 직전 `prepareStart(mode = WATCH)`를 부른다. 휴대폰 run은 만들지 않지만 스테이지 러닝 출발과 같이 목표 변경 여정을 적용하고 새 여정 기준 snapshot을 돌려준다. 005는 이 snapshot의 스테이지·목표를 워치로 보내고(005 FR-016), 013은 그 값으로 시작 조건을 고정한다. 같은 draft로 다시 불러도 여정을 두 번 만들지 않는다.
 
 `prepareStart` 오류:
 
@@ -73,7 +73,7 @@ ResolveRunSelection(plan: TodayRunPlan, selection: RunSelection): DomainResult<R
 | maintenance | ResolvedRunTarget? | 현재 스테이지 기록 유지 목표와 페이스. READY일 때 채우며 화면 표시와 선택 해석에 사용한다 |
 | selectableStages | IntRange? | `1..current`(FR-028) |
 | lowerStageTargets | Map<Int, ResolvedRunTarget> | 같은 Room 조회에서 저장된 여정으로 계산한 낮은 스테이지별 기록 유지 목표·페이스. 현재 스테이지는 포함하지 않으며 1단계에서는 비어 있다. 선택 해석에 필요한 로컬 조회 값으로, 저장·동기화 DTO에는 넣지 않는다 |
-| challenge | `Available(targetStage, goal, paceRange)` / `AwaitingNextGoal(longBreak: Boolean)` | 여정 마지막 단계를 깼으면 AwaitingNextGoal. 화면은 도전 자리에 "다음 목표 정하기"를 보여 주고, `longBreak`(마지막 러닝에서 14일 초과. 마지막 러닝은 완료한 기록 도전·기록 유지 러닝, 유효 측정·재측정 중 가장 늦게 끝난 것이고 중단한 러닝과 무효 측정은 뺀다)면 그 안에서 실력 재기를 먼저 안내한다(FR-019, FR-020, FR-039, FR-040) |
+| challenge | `Available(targetStage, goal, paceRange)` / `AwaitingNextGoal(longBreak: Boolean)` | 여정 마지막 단계를 깼으면 AwaitingNextGoal. 화면은 도전 자리에 "다음 목표 정하기"를 보여 주고, `longBreak`(마지막 러닝에서 14일 초과. 마지막 러닝은 완료한 기록 도전·기록 유지 러닝, 유효 측정·재측정 중 가장 늦게 끝난 것이고 중단한 러닝과 무효 측정은 뺀다)면 그 안에서 실력 측정을 먼저 안내한다(FR-019, FR-020, FR-039, FR-040) |
 | judgementPendingRunIds | List<Id> | "판정 중"인 기록(research §4, 줄이기 도전만). 비어 있지 않아도 선택은 허용(FR-031) |
 | lowerStageSuggestion | Boolean | FR-014 제안을 이번 주에 아직 안 보였음. 홈에서 실제로 보여 주면 `MarkLowerStageSuggested(plan)` 호출 |
 
@@ -194,7 +194,7 @@ ReassessmentLevelRule.evaluate(ladder: StageLadder, state: StageState, measureme
 // AtStage(n) / BelowFirstStage(proposal: JourneyPreview)
 ```
 
-설정·나의 기록의 실력 재기 결과에서 003이 부른다. 수준과 새 여정 제안은 004가 계산하고 003·011은 결과를 그대로 보여 준다. `AtStage(n)`이면 "지금은 n단계 수준이에요"만 보여 주고 현재 스테이지는 바꾸지 않는다. `BelowFirstStage`이면 새 여정을 제안하고, 사용자가 받아들이면 003이 001 `LadderReservation`을 `APPLIED`로 바꾸며 004가 `source = REASSESSMENT` 여정을 같은 트랜잭션에서 만든다. 받아들이지 않으면 아무것도 저장하지 않는다. 다음 목표 대기 중의 재측정은 이 함수가 아니라 `PreviewNextJourney(measurementId = …)`로 처리한다(FR-040).
+스테이지 탭 달리기 선택 패널·설정 > 운동 목표의 "실력 측정" 결과에서 003이 부른다(2026-11-16 변경, 003 FR-018·FR-025). 수준과 새 여정 제안은 004가 계산하고 003·011은 결과를 그대로 보여 준다. `AtStage(n)`이면 "지금은 n단계 수준이에요"만 보여 주고 현재 스테이지는 바꾸지 않는다. `BelowFirstStage`이면 새 여정을 제안하고, 사용자가 받아들이면 003이 001 `LadderReservation`을 `APPLIED`로 바꾸며 004가 `source = REASSESSMENT` 여정을 같은 트랜잭션에서 만든다. 받아들이지 않으면 아무것도 저장하지 않는다. 다음 목표 대기 중의 재측정은 이 함수가 아니라 `PreviewNextJourney(measurementId = …)`로 처리한다(FR-040).
 
 2.0.0에서 지운 계약: `LadderReplacementRule.checkReservation`(FR-033 삭제).
 
@@ -229,6 +229,6 @@ feature/stage는 다른 feature 모듈을 참조하지 않는다. app 모듈 `Le
 | `STAGE_LATE_OLD_JOURNEY_PASS` | 새 여정 뒤 이전 여정 도전 통과 도착 → 새 여정 변화 없음, promotionApplied=false |
 | `STAGE_JOURNEY_COMPLETE` | 여정 마지막 단계 통과 → 도전 불가, 다음 목표 정하기, 도전 차례는 기록 유지 |
 | `STAGE_NEXT_JOURNEY` | 30분 여정 마지막 단계 5.08km로 통과 → 다음 목표 6km → 2번째 여정 1단계 5.08km |
-| `STAGE_NEXT_GOAL_LONG_BREAK` | 다음 목표 대기, 마지막 완료 러닝이 20일 전(그 뒤 중단한 러닝 하나는 기준에서 뺌) → `longBreak = true`, 실력 재기 안내 |
+| `STAGE_NEXT_GOAL_LONG_BREAK` | 다음 목표 대기, 마지막 완료 러닝이 20일 전(그 뒤 중단한 러닝 하나는 기준에서 뺌) → `longBreak = true`, 실력 측정 안내 |
 | `STAGE_FIRST_JOURNEY_INTERMEDIATE` | 쉬지 않고 달린 시간 3분(걷기 기준보다 느린 측정), 30분 고정 → 버티기 1단계 2분 42초, 중간 목표 후보와 기본 선택(가장 큰 값) |
 | `STAGE_GOAL_CHANGE_IMMEDIATE` | 시간 고정 30분 스테이지 6(최근 통과 4.35km) → 거리 고정 5km → 새 줄이기 여정 1단계 38:35 |

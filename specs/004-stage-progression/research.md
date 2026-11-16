@@ -16,7 +16,7 @@
 
 ## 3. 조회·출발 준비와 월요일 경계 처리
 
-- **Decision**: 예약 작업 없이 늦게 평가한다. `WeekCalendar.weekOf(instant, zoneId)`는 사용자 현재 시간대의 월요일 0시 기준 날짜를 돌려준다. 스테이지 화면 진입, 005 시작 화면, 출발과 워치만 전달(`prepareStart`), 판정 반영 때 `StageRuleEngine.prepare(state, reservations, clock)`이 (1) 현재 프로필과 기존 만기 예약, (2) 목표 변경 여정, (3) 주 전환과 주간 빈도를 평가하고 결과를 한 트랜잭션으로 저장한다. 화면이 열려 있으면 core/data `ClockTicker.observeNow()`가 자정·시간 변경 broadcast에 다시 방출해 다시 계산한다. `WeekCalendar`는 순수 함수로 둔다.
+- **Decision**: 예약 작업 없이 늦게 평가한다. `WeekCalendar.weekOf(instant, zoneId)`는 사용자 현재 시간대의 월요일 0시 기준 날짜를 돌려준다. 스테이지 화면 진입, 005 시작 화면, 출발과 워치만 전달(`prepareStart`, 워치만은 2026-11-16 폐기), 판정 반영 때 `StageRuleEngine.prepare(state, reservations, clock)`이 (1) 현재 프로필과 기존 만기 예약, (2) 목표 변경 여정, (3) 주 전환과 주간 빈도를 평가하고 결과를 한 트랜잭션으로 저장한다. 화면이 열려 있으면 core/data `ClockTicker.observeNow()`가 자정·시간 변경 broadcast에 다시 방출해 다시 계산한다. `WeekCalendar`는 순수 함수로 둔다.
 - **Rationale**: 같은 이벤트 목록과 시각이면 어느 기기·서버에서도 같은 결과가 나온다(FR-026). Doze·앱 종료와 무관하다. 001 research §5의 "UI와 offline rule engine이 같은 effectiveOn 사용" 원칙과 맞는다.
 - **Alternatives considered**: 월요일 0시 WorkManager/AlarmManager는 정확한 실행을 보장하지 못하고(Doze, 정확 알람 권한), 실행 전후로 화면이 다른 값을 보일 수 있다. 서버 cron 적용은 오프라인 기기와 충돌한다.
 
@@ -32,8 +32,8 @@
 | MAINTENANCE | 종료 즉시(완료 판단에 report 불필요) | NOT_APPLICABLE | 완료 여부 | 없음 |
 | CHALLENGE | `report != null`(009 보충 완료) | 완료 && `report.passed == true`면 PASSED, 아니면 FAILED | 완료 여부 | PASSED이고 같은 여정이며 `challengeStageNumber > current`일 때만 |
 
-- **Rationale**: 001은 측정·비대상을 NOT_APPLICABLE로 두고 승급 판정만 PASSED/FAILED로 둔다. 결과 화면은 기록 유지·기록 도전 모두 009 `report.passed`로 성공·실패를 보여 준다. 기록 유지는 승급하지 않는다는 점만 다르며, 주간 완료 수·기본 XP는 둘 다 통과가 아닌 완료 기준이다(승급 보너스는 별도). 유지·도전 모두 009가 줄이기의 목표 거리 실측 기록과 늘리기의 판정 거리까지 넣어 같은 기준으로 `report`를 쓰므로 `report` 존재가 "판정 재료 계산 완료"를 뜻한다(009 FR-003·034·035·043, spec FR-037). 늘리기 판정 거리는 `Report.fixedTimeDistanceMeasurement.gapDistanceMeters ?: distanceMeters`다(001 1.7.0 선택 필드, 경사 보정 우선). 통과 거리 조건은 판정 거리 ≥ 그 러닝 목표 거리 × 0.99(초안, GPS 편향 여유)이며 단계 목표 거리는 깎지 않는다.
-- **"판정 중" 표시**: `kind = CHALLENGE && journeyKind = REDUCE && endedAt != null && judgementStatus = PENDING`일 때만 보여 준다. 줄이기 여정만 목표 거리 실측 기록을 나중에 보충할 수 있다. 늘리기의 고정 시간 안 거리는 기록 종료 때 바로 계산되므로 "판정 중"이 없다. 다른 도전도 report가 오기 전 잠깐 PENDING이지만 화면에는 "판정 중"을 쓰지 않는다(spec Edge Cases). "워치만" 기록은 휴대폰에 넘어오기 전에는 행이 없어 표시도 없다. `stage-1.x` RECORD 사다리 기록은 REDUCE와 같이 다룬다.
+- **Rationale**: 001은 측정·비대상을 NOT_APPLICABLE로 두고 승급 판정만 PASSED/FAILED로 둔다. 결과 화면은 기록 유지·기록 도전 모두 009 `report.passed`로 성공·실패를 보여 준다. 기록 유지는 승급하지 않는다는 점만 다르며, 주간 완료 수·기본 XP는 둘 다 통과가 아닌 완료 기준이다(승급 보너스는 별도). 유지·도전 모두 009가 줄이기의 목표 거리 실측 기록과 늘리기의 판정 거리까지 넣어 같은 기준으로 `report`를 쓰므로 `report` 존재가 "판정 재료 계산 완료"를 뜻한다(009 FR-003·034·035·043, spec FR-037). 늘리기 판정 거리는 `Report.fixedTimeDistanceMeasurement.gapDistanceMeters ?: distanceMeters`다(001 1.7.0 선택 필드, 경사 보정 우선). 통과 거리 조건은 판정 거리 ≥ 그 러닝 목표 거리 × 0.99(초안, GPS 편향 여유)이며 단계 목표 거리는 깎지 않는다. (2026-11-16 개정: 판정 거리는 `distanceMeters`만 쓰고 경사 보정 거리 우선과 0.99 여유는 없앴다. 009 FR-043)
+- **"판정 중" 표시**: `kind = CHALLENGE && journeyKind = REDUCE && endedAt != null && judgementStatus = PENDING`일 때만 보여 준다. 줄이기 여정만 목표 거리 실측 기록을 나중에 보충할 수 있다. 늘리기의 고정 시간 안 거리는 기록 종료 때 바로 계산되므로 "판정 중"이 없다. 다른 도전도 report가 오기 전 잠깐 PENDING이지만 화면에는 "판정 중"을 쓰지 않는다(spec Edge Cases). "워치만" 기록은 휴대폰에 넘어오기 전에는 행이 없어 표시도 없다(워치만은 2026-11-16 폐기). `stage-1.x` RECORD 사다리 기록은 REDUCE와 같이 다룬다.
 - **Alternatives considered**: 009가 004를 직접 호출하는 방식은 009 재열람·재전송 때 중복 호출을 막기 어렵다. 기록 유지에도 PASSED/FAILED를 쓰면 012가 통과 보너스 조건을 혼동한다(012 FR-002는 승급 반영 여부만 본다).
 
 ## 5. 완료 판단
@@ -64,7 +64,7 @@
   3. 다음 목표 정하기(spec FR-039)와 재측정 새 여정 수락(spec FR-041)은 사용자가 "시작"·수락을 누른 트랜잭션에서 바로 만든다. 첫 측정은 측정 결과 화면의 "시작"에서 001 `selectLadder`로 만든다.
   4. 출발(`prepareStart`)은 1~2만 평가하고 선택을 다시 해석한다. 재측정 교체 예약(RESERVED)을 출발 때 적용하던 단계는 없앴다.
 - 새 여정의 시작 번호는 항상 1이고 `journeyIndex`는 직전 여정 + 1이다(spec FR-034).
-- **Rationale**: 여정을 만드는 경로를 한 함수로 모아 경계마다 같은 결과를 낸다. 예약을 출발까지 들고 있지 않으므로 워치만 출발과 예약 적용 시점이 어긋나는 문제도 사라진다.
+- **Rationale**: 여정을 만드는 경로를 한 함수로 모아 경계마다 같은 결과를 낸다. 예약을 출발까지 들고 있지 않으므로 워치만 출발과 예약 적용 시점이 어긋나는 문제도 사라진다(워치만은 2026-11-16 폐기).
 
 ## 9. 새 여정의 1단계(FR-008·FR-039·FR-040·FR-041·FR-042)
 

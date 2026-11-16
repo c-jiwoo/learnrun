@@ -11,7 +11,7 @@
 | LR 샘플 러닝 | 휴대폰 debug | 준비 화면을 건너뛰고 샘플 목표로 러닝 시작 | [샘플 러닝](#lr-샘플-러닝) |
 | LR 화면 프로토타입 | 휴대폰 debug | 화면을 원하는 상태로 바로 열어 UI 확인 | [프로토타입 갤러리](prototype-gallery.md) |
 | LR 시뮬레이터 | 휴대폰 debug | 가상 입력으로 러닝을 재생하고 장애 상황 확인 | [시뮬레이터](simulator.md) |
-| LearnRun | Wear 기기의 `fakeDebug`, `serverDebug`, `serverRelease` | 휴대폰과 함께 측정하거나 워치만으로 러닝 | [Wear 앱](#wear-앱) |
+| LearnRun | Wear 기기의 `fakeDebug`, `serverDebug`, `serverRelease` | 휴대폰+워치 러닝에서 심박·케이던스 측정과 페이스 진동 | [Wear 앱](#wear-앱) |
 
 `fakeRelease`는 휴대폰과 Wear 모두 빌드 설정에서 비활성화되어 있다. 일반 개발용 debug 설치를 아래에 설명한다.
 
@@ -125,7 +125,7 @@ Google 인증용 OAuth 웹 클라이언트 ID는 `-Plearnrun.googleServerClientI
 
 ## Wear 앱
 
-워치 런처에도 **LearnRun**으로 표시된다. 휴대폰과 함께 달릴 때 센서 데이터를 보내고, 휴대폰에서 준비한 목표로 워치만 달린 뒤 기록을 휴대폰으로 전달한다. 진입점은 [WearMainActivity.kt](../../android/wear/src/main/kotlin/com/learnrun/wear/WearMainActivity.kt)다.
+워치 런처에도 **LearnRun**으로 표시된다. 휴대폰+워치로 달릴 때 심박·케이던스를 재서 휴대폰으로 보내고, 휴대폰이 보낸 측정값을 보여 주며, 휴대폰이 빠름·느림·범위 안을 안내할 때 진동으로 함께 알린다(013 FR-037). 워치만으로 달리는 방식은 2026-11-16에 없앴다(S15P31E104-622). 진입점은 [WearMainActivity.kt](../../android/wear/src/main/kotlin/com/learnrun/wear/WearMainActivity.kt)다.
 
 실제 연동을 확인하려면 휴대폰과 워치 모두 `server` flavor를 설치한다. [wear 빌드 설정](../../android/wear/build.gradle.kts)은 휴대폰과 같은 applicationId를 사용한다. server는 `com.learnrun`, fake는 `com.learnrun.fake`이며, fake는 플랫폼 워치 어댑터를 끄도록 설정되어 있다.
 
@@ -138,6 +138,6 @@ Google 인증용 OAuth 웹 클라이언트 ID는 `-Plearnrun.googleServerClientI
 
 fake 빌드 자체를 확인할 때는 `:wear:assembleFakeDebug`, `:wear:installFakeDebug`를 쓸 수 있다. 휴대폰용 `:app`과 워치용 `:wear`의 설치 대상을 구분한다.
 
-워치에서 LearnRun을 열고 요청된 운동 권한을 허용한다. 워치만 달리려면 휴대폰 시작 화면에서 **워치만**을 골라 준비값을 보낸다. 워치에 준비값이 없으면 이 절차를 안내한다. 준비 후 GPS 상태를 확인하고 **시작**을 누른다. 달리는 동안 일시정지·재개·종료를 사용할 수 있고, 종료 후에는 요약과 휴대폰 전송 대기 상태를 보여 준다.
+워치에서 LearnRun을 열고 요청된 운동 권한을 허용한다. 휴대폰 러닝 준비 화면에서 **휴대폰+워치**를 골라 시작하면 워치 측정이 함께 시작된다. 시작·일시정지·종료는 휴대폰에서 하고, 워치는 거리·시간·페이스 같은 측정값과 연결 상태를 보여 준다. 워치 측정 시작에 실패하면 휴대폰은 휴대폰만으로 이어 가고 워치에는 실패 이유를 보여 준다.
 
 근거: [Wear 매니페스트](../../android/wear/src/main/AndroidManifest.xml), [WearRunScreen.kt](../../android/wear/src/main/kotlin/com/learnrun/wear/ui/WearRunScreen.kt), [WearWatchRuntime.kt](../../android/wear/src/main/kotlin/com/learnrun/wear/connection/WearWatchRuntime.kt).

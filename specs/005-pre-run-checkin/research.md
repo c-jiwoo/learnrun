@@ -1,5 +1,7 @@
 # 005 기술 결정
 
+> (2026-11-16, S15P31E104-622) "워치만"(`RunMode.WATCH`) 러닝 방식을 없앴다. 러닝 방식은 PHONE·PHONE_WATCH 두 가지이고, 예전에 저장한 기본값·초안이 WATCH면 워치가 연결돼 있을 때 PHONE_WATCH, 아니면 PHONE으로 미리 고른다(`RunModePolicy.forNewRun`). 아래의 WATCH·워치만·`SendToWatch`·워치 준비 전달 관련 내용은 이전 설계다.
+
 기준일: 2026-10-19. 2026-10-21에 003·004·006·013 구현에 맞춰 §1·§2·§8·§10·§11·§12를 고쳤다(§13). 공통 스택·동기화·권한 흐름은 [001 research](../001-foundation/research.md)와 [001 android-interfaces](../001-foundation/contracts/android-interfaces.md)를 따른다. 초안 값은 `PreRunConfig`에 모은다.
 
 ## 1. GPS 준비 판정
@@ -68,6 +70,8 @@ READY에서 조건을 벗어나도 10초 동안은 READY를 유지하고, 10초 
 - **Alternatives considered**: 두 상태를 공통 문구로 합치는 방식은 사용자가 필요한 조치를 구분할 수 없어 제외했다.
 
 ## 8. 워치만 전달과 시작 조건
+
+> (2026-11-16 폐기, S15P31E104-622) 워치만과 워치 준비 전달을 없앴다. 아래는 당시 결정이다.
 
 - **Decision**: 워치만은 시작 버튼 대신 "워치로 보내기"를 쓴다. 005가 `IdGenerator`로 runId를 한 번 발급해 `PreRunStartRequestFactory`가 만든 요청의 `start.runId`에 넣고, 004 `StageRepository.prepareStart(request.start)`(mode = WATCH)를 불러 RESERVED 재측정 교체를 적용한 같은 runId의 snapshot을 받은 뒤, 요청·snapshot을 013 `WatchPrepSender.send(request, snapshot)`로 넘긴다(013 FR-036, 013 contracts/watch-prerun.md §2). 날짜는 따로 넘기지 않고 snapshot의 `localDate`·`zoneId`·`belongingWeek`를 쓴다. 휴대폰 GPS·위치 권한은 이 버튼을 막지 않는다(워치 GPS는 013 FR-022).
 - **Rationale**: FR-016. 휴대폰은 워치의 출발 시점을 모르므로 전달 시점을 출발로 보고 교체를 적용해, 워치가 교체 전 목표로 달리지 않게 한다. 013은 runId·snapshot을 자체 생성하지 않고 누락·불일치를 거절하므로, 같은 runId를 요청과 snapshot에 넣는 일은 005가 맡는다. 출발 시각은 워치가 정한다. 전달 뒤 워치에서 시작하지 않은 경우의 처리는 004 research §12에 남겼다.

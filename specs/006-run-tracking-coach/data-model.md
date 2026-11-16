@@ -10,7 +10,7 @@
 | --- | --- | --- |
 | runId | Id | 001 `RunRepository.start`가 발급한 값. 이어 달리기·재전송에서도 같은 값(FR-037). |
 | policy | `STAGE` / `ASSESSMENT` | `runs.kind`에서 정한다. ASSESSMENT는 003 `RunPolicy`를 붙인다. |
-| mode | RunMode | `PHONE` 또는 `PHONE_WATCH`. `WATCH`는 워치 앱(013)이 자기 세션을 둔다. |
+| mode | RunMode | `PHONE` 또는 `PHONE_WATCH`. `WATCH`(워치만)는 2026-11-16 폐기돼(S15P31E104-622) 이전 기록 읽기용으로만 남는다. |
 | state, pauseKind | 아래 상태, `MANUAL`? | PAUSED일 때만 pauseKind 필수(2026-11-06 자동 일시정지 제거로 `AUTO`는 없다). 종료 저장이 실패하면 FINISHING으로 남아 다음 실행 때 다시 확정한다. |
 | startedAt, startElapsedNanos, bootCount | Instant, Long, Int | 시각 변환 기준(research 3절). |
 | lastCheckpointAt, lastCheckpointElapsedNanos | Instant, Long | 10초마다 갱신. 복구 공백 계산에 쓴다. |
@@ -56,10 +56,10 @@ FINISHING ──tracking 확정·outbox 추가──▶ (행 삭제) ──▶ 0
 | seq | Int | 0부터, 시작 시각 순. |
 | kind | `SIGNAL_LOST` / `STOPPED_EXCLUDED` / `HEADWIND` / `APP_GAP` | 신호 불량(FR-007), 멈춤(FR-031), 맞바람(FR-035, 2026-11-16부터 새로 쓰지 않음. 이전 기록 읽기용), 앱 종료 공백(FR-005). `APP_GAP`은 이동 시간·거리에 넣지 않는다. 일반 러닝에서는 연속 구간을 끊고, 측정에서 20초 이하면 연속을 끊지 않되 공백 시간은 연속 시간에 더하지 않는다. |
 | startedAt, endedAt | Instant, Instant? | 시작 ≤ 끝. 종료 확정 때 열린 구간은 `endedAt`으로 닫는다. |
-| headingDegrees, headwindMps | Double?, Double? | HEADWIND만. 방위 [0,360), 맞바람 성분 ≥ 0. |
-| announced | Boolean | 이 구간에서 안내를 말했는지. HEADWIND는 3분 반복 금지로 false일 수 있다. |
+| headingDegrees, headwindMps | Double?, Double? | HEADWIND만(이전 기록 읽기용, 2026-11-16부터 새로 쓰지 않음). 방위 [0,360), 맞바람 성분 ≥ 0. |
+| announced | Boolean | 이 구간에서 안내를 말했는지. 이전 기록의 HEADWIND는 3분 반복 금지로 false일 수 있다. |
 
-같은 kind끼리는 겹치지 않는다. 다른 kind는 겹칠 수 있다(예: 맞바람 중 신호 불량). 일시정지는 001 `pauses`에만 두고 여기에 중복 기록하지 않는다.
+같은 kind끼리는 겹치지 않는다. 다른 kind는 겹칠 수 있다(예: 이전 기록의 맞바람 중 신호 불량). 일시정지는 001 `pauses`에만 두고 여기에 중복 기록하지 않는다.
 
 ## 3. 안내 문구 종류 — VoiceCue
 
@@ -116,7 +116,7 @@ FINISHING ──tracking 확정·outbox 추가──▶ (행 삭제) ──▶ 0
 
 | 필드 | 타입 | 이유 |
 | --- | --- | --- |
-| `segments` | List<TrackSegment> | 신호 불량·멈춤(판정 제외)·맞바람·앱 공백을 008·009·003이 같은 구간으로 읽어야 한다(FR-007·FR-031·FR-035, 009 FR-024). |
+| `segments` | List<TrackSegment> | 신호 불량·멈춤(판정 제외)·앱 공백(맞바람은 2026-11-16부터 저장하지 않음)을 008·009·003이 같은 구간으로 읽어야 한다(FR-007·FR-031·FR-035, 009 FR-024). |
 | `cadenceValid` | Boolean? | FR-013 "케이던스 무효" 표시. 케이던스를 못 쟀으면 null. |
 | `completed` | Boolean? | FR-039 완료 여부. 측정은 null(003 유효 기준 사용). |
 | `goalCompletedAt` | Instant? | 목표를 채운 뒤 계속 달린 경우 판정 구간 끝(spec FR-025). |

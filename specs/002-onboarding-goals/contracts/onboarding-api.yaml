@@ -48,7 +48,7 @@ components:
   schemas:
     OnboardingStep:
       type: string
-      description: RUN_ANSWER는 2026-11-16 맞춤 질문 삭제로 새로 저장하지 않는다. 이전 진행 상태 읽기용으로만 남기고 EXPERIENCE 다음 단계는 GOAL이다.
+      description: RUN_ANSWER는 2026-11-16 맞춤 질문 삭제로 새로 저장하지 않는다. 구버전 앱이 보내면 서버는 EXPERIENCE로 받고, EXPERIENCE 다음 단계는 GOAL이다.
       enum: [EXPERIENCE, RUN_ANSWER, GOAL, WEEKLY_FREQUENCY, REMINDER, COMPLETED]
     RunAnswerChoice:
       type: string
@@ -58,13 +58,13 @@ components:
     OnboardingProgressFields:
       type: object
       additionalProperties: false
-      required: [lastSavedStep, startedAt, lastSavedAt, completedAt, runAnswerChoice, recommendedAxis, axisKeptDefault, recommendedWeeklyFrequency, weeklyFrequencyKeptDefault, reminderOutcome]
+      required: [lastSavedStep, startedAt, lastSavedAt, completedAt, recommendedAxis, axisKeptDefault, recommendedWeeklyFrequency, weeklyFrequencyKeptDefault, reminderOutcome]
       properties:
         lastSavedStep: {anyOf: [{$ref: '#/components/schemas/OnboardingStep'}, {type: 'null'}]}
         startedAt: {$ref: '../../001-foundation/contracts/openapi.yaml#/components/schemas/Instant'}
         lastSavedAt: {type: [string, 'null'], format: date-time}
         completedAt: {type: [string, 'null'], format: date-time, description: lastSavedStep=COMPLETED일 때만 값이 있다}
-        runAnswerChoice: {anyOf: [{$ref: '#/components/schemas/RunAnswerChoice'}, {type: 'null'}]}
+        runAnswerChoice: {anyOf: [{$ref: '#/components/schemas/RunAnswerChoice'}, {type: 'null'}], deprecated: true, description: '쓰지 않음(2026-11-16, S15P31E104-622). 앱은 보내지 않고, 구버전 앱이 보내면 서버가 버린다. 응답에는 항상 null이다.'}
         recommendedAxis: {anyOf: [{$ref: '../../001-foundation/contracts/openapi.yaml#/components/schemas/StageAxis'}, {type: 'null'}]}
         axisKeptDefault: {type: [boolean, 'null']}
         recommendedWeeklyFrequency: {type: [integer, 'null'], minimum: 1, maximum: 7}
@@ -110,6 +110,6 @@ components:
         - TARGET_WEIGHT_NOT_LOWER
         - PERIOD_OUT_OF_RANGE
         - WEEKLY_FREQUENCY_OUT_OF_RANGE
-        - RUN_ANSWER_INVALID
+        - RUN_ANSWER_INVALID # 2026-11-16 맞춤 질문 삭제로 내지 않는다(이전 응답 호환용)
         - GOAL_AXIS_MISMATCH
         - GOAL_AXIS_UNAVAILABLE
