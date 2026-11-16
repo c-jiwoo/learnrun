@@ -97,7 +97,8 @@ fun BatteryGuideRoute(
     onBack: (() -> Unit)? = null,
     fromSettings: Boolean = false,
 ) {
-    val optimizationOff = rememberBatteryOptimizationOff() == true
+    // 제목 "배터리 최적화가 꺼져 있어요"는 설정에서 다시 열었을 때만 쓴다. 첫 실행 흐름은 늘 같은 안내다.
+    val optimizationOff = fromSettings && rememberBatteryOptimizationOff() == true
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val launcher by rememberUpdatedState(launcherFactory())
     val currentOnFinished by rememberUpdatedState(onFinished)

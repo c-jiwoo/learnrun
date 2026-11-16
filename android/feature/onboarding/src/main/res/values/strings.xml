@@ -151,9 +151,6 @@
     <string name="settings_goal_duration_decrease">%1$d분 줄이기</string>
     <string name="settings_goal_duration_increase">%1$d분 늘리기</string>
     <string name="settings_goal_distance_title">목표 거리</string>
-    <string name="settings_goal_distance_note">1~42km, 0.5km 단위</string>
-    <string name="settings_goal_distance_decrease">0.5km 줄이기</string>
-    <string name="settings_goal_distance_increase">0.5km 늘리기</string>
     <string name="settings_goal_record_title">목표 기록</string>
     <string name="settings_goal_unit_seconds">초</string>
     <string name="settings_goal_times">회</string>

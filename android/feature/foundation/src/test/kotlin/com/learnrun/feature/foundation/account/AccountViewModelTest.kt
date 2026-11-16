@@ -195,6 +195,19 @@ class AccountViewModelTest {
     }
 
     @Test
+    fun `키를 그대로 두면 0_1cm보다 잘게 저장된 값도 다시 저장하지 않는다`() {
+        account.value = savedBody.copy(heightCm = 172.25)
+        val vm = bodyViewModel()
+        assertEquals("172.3", vm.state.value.body.heightCm)
+
+        vm.onHeightChange("172.3")
+        vm.onSexChange(Sex.MALE)
+        vm.saveBody()
+
+        assertEquals(listOf(ProfileBodyChange(sex = Patch.Set(Sex.MALE))), bodySaves)
+    }
+
+    @Test
     fun `키를 비우면 지운다`() {
         account.value = savedBody
         val vm = bodyViewModel()

@@ -52,13 +52,14 @@ internal fun ProfileBodyForm.errors(): Set<BodyError> =
         if (parseBodyNumber(heightCm, HEIGHT_RANGE_CM) == BodyNumber.Invalid) add(BodyError.HEIGHT)
     }
 
-/** 저장된 값과 다른 칸만 담는다. 오류가 없을 때만 부른다. 체중은 보이는 값(0.1kg)이 바뀌었을 때만 새 기록을 남긴다. */
+/** 저장된 값과 다른 칸만 담는다. 오류가 없을 때만 부른다. 키·체중은 보이는 값(0.1 단위)이 바뀌었을 때만 저장한다. */
 internal fun ProfileBodyForm.changeFrom(account: AccountSnapshot): ProfileBodyChange {
     val height = (parseBodyNumber(heightCm, HEIGHT_RANGE_CM) as? BodyNumber.Value)?.value
     val weight = (parseBodyNumber(weightKg, WEIGHT_RANGE_KG) as? BodyNumber.Value)?.value
     val storedWeight = (parseBodyNumber(account.bodyForm().weightKg, WEIGHT_RANGE_KG) as? BodyNumber.Value)?.value
     return ProfileBodyChange(
-        heightCm = if (height != account.heightCm) Patch.Set(height) else Patch.Keep,
+        // 키도 체중처럼 보이는 값(0.1cm)이 그대로면 저장값을 건드리지 않는다(172.25 → "172.3"으로만 보였을 때).
+        heightCm = if (heightCm != account.bodyForm().heightCm) Patch.Set(height) else Patch.Keep,
         sex = if (sex != account.sex) Patch.Set(sex) else Patch.Keep,
         weightKg = weight?.takeIf { it != storedWeight },
     )
