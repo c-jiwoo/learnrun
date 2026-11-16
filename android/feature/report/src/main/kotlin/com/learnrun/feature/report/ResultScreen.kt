@@ -135,7 +135,7 @@ enum class ResultInfo { VERDICT, PACE_FLOW, FATIGUE, ASSESSMENT }
  * 다른 스펙·다른 스토리가 채우는 화면 자리. 비어 있으면 그 블록은 빠지고 나머지 순서는 그대로다(FR-013).
  * - [recordCard]: US5 오늘의 한 장. [ResultRoute]가 `RecordCardViewModel`을 받으면 자동 카드와 "오늘의 한 장" 버튼으로 채운다.
  * - [routeMap]: 경로 블록. 기본은 [RouteMap](카카오맵 또는 RouteCanvas).
- * - [onShareCard]: 아래 "공유하기" 키. 오늘의 한 장 카메라를 연다(T141). 없으면 키를 두지 않는다.
+ * - [onShareCard]: 아래 "공유하기" 키. 사진 촬영 없이 카드 편집 화면을 연다. 없으면 키를 두지 않는다.
  * 체감 강도(T052)는 상태([ResultUiState.Ready.asksPerceivedExertion])로 정해 [PerceivedExertionPicker]로 그린다.
  */
 class ResultScreenSlots(
@@ -212,7 +212,7 @@ fun ResultRoute(
                     )
                 },
                 routeMap = slots.routeMap,
-                onShareCard = card.pick,
+                onShareCard = card.openEditor,
                 aiFeedbackConsentNotice = slots.aiFeedbackConsentNotice,
             )
         }

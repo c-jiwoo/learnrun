@@ -85,7 +85,8 @@ class ReportPhraseRuleTest {
         assertTrue(strings.keys.count { it.startsWith("report_card_") } >= 10)
 
         assertEquals("판정 중", strings["report_verdict_pending"])
-        assertEquals("측정 안 됨", strings["report_summary_not_measured"])
+        // 측정되지 않은 값은 "-"로 쓴다(2026-11-16 UI 검수).
+        assertEquals("-", strings["report_summary_not_measured"])
         assertEquals("이 러닝을 저장할까요?", strings["report_short_question"])
         assertTrue(strings.getValue("report_short_kept").contains("판정 없이 보관"))
         // 고칠 점·추천은 strings.xml이 아니라 ReportPhrases에 있다.

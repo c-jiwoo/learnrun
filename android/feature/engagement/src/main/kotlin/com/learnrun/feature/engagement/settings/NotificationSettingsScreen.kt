@@ -131,6 +131,8 @@ fun NotificationSettingsScreen(
                 LearnRunSettingsNote(
                     text = AnnotatedString(stringResource(R.string.engagement_reminder_info)),
                     icon = DesignR.drawable.ic_lucide_info,
+                    // 아이콘을 안내 글자의 세로 가운데에 맞춘다(2026-11-16 UI 검수).
+                    centerIcon = true,
                 )
             }
         }

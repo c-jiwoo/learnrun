@@ -30,6 +30,7 @@ import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.tooling.preview.Preview
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.learnrun.core.designsystem.R
 import com.learnrun.core.designsystem.component.LearnRunKeycapButton
@@ -42,6 +43,7 @@ import com.learnrun.core.designsystem.theme.LearnRunTheme
  * 첫 실행 화면 틀. 하늘을 깔고 맨 위에 [scene] 디오라마, 그 위에 [topBar](뒤로·진행 막대), 아래로 [content]와 [bottomBar](키캡 CTA)를 둔다.
  * 기본은 [scene]·[topBar]·[content]만 스크롤되고 [bottomBar]는 스크롤 밖 화면 아래에 고정된다. [bottomBar]가 없으면 내용이 화면 끝까지 스크롤된다.
  * [bottomBarInScroll]이 true면 [bottomBar]를 내용 맨 끝에 두고 같이 스크롤한다. 내용이 화면보다 짧으면 [bottomBar]는 화면 맨 아래에 붙는다.
+ * [bottomBarBottomPadding]은 시스템 내비게이션 영역을 제외한 아래 여백이다. 배터리 안내처럼 보조 링크가 있으면 줄여 쓴다.
  * [centered]를 주면 [content](제목) 아래 남는 세로 공간의 가운데에 둔다. 제목만 남은 짧은 화면에서 카드 아래가 크게 비지 않게 한다.
  * 남는 공간이 없으면 [content] 바로 아래 lg 간격에 붙어 같이 스크롤한다.
  */
@@ -53,6 +55,7 @@ fun FirstRunScaffold(
     bottomBarInScroll: Boolean = false,
     topBar: (@Composable RowScope.() -> Unit)? = null,
     signText: String? = null,
+    bottomBarBottomPadding: Dp = LearnRunTheme.spacing.xl + LearnRunTheme.spacing.xs,
     centered: (@Composable ColumnScope.() -> Unit)? = null,
     content: @Composable ColumnScope.() -> Unit,
 ) {
@@ -64,7 +67,7 @@ fun FirstRunScaffold(
                     Modifier
                         .fillMaxWidth()
                         .navigationBarsPadding()
-                        .padding(start = spacing.xl, top = spacing.sm, end = spacing.xl, bottom = spacing.xl + spacing.xs),
+                        .padding(start = spacing.xl, top = spacing.sm, end = spacing.xl, bottom = bottomBarBottomPadding),
                 verticalArrangement = Arrangement.spacedBy(spacing.xxs),
                 horizontalAlignment = Alignment.CenterHorizontally,
                 content = bottomBar,

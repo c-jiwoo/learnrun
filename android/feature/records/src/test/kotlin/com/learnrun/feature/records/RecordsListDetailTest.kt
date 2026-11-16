@@ -10,7 +10,9 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
+import androidx.compose.ui.test.hasAnySibling
 import androidx.compose.ui.test.hasTestTag
+import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onAllNodesWithText
@@ -428,7 +430,10 @@ class RecordsListDetailTest {
         val detail = detailOf(fixture(RecordsScenario.NO_CADENCE))
         showDetail(detail)
         visible("케이던스")
-        visible("측정 안 됨")
+        // 측정되지 않은 값은 "-"로 보인다(2026-11-16 UI 검수). 다른 칸의 "-"가 아니라 케이던스 칸 값인지 본다(MR !637 리뷰).
+        compose
+            .onNode(hasText("-") and hasAnySibling(hasText("케이던스")), useUnmergedTree = true)
+            .assertExists()
         visible("목표 페이스를 지킨 시간 82%")
         visible("판정 통과")
     }
