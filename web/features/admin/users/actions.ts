@@ -2,6 +2,7 @@
 
 import { refresh } from "next/cache";
 import { AdminApiError, adminFetch } from "../api/admin-fetch";
+import { type InjectRunsResult, injectRunsMessage, parseInjectRuns } from "./inject-runs";
 
 // 유저 조치 Server Action(spec US4, 019 US8). Next가 Origin을 확인하고(ADMIN_ALLOWED_ORIGIN), 서버가 감사 로그를 남긴다.
 // notice는 요청은 성공했지만 알림이 나가지 않은 경우(기기 없음·수신 꺼짐 등)다.
@@ -104,6 +105,36 @@ export async function sendTestPushAction(_prev: ActionState, form: FormData): Pr
     );
     refresh();
     return pushState(result.result, "테스트 알림을 보냈어요.");
+  } catch (error) {
+    return failure(error);
+  }
+}
+
+// QA용 러닝 기록 넣기(S15P31E104-623). 앱 run 업로드와 같은 서버 경로로 저장되고, 앱은 다음 동기화 때 내려받는다.
+// 첫 측정 전 계정은 서버가 첫 측정·첫 여정을 먼저 만든다(S15P31E104-632).
+export async function injectRunsAction(_prev: ActionState, form: FormData): Promise<ActionState> {
+  const userId = String(form.get("userId") ?? "");
+  const values = Object.fromEntries(
+    [
+      "latestStartedAt",
+      "distanceKm",
+      "durationMinutes",
+      "count",
+      "intervalDays",
+      "aiFeedback",
+      "reason",
+      "completeFirstAssessmentIfMissing",
+    ].map((key) => [key, String(form.get(key) ?? "")]),
+  );
+  const parsed = parseInjectRuns(values, Date.now());
+  if ("error" in parsed) return { status: "error", message: parsed.error };
+  try {
+    const result = await adminFetch<InjectRunsResult>(
+      `/users/${encodeURIComponent(userId)}:inject-runs`,
+      { method: "POST", body: JSON.stringify(parsed.body) },
+    );
+    refresh();
+    return { status: "done", message: injectRunsMessage(result) };
   } catch (error) {
     return failure(error);
   }

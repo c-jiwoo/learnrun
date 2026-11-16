@@ -49,18 +49,18 @@ fun GpsStartBar(
                 textAlign = TextAlign.Center,
             )
         } else {
+            // 잡히면 지도 태그 "위치 잡힘"이 알려 아래에는 따로 쓰지 않는다(2026-11-16).
             val phrase =
                 when (gps) {
-                    GpsStatus.READY -> PreRunPhrases.GPS_READY
+                    GpsStatus.READY, GpsStatus.PERMISSION_REQUIRED, GpsStatus.LOCATION_OFF -> null
                     GpsStatus.SLOW -> PreRunPhrases.GPS_SLOW
-                    GpsStatus.PERMISSION_REQUIRED, GpsStatus.LOCATION_OFF -> null
                     else -> PreRunPhrases.GPS_SEARCHING
                 }
             phrase?.let {
                 Text(
                     PreRunPhrases.text(it),
                     Modifier.testTag("prerun_gps_status"),
-                    color = if (gps == GpsStatus.READY) LearnRunTheme.colors.successText else LearnRunTheme.colors.textSecondary,
+                    color = LearnRunTheme.colors.textSecondary,
                     style = LearnRunTheme.typography.labelSmall,
                     textAlign = TextAlign.Center,
                 )

@@ -156,7 +156,7 @@ public class AdminUserActionService {
         HttpStatus.CONFLICT, AdminErrorCodes.ALREADY_DELETION_PENDING, "이미 탈퇴 대기예요.");
   }
 
-  private static String reason(String reason) {
+  static String reason(String reason) {
     String trimmed = reason == null ? "" : reason.strip();
     if (trimmed.isEmpty() || trimmed.length() > MAX_REASON_LENGTH) {
       throw new ValidationException(

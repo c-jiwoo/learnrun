@@ -57,7 +57,7 @@ class AssessmentEntryUiTest {
         var started = 0
         composeRule.setContent { LearnRunTheme(darkTheme = false) { StageLockedContent(onStart = { started++ }) } }
 
-        composeRule.onNodeWithText("첫 측정 후 내 수준과 목표에 맞게 스테이지를 구성합니다").assertIsDisplayed()
+        composeRule.onNodeWithText("첫 측정을 마치면 스테이지가 열려요").assertIsDisplayed()
         composeRule.onNodeWithText("측정 시작").performClick()
         assertEquals(1, started)
     }
@@ -88,8 +88,9 @@ class AssessmentEntryUiTest {
 
         // 처음 달려요도 다른 경험과 같은 측정이다(2026-11-09).
         composeRule.onNodeWithText("편한 속도로 쉬지 않고 달려요").assertIsDisplayed()
-        composeRule.onNodeWithText("걷기는 멈춤이 아니에요", substring = true).assertIsDisplayed()
-        composeRule.onNodeWithText("목표 도달 조건 없이 안전 상한까지 재요", substring = true).assertIsDisplayed()
+        composeRule.onNodeWithText("걷기는 멈춤이 아니에요", substring = true).assertDoesNotExist()
+        // 목표가 없으면 목표 도달 조건 줄만 빠지고 따로 안내하지 않는다(2026-11-16).
+        composeRule.onNodeWithText("에 닿으면", substring = true).assertDoesNotExist()
         composeRule.onNodeWithText("90분", substring = true).assertIsDisplayed()
         composeRule.onNodeWithText("\"더 이상 못 뛰겠어요\"를 누르면", substring = true).assertIsDisplayed()
         composeRule.onNodeWithText("20초 넘게 멈추면", substring = true).assertIsDisplayed()

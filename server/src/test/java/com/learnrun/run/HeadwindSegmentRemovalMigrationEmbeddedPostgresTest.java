@@ -12,12 +12,12 @@ import javax.sql.DataSource;
 import org.junit.jupiter.api.Test;
 import org.springframework.jdbc.core.JdbcTemplate;
 
-/** V57 맞바람 구간 저장 제거(S15P31E104-622). 저장된 tracking에서 HEADWIND 구간과 맞바람 전용 키를 지우고 다른 구간과 값은 그대로 둔다. */
+/** V59 맞바람 구간 저장 제거(S15P31E104-622). 저장된 tracking에서 HEADWIND 구간과 맞바람 전용 키를 지우고 다른 구간과 값은 그대로 둔다. */
 class HeadwindSegmentRemovalMigrationEmbeddedPostgresTest {
   @Test
-  void V56까지의_맞바람_구간은_빠지고_다른_구간은_남는다() throws Exception {
+  void V58까지의_맞바람_구간은_빠지고_다른_구간은_남는다() throws Exception {
     DataSource db = EmbeddedPostgresSupport.newDatabase();
-    EmbeddedPostgresSupport.flyway(db, "56").migrate();
+    EmbeddedPostgresSupport.flyway(db, "58").migrate();
     JdbcTemplate jdbc = new JdbcTemplate(db);
     UUID user = insertUser(jdbc);
     UUID run = UUID.randomUUID();
@@ -49,7 +49,7 @@ class HeadwindSegmentRemovalMigrationEmbeddedPostgresTest {
 
     var result = EmbeddedPostgresSupport.flyway(db).migrate();
 
-    assertTrue(result.migrations.stream().anyMatch(it -> it.version.equals("57")));
+    assertTrue(result.migrations.stream().anyMatch(it -> it.version.equals("59")));
     JsonNode tracking = tracking(jdbc, run);
     JsonNode segments = tracking.get("segments");
     assertEquals(2, segments.size());

@@ -11,12 +11,12 @@ import org.junit.jupiter.api.Test;
 import org.springframework.dao.DataAccessException;
 import org.springframework.jdbc.core.JdbcTemplate;
 
-/** V55 온보딩 맞춤 질문 제거(S15P31E104-622). 맞춤 질문 답 열을 지우고, 맞춤 질문 단계까지 저장한 진행 상태는 경험 단계로 바꾼다. */
+/** V57 온보딩 맞춤 질문 제거(S15P31E104-622). 맞춤 질문 답 열을 지우고, 맞춤 질문 단계까지 저장한 진행 상태는 경험 단계로 바꾼다. */
 class RunAnswerRemovalMigrationEmbeddedPostgresTest {
   @Test
-  void V54까지의_맞춤_질문_답은_빠지고_진행_상태는_경험_단계로_남는다() throws Exception {
+  void V56까지의_맞춤_질문_답은_빠지고_진행_상태는_경험_단계로_남는다() throws Exception {
     DataSource db = EmbeddedPostgresSupport.newDatabase();
-    EmbeddedPostgresSupport.flyway(db, "54").migrate();
+    EmbeddedPostgresSupport.flyway(db, "56").migrate();
     JdbcTemplate jdbc = new JdbcTemplate(db);
     UUID user = insertUser(jdbc);
     jdbc.update(
@@ -34,7 +34,7 @@ class RunAnswerRemovalMigrationEmbeddedPostgresTest {
         user);
     var result = EmbeddedPostgresSupport.flyway(db).migrate();
 
-    assertTrue(result.migrations.stream().anyMatch(it -> it.version.equals("55")));
+    assertTrue(result.migrations.stream().anyMatch(it -> it.version.equals("57")));
     assertThrows(
         DataAccessException.class,
         () ->

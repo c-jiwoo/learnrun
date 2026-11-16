@@ -1,8 +1,13 @@
 package com.learnrun.admin.users;
 
+import com.fasterxml.jackson.annotation.JsonProperty;
 import com.learnrun.shared.json.Required;
+import com.learnrun.shared.model.Axis;
+import com.learnrun.shared.model.Goal;
 import java.time.Instant;
 import java.time.LocalDate;
+import java.util.List;
+import java.util.UUID;
 import org.springframework.lang.Nullable;
 
 /** contracts/openapi.yaml 조치 요청·응답. */
@@ -44,4 +49,72 @@ public final class ActionRequests {
   public record WeeklyReportResult(PushResult result, @Nullable LocalDate weekStart) {}
 
   public record TestPushResult(PushResult result) {}
+
+  /**
+   * QA용 러닝 기록 넣기(S15P31E104-623). 첫 run은 latestStartedAt에 시작하고, 나머지는 intervalDays일씩 앞 날짜의 같은 시각에
+   * 둔다.
+   *
+   * @param aiFeedback true면 유저의 현재 AI 피드백 동의를 시작 기록에 넣어 실제 run처럼 AI 피드백을 만든다.
+   * @param completeFirstAssessmentIfMissing 첫 측정 전 계정이면 첫 측정과 첫 여정을 먼저 만든다(S15P31E104-632). 빠지면
+   *     true다. false면 첫 측정 전 계정은 STAGE_NOT_READY로 실패한다.
+   */
+  public record InjectRuns(
+      @Required Instant latestStartedAt,
+      @JsonProperty(required = true) double distanceKm,
+      @JsonProperty(required = true) int durationMinutes,
+      @JsonProperty(required = true) int count,
+      @JsonProperty(required = true) int intervalDays,
+      @JsonProperty(required = true) boolean aiFeedback,
+      @Required String reason,
+      @Nullable Boolean completeFirstAssessmentIfMissing) {
+    /** 이전 형태(첫 측정 완료 값 없음). */
+    public InjectRuns(
+        Instant latestStartedAt,
+        double distanceKm,
+        int durationMinutes,
+        int count,
+        int intervalDays,
+        boolean aiFeedback,
+        String reason) {
+      this(
+          latestStartedAt,
+          distanceKm,
+          durationMinutes,
+          count,
+          intervalDays,
+          aiFeedback,
+          reason,
+          null);
+    }
+
+    public boolean completesFirstAssessment() {
+      return !Boolean.FALSE.equals(completeFirstAssessmentIfMissing);
+    }
+  }
+
+  /**
+   * @param runIds 넣은 run. 시작 시각이 이른 것부터다.
+   * @param milestoneKeys 이번에 새로 넘은 거리 이정표.
+   * @param firstAssessment 이번에 첫 측정을 마쳤으면 그 값, 이미 스테이지가 있었으면 null이다.
+   */
+  public record InjectRunsResult(
+      List<UUID> runIds,
+      List<String> milestoneKeys,
+      @Nullable FirstAssessmentResult firstAssessment) {}
+
+  /**
+   * 기록을 넣기 전에 마친 첫 측정(S15P31E104-632).
+   *
+   * @param runId 측정 run
+   * @param firstStageGoal 첫 여정 1단계 목표
+   * @param maxStageNumber 첫 여정 단계 수
+   */
+  public record FirstAssessmentResult(
+      UUID runId,
+      Instant measuredAt,
+      Axis axis,
+      String journeyKind,
+      Goal firstStageGoal,
+      Goal journeyGoal,
+      int maxStageNumber) {}
 }

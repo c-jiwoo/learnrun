@@ -8,5 +8,8 @@ public enum AuditKind {
   REVOKE_SESSIONS,
   REQUEST_DELETION,
   SEND_WEEKLY_REPORT,
-  SEND_TEST_PUSH
+  SEND_TEST_PUSH,
+  INJECT_RUNS,
+  /** S15P31E104-632: 러닝 기록 넣기 전에 첫 측정 전 계정의 첫 측정을 마쳤다. */
+  COMPLETE_FIRST_ASSESSMENT
 }
