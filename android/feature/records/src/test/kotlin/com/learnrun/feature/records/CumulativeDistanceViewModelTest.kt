@@ -372,6 +372,47 @@ class CumulativeDistanceViewModelTest {
         }
 
     @Test
+    fun `떠나 있는 동안 거리가 늘면 남긴 카드로는 연출하지 않고 새 거리에서 지난번 위치부터 달려온다`() =
+        runTest(dispatcher) {
+            val repository = CumulativeRepositoryStub().apply { emit(4_000.0) }
+            val saved = MemoryLastShownStore(null)
+            val model = CumulativeDistanceViewModel(repository, saved).also { store.put("distance", it) }
+            model.onEnter()
+            runCurrent()
+            assertFalse(model.state.value.stale)
+            model.state.value.onEntryStart()
+            model.state.value.onShown()
+            runCurrent()
+            model.onExit()
+            assertTrue(model.state.value.stale)
+            // 다른 탭에서 동기화가 끝나 거리가 늘었다.
+            repository.emit(6_000.0)
+            model.onEnter()
+            // 첫 프레임은 남긴 카드라 장면 자리는 그대로 두되(불러오는 중으로 줄지 않음) 연출은 아직 시작하지 않는다.
+            assertEquals(
+                4_000.0,
+                model.state.value.card
+                    ?.totalMeters,
+            )
+            assertTrue(model.state.value.stale)
+            assertNull(model.state.value.runFromMeters)
+            runCurrent()
+            assertFalse(model.state.value.stale)
+            assertEquals(
+                6_000.0,
+                model.state.value.card
+                    ?.totalMeters,
+            )
+            assertEquals(4_000.0, model.state.value.runFromMeters)
+            assertFalse(model.state.value.entryPlayed)
+            // 새 장면의 등장이 끝나면 새 거리를 지난번 위치로 남긴다.
+            model.state.value.onEntryStart()
+            model.state.value.onShown()
+            runCurrent()
+            assertEquals(6_000.0, saved.meters)
+        }
+
+    @Test
     fun `미리 받아 둔 카드로 처음 들어갈 때도 불러오는 중 없이 시작한다`() =
         runTest(dispatcher) {
             val repository = CumulativeRepositoryStub().apply { emit(4_000.0) }
@@ -385,6 +426,7 @@ class CumulativeDistanceViewModelTest {
             )
             // 문구 고르기는 탭에 들어갈 때 한다.
             assertTrue(repository.selections.isEmpty())
+            assertTrue(model.state.value.stale)
             model.onEnter()
             assertEquals(
                 4_000.0,
@@ -392,7 +434,9 @@ class CumulativeDistanceViewModelTest {
                     ?.totalMeters,
             )
             assertFalse(model.state.value.entryPlayed)
+            assertTrue(model.state.value.stale)
             runCurrent()
+            assertFalse(model.state.value.stale)
             assertEquals(4_000.0 to null, repository.selections.single())
             // 탭을 보는 중이거나 카드가 있으면 다시 받지 않는다.
             model.prefetch()

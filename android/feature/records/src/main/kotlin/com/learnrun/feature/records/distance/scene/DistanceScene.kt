@@ -121,6 +121,7 @@ internal fun DistanceScene(
     reduced: Boolean,
     modifier: Modifier = Modifier,
     onShown: () -> Unit = {},
+    canEnter: Boolean = true,
 ) {
     val layout = state.layout
     val palette = LearnRunTheme.distanceScene
@@ -134,8 +135,10 @@ internal fun DistanceScene(
 
     // 등장이 끝날 때의 콜백을 부른다. 탭에 다시 들어온 첫 프레임 콜백은 ViewModel이 이번 방문 것으로 바꾸기 전일 수 있다.
     val shown by rememberUpdatedState(onShown)
+    // 남겨 둔 카드로 먼저 그릴 때는 이번 방문 조회가 올 때까지 등장을 미룬다. 거리가 바뀌어 오면 이 장면은 새 장면으로 바뀐다.
+    val enterAllowed by rememberUpdatedState(canEnter)
     LaunchedEffect(state) {
-        snapshotFlow { state.viewportPx > 0 && state.scroll.maxValue != Int.MAX_VALUE }.first { it }
+        snapshotFlow { state.viewportPx > 0 && state.scroll.maxValue != Int.MAX_VALUE && enterAllowed }.first { it }
         state.enter()
         withFrameNanos { }
         shown()

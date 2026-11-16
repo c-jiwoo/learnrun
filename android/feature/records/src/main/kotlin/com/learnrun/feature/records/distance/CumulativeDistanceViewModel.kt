@@ -17,6 +17,9 @@ import kotlinx.coroutines.launch
  * 지금 위치까지 마스코트를 달리게 한다. 처음 보는 계정이거나 늘어나지 않았으면 null이다.
  * [entryPlayed]는 이번 방문에 이 거리의 등장 연출을 이미 시작했는지다. 목록에서 카드가 스크롤로 나갔다 돌아오면
  * 끝난 모습으로 보여 주고, 탭을 떠났다 오면(새 방문) 다시 재생한다. 카드가 연출을 시작할 때 [onEntryStart]를 부른다.
+ * [stale]은 [card]가 미리 받아 두거나 지난 방문에 남긴 값이고 이번 방문 조회가 아직 오지 않았는지다. 카드는 장면 자리를
+ * 그대로 그리되 등장 연출은 조회가 온 뒤에 시작한다. 그 사이 거리가 늘었으면 옛 거리 장면으로 연출하다 바뀌지 않고
+ * 새 거리 장면에서 지난번 위치부터 달려온다.
  */
 data class CumulativeDistanceState(
     val card: CumulativeDistanceCard? = null,
@@ -25,6 +28,7 @@ data class CumulativeDistanceState(
     val onShown: () -> Unit = {},
     val entryPlayed: Boolean = false,
     val onEntryStart: () -> Unit = {},
+    val stale: Boolean = false,
 )
 
 class CumulativeDistanceViewModel(
@@ -65,7 +69,7 @@ class CumulativeDistanceViewModel(
                         }
                         return@launch
                     }
-                if (observation == null && mutableState.value.card == null) mutableState.value = CumulativeDistanceState(card)
+                if (observation == null && mutableState.value.card == null) mutableState.value = CumulativeDistanceState(card, stale = true)
             }
     }
 
@@ -83,6 +87,7 @@ class CumulativeDistanceViewModel(
                     kept,
                     onShown = { onShown(currentVisit, kept.totalMeters) },
                     onEntryStart = { onEntryStart(currentVisit, kept.totalMeters) },
+                    stale = true,
                 )
             } ?: CumulativeDistanceState()
         var first = true
@@ -124,7 +129,8 @@ class CumulativeDistanceViewModel(
         observation?.cancel()
         observation = null
         // 다음 방문 첫 프레임이 지난 방문 값(등장 끝남·달려오기 시작점)으로 장면을 만들지 않게 한다. 카드는 남겨 둔다.
-        mutableState.value = mutableState.value.copy(runFromMeters = null, entryPlayed = false, onShown = {}, onEntryStart = {})
+        mutableState.value =
+            mutableState.value.copy(runFromMeters = null, entryPlayed = false, onShown = {}, onEntryStart = {}, stale = true)
     }
 
     private fun onShown(

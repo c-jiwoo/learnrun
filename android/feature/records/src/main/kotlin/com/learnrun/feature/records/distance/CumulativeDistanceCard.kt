@@ -112,6 +112,7 @@ fun CumulativeDistanceCard(
                     state.runFromMeters,
                     card.emptyGuide,
                     entered = state.entryPlayed,
+                    canEnter = !state.stale,
                     onRotate = onRotate,
                     onShown = state.onShown,
                     onEntryStart = state.onEntryStart,
@@ -129,6 +130,7 @@ private fun DistanceContent(
     runFrom: Double?,
     empty: Boolean,
     entered: Boolean,
+    canEnter: Boolean,
     onRotate: () -> Unit,
     onShown: () -> Unit,
     onEntryStart: () -> Unit,
@@ -164,7 +166,8 @@ private fun DistanceContent(
         }
     }
     // 탭에 다시 들어온 첫 프레임에는 ViewModel이 아직 이번 방문 콜백을 붙이기 전일 수 있어, 콜백이 바뀌면 다시 알린다(중복은 ViewModel이 거른다).
-    LaunchedEffect(scene, onEntryStart) { onEntryStart() }
+    // 이번 방문 조회가 오기 전(남겨 둔 카드)에는 연출을 시작하지 않으므로 알리지도 않는다.
+    LaunchedEffect(scene, onEntryStart, canEnter) { if (canEnter) onEntryStart() }
     val spacing = LearnRunTheme.spacing
     Column(
         Modifier
@@ -191,7 +194,7 @@ private fun DistanceContent(
             PhraseReel(scene)
         }
     }
-    DistanceScene(scene, sceneTexts(), reduced, Modifier.padding(top = spacing.sm), onShown)
+    DistanceScene(scene, sceneTexts(), reduced, Modifier.padding(top = spacing.sm), onShown, canEnter)
 }
 
 /** 카탈로그 이름으로 비교 문구를 만든다. 카탈로그에 아직 없는 키면 장면 표의 이름과 단위를 쓴다. */
