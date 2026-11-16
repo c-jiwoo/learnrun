@@ -55,10 +55,7 @@ interface WatchLatencyTrace {
     ) = Unit
 
     /** 워치 운동을 시작하며 심박 5초 배치를 요청했는지. */
-    fun batching(
-        standalone: Boolean,
-        heartRate5s: Boolean,
-    ) = Unit
+    fun batching(heartRate5s: Boolean) = Unit
 
     /** 워치 앱 화면이 보이기 시작하거나(true) 가려진(false) 때. */
     fun screen(visible: Boolean) = Unit
@@ -152,11 +149,8 @@ internal object LogcatWatchLatencyTrace : WatchLatencyTrace {
         Log.d(TAG, "retry end inLive=$inLive sent=$sent result=$result atMs=${SystemClock.elapsedRealtimeNanos().ms()}")
     }
 
-    override fun batching(
-        standalone: Boolean,
-        heartRate5s: Boolean,
-    ) {
-        Log.d(TAG, "hs_batching standalone=$standalone heartRate5s=$heartRate5s atMs=${SystemClock.elapsedRealtimeNanos().ms()}")
+    override fun batching(heartRate5s: Boolean) {
+        Log.d(TAG, "hs_batching heartRate5s=$heartRate5s atMs=${SystemClock.elapsedRealtimeNanos().ms()}")
     }
 
     override fun screen(visible: Boolean) {

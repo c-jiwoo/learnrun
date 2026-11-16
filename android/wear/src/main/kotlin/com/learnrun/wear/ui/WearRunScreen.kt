@@ -6,53 +6,25 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
-import com.learnrun.core.domain.model.run.PauseKind
-import com.learnrun.core.domain.model.run.RunKind
-import com.learnrun.core.domain.model.run.Tracking
 import com.learnrun.core.domain.tracking.PaceState
-import com.learnrun.core.domain.tracking.RunSessionState
-import com.learnrun.core.domain.watch.WatchPrepEnvelope
 import com.learnrun.wear.R
 import com.learnrun.wear.connection.WearStartFailure
-import com.learnrun.wear.run.WearRecoveryPrompt
-import com.learnrun.wear.run.WearRunSnapshot
 import com.learnrun.wear.run.WearRunUiState
-import com.learnrun.wear.sensor.WearGpsState
 import java.util.Locale
 import kotlin.math.roundToLong
 
-/** 화면에서 일어나는 조작. */
+/** 화면에서 일어나는 조작. 달리기 조작은 휴대폰에서 한다. */
 sealed interface WearRunAction {
-    data object Start : WearRunAction
-
-    /** 위치 권한을 요청한다. 다시 묻지 못하면 앱 설정을 연다. */
-    data object AllowLocation : WearRunAction
-
-    data object OpenLocationSettings : WearRunAction
-
-    data object RetryGps : WearRunAction
-
-    data object Pause : WearRunAction
-
-    data object Resume : WearRunAction
-
-    data object Finish : WearRunAction
-
-    data object Continue : WearRunAction
-
-    data object Discard : WearRunAction
-
     data object DismissStartFailure : WearRunAction
 }
 
-/** WATCH·PHONE_WATCH 화면. 표시값은 준비 snapshot과 측정 상태만 사용하고 시안 예시값은 넣지 않는다. */
+/** PHONE_WATCH 화면. 표시값은 휴대폰이 보낸 측정 상태만 사용하고 시안 예시값은 넣지 않는다. */
 @Composable
 fun WearRunScreen(
     state: WearRunUiState,
@@ -61,10 +33,6 @@ fun WearRunScreen(
     when (state) {
         is WearRunUiState.PhoneWatch -> {
             PhoneWatch(state)
-        }
-
-        is WearRunUiState.Running -> {
-            Running(state.snapshot, state.durationAxis, onAction)
         }
 
         else -> {
@@ -79,28 +47,9 @@ fun WearRunScreen(
                         WearActionButton(stringResource(R.string.run_start_failed_dismiss), { onAction(WearRunAction.DismissStartFailure) })
                     }
 
-                    is WearRunUiState.NeedsLocation -> {
-                        WearLabel(stringResource(R.string.run_location_needed), WearScreenTokens.title, WearScreenTokens.text)
-                        PendingTransfers(state.pendingTransfers)
-                        WearActionButton(stringResource(R.string.run_location_allow), { onAction(WearRunAction.AllowLocation) })
-                    }
-
-                    is WearRunUiState.NoPrep -> {
-                        WearLabel(stringResource(R.string.run_no_prep_title), WearScreenTokens.title, WearScreenTokens.text)
-                        WearLabel(stringResource(R.string.run_no_prep))
-                        PendingTransfers(state.pendingTransfers)
-                    }
-
-                    is WearRunUiState.Ready -> {
-                        Ready(state.prep, state.gps, state.pendingTransfers, onAction)
-                    }
-
-                    is WearRunUiState.Recovery -> {
-                        Recovery(state.prompt, onAction)
-                    }
-
-                    is WearRunUiState.Summary -> {
-                        Summary(state.tracking, state.rejected)
+                    WearRunUiState.Idle -> {
+                        WearLabel(stringResource(R.string.run_idle_title), WearScreenTokens.title, WearScreenTokens.text)
+                        WearLabel(stringResource(R.string.run_idle))
                     }
 
                     else -> {
@@ -166,99 +115,7 @@ private fun PhoneWatch(state: WearRunUiState.PhoneWatch) {
     }
 }
 
-@Composable
-private fun PendingTransfers(count: Int) {
-    if (count > 0) {
-        WearLabel(stringResource(R.string.run_pending_transfers, count), modifier = Modifier.padding(top = WearScreenTokens.smallGap))
-    }
-}
-
-@Composable
-private fun Ready(
-    prep: WatchPrepEnvelope,
-    gps: WearGpsState,
-    pendingTransfers: Int,
-    onAction: (WearRunAction) -> Unit,
-) {
-    val goal = prep.snapshot.preparedGoalSnapshot ?: prep.request.start.goalSnapshot
-    val kind =
-        stringResource(
-            if (prep.request.start.kind ==
-                RunKind.CHALLENGE
-            ) {
-                R.string.run_kind_challenge
-            } else {
-                R.string.run_kind_maintenance
-            },
-        )
-    WearLabel(goal?.stageNumber?.let { stringResource(R.string.run_stage, kind, it) } ?: kind)
-    val duration = goal?.goal?.durationMs
-    val distance = goal?.goal?.distanceMeters ?: prep.snapshot.targetDistanceMeters
-    WearLabel(
-        when {
-            duration != null -> stringResource(R.string.run_goal_minutes, duration / 60_000)
-            distance != null -> formatDistance(distance)
-            else -> stringResource(R.string.run_prepared_goal)
-        },
-        WearScreenTokens.goal,
-        WearScreenTokens.text,
-    )
-    prep.snapshot.targetPace?.let { pace ->
-        WearLabel(
-            stringResource(R.string.run_target_pace, formatPace(pace.fastSecPerKm), formatPace(pace.slowSecPerKm)),
-            color = WearScreenTokens.pace,
-        )
-    }
-    val message =
-        when (gps) {
-            WearGpsState.SEARCHING -> R.string.run_gps_searching
-            WearGpsState.SEARCHING_SLOW -> R.string.run_gps_slow
-            WearGpsState.READY -> R.string.run_gps_ready
-            WearGpsState.UNAVAILABLE -> R.string.run_gps_unavailable
-            WearGpsState.FAILED -> R.string.run_gps_failed
-            WearGpsState.LOCATION_OFF -> R.string.run_location_off
-        }
-    WearLabel(stringResource(message), color = if (gps == WearGpsState.READY) WearScreenTokens.success else WearScreenTokens.warning)
-    WearActionButton(stringResource(R.string.run_start), { onAction(WearRunAction.Start) }, enabled = gps == WearGpsState.READY)
-    if (gps != WearGpsState.READY) {
-        val off = gps == WearGpsState.LOCATION_OFF
-        WearActionButton(
-            stringResource(if (off) R.string.run_location_settings else R.string.run_gps_retry),
-            { onAction(if (off) WearRunAction.OpenLocationSettings else WearRunAction.RetryGps) },
-            primary = false,
-        )
-    }
-    PendingTransfers(pendingTransfers)
-}
-
-@Composable
-private fun Recovery(
-    prompt: WearRecoveryPrompt,
-    onAction: (WearRunAction) -> Unit,
-) {
-    WearSymbol(R.drawable.ic_wear_rotate, WearScreenTokens.pace)
-    WearLabel(stringResource(R.string.run_recovery_ask), WearScreenTokens.title, WearScreenTokens.text)
-    WearLabel(stringResource(R.string.run_recovery_saved, formatElapsed(prompt.elapsedMs), formatDistance(prompt.distanceMeters)))
-    WearActionButton(stringResource(R.string.run_recovery_continue), { onAction(WearRunAction.Continue) })
-    WearActionButton(stringResource(R.string.run_recovery_discard), { onAction(WearRunAction.Discard) }, primary = false)
-}
-
-@Composable
-private fun Running(
-    snapshot: WearRunSnapshot,
-    durationAxis: Boolean,
-    onAction: (WearRunAction) -> Unit,
-) {
-    val metrics = WearRunningMetrics.standalone(snapshot, durationAxis)
-    WearScreenFrame(
-        progress = metrics.progress,
-        controls = { RunningControls(metrics.paused, onAction) },
-    ) {
-        RunningMetrics(metrics)
-    }
-}
-
-/** 표시 배치는 공유하고 조작 권한은 각 모드의 프레임에 둔다. */
+/** 휴대폰+워치 측정 중 지표. 조작은 휴대폰에서 한다. */
 @Composable
 private fun RunningMetrics(metrics: WearRunningMetrics) {
     WearLabel(stringResource(if (metrics.remainingMs != null) R.string.run_remaining_label else R.string.run_elapsed_label))
@@ -298,22 +155,6 @@ private fun RunningMetrics(metrics: WearRunningMetrics) {
 }
 
 @Composable
-private fun RunningControls(
-    paused: Boolean,
-    onAction: (WearRunAction) -> Unit,
-) {
-    Row(horizontalArrangement = Arrangement.spacedBy(WearScreenTokens.gap)) {
-        WearControlButton(
-            icon = if (paused) R.drawable.ic_wear_play else R.drawable.ic_wear_pause,
-            label = stringResource(if (paused) R.string.run_resume else R.string.run_pause),
-            primary = true,
-            onClick = { onAction(if (paused) WearRunAction.Resume else WearRunAction.Pause) },
-        )
-        WearControlButton(R.drawable.ic_wear_stop, stringResource(R.string.run_finish), onClick = { onAction(WearRunAction.Finish) })
-    }
-}
-
-@Composable
 private fun Metric(
     value: String,
     label: String,
@@ -325,47 +166,6 @@ private fun Metric(
         WearLabel(label)
     }
 }
-
-@Composable
-private fun Summary(
-    tracking: Tracking,
-    rejected: Boolean,
-) {
-    WearSymbol(R.drawable.ic_wear_check, if (rejected) WearScreenTokens.warning else WearScreenTokens.success)
-    WearLabel(formatDistance(tracking.distanceMeters), WearScreenTokens.goal, WearScreenTokens.text)
-    Row(horizontalArrangement = Arrangement.spacedBy(WearScreenTokens.gap)) {
-        Metric(formatElapsed(tracking.elapsedMs), stringResource(R.string.run_elapsed_label))
-        Metric(formatPace(tracking.averagePaceSecPerKm), stringResource(R.string.run_average_pace_label), WearScreenTokens.pace)
-    }
-    WearLabel(
-        stringResource(if (rejected) R.string.run_summary_rejected else R.string.run_summary_pending),
-        modifier = Modifier.padding(top = WearScreenTokens.gap),
-    )
-}
-
-/** 목표가 없는 달리기에 가짜 진행률을 만들지 않는다. */
-internal fun runProgress(
-    snapshot: WearRunSnapshot,
-    durationAxis: Boolean,
-): Float? {
-    if (snapshot.goalCompleted) return 1f
-    if (durationAxis) {
-        val total = snapshot.targetDurationMs?.takeIf { it > 0 } ?: return null
-        val remaining = snapshot.remainingMs ?: return null
-        return (1.0 - remaining.toDouble() / total).toFloat().coerceIn(0f, 1f)
-    }
-    val remaining = snapshot.remainingMeters
-    if (remaining == null) return null
-    val done = snapshot.currentContinuousDistanceMeters ?: snapshot.distanceMeters
-    val total = snapshot.targetDistanceMeters ?: (done + remaining)
-    return if (total > 0) (done / total).toFloat().coerceIn(0f, 1f) else 0f
-}
-
-internal fun showRemainingDistance(
-    snapshot: WearRunSnapshot,
-    durationAxis: Boolean,
-): Boolean =
-    snapshot.remainingMeters != null && (!durationAxis || snapshot.journeyKind == com.learnrun.core.domain.model.stage.JourneyKind.EXTEND)
 
 /** 정지 중에는 마지막 페이스 판정이나 목표 달성 안내보다 현재 조작 상태를 우선한다. */
 internal fun runningStatusMessage(metrics: WearRunningMetrics): Int =

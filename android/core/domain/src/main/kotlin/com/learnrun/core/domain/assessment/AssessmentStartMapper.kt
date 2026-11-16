@@ -16,7 +16,7 @@ import com.learnrun.core.domain.port.StartRequest
  * 시작 snapshot(체중·동의·달력 소속)은 005·006이 채우므로 여기서는 비워 둔다.
  */
 object AssessmentStartMapper {
-    /** 워치 단독은 Validation(NOT_ALLOWED, "mode")이다(FR-007). 휴대폰만이면 [phonePosition]이 있어야 한다. */
+    /** "워치만"(이전 기록 읽기용 값)은 Validation(NOT_ALLOWED, "mode")이다(FR-007). 휴대폰만이면 [phonePosition]이 있어야 한다. */
     fun toStartRequest(
         plan: AssessmentPlan,
         mode: RunMode,

@@ -23,7 +23,6 @@ import com.learnrun.core.domain.model.run.RunKind
 import com.learnrun.core.domain.model.run.RunRecord
 import com.learnrun.core.domain.model.run.SyncState
 import com.learnrun.core.domain.model.run.Tracking
-import com.learnrun.core.domain.model.run.TrackingSupplementGroup
 import com.learnrun.core.domain.port.ReportResult
 import com.learnrun.core.domain.port.RunRepository
 import com.learnrun.core.domain.port.TrackingSupplement
@@ -48,7 +47,6 @@ import com.learnrun.feature.report.usecase.FinalizeOutcome
 import com.learnrun.feature.report.usecase.FinalizeRunResultUseCase
 import com.learnrun.feature.report.usecase.ReportLevelGuidanceUpdater
 import com.learnrun.feature.report.usecase.StageJudgementRequest
-import com.learnrun.feature.report.usecase.WatchReceiptStatus
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.test.runTest
@@ -73,7 +71,6 @@ class FinalizeRunResultUseCaseTest {
     private val runs = RecordingRunRepository(store, calls)
     private val elevation = FakeElevationRepository()
     private val writes = mutableListOf<Pair<ReportResult, ReportDetail>>()
-    private var receiptComplete = true
     private var fatigueFinishes = 0
     private val judgementRequests = mutableListOf<RunId>()
 
@@ -128,11 +125,6 @@ class FinalizeRunResultUseCaseTest {
         levelGuidance: com.learnrun.feature.report.usecase.LevelGuidanceUpdater? = null,
     ) = FinalizeRunResultUseCase(
         runs = runs,
-        watchReceipt =
-            WatchReceiptStatus {
-                calls += "receipt"
-                receiptComplete
-            },
         elevation = recordingElevation,
         fatigueFinalizer = fatigue,
         engine = engine,
@@ -377,7 +369,7 @@ class FinalizeRunResultUseCaseTest {
         }
 
     @Test
-    fun `워치 수신 뒤 고정 시간 안 거리를 한 번 저장하고 재열람은 저장값만 읽는다`() =
+    fun `고정 시간 안 거리를 한 번 저장하고 재열람은 저장값만 읽는다`() =
         runTest {
             val route =
                 com.learnrun.core.fixtures.report.ReportTracks.route(
@@ -389,17 +381,12 @@ class FinalizeRunResultUseCaseTest {
                     null,
                 )
             saveRun(
-                RunMode.WATCH,
+                RunMode.PHONE_WATCH,
                 com.learnrun.core.fixtures.report.ReportTracks
                     .tracking(route)
                     .copy(completed = true),
                 extend = true,
             )
-            receiptComplete = false
-            assertEquals(FinalizeOutcome.AwaitingWatchData, useCase()(runId))
-            assertNull(stored().report)
-            assertTrue(writes.isEmpty())
-            receiptComplete = true
             assertInstanceOf(FinalizeOutcome.Finalized::class.java, useCase()(runId))
             val measured = stored().report!!.fixedTimeDistanceMeasurement!!
             assertEquals(4700.0, measured.distanceMeters, 0.01)
@@ -525,46 +512,6 @@ class FinalizeRunResultUseCaseTest {
         }
 
     @Test
-    fun `워치만 기록의 수신이 끝나지 않았으면 report를 쓰지 않고 004는 PENDING이다`() =
-        runTest {
-            saveRun(mode = RunMode.WATCH)
-            receiptComplete = false
-
-            val outcome = useCase()(runId)
-
-            assertEquals(FinalizeOutcome.AwaitingWatchData, outcome)
-            assertEquals(listOf("receipt", "judgement"), calls)
-            assertTrue(elevation.requests.isEmpty())
-            assertTrue(writes.isEmpty())
-            assertEquals(0, fatigueFinishes)
-            assertNull(stored().report)
-            assertEquals(JudgementStatus.PENDING, stored().judgement.status)
-        }
-
-    @Test
-    fun `워치만 기록도 수신이 끝났으면 같은 순서로 처리한다`() =
-        runTest {
-            saveRun(mode = RunMode.WATCH)
-
-            val outcome = useCase()(runId)
-
-            assertInstanceOf(FinalizeOutcome.Finalized::class.java, outcome)
-            assertEquals(listOf("receipt", "elevation", "gap", "fatigue", "report", "judgement"), calls)
-        }
-
-    @Test
-    fun `휴대폰 기록은 013 수신 확인을 묻지 않는다`() =
-        runTest {
-            saveRun()
-            receiptComplete = false
-
-            val outcome = useCase()(runId)
-
-            assertInstanceOf(FinalizeOutcome.Finalized::class.java, outcome)
-            assertTrue("receipt" !in calls)
-        }
-
-    @Test
     fun `재열람에서는 실행하지 않고 DEM도 다시 조회하지 않는다`() =
         runTest {
             saveRun()
@@ -667,7 +614,6 @@ class FinalizeRunResultUseCaseTest {
             val failing =
                 FinalizeRunResultUseCase(
                     runs = runs,
-                    watchReceipt = { true },
                     elevation = elevation,
                     fatigueFinalizer = fatigueOf(DomainResult.Success(fatigueEvaluation)),
                     engine = ReportJudgementEngine(clock, ReportRules.from(rules)),

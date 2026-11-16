@@ -2,10 +2,8 @@ package com.learnrun.app.debug
 
 import com.learnrun.app.R
 import com.learnrun.core.domain.common.getOrNull
-import com.learnrun.core.domain.model.Experience
 import com.learnrun.core.domain.model.PhonePosition
 import com.learnrun.core.domain.model.RunMode
-import com.learnrun.core.domain.model.run.RunKind
 import com.learnrun.core.domain.model.run.WeatherHour
 import com.learnrun.core.domain.prerun.PainArea
 import com.learnrun.core.domain.prerun.model.GpsStatus
@@ -14,7 +12,6 @@ import com.learnrun.core.domain.prerun.model.PreRunCheckIn
 import com.learnrun.core.domain.prerun.model.PreRunPrimaryAction
 import com.learnrun.core.domain.prerun.model.PreRunScreenMode
 import com.learnrun.core.domain.prerun.model.PreRunState
-import com.learnrun.core.domain.prerun.model.RunModeLock
 import com.learnrun.core.domain.prerun.model.RunModeOption
 import com.learnrun.core.domain.prerun.model.RunModeSummary
 import com.learnrun.core.domain.prerun.model.WindForecast
@@ -97,7 +94,6 @@ private object PreRunDemo {
         listOf(
             RunModeOption(RunMode.PHONE, enabled = true, lockReason = null),
             RunModeOption(RunMode.PHONE_WATCH, enabled = true, lockReason = null),
-            RunModeOption(RunMode.WATCH, enabled = true, lockReason = null),
         )
 
     private fun stage(

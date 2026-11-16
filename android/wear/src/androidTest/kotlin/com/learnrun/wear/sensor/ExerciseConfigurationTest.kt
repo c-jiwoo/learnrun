@@ -17,7 +17,7 @@ class ExerciseConfigurationTest {
     @Test
     fun companionRequestsSupportedHeartRateBatching() =
         runBlocking {
-            val config = exerciseConfig(false) { ExerciseCapabilities(emptyMap(), setOf(BatchingMode.HEART_RATE_5_SECONDS)) }
+            val config = exerciseConfig { ExerciseCapabilities(emptyMap(), setOf(BatchingMode.HEART_RATE_5_SECONDS)) }
             assertEquals(setOf(BatchingMode.HEART_RATE_5_SECONDS), config.batchingModeOverrides)
             assertEquals(setOf(DataType.HEART_RATE_BPM, DataType.STEPS_PER_MINUTE), config.dataTypes)
             assertFalse(config.isGpsEnabled)
@@ -27,22 +27,12 @@ class ExerciseConfigurationTest {
     @Test
     fun unsupportedAndFailedQueryKeepNormalCompanionMeasurement() =
         runBlocking {
-            val unsupported = exerciseConfig(false) { ExerciseCapabilities(emptyMap(), emptySet()) }
-            val failed = exerciseConfig(false) { throw IllegalStateException("capabilities unavailable") }
+            val unsupported = exerciseConfig { ExerciseCapabilities(emptyMap(), emptySet()) }
+            val failed = exerciseConfig { throw IllegalStateException("capabilities unavailable") }
             for (config in listOf(unsupported, failed)) {
                 assertTrue(config.batchingModeOverrides.isEmpty())
                 assertEquals(setOf(DataType.HEART_RATE_BPM, DataType.STEPS_PER_MINUTE), config.dataTypes)
                 assertFalse(config.isGpsEnabled)
             }
-        }
-
-    @Test
-    fun standaloneKeepsNormalBatchingAndGpsWithoutQueryingCapabilities() =
-        runBlocking {
-            val config = exerciseConfig(true) { error("Standalone must not query batching support") }
-            assertTrue(config.batchingModeOverrides.isEmpty())
-            assertEquals(setOf(DataType.HEART_RATE_BPM, DataType.STEPS_PER_MINUTE, DataType.LOCATION, DataType.SPEED), config.dataTypes)
-            assertTrue(config.isGpsEnabled)
-            assertFalse(config.isAutoPauseAndResumeEnabled)
         }
 }

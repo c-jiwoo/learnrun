@@ -17,7 +17,6 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Modifier
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import androidx.lifecycle.lifecycleScope
 import com.learnrun.app.foundation.AccountDestination
 import com.learnrun.app.foundation.FoundationDependencies
 import com.learnrun.app.foundation.SessionGateViewModel
@@ -28,7 +27,6 @@ import com.learnrun.app.navigation.LearnRunOnboardingGraph
 import com.learnrun.app.navigation.OpenWeeklyReportSignal
 import com.learnrun.app.records.RecordFatigueCard
 import com.learnrun.app.settings.SettingsSummaryViewModel
-import com.learnrun.app.watch.WatchResultCoordinator
 import com.learnrun.app.watch.WatchSettingsDependencies
 import com.learnrun.app.watch.WatchSettingsDestination
 import com.learnrun.core.data.engagement.reminder.ReminderNotifications
@@ -52,7 +50,6 @@ import com.learnrun.core.domain.records.WeightPaceNoticeRepository
 import com.learnrun.core.domain.records.WeightRecordRepository
 import com.learnrun.core.domain.stage.TodayRunPlanReader
 import com.learnrun.core.domain.stage.WeeklyRunGuideRepository
-import com.learnrun.core.domain.watch.WatchPrepSender
 import com.learnrun.core.domain.watch.WatchStatusProvider
 import com.learnrun.core.domain.weeklyreport.WeeklyReportRepository
 import com.learnrun.feature.assessment.hud.AssessmentHud
@@ -81,7 +78,6 @@ import com.learnrun.feature.tracking.settings.VoiceGuidanceSettings
 import com.learnrun.feature.tracking.ui.RunRoute
 import dagger.hilt.android.AndroidEntryPoint
 import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.launch
 import java.time.LocalDate
 import java.util.Optional
 import javax.inject.Inject
@@ -121,9 +117,6 @@ class MainActivity : ComponentActivity() {
 
     @Inject
     lateinit var watchStatus: WatchStatusProvider
-
-    @Inject
-    lateinit var watchPrepSender: WatchPrepSender
 
     @Inject
     lateinit var clock: Clock
@@ -178,9 +171,6 @@ class MainActivity : ComponentActivity() {
 
     @Inject
     lateinit var watchSettings: WatchSettingsDependencies
-
-    @Inject
-    lateinit var watchResults: WatchResultCoordinator
 
     @Inject
     lateinit var onboarding: OnboardingRepository
@@ -250,7 +240,6 @@ class MainActivity : ComponentActivity() {
                                 preRunWeather = preRunWeather,
                                 preRunGpsMonitor = preRunGpsMonitor,
                                 preRunWatchStatus = watchStatus,
-                                preRunWatchSender = watchPrepSender,
                                 preRunController = runController,
                                 preRunClock = clock,
                                 preRunIds = ids,
@@ -382,12 +371,6 @@ class MainActivity : ComponentActivity() {
                 }
             }
         }
-    }
-
-    // 아직 보지 않은 "워치만" 결과가 있으면 앱이 앞에 올 때 결과 화면으로 보낸다(013 FR-026).
-    override fun onResume() {
-        super.onResume()
-        lifecycleScope.launch { watchResults.showIfIdle() }
     }
 
     override fun onNewIntent(intent: Intent) {

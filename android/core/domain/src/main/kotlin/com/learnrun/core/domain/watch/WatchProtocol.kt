@@ -12,8 +12,10 @@ import com.learnrun.core.domain.model.RunId
  * 필드를 지우거나 의미를 바꾸면 major를, 읽지 않아도 되는 필드를 더하면 minor를 올린다.
  */
 object WatchProtocol {
-    // 1.3: 준비 취소([WatchPrepCancel]) 추가(S15P31E104-598). 1.2 워치는 모르는 종류라 버린다.
-    const val VERSION = "1.3"
+    // 1.3: 준비 취소 추가(S15P31E104-598).
+    // 1.4: "워치만" 러닝을 없애 준비값·준비 취소·계정 상태·종료 기록 메시지를 지웠다(S15P31E104-622).
+    //   지운 종류는 받는 쪽이 모르는 종류로 버린다.
+    const val VERSION = "1.4"
 
     private val FORMAT = Regex("^(\\d+)\\.(\\d+)$")
 
@@ -84,24 +86,9 @@ data class WatchCommandAck(
     override val protocolVersion: String = WatchProtocol.VERSION,
 ) : WatchMessage
 
-/** 워치가 [WatchPrepEnvelope]를 보관했다는 응답. [WatchPrepSender] 성공의 근거다. */
-data class WatchPrepAck(
-    val runId: RunId,
-    override val protocolVersion: String = WatchProtocol.VERSION,
-) : WatchMessage
-
-/**
- * phone이 워치에 보관된 "워치만" 준비값을 거둔다(S15P31E104-598). 설정에서 워치 연결을 끊었을 때 보낸다.
- * [runId]가 있으면 그 준비만, 없으면 지금 보관한 준비를 지운다. 워치는 달리는 중이면 무시한다. ACK는 없다(다시 보내도 결과가 같다).
- */
-data class WatchPrepCancel(
-    val runId: RunId? = null,
-    override val protocolVersion: String = WatchProtocol.VERSION,
-) : WatchMessage
-
 /**
  * 계정 삭제 명령(contracts/watch-transfer.md 6절). run 수명주기와 무관해 [WatchRunCommand]와 나눴다.
- * 워치는 같은 [deletionRequestId]를 여러 번 받아도 준비값·버퍼·미전송 기록을 모두 지운 상태로 만든 뒤 같은 ID로 ACK한다.
+ * 워치는 같은 [deletionRequestId]를 여러 번 받아도 실시간 재전송 버퍼를 지운 상태로 만든 뒤 같은 ID로 ACK한다.
  */
 data class DeleteAccountData(
     val deletionRequestId: Id,
@@ -112,16 +99,6 @@ data class DeleteAccountData(
 
 data class AccountDeletionAck(
     val deletionRequestId: Id,
-    override val protocolVersion: String = WatchProtocol.VERSION,
-) : WatchMessage
-
-/**
- * phone에 지금 로그인한 계정(S15P31E104-415). 로그아웃이면 [ownerId]가 null이다.
- * 워치는 보관한 준비값의 주인이 이 계정이 아니면 지운다. 다른 계정의 준비값으로 달린 기록이 이전 계정에 들어가지 않게 한다.
- * 답은 없다. phone은 계정이 바뀔 때와 워치가 다시 연결될 때 보낸다. 이 메시지를 모르는 이전 워치 앱은 무시한다.
- */
-data class WatchAccountState(
-    val ownerId: Id?,
     override val protocolVersion: String = WatchProtocol.VERSION,
 ) : WatchMessage
 

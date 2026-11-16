@@ -94,7 +94,7 @@ object ChartSeriesBuilder {
         )
     }
 
-    // 출발 ~ 종료. 워치만 기록처럼 샘플이 출발 시각보다 앞서면 그 시각부터다.
+    // 출발 ~ 종료. 예전 "워치만" 기록처럼 샘플이 출발 시각보다 앞서면 그 시각부터다.
     private fun timeAxis(
         tracking: Tracking,
         startedAt: Instant,

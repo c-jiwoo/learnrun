@@ -3,7 +3,6 @@ package com.learnrun.feature.fatigue
 import app.cash.turbine.test
 import com.learnrun.core.domain.fatigue.FatiguePhrases
 import com.learnrun.core.domain.model.RunId
-import com.learnrun.core.domain.model.RunMode
 import com.learnrun.core.domain.model.run.FatigueSignal
 import com.learnrun.core.domain.port.RunRepository
 import com.learnrun.core.domain.port.TrackingPatch
@@ -216,16 +215,5 @@ class FatigueSessionTest {
                     .isEmpty(),
             )
             assertNull(harness.stored().tracking.fatigueEvaluation)
-        }
-
-    @Test
-    fun `워치만 달리기는 세션을 만들지 않는다`() =
-        runTest(UnconfinedTestDispatcher()) {
-            val harness = SessionHarness(backgroundScope, FatigueScenarios.cadenceDrop15Min())
-            harness.start(mode = RunMode.WATCH)
-            harness.run()
-
-            assertTrue(harness.voice.requests.isEmpty())
-            assertTrue(harness.events.isEmpty())
         }
 }

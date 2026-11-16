@@ -212,24 +212,3 @@ internal fun WearSymbol(
 ) {
     Icon(painterResource(icon), contentDescription = null, tint = tint, modifier = Modifier.size(WearScreenTokens.largeIcon))
 }
-
-@Composable
-internal fun WearControlButton(
-    icon: Int,
-    label: String,
-    primary: Boolean = false,
-    onClick: () -> Unit,
-) {
-    Button(
-        onClick = onClick,
-        modifier = Modifier.size(WearScreenTokens.buttonHeight),
-        colors = ButtonDefaults.buttonColors(containerColor = if (primary) WearScreenTokens.primaryStart else WearScreenTokens.surface),
-    ) {
-        Icon(
-            painterResource(icon),
-            contentDescription = label,
-            tint = WearScreenTokens.text,
-            modifier = Modifier.size(WearScreenTokens.largeIcon),
-        )
-    }
-}

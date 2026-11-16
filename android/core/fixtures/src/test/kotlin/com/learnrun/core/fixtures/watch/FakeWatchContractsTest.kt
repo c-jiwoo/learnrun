@@ -14,8 +14,6 @@ import com.learnrun.core.domain.watch.WatchCommandAck
 import com.learnrun.core.domain.watch.WatchCommandResult
 import com.learnrun.core.domain.watch.WatchDeletionState
 import com.learnrun.core.domain.watch.WatchLivePacket
-import com.learnrun.core.domain.watch.WatchPrepAck
-import com.learnrun.core.domain.watch.WatchPrepEnvelope
 import com.learnrun.core.domain.watch.WatchProtocol
 import com.learnrun.core.domain.watch.WatchRunCommand
 import com.learnrun.core.domain.watch.WatchRunCommandType
@@ -27,7 +25,6 @@ import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Nested
 import org.junit.jupiter.api.Test
-import java.time.Duration
 import java.time.ZoneId
 import java.util.UUID
 
@@ -83,103 +80,6 @@ class FakeWatchContractsTest {
         fun `기본 초기 상태는 미연결이고 연결됨에서만 워치 방식을 쓸 수 있다`() {
             assertEquals(WatchStatus.NOT_PAIRED, FakeWatchStatusProvider().current)
             assertEquals(listOf(WatchStatus.CONNECTED), WatchStatus.entries.filter { it.canUseWatchModes })
-        }
-    }
-
-    @Nested
-    inner class PrepSender {
-        private val sender = FakeWatchPrepSender(clock)
-
-        @Test
-        fun `받은 요청과 snapshot을 호출 순서대로 남기고 같은 runId를 유지한다`() =
-            runTest {
-                val first = WatchScenarios.watchPrep()
-                val second = WatchScenarios.watchPrep(runId = WatchScenarios.OTHER_RUN_ID)
-
-                assertTrue(sender.send(first.request, first.snapshot) is DomainResult.Success)
-                assertTrue(sender.send(second.request, second.snapshot) is DomainResult.Success)
-
-                assertEquals(listOf(first, second), sender.calls)
-                sender.calls.forEach { assertEquals(it.request.start.runId, it.snapshot.runId) }
-                assertEquals(listOf(WatchScenarios.RUN_ID, WatchScenarios.OTHER_RUN_ID), sender.calls.map { it.snapshot.runId })
-            }
-
-        @Test
-        fun `다음 결과를 실패로 정하면 그 호출만 실패하고 이후는 성공한다`() =
-            runTest {
-                val prep = WatchScenarios.watchPrep()
-                sender.enqueueResult(DomainResult.Failure(DomainError.Offline))
-
-                assertEquals(DomainError.Offline, sender.send(prep.request, prep.snapshot).errorOrNull())
-                assertTrue(sender.send(prep.request, prep.snapshot) is DomainResult.Success)
-                assertEquals(2, sender.calls.size)
-            }
-
-        @Test
-        fun `runId가 없으면 보완하지 않고 REQUIRED로 막는다`() =
-            runTest {
-                val prep = WatchScenarios.missingRunId()
-
-                val error = validation(sender.send(prep.request, prep.snapshot))
-
-                assertEquals(ValidationCodes.REQUIRED, error?.code)
-                assertEquals("request.start.runId", error?.field)
-            }
-
-        @Test
-        fun `요청과 snapshot의 runId가 다르면 MISMATCH로 막는다`() =
-            runTest {
-                val prep = WatchScenarios.mismatchedRunId()
-
-                val error = validation(sender.send(prep.request, prep.snapshot))
-
-                assertEquals(ValidationCodes.MISMATCH, error?.code)
-                assertEquals("snapshot.runId", error?.field)
-            }
-
-        @Test
-        fun `실패 결과를 정해 둬도 계약 위반은 Validation으로 먼저 막는다`() =
-            runTest {
-                val prep = WatchScenarios.missingRunId()
-                sender.enqueueResult(DomainResult.Failure(DomainError.Offline))
-
-                assertEquals(ValidationCodes.REQUIRED, validation(sender.send(prep.request, prep.snapshot))?.code)
-                val valid = WatchScenarios.watchPrep()
-                assertEquals(DomainError.Offline, sender.send(valid.request, valid.snapshot).errorOrNull())
-            }
-    }
-
-    @Nested
-    inner class PrepEnvelope {
-        @Test
-        fun `WATCH가 아닌 방식과 측정 종류는 NOT_ALLOWED다`() {
-            val phoneWatch = WatchScenarios.phoneWatchPrep()
-            val assessment = WatchScenarios.assessmentPrep()
-
-            val modeError = validation(WatchPrepEnvelope.of(phoneWatch.request, phoneWatch.snapshot, clock.now()))
-            val kindError = validation(WatchPrepEnvelope.of(assessment.request, assessment.snapshot, clock.now()))
-
-            assertEquals(ValidationCodes.NOT_ALLOWED to "request.start.mode", modeError?.code to modeError?.field)
-            assertEquals(ValidationCodes.NOT_ALLOWED to "request.start.kind", kindError?.code to kindError?.field)
-        }
-
-        @Test
-        fun `워치 시작일이 snapshot 날짜와 다르면 시작을 막는다`() {
-            val prep = WatchScenarios.watchPrep()
-            val envelope = WatchPrepEnvelope.of(prep.request, prep.snapshot, clock.now()).getOrNull()!!
-
-            assertTrue(envelope.validateForStart(WatchScenarios.STARTED_AT.plus(Duration.ofMinutes(10))) is DomainResult.Success)
-            val error = validation(envelope.validateForStart(WatchScenarios.STARTED_AT.plus(Duration.ofDays(1))))
-            assertEquals(ValidationCodes.MISMATCH to "snapshot.localDate", error?.code to error?.field)
-        }
-
-        @Test
-        fun `호환되지 않는 protocol version은 거절한다`() {
-            val prep = WatchScenarios.watchPrep()
-
-            val error = validation(WatchPrepEnvelope(prep.request, prep.snapshot, clock.now(), protocolVersion = "2.0").validate())
-
-            assertEquals(ValidationCodes.NOT_ALLOWED to "protocolVersion", error?.code to error?.field)
         }
     }
 
@@ -249,18 +149,12 @@ class FakeWatchContractsTest {
 
         @Test
         fun `연결되면 워치가 받고 명령마다 ACK를 phone에 돌려준다`() {
-            val prep = WatchScenarios.watchPrep()
-            val envelope = WatchPrepEnvelope.of(prep.request, prep.snapshot, clock.now()).getOrNull()!!
             val command = WatchRunCommand(WatchScenarios.RUN_ID, 1, WatchRunCommandType.START_MEASUREMENT)
 
-            layer.sendToWatch(envelope)
             layer.sendToWatch(command)
 
-            assertEquals(listOf(envelope, command), layer.receivedByWatch)
-            assertEquals(
-                listOf(WatchPrepAck(WatchScenarios.RUN_ID), WatchCommandAck(WatchScenarios.RUN_ID, 1, WatchCommandResult.APPLIED)),
-                layer.receivedByPhone,
-            )
+            assertEquals(listOf(command), layer.receivedByWatch)
+            assertEquals(listOf(WatchCommandAck(WatchScenarios.RUN_ID, 1, WatchCommandResult.APPLIED)), layer.receivedByPhone)
         }
 
         @Test

@@ -83,7 +83,7 @@ class PreRunDraftSessionTest {
         runTest {
             val session = session()
             session.open()
-            session.runMode(RunMode.WATCH)
+            session.runMode(RunMode.PHONE_WATCH)
             session.pain(false)
             session.fatigue(2)
             session.confirm()
@@ -92,7 +92,7 @@ class PreRunDraftSessionTest {
             clock.advance(Duration.ofMillis(1))
             assertEquals(DomainResult.Failure(DomainError.Validation("CHECK_IN_EXPIRED", "checkIn")), session.confirm())
             assertNull(session.draft.value!!.pain)
-            assertEquals(RunMode.WATCH, session.draft.value!!.runMode)
+            assertEquals(RunMode.PHONE_WATCH, session.draft.value!!.runMode)
         }
 
     @Test fun `만료 초기화 저장 실패는 기존 화면을 유지하고 소비하지 않는다`() =
