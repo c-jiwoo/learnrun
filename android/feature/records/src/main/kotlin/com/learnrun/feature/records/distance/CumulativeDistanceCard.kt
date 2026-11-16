@@ -13,8 +13,13 @@ import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clipToBounds
@@ -130,12 +135,31 @@ private fun DistanceContent(
     val reduced = LocalInspectionMode.current || animatorDurationScale() <= 0f
     val scope = rememberCoroutineScope()
     val density = LocalDensity.current.density
+    // 장면을 옆으로 옮겨 둔 위치. 목록 항목의 rememberSaveable이라 카드가 스크롤로 나갔다 돌아와도 남는다.
+    var keptScroll by rememberSaveable(total) { mutableStateOf<Float?>(null) }
     val scene =
-        // 목록(LazyColumn)에서 스크롤로 나갔다 돌아오면 다시 만들어진다. 이번 방문에 이미 등장했으면 끝난 모습으로 시작한다.
+        // 목록(LazyColumn)에서 스크롤로 나갔다 돌아오면 다시 만들어진다. 이번 방문에 이미 등장했으면 끝난 모습으로,
+        // 옮겨 둔 위치에서 시작한다. 탭을 떠났다 오면(새 방문) 등장 연출과 함께 내 위치에서 시작한다.
         remember(total) {
-            DistanceSceneState(SceneLayout, total, runFrom, reduced, scope, density, ::phraseText, entered = entered)
+            DistanceSceneState(
+                SceneLayout,
+                total,
+                runFrom,
+                reduced,
+                scope,
+                density,
+                ::phraseText,
+                entered = entered,
+                restoredScroll = keptScroll,
+            )
         }
-    LaunchedEffect(scene) { onEntryStart() }
+    LaunchedEffect(scene) {
+        snapshotFlow { (scene.viewportPx > 0) to scene.sceneScroll }.collect { (attached, position) ->
+            if (attached) keptScroll = position
+        }
+    }
+    // 탭에 다시 들어온 첫 프레임에는 ViewModel이 아직 이번 방문 콜백을 붙이기 전일 수 있어, 콜백이 바뀌면 다시 알린다(중복은 ViewModel이 거른다).
+    LaunchedEffect(scene, onEntryStart) { onEntryStart() }
     val spacing = LearnRunTheme.spacing
     Column(
         Modifier

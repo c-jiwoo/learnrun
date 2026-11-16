@@ -198,4 +198,43 @@ class DistanceSceneStateTest {
             assertFalse(state.celebrating)
             assertTrue(state.fresh.isEmpty())
         }
+
+    @Test
+    fun `목록 스크롤로 다시 만들어지면 옮겨 둔 위치와 표시줄 대상을 되살린다`() =
+        runTest {
+            val layout = DistanceSceneLayout()
+            val moon = layout.centeredScroll(layout.slotOf("MOON")!!.x, 390f)
+            val state =
+                DistanceSceneState(
+                    layout,
+                    12_000.0,
+                    null,
+                    false,
+                    backgroundScope,
+                    1f,
+                    { _, key -> key },
+                    entered = true,
+                    restoredScroll = moon,
+                )
+            state.attachViewport(390)
+            // 첫 프레임부터 옮겨 둔 곳이다. 내 위치로 갔다가 돌아오지 않는다.
+            assertEquals(moon, state.sceneScroll, 1f)
+            state.enter()
+            assertEquals(moon, state.sceneScroll, 1f)
+            assertFalse(state.atHome())
+            assertEquals("MOON", state.focusKey)
+        }
+
+    @Test
+    fun `새 방문이면 옮겨 둔 위치가 있어도 내 위치에서 등장한다`() =
+        runTest {
+            val layout = DistanceSceneLayout()
+            val moon = layout.centeredScroll(layout.slotOf("MOON")!!.x, 390f)
+            val state =
+                DistanceSceneState(layout, 12_000.0, null, true, backgroundScope, 1f, { _, key -> key }, restoredScroll = moon)
+            state.attachViewport(390)
+            state.enter()
+            assertTrue(state.atHome())
+            assertNull(state.focusKey)
+        }
 }

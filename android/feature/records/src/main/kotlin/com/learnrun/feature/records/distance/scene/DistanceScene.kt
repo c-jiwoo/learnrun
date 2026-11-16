@@ -45,6 +45,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
@@ -131,11 +132,13 @@ internal fun DistanceScene(
     val decay = rememberSplineBasedDecay<Float>()
     val fling = remember(state, decay) { SceneSnapFling(state, decay) }
 
+    // 등장이 끝날 때의 콜백을 부른다. 탭에 다시 들어온 첫 프레임 콜백은 ViewModel이 이번 방문 것으로 바꾸기 전일 수 있다.
+    val shown by rememberUpdatedState(onShown)
     LaunchedEffect(state) {
         snapshotFlow { state.viewportPx > 0 && state.scroll.maxValue != Int.MAX_VALUE }.first { it }
         state.enter()
         withFrameNanos { }
-        onShown()
+        shown()
     }
     LaunchedEffect(state) {
         state.scroll.interactionSource.interactions.collect { interaction ->

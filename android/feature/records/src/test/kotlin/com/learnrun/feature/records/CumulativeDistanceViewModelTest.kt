@@ -93,7 +93,12 @@ class CumulativeDistanceViewModelTest {
                     ?.totalMeters,
             )
             model.onEnter()
-            assertNull(model.state.value.card)
+            // 다시 조회하는 동안에도 직전 카드를 둔다("불러오는 중"으로 줄었다 커지지 않게).
+            assertEquals(
+                5_000.0,
+                model.state.value.card
+                    ?.totalMeters,
+            )
             runCurrent()
             assertEquals(
                 6_000.0,
@@ -329,6 +334,33 @@ class CumulativeDistanceViewModelTest {
             shrunk.onEnter()
             runCurrent()
             assertNull(shrunk.state.value.runFromMeters)
+        }
+
+    @Test
+    fun `탭에 다시 들어오면 직전 카드를 둔 채 등장 연출만 새로 한다`() =
+        runTest(dispatcher) {
+            val repository = CumulativeRepositoryStub().apply { emit(4_000.0) }
+            val saved = MemoryLastShownStore(null)
+            val model = CumulativeDistanceViewModel(repository, saved).also { store.put("distance", it) }
+            model.onEnter()
+            runCurrent()
+            model.state.value.onEntryStart()
+            model.state.value.onShown()
+            runCurrent()
+            model.onExit()
+            // 떠나 있는 동안에도 카드는 남고, 다음 방문 첫 프레임이 지난 방문의 '등장 끝남'을 쓰지 않는다.
+            assertEquals(4_000.0, model.state.value.card?.totalMeters)
+            assertFalse(model.state.value.entryPlayed)
+            model.onEnter()
+            assertEquals(4_000.0, model.state.value.card?.totalMeters)
+            assertFalse(model.state.value.failed)
+            assertNull(model.state.value.runFromMeters)
+            // 조회가 끝나기 전에 카드가 연출을 시작해도 이번 방문 것으로 기록된다.
+            model.state.value.onEntryStart()
+            assertTrue(model.state.value.entryPlayed)
+            runCurrent()
+            assertTrue(model.state.value.entryPlayed)
+            assertEquals(2, repository.selections.size)
         }
 }
 
