@@ -5,7 +5,7 @@
 - 원본: [Figma · 하이파이 · 디오라마](https://www.figma.com/design/ElCV7Hu86s9x1dpVbhCpQv?node-id=175-1341)
 - [프로토타입 캔버스](https://claude.ai/artifact/REXzLSti2YLTajVoWKGDgT)는 비공개일 수 있다.
 
-공중에 뜬 3D 섬, 두꺼운 아랫단(lip)이 있는 흰 toy 카드, 3D 키캡 버튼과 Jua 제목을 쓴다. 화면 구성은 spec과 시안을 함께 따르되 다르면 spec을 우선한다. 화면 노드와 확인할 차이는 [화면 대응표](docs/design/screens.md)에 적는다.
+공중에 뜬 3D 섬, 두꺼운 아랫단(lip)이 있는 흰 toy 카드, 3D 키캡 버튼과 굵은 Noto Sans KR 제목을 쓴다. 화면 구성은 spec과 시안을 함께 따르되 다르면 spec을 우선한다. 화면 노드와 확인할 차이는 [화면 대응표](docs/design/screens.md)에 적는다.
 
 ## Wear OS 예외 (013)
 
@@ -69,7 +69,7 @@
 | `LearnRunSquareKey` | 아이콘만 있는 네모 키캡(주간 빈도 −/+) | 있음 |
 | `LearnRunIconTile` | 그라데이션 아이콘 타일(권한·배터리 안내) | 있음 |
 | `LearnRunCoachRow` / `LearnRunCheckRow` | 코치 카드 한 줄(옅은 아이콘 타일·색 있는 작은 이름·본문, 톤 WARM·BLUE·VIOLET), 앞에 작은 원이 붙은 판정·비교 줄(잘됨 체크·아님 빼기·판정 전 시계, 아이콘만 바꿀 수 있음). 결과 화면 코치 카드·판정 카드와 주간 리포트 상세에서 쓴다. `LearnRunCard`는 `onClick`을 주면 카드 전체가 버튼이다(주간 리포트 짚어보기) | 있음 |
-| `FirstRunScaffold` / `FirstRunHeading` / `FirstRunSceneArt` / `MiniIslandTile` | 첫 실행 화면 틀(하늘·디오라마·진행 막대·CTA), Jua 제목, 화면별 도시 섬 소품, 지형 미니 섬 타일 | 있음 |
+| `FirstRunScaffold` / `FirstRunHeading` / `FirstRunSceneArt` / `MiniIslandTile` | 첫 실행 화면 틀(하늘·디오라마·진행 막대·CTA), 큰 제목, 화면별 도시 섬 소품, 지형 미니 섬 타일 | 있음 |
 | `CrowdLoginScaffold` / `RunnerCrowd` | 로그인 첫 화면 틀(가운데 러너 무리·왼쪽 위 로고·아래 내용), 러너 한 명 뒤로 무리와 코치들이 화면을 가로지르는 투명 애니메이션. 재생할 때마다 좌우를 바꾼다 | 있음 |
 
 ## 커스텀 테마(LearnRunTheme)
@@ -308,36 +308,47 @@ LearnRunTheme {
 
 `LearnRunTheme.typography` 아래 이름이다. 줄 높이는 코드의 배수를 그대로 적었다.
 
+글꼴은 Noto Sans KR 하나다(S15P31E104-620). 로그인 화면 로고 글자 "Learn Run"(`brand`)만 Fredoka를 쓴다. 굵기는 역할로 정한다.
+
+- 제목(`display`~`headlineSmall`, `title`)과 라벨·버튼(`label`·`labelSmall`·`micro`)은 Bold(700)
+- 본문(`body`·`bodySmall`·`caption`)은 Normal(400)
+- 숫자(`number*`, `countdown`)는 ExtraBold(800)
+
 | 토큰 | 글꼴 | 굵기 | 크기(sp) | 줄 높이(sp) | 자간(em) |
 | --- | --- | --- | --- | --- | --- |
 | `brand` | Fredoka | Bold(700) | 46 | 46 | -0.02 |
-| `countdown` | Jua | Regular(400) | 112 | 112 | -0.01 |
-| `display` | Jua | Regular(400) | 32 | 38 | -0.01 |
-| `headlineLarge` | Jua | Regular(400) | 27 | 32 | -0.01 |
-| `headline` | Jua | Regular(400) | 23 | 27 | -0.01 |
-| `headlineSmall` | Jua | Regular(400) | 19 | 22 | -0.01 |
+| `countdown` | Noto Sans KR | ExtraBold(800) | 112 | 112 | -0.02 |
+| `display` | Noto Sans KR | Bold(700) | 32 | 32 × 1.3 | -0.02 |
+| `headlineLarge` | Noto Sans KR | Bold(700) | 27 | 27 × 1.3 | -0.02 |
+| `headline` | Noto Sans KR | Bold(700) | 23 | 23 × 1.3 | -0.02 |
+| `headlineSmall` | Noto Sans KR | Bold(700) | 19 | 19 × 1.3 | -0.02 |
 | `title` | Noto Sans KR | Bold(700) | 16 | 16 × 1.35 | 기본값 |
 | `body` | Noto Sans KR | Normal(400) | 15 | 15 × 1.45 | 기본값 |
-| `bodySmall` | Noto Sans KR | Normal(400) | 13 | 13 × 1.45 | 기본값 |
 | `label` | Noto Sans KR | Bold(700) | 14 | 14 × 1.3 | 기본값 |
+| `bodySmall` | Noto Sans KR | Normal(400) | 13 | 13 × 1.45 | 기본값 |
 | `labelSmall` | Noto Sans KR | Bold(700) | 12 | 12 × 1.3 | 기본값 |
 | `caption` | Noto Sans KR | Normal(400) | 12 | 12 × 1.45 | 기본값 |
 | `micro` | Noto Sans KR | Bold(700) | 11 | 11 × 1.3 | 기본값 |
-| `numberHero` | Manrope | ExtraBold(800) | 64 | 64 | -0.05 |
-| `numberBig` | Manrope | ExtraBold(800) | 48 | 48 | -0.05 |
-| `numberLarge` | Manrope | ExtraBold(800) | 40 | 40 | -0.05 |
-| `numberTitle` | Manrope | ExtraBold(800) | 30 | 30 | -0.04 |
-| `numberCard` | Manrope | ExtraBold(800) | 24 | 24 | -0.04 |
-| `numberMedium` | Manrope | ExtraBold(800) | 20 | 20 | -0.04 |
-| `numberStat` | Manrope | ExtraBold(800) | 18 | 18 | -0.04 |
-| `numberSmall` | Manrope | ExtraBold(800) | 14 | 14 | -0.04 |
+| `numberHero` | Noto Sans KR | ExtraBold(800) | 64 | 64 | -0.05 |
+| `numberBig` | Noto Sans KR | ExtraBold(800) | 48 | 48 | -0.05 |
+| `numberLarge` | Noto Sans KR | ExtraBold(800) | 40 | 40 | -0.05 |
+| `numberTitle` | Noto Sans KR | ExtraBold(800) | 30 | 30 | -0.04 |
+| `numberCard` | Noto Sans KR | ExtraBold(800) | 24 | 24 | -0.04 |
+| `numberMedium` | Noto Sans KR | ExtraBold(800) | 20 | 20 | -0.04 |
+| `numberStat` | Noto Sans KR | ExtraBold(800) | 18 | 18 | -0.04 |
+| `numberSmall` | Noto Sans KR | ExtraBold(800) | 14 | 14 | -0.04 |
 
-- `number*`는 모두 Manrope 800과 `fontFeatureSettings = "tnum"`을 쓴다. 시간·거리·페이스가 바뀔 때 숫자 폭을 고정한다.
+- 크기는 역할 순서대로 한 단계씩 줄어든다. 화면에서 `copy(fontSize = …)`·`copy(fontWeight = …)`로 크기나 굵기를 바꾸지 않고, 맞는 역할의 토큰을 고른다. 시안이 14sp 보통 굵기 설명이면 `bodySmall`(13sp)로 맞춘다.
+- 제목 줄 높이는 글자 크기의 1.3배다. Noto Sans KR은 한글이 위로 높아 줄 높이가 낮으면 윗부분이 잘린다.
+- `number*`·`countdown`도 Noto Sans KR이라 숫자 줄에 섞인 한글(단계·분)이 숫자와 같은 굵기로 나온다. 한글만 다른 글꼴로 바꾸는 처리는 하지 않는다.
+- Noto Sans KR 숫자 0~9는 굵기와 관계없이 폭이 모두 같다(100~900 전 구간 확인, 숫자끼리 커닝 없음). 그래서 시간·거리·페이스가 바뀌어도 폭이 흔들리지 않는다. 글꼴에 `tnum` 기능은 없지만 `number*`에 `fontFeatureSettings = "tnum"`은 남겨 둔다.
+- `MaterialTheme.typography`도 같은 토큰을 쓴다. `display*`→`display`, `headlineLarge`·`headlineMedium`·`headlineSmall`→`headlineLarge`·`headline`·`headlineSmall`, `titleLarge`→`headlineSmall`, `titleMedium`→`title`, `titleSmall`·`labelLarge`→`label`, `bodyLarge`→`body`, `bodyMedium`→`bodySmall`, `bodySmall`→`caption`, `labelMedium`→`labelSmall`, `labelSmall`→`micro`다. `WhiteGlassTheme`도 같은 매핑을 쓴다.
+- 테마를 읽을 수 없는 그리기 코드(`DrawScope`에서 `TextMeasurer`로 직접 재는 글자)는 `LearnRunFontFamily`를 쓴다.
 - `brand`는 로그인 화면의 영문 서비스 이름 "Learn Run"에만 쓴다. 로고 글자처럼 둥근 Fredoka를 `skewX = -0.12`(약 7°)로 앞으로 기울이고, "Run"만 `primary.start`로 칠한다.
 - 글자는 11sp 미만으로 줄이지 않는다.
 - 줄바꿈은 어절(띄어쓰기) 단위다. 모든 토큰에 `WordBreak.Phrase`를 넣어 폰 너비에 따라 "달리/기"처럼 단어 가운데서 줄이 넘어가지 않게 한다(Android 13 이상, 그 아래는 기본 줄바꿈). 본문(`body`·`bodySmall`·`caption`)은 `LineBreak.Strategy.HighQuality`, 제목·라벨·숫자(`display`~`headlineSmall`, `title`, `label`·`labelSmall`·`micro`, `number*`)는 줄 길이를 고르게 나누는 `LineBreak.Heading`이다.
 - 버튼(`LearnRunKeycapButton`)·알약(`LearnRunStatusPill`)·태그(`LearnRunTag`) 글자는 한 줄이다. 넘치면 줄을 바꾸지 않고 말줄임(`…`)한다. 화면에서는 이런 라벨이 들어갈 폭을 먼저 확보하고, 좁으면 옆 요소를 다음 줄로 내린다(`FlowRow`).
-- 글꼴은 `android/core/designsystem/src/main/res/font/`의 `jua_regular.ttf`, `noto_sans_kr_variable.ttf`, `manrope_variable.ttf`다.
+- 글꼴은 `android/core/designsystem/src/main/res/font/`의 `noto_sans_kr_variable.ttf`(가변, 굵기 100~900)와 로고용 `fredoka_variable.ttf`다. Noto Sans KR은 `NotoSansKrFamily`에 Normal·Medium·SemiBold·Bold·ExtraBold를 선언해 두었다. 새 굵기를 쓰려면 먼저 여기에 선언한다.
 - 라이선스는 `android/core/designsystem/src/main/assets/font_licenses/`, 출처는 같은 디렉터리의 `sources.json`에 둔다.
 
 ## 간격
