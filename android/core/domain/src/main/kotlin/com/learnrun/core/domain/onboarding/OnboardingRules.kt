@@ -18,7 +18,7 @@ object OnboardingRules {
         )
 
     /** 이어 달리는 시간(FR-006). */
-    val DURATION_MINUTES = 10..120
+    val DURATION_MINUTES = 10..240
     const val DURATION_STEP_MINUTES = 5
 
     /** 거리 프리셋(FR-007). 하프·풀은 프리셋으로만 들어온다. */

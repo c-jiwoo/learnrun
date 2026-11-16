@@ -13,9 +13,9 @@ data class StageRuleConfig(
     val durationStepMs: Long = 120_000L,
     val distanceStepMeters: Long = 300L,
     val recordStepMs: Long = 60_000L,
-    // FR-010: 시간 1~120분, 거리 100m~42.195km, 기록 최저 1초.
+    // FR-010: 시간 1~240분, 거리 100m~42.195km, 기록 최저 1초.
     val minDurationMs: Long = 60_000L,
-    val maxDurationMs: Long = 7_200_000L,
+    val maxDurationMs: Long = 14_400_000L,
     val minDistanceMeters: Double = 100.0,
     val maxDistanceMeters: Double = 42_195.0,
     val minRecordMs: Long = 1_000L,

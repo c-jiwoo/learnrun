@@ -40,10 +40,19 @@
       "expected": []
     },
     {
-      "name": "시간 상한 120분",
+      "name": "시간 120분",
       "axis": "DURATION",
       "input": {
         "durationMs": 7200000
+      },
+      "currentWeightKg": null,
+      "expected": []
+    },
+    {
+      "name": "시간 상한 240분",
+      "axis": "DURATION",
+      "input": {
+        "durationMs": 14400000
       },
       "currentWeightKg": null,
       "expected": []
@@ -63,10 +72,10 @@
       ]
     },
     {
-      "name": "시간 125분",
+      "name": "시간 245분",
       "axis": "DURATION",
       "input": {
-        "durationMs": 7500000
+        "durationMs": 14700000
       },
       "currentWeightKg": null,
       "expected": [

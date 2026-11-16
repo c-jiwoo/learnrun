@@ -3,8 +3,13 @@ package com.learnrun.feature.records
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.test.assertContentDescriptionEquals
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsEnabled
+import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.assertTextEquals
+import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
@@ -79,6 +84,40 @@ class AlbumScreenTest {
         compose.onNodeWithText("앨범을 불러오고 있어요").assertIsDisplayed()
         compose.runOnIdle { state = state.copy(album = AlbumMonth(month.plusMonths(1), emptyList())) }
         compose.onNodeWithText("달린 기록이 없어요").assertIsDisplayed()
+    }
+
+    @Test fun `뒤로 키는 공용 위 막대 키이고 달 이동 키는 달 이름 옆에 따로 있으며 끝 달에서 막힌다`() {
+        var backs = 0
+        val moves = mutableListOf<Long>()
+        compose.setContent {
+            LearnRunTheme {
+                AlbumScreen(
+                    AlbumState(AlbumSelection(month), AlbumMonth(month, listOf(cell(23))), canGoNext = false),
+                    { backs++ },
+                    { moves += it },
+                    {},
+                    {},
+                )
+            }
+        }
+
+        // 뒤로 키는 다른 하위 화면과 같은 설명("뒤로")이고 달 카드 밖(위 막대)에 있다.
+        compose.onNodeWithTag("album_back").assertContentDescriptionEquals("뒤로").performClick()
+        assertEquals(1, backs)
+        compose.onNode(hasTestTag("album_back") and hasAnyAncestor(hasTestTag("album_month"))).assertDoesNotExist()
+        // 달 이동 키는 달 카드 안 달 이름 양옆에 있고 설명이 따로 있다.
+        compose
+            .onNode(hasTestTag("album_previous_month") and hasAnyAncestor(hasTestTag("album_month")))
+            .assertContentDescriptionEquals("이전 달")
+            .assertIsEnabled()
+            .performClick()
+        compose
+            .onNode(hasTestTag("album_next_month") and hasAnyAncestor(hasTestTag("album_month")))
+            .assertContentDescriptionEquals("다음 달")
+            .assertIsNotEnabled()
+            .performClick()
+        assertEquals(listOf(-1L), moves)
+        compose.onNodeWithTag("album_month_title").assertTextEquals("2026년 10월")
     }
 
     @Test fun `ALBUM_KIND cell shows only the picture and date chip, today and two runs`() {

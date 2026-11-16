@@ -35,7 +35,7 @@ class LadderRulesTest {
     fun `003 FakeLadderRules와 같은 축별 범위 사례를 처리한다`(): List<DynamicTest> =
         listOf(
             Goal(Axis.DURATION, durationMs = 40_000L) to Goal(Axis.DURATION, durationMs = 60_000L),
-            Goal(Axis.DURATION, durationMs = 7_680_000L) to Goal(Axis.DURATION, durationMs = 7_200_000L),
+            Goal(Axis.DURATION, durationMs = 14_880_000L) to Goal(Axis.DURATION, durationMs = 14_400_000L),
             Goal(Axis.DURATION, durationMs = 960_000L) to Goal(Axis.DURATION, durationMs = 960_000L),
             Goal(Axis.DISTANCE, distanceMeters = -60.0) to Goal(Axis.DISTANCE, distanceMeters = 100.0),
             Goal(Axis.DISTANCE, distanceMeters = 50_000.0) to Goal(Axis.DISTANCE, distanceMeters = 42_195.0),
@@ -54,10 +54,10 @@ class LadderRulesTest {
             Goal(Axis.DURATION, durationMs = 1_200_000L) to Goal(Axis.DURATION, durationMs = 1_320_000L),
             Goal(Axis.DISTANCE, distanceMeters = 3_000.0) to Goal(Axis.DISTANCE, distanceMeters = 3_300.0),
             record(1_920_000L) to record(1_860_000L),
-            Goal(Axis.DURATION, durationMs = 7_140_000L) to Goal(Axis.DURATION, durationMs = 7_200_000L),
+            Goal(Axis.DURATION, durationMs = 14_340_000L) to Goal(Axis.DURATION, durationMs = 14_400_000L),
             Goal(Axis.DISTANCE, distanceMeters = 42_100.0) to Goal(Axis.DISTANCE, distanceMeters = 42_195.0),
             record(30_000L) to record(1_000L),
-            Goal(Axis.DURATION, durationMs = 7_200_000L) to null,
+            Goal(Axis.DURATION, durationMs = 14_400_000L) to null,
             Goal(Axis.DISTANCE, distanceMeters = 42_195.0) to null,
             record(1_000L) to null,
         ).map { (input, expected) ->
@@ -80,7 +80,7 @@ class LadderRulesTest {
         listOf(
             Goal(Axis.DURATION, durationMs = 0L),
             Goal(Axis.DURATION, durationMs = 1_200_000L),
-            Goal(Axis.DURATION, durationMs = 7_140_000L),
+            Goal(Axis.DURATION, durationMs = 14_340_000L),
             Goal(Axis.DURATION, durationMs = Long.MAX_VALUE),
             Goal(Axis.DISTANCE, distanceMeters = 0.0),
             Goal(Axis.DISTANCE, distanceMeters = 3_000.0),

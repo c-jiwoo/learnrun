@@ -18,6 +18,7 @@ import com.learnrun.core.fixtures.fake.InMemoryProfileRepository
 import com.learnrun.core.fixtures.fake.SeededIdGenerator
 import com.learnrun.core.fixtures.onboarding.FakeGoalSettingsRepository
 import com.learnrun.core.fixtures.onboarding.OnboardingFixtures
+import com.learnrun.feature.onboarding.goal.settingsMissingRequired
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.first
@@ -122,11 +123,14 @@ class GoalSettingsViewModelTest {
         }
 
     @Test
-    fun `스테이지가 있어도 축을 바꾸면 기본 고정값으로 채워 즉시 저장한다`() =
+    fun `스테이지가 있어도 축을 바꾸면 고정값을 채우지 않고 넣은 값을 즉시 저장한다`() =
         runTest {
             given()
             val vm = GoalSettingsViewModel(settings, clock)
             vm.selectAxis(Axis.DISTANCE)
+            // 빈 고정값은 기본값으로 채우지 않는다(T199, 2026-11-16).
+            assertEquals("", vm.state.value.goal.distanceKm)
+            vm.changeDistance("5")
             vm.submit()
             val profile = profiles.observe().first()
             assertEquals(Axis.DISTANCE, profile.axis)
@@ -230,25 +234,29 @@ class GoalSettingsViewModelTest {
     private fun id(n: Int) = Id(UUID.fromString("00000000-0000-4000-8000-%012d".format(n)))
 
     @Test
-    fun `예전에 체중 줄이기를 저장했으면 시간을 고른 것으로 보이고 저장하면 시간 목표가 된다`() =
+    fun `예전에 체중 줄이기를 저장했으면 시간을 고른 것으로 보이고 고정 시간을 넣어 저장하면 시간 목표가 된다`() =
         runTest {
             profiles.patch(ProfilePatch(axis = Patch.Set(Axis.WEIGHT), goal = Patch.Set(Goal(Axis.WEIGHT, targetWeightKg = 63.0))))
             val viewModel = GoalSettingsViewModel(settings, clock)
 
             assertEquals(Axis.DURATION, viewModel.state.value.goal.axis)
+            // 고정 시간은 설정에서 늘 필수라 비운 채로는 저장하지 않는다(T199). 넣으면 시간 목표로 저장한다.
+            assertTrue(viewModel.state.value.missingRequired)
+            viewModel.changeDuration("30")
             viewModel.submit()
 
             assertEquals(Axis.DURATION, profiles.observe().first().axis)
         }
 
     @Test
-    fun `고정값이 비어 있으면 30분으로 채워 보이고 주간 빈도만 바꿔도 목표는 저장하지 않는다`() =
+    fun `주간 빈도 화면에서는 고정값이 비어 있어도 빈 칸으로 두고 주간 빈도만 저장한다`() =
         runTest {
             profiles.patch(ProfilePatch(axis = Patch.Set(Axis.DURATION), weeklyFrequency = Patch.Set(2)))
             settings.stage.value = null
             val vm = GoalSettingsViewModel(settings, clock)
+            vm.setGoalEditable(false)
 
-            assertEquals("30", vm.state.value.goal.durationMinutes)
+            assertEquals("", vm.state.value.goal.durationMinutes)
             assertEquals(false, vm.state.value.changed)
 
             vm.increase()
@@ -261,7 +269,7 @@ class GoalSettingsViewModelTest {
         }
 
     @Test
-    fun `스테이지 뒤 고정 시간과 목표 거리를 다 비우고 저장하면 30분으로 저장한다`() =
+    fun `스테이지 뒤 고정 시간을 비우면 채우지 않고 필수 칸이 빈 것으로 본다`() =
         runTest {
             given()
             val stored = Goal(Axis.DURATION, durationMs = Duration.ofMinutes(40).toMillis(), distanceMeters = 6_000.0)
@@ -269,25 +277,35 @@ class GoalSettingsViewModelTest {
             val vm = GoalSettingsViewModel(settings, clock)
 
             vm.changeDuration("")
-            vm.changeTargetDistance("")
+
+            // 빈 고정값은 기본값으로 채우지 않는다. 화면은 필수 칸이 비었으니 저장을 잠근다(T199).
+            assertEquals("", vm.state.value.goal.durationMinutes)
+            assertTrue(
+                vm.state.value.goal
+                    .settingsMissingRequired(vm.state.value.targetRequired),
+            )
+        }
+
+    fun `목표 화면에서 고정 시간을 비우고 submit을 불러도 저장하지 않는다`() =
+        runTest {
+            given()
+            val stored = Goal(Axis.DURATION, durationMs = Duration.ofMinutes(40).toMillis(), distanceMeters = 6_000.0)
+            profiles.patch(ProfilePatch(goal = Patch.Set(stored)))
+            val vm = GoalSettingsViewModel(settings, clock)
+
+            vm.changeDuration("")
             vm.submit()
 
-            assertEquals("30", vm.state.value.goal.durationMinutes)
+            // 저장 키가 아닌 경로로 불려도 필수 칸이 비면 저장하지 않는다(T199).
+            assertTrue(vm.state.value.missingRequired)
+            assertEquals(null, vm.state.value.saved)
             assertEquals(
-                Duration.ofMinutes(30).toMillis(),
+                Duration.ofMinutes(40).toMillis(),
                 profiles
                     .observe()
                     .first()
                     .goal
                     ?.durationMs,
-            )
-            assertEquals(
-                null,
-                profiles
-                    .observe()
-                    .first()
-                    .goal
-                    ?.distanceMeters,
             )
         }
 

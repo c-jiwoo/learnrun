@@ -34,7 +34,7 @@ fun LearnRunRoundIconButton(
     contentDescription: String,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
-    // 막힌 키는 누를 수 없고 아이콘을 흐리게 그린다(앨범의 이번 달 다음 달 키).
+    // 막힌 키는 누를 수 없고 아이콘을 흐리게 그린다.
     enabled: Boolean = true,
 ) {
     val shape = LearnRunTheme.shapes.circle
