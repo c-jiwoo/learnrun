@@ -63,9 +63,9 @@ class SignupSessionNavigationTest {
 
         assertEquals(listOf(null, LearnRunRoutes.STAGE, LearnRunRoutes.SETTINGS), stack())
 
-        // 기록 탭은 저장해 둔 성장세를 되살리고, 홈 탭은 홈만 남긴다.
+        // 기록 탭은 성장세를 되살리지 않고 첫 화면을 열며(S15P31E104-619), 홈 탭은 홈만 남긴다.
         tab(TopLevelDestination.RECORDS)
-        assertEquals(RecordsDestinations.GROWTH, stack().last())
+        assertEquals(RecordsDestinations.LIST, stack().last())
         tab(TopLevelDestination.STAGE)
         assertEquals(listOf(null, LearnRunRoutes.STAGE), stack())
     }
