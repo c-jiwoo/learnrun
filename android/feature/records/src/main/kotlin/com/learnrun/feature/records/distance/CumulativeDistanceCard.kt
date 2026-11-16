@@ -49,6 +49,7 @@ import com.learnrun.feature.records.R
 import com.learnrun.feature.records.RecordsCardTitle
 import com.learnrun.feature.records.distance.scene.DistanceScene
 import com.learnrun.feature.records.distance.scene.DistanceSceneLayout
+import com.learnrun.feature.records.distance.scene.DistanceScenePlaceholder
 import com.learnrun.feature.records.distance.scene.DistanceSceneState
 import com.learnrun.feature.records.distance.scene.GoalKind
 import com.learnrun.feature.records.distance.scene.SceneTargets
@@ -102,6 +103,7 @@ fun CumulativeDistanceCard(
             card == null -> {
                 RecordsCardTitle(stringResource(R.string.distance_title))
                 RecordsMessage(stringResource(R.string.distance_loading))
+                DistanceScenePlaceholder(Modifier.padding(top = LearnRunTheme.spacing.sm))
             }
 
             else -> {

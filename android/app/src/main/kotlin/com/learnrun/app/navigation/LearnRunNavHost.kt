@@ -515,6 +515,14 @@ fun LearnRunNavHost(
             }
         }
     }
+    // 기록 탭 누적 거리 카드. 계정이 열리면 홈에 있는 동안 미리 받아 두어 처음 기록 탭을 열 때도 장면이 첫 프레임부터 보이게 한다.
+    val cumulativeDistanceModel: CumulativeDistanceViewModel? =
+        distanceMilestones?.takeIf { signedIn && stageAccountId != null }?.let { repository ->
+            viewModel<CumulativeDistanceViewModel>(recordsOwner, key = "records-cumulative-distance") {
+                CumulativeDistanceViewModel(repository)
+            }
+        }
+    LaunchedEffect(cumulativeDistanceModel) { cumulativeDistanceModel?.prefetch() }
     var graphUnavailable by remember(stageAccountId, signedIn) { mutableStateOf(false) }
     val stageViewModel: StageHomeViewModel? =
         todayRunPlanReader?.let { reader ->
@@ -760,7 +768,7 @@ fun LearnRunNavHost(
                                     // 018 주간 리포트는 저장소가 있을 때만 바로가기 카드로 연다.
                                     onOpenWeeklyReport = weeklyReports?.let { { navController.navigate(RecordsDestinations.WEEKLY) } },
                                     cumulativeDistanceViewModel =
-                                        distanceMilestones?.let { repository ->
+                                        cumulativeDistanceModel ?: distanceMilestones?.let { repository ->
                                             viewModel<CumulativeDistanceViewModel>(
                                                 recordsOwner,
                                                 key = "records-cumulative-distance",

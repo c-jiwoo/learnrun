@@ -370,6 +370,35 @@ class CumulativeDistanceViewModelTest {
             assertTrue(model.state.value.entryPlayed)
             assertEquals(2, repository.selections.size)
         }
+
+    @Test
+    fun `미리 받아 둔 카드로 처음 들어갈 때도 불러오는 중 없이 시작한다`() =
+        runTest(dispatcher) {
+            val repository = CumulativeRepositoryStub().apply { emit(4_000.0) }
+            val model = model(repository)
+            model.prefetch()
+            runCurrent()
+            assertEquals(
+                4_000.0,
+                model.state.value.card
+                    ?.totalMeters,
+            )
+            // 문구 고르기는 탭에 들어갈 때 한다.
+            assertTrue(repository.selections.isEmpty())
+            model.onEnter()
+            assertEquals(
+                4_000.0,
+                model.state.value.card
+                    ?.totalMeters,
+            )
+            assertFalse(model.state.value.entryPlayed)
+            runCurrent()
+            assertEquals(4_000.0 to null, repository.selections.single())
+            // 탭을 보는 중이거나 카드가 있으면 다시 받지 않는다.
+            model.prefetch()
+            runCurrent()
+            assertEquals(1, repository.selections.size)
+        }
 }
 
 private class MemoryLastShownStore(

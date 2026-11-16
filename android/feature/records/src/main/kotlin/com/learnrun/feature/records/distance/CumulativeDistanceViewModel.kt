@@ -9,6 +9,7 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.catch
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 
 /**
@@ -33,6 +34,7 @@ class CumulativeDistanceViewModel(
     private val mutableState = MutableStateFlow(CumulativeDistanceState())
     val state = mutableState.asStateFlow()
     private var observation: Job? = null
+    private var prefetchJob: Job? = null
     private var previousFirstKey: String? = null
     private var visit = 0
     private var shownMeters: Double? = null
@@ -43,7 +45,29 @@ class CumulativeDistanceViewModel(
         if (lastShown == null) lastShown = store
     }
 
+    /**
+     * 기록 탭에 들어가기 전(앱을 켜고 홈에 있는 동안) 카드를 한 번 미리 받아 둔다. 처음 기록 탭을 열 때도 첫 프레임부터
+     * 장면이 보이게 한다. 이미 카드가 있거나 탭을 보는 중이면 아무것도 하지 않는다. 문구 고르기와 등장 연출은 [onEnter]가 한다.
+     */
+    fun prefetch() {
+        if (observation != null || prefetchJob != null || mutableState.value.card != null) return
+        prefetchJob =
+            viewModelScope.launch {
+                val card =
+                    try {
+                        repository.observeCumulative().first()
+                    } catch (cancelled: CancellationException) {
+                        throw cancelled
+                    } catch (_: Exception) {
+                        // 실패는 탭에 들어갈 때 다시 조회해 알린다.
+                        return@launch
+                    }
+                if (observation == null && mutableState.value.card == null) mutableState.value = CumulativeDistanceState(card)
+            }
+    }
+
     fun onEnter() {
+        prefetchJob?.cancel()
         observation?.cancel()
         val currentVisit = ++visit
         shownMeters = null

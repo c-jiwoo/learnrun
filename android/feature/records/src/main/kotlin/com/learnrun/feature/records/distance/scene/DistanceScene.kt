@@ -522,6 +522,13 @@ private fun SceneBurst(
     }
 }
 
+/** 카드를 받기 전 장면 자리. 장면과 같은 높이를 미리 잡아 두어 장면이 들어올 때 아래 카드가 밀리지 않게 한다. */
+@Composable
+internal fun DistanceScenePlaceholder(modifier: Modifier = Modifier) {
+    val labelRow = labelRowHeight(rememberTextMeasurer())
+    Box(modifier.fillMaxWidth().height((H + labelRow).sceneDp))
+}
+
 // ── 아래 이름 줄 ──
 
 // 이름·거리 두 줄을 지금 글꼴 크기로 재서 이름 줄 높이를 정한다. 시스템 글꼴을 키우면 줄이 같이 높아진다.
