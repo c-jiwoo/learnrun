@@ -191,11 +191,11 @@ fun LearnRunRunPill(
     }
 }
 
-/** 노란 안내 카드. 왼쪽 동그라미 아이콘, 굵은 [title], 아래 [body]. 달리기를 다시 시작할 때 알아 둘 점 등에 쓴다. */
+/** 노란 안내 카드. 왼쪽 동그라미 아이콘, 굵은 [title], 아래 [body]. [body]가 null이면 제목 한 줄만 둔다. 달리기를 다시 시작할 때 알아 둘 점 등에 쓴다. */
 @Composable
 fun LearnRunNoticeCard(
     title: String,
-    body: String,
+    body: String? = null,
     modifier: Modifier = Modifier,
     @DrawableRes icon: Int = R.drawable.ic_lucide_triangle_alert,
 ) {
@@ -210,13 +210,20 @@ fun LearnRunNoticeCard(
                 .clip(shape)
                 .background(colors.noticeBackground)
                 // 제목 줄 상자가 글자보다 커서 위는 좁게, 아래는 조금 넓게 둔다(시안 위 15·아래 15 글자 기준).
-                .padding(start = spacing.cardPadding, end = spacing.cardPadding, top = spacing.xxs + spacing.xs, bottom = spacing.lg),
+                // 제목만 있으면 위아래를 같게 두고 아이콘과 제목을 가운데로 맞춘다.
+                .padding(
+                    start = spacing.cardPadding,
+                    end = spacing.cardPadding,
+                    top = if (body == null) spacing.md else spacing.xxs + spacing.xs,
+                    bottom = if (body == null) spacing.md else spacing.lg,
+                ),
         horizontalArrangement = Arrangement.spacedBy(spacing.md),
+        verticalAlignment = if (body == null) Alignment.CenterVertically else Alignment.Top,
     ) {
         Box(
             modifier =
                 Modifier
-                    .padding(top = spacing.xxs)
+                    .padding(top = if (body == null) 0.dp else spacing.xxs)
                     .size(LearnRunTheme.sizes.noticeIcon)
                     .clip(LearnRunTheme.shapes.circle)
                     .background(colors.warningLip),
@@ -231,7 +238,7 @@ fun LearnRunNoticeCard(
         }
         Column(verticalArrangement = Arrangement.spacedBy(spacing.xxs)) {
             Text(text = title, color = colors.warningText, style = LearnRunTheme.typography.title)
-            Text(text = body, color = colors.warningText, style = LearnRunTheme.typography.bodySmall)
+            body?.let { Text(text = it, color = colors.warningText, style = LearnRunTheme.typography.bodySmall) }
         }
     }
 }
@@ -529,8 +536,9 @@ private fun LearnRunRunPartsPreview() {
 @Composable
 private fun LearnRunRunNoticePreview() {
     PreviewScreen {
-        LearnRunNoticeCard("다시 달리면 새 구간이에요", "연속 구간 2가 0분부터 다시 시작돼요.")
-        LearnRunBanner("GPS 신호가 약해요", "거리는 메우지 않고, 이 구간은 판정에서 빼요", R.drawable.ic_lucide_signal_low)
+        LearnRunNoticeCard("다시 달리면 새 구간이에요", "기록 유지는 22분을 한 번에 이어 달려야 완료돼요.")
+        LearnRunNoticeCard("28초 뒤 러닝이 끝나요")
+        LearnRunBanner("위치 신호가 약해요", "이 구간은 거리와 판정에서 빠져요", R.drawable.ic_lucide_signal_low)
         LearnRunInlineNote("더 달려도 통과 판정은 22분 구간까지만 해요.")
         LearnRunInlineNote("이번 기록은 목표 미달로 저장돼요.", tone = RunNoteTone.WARNING)
     }

@@ -157,13 +157,25 @@ class InRangeRatioCalculatorTest {
     }
 
     @Test
-    fun `출발 구간을 빼면 남는 시간이 출발 구간보다 짧을 때는 빼지 않는다`() {
-        // 4분짜리 짧은 목표 러닝. 3분을 빼면 1분만 남는다.
+    fun `짧은 목표 러닝도 출발 구간을 빼고 남은 시간만 판정한다`() {
+        // 4분짜리 짧은 목표 러닝. 3분을 빼면 1분만 남는다(009 FR-001·FR-006, 2026-11-16).
         val windows = List(4) { window(390.0) }
 
         val result = InRangeRatioCalculator.calculate(windows, range, rules)
 
-        assertEquals(240_000L, result.judgedMs)
+        assertEquals(60_000L, result.judgedMs)
+    }
+
+    @Test
+    fun `출발 구간보다 짧은 러닝은 판정 시간이 0이라 비율이 없다`() {
+        // 2분 42초 버티기처럼 3분 안에 끝난 러닝. 느리게 달렸어도 실패 비율로 잡히지 않는다(2026-11-16).
+        val windows = List(2) { window(480.0) } + window(480.0, seconds = 42)
+
+        val result = InRangeRatioCalculator.calculate(windows, range, rules)
+
+        assertEquals(0L, result.judgedMs)
+        assertNull(result.ratio)
+        assertEquals(false, result.collapsed)
     }
 
     @Test

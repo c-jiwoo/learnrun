@@ -139,7 +139,8 @@ private fun TargetRows(
     target: ResolvedRunTarget,
     kind: JourneyKind?,
 ) {
-    StageGoalRows(target.goal, target.paceRange, kind)
+    // 러닝 시간 줄 라벨이 이미 있어 버티기 값은 "쉬지 않고" 없이 시간만 쓴다(2026-11-16).
+    StageGoalRows(target.goal, target.paceRange, kind, plainHold = true)
 }
 
 /**

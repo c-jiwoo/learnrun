@@ -97,7 +97,7 @@ class AssessmentRunSlotTest {
     fun `측정 HUD가 갱신되고 한 번 눌러 종료하며 종료 처리 중에는 다시 요청하지 않는다`() {
         show(snapshot)
         compose.onNodeWithTag(AssessmentHudTestTags.HUD).assertExists()
-        compose.onNodeWithText("안전 상한까지 89분", substring = true).assertIsDisplayed()
+        compose.onNodeWithText("안전 상한까지 89분", substring = true).performScrollTo().assertIsDisplayed()
         compose.onNodeWithTag(RunScreenTags.FINISH).assertDoesNotExist()
         compose.runOnIdle {
             state =

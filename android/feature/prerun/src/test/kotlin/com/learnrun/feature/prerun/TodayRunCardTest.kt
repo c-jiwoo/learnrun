@@ -59,11 +59,11 @@ class TodayRunCardTest {
     }
 
     @Test
-    fun `헤더 제목은 단계만 보이고 카드 제목은 스테이지 정보이며 회차 줄은 없다`() {
+    fun `헤더 제목은 단계만 보이고 카드 제목은 오늘 목표이며 회차 줄은 없다`() {
         show(Goal(Axis.DISTANCE, distanceMeters = 1500.0))
         composeRule.onNodeWithText("스테이지 ${target.selectedStageNumber}").assertIsDisplayed()
         composeRule.onNodeWithText("스테이지 ${target.selectedStageNumber} · ", substring = true).assertDoesNotExist()
-        composeRule.onNodeWithText("스테이지 정보").assertIsDisplayed()
+        composeRule.onNodeWithText("오늘 목표").assertIsDisplayed()
         composeRule.onNodeWithText("이번 주 1번째 러닝").assertDoesNotExist()
     }
 

@@ -1,6 +1,7 @@
 package com.learnrun.feature.prerun.section
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -23,6 +24,8 @@ import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.tooling.preview.Preview
 import com.learnrun.core.designsystem.component.LearnRunCard
 import com.learnrun.core.designsystem.component.LearnRunTag
@@ -53,6 +56,7 @@ object WeatherSectionTags {
     const val NOW = "weather_now"
     const val LOCATION_MAP = "prerun_location_map"
     const val ATTRIBUTION = "weather_attribution"
+    const val STRONG_WIND = "weather_strong_wind"
 }
 
 /**
@@ -79,6 +83,7 @@ fun PreRunMapCard(
     modifier: Modifier = Modifier,
     location: LocationFix? = null,
     map: PreRunMapSlot? = null,
+    onStrongWind: () -> Unit = {},
 ) {
     val spacing = LearnRunTheme.spacing
     val dot =
@@ -115,6 +120,7 @@ fun PreRunMapCard(
             WeatherSection(
                 weather,
                 Modifier.align(Alignment.TopEnd).padding(start = spacing.xl, top = spacing.md, end = spacing.md),
+                onStrongWind = onStrongWind,
             )
             GpsTag(gps, Modifier.align(Alignment.BottomStart).padding(spacing.md))
             if (weather is WindForecast.Loaded && weather.hours.isNotEmpty()) {
@@ -135,6 +141,7 @@ fun PreRunMapCard(
  * 새로 받지 못한 보관본이면 바람 아래에 "N분 전 기준"을 붙이고 인터넷이 없어서였으면 "· 오프라인"도 붙인다.
  * 인터넷이 없고 보관본도 없으면 연결되면 보여 준다고 알린다(019 FR-024).
  * [now]는 보관본이 몇 분 전 값인지 셀 때만 쓴다. 넘기지 않으면 보관본을 보이는 동안 1분마다 [clock]으로 다시 잰다(미리보기는 고정값을 넘긴다).
+ * 바람이 강하면(FR-024) 칩을 경고색으로 그리고, 누르면 [onStrongWind]로 바람 안내 창을 연다. 창이 저절로 뜨지는 않는다(2026-11-16).
  */
 @Composable
 fun WeatherSection(
@@ -142,17 +149,29 @@ fun WeatherSection(
     modifier: Modifier = Modifier,
     now: Instant? = null,
     clock: () -> Instant = Instant::now,
+    onStrongWind: () -> Unit = {},
 ) {
     val colors = LearnRunTheme.colors
     val typography = LearnRunTheme.typography
     val spacing = LearnRunTheme.spacing
     val shape = LearnRunTheme.shapes.segmentOption
+    val strong = forecast is WindForecast.Loaded && forecast.strongWind && forecast.hours.isNotEmpty()
+    val strongDescription = stringResource(R.string.start_wind_strong_description)
     Row(
         modifier =
             modifier
                 .clip(shape)
-                .background(colors.surface)
-                .padding(start = spacing.sm, end = spacing.md)
+                .background(if (strong) colors.warningBackground else colors.surface)
+                .then(
+                    if (strong) {
+                        Modifier
+                            .clickable(onClick = onStrongWind)
+                            .semantics { contentDescription = strongDescription }
+                            .testTag(WeatherSectionTags.STRONG_WIND)
+                    } else {
+                        Modifier
+                    },
+                ).padding(start = spacing.sm, end = spacing.md)
                 .padding(vertical = spacing.sm),
         horizontalArrangement = Arrangement.spacedBy(spacing.sm),
         verticalAlignment = Alignment.CenterVertically,
@@ -187,12 +206,12 @@ fun WeatherSection(
             }
 
             else -> {
-                Box(Modifier.clip(shape).background(colors.surfaceTint).padding(spacing.xs)) {
+                Box(Modifier.clip(shape).background(if (strong) colors.warningLip else colors.surfaceTint).padding(spacing.xs)) {
                     // 풍향은 바람이 불어오는 방향이라 화살표는 반대쪽(불어 가는 쪽)을 가리킨다.
                     Icon(
                         painter = painterResource(DesignR.drawable.ic_lucide_arrow_up),
                         contentDescription = null,
-                        tint = colors.primaryText,
+                        tint = if (strong) colors.warningText else colors.primaryText,
                         modifier = Modifier.size(LearnRunTheme.sizes.icon).rotate(((current.windDirectionDegrees + 180) % 360).toFloat()),
                     )
                 }
@@ -201,7 +220,7 @@ fun WeatherSection(
                         stringResource(R.string.start_wind_now, directionName(current.windDirectionDegrees), speed(current)),
                         Modifier.testTag(WeatherSectionTags.NOW),
                         style = typography.label,
-                        color = colors.textPrimary,
+                        color = if (strong) colors.warningText else colors.textPrimary,
                     )
                     if (forecast.stale) {
                         val minutes = minutesAgo(forecast.fetchedAt, now ?: tickingNow(clock))
@@ -246,9 +265,8 @@ private fun GpsTag(
             LearnRunTag(stringResource(R.string.start_gps_watch), modifier)
         }
 
-        GpsStatus.PERMISSION_REQUIRED, GpsStatus.LOCATION_OFF -> {
-            LearnRunTag(stringResource(R.string.start_gps_unavailable), modifier, showDot = true)
-        }
+        // 아래 카드("위치 권한이 꺼져 있어요" + 켜기)가 원인과 해결을 함께 보여 줘 지도 태그는 두지 않는다(2026-11-16).
+        GpsStatus.PERMISSION_REQUIRED, GpsStatus.LOCATION_OFF -> {}
     }
 }
 
@@ -295,6 +313,21 @@ private fun PreRunMapCardReadyPreview() {
 @Composable
 private fun WeatherOfflinePreview() {
     LearnRunTheme(darkTheme = false) { WeatherSection(WindForecast.Offline) }
+}
+
+@Preview(name = "날씨 · 바람 강함(경고색, 누르면 안내)", widthDp = 390)
+@Composable
+private fun WeatherStrongWindPreview() {
+    val now = Instant.parse("2026-10-23T05:00:00Z")
+    val strong =
+        WindForecast.Loaded(
+            hours = listOf(WeatherHour(now, 6.4, 270.0)),
+            strongWind = true,
+            fetchedAt = now,
+            stale = false,
+            offline = false,
+        )
+    LearnRunTheme(darkTheme = false) { WeatherSection(strong, now = now) }
 }
 
 @Preview(name = "날씨 · 인터넷 없음 · 12분 전 보관본", widthDp = 390)

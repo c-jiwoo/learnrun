@@ -112,13 +112,24 @@ class ActiveRunSessionHolder
          */
         val discardedRun: StateFlow<RunId?> = discardedFlow.asStateFlow()
 
-        fun markDiscarded(runId: RunId) {
+        // 버티기 쉬는 시간 제한(30초)으로 끝나 지운 run. 홈 안내 문구를 고를 때 쓴다(006 FR-044).
+        private val restTimeoutDiscards = mutableSetOf<RunId>()
+
+        fun markDiscarded(
+            runId: RunId,
+            restTimeout: Boolean = false,
+        ) {
             if (silentRuns.remove(runId)) return
+            if (restTimeout) restTimeoutDiscards += runId
             discardedFlow.value = runId
         }
 
+        /** [markDiscarded]에서 쉬는 시간 제한으로 끝났다고 알린 run이면 true다. */
+        fun isRestTimeoutDiscard(runId: RunId): Boolean = runId in restTimeoutDiscards
+
         fun consumeDiscarded(runId: RunId) {
             discardedFlow.compareAndSet(runId, null)
+            restTimeoutDiscards -= runId
         }
 
         /** 달리기가 끝나면 snapshot과 경로를 비운다. 아직 알리지 못한 버린 샘플 수가 있으면 먼저 알린다. */

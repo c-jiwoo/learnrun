@@ -92,6 +92,7 @@ class PaceJudgementScreenTest {
         assertTrue(verdict.top < flow.top && flow.top < route.top)
         composeRule.onNodeWithText("페이스 흐름").assertExists()
         composeRule.onNodeWithTag(PaceFlowChartTestTags.CHART, useUnmergedTree = true).assertExists()
-        composeRule.onNodeWithText("목표 페이스를 100% 유지했어요").assertExists()
+        // 판정 카드 "목표 페이스 유지 N%"와 같은 말이라 페이스 흐름 요약에 두지 않는다(2026-11-16).
+        composeRule.onNodeWithText("목표 페이스를 100% 유지했어요").assertDoesNotExist()
     }
 }

@@ -7,6 +7,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertTextEquals
+import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.isDialog
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
@@ -35,6 +36,7 @@ import com.learnrun.core.domain.tracking.TrackingPhrases
 import com.learnrun.core.domain.watch.WatchStatus
 import com.learnrun.core.fixtures.tracking.TrackReplaySource
 import com.learnrun.core.fixtures.tracking.TrackingStarts
+import com.learnrun.feature.tracking.R
 import com.learnrun.feature.tracking.engine.RunSessionControllerImpl
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -269,9 +271,29 @@ class RunScreenTest {
             ),
         )
 
-        compose.onNodeWithText("연속 구간 1 · 목표 6분 연속").assertExists()
+        // 연속 목표는 진행 막대 오른쪽 끝 시간으로만 보인다. 위 줄의 "연속 구간 1 · 목표 6분 연속"은 지웠다(2026-11-16).
         compose.onNodeWithText("이어 달린 시간 00:17").assertExists()
-        compose.onNodeWithText("연속 구간 1 · 목표 22분 연속").assertDoesNotExist()
+        compose.onNodeWithText("06:00").assertExists()
+        compose.onNodeWithText("목표", substring = true).assertDoesNotExist()
+        // 쉬지 않고 달리는 동안은 최고 연속이 지금 연속과 같아 숨긴다.
+        compose.onNodeWithText("최고 연속").assertDoesNotExist()
+    }
+
+    @Test
+    fun `구간이 끊겨 지금 연속이 최고보다 짧으면 최고 연속을 보인다`() {
+        show(
+            RunUiState(
+                running.copy(
+                    remaining = Remaining.Time(6 * 60_000L - 17_000),
+                    continuousGoalMs = 6 * 60_000L,
+                    currentContinuousMs = 17_000,
+                    maxContinuousMs = 90_000,
+                ),
+            ),
+        )
+
+        compose.onNodeWithText("최고 연속").assertExists()
+        compose.onNodeWithText("01:30").assertExists()
     }
 
     @Test
@@ -291,7 +313,6 @@ class RunScreenTest {
 
         // 달성한 뒤에도 연속 구간 카드의 이어 달린 시간이 0으로 돌아가지 않는다.
         show(RunUiState(broken))
-        compose.onNodeWithText("연속 구간 1 · 목표 6분 연속").assertExists()
         compose.onNodeWithText("이어 달린 시간 06:00").assertExists()
         compose.onNodeWithText("이어 달린 시간 00:00").assertDoesNotExist()
     }
@@ -366,6 +387,14 @@ class RunScreenTest {
         compose.onNodeWithTag(PaceGaugeTags.STATE).assertTextEquals("빨라요")
         // 범위 밖이면 목표 범위 끝까지 몇 초인지 알려 준다(목표 7'00"~7'30").
         compose.onNodeWithText("20초 늦춰요").performScrollTo().assertIsDisplayed()
+        // 목표 범위는 게이지 가운데에만 있고 카드 오른쪽 위에 "목표 7'00"~7'30""를 다시 쓰지 않는다.
+        compose.onNodeWithText("목표", substring = true).assertDoesNotExist()
+
+        // 차이가 60초를 넘으면 분·초로 쓴다. 1003초가 아니라 16분 43초.
+        show(RunUiState(running.copy(paceState = PaceState.SLOW, currentPaceSecPerKm = 450.0 + 1003.0)))
+        compose.onNodeWithText("16분 43초 당겨요").performScrollTo().assertIsDisplayed()
+        show(RunUiState(running.copy(paceState = PaceState.SLOW, currentPaceSecPerKm = 450.0 + 253.0)))
+        compose.onNodeWithText("4분 13초 당겨요").performScrollTo().assertIsDisplayed()
 
         // S15P31E104-574: 확정은 빠름이지만 지금 페이스가 이미 범위 안이면 "1초 늦춰요"를 지어내지 않는다.
         show(RunUiState(running.copy(paceState = PaceState.FAST, currentPaceSecPerKm = 435.0)))
@@ -440,7 +469,7 @@ class RunScreenTest {
                 movingMs = savedMovingMs,
             ),
         )
-        compose.onNodeWithText("18분을 채워야 완료돼요.", substring = true).assertExists()
+        compose.onNodeWithText("18분을 채워야 완료돼요", substring = true).assertExists()
         compose.onNodeWithText("한 번에", substring = true).assertDoesNotExist()
         compose.onNodeWithText("승급", substring = true).assertDoesNotExist()
     }
@@ -569,6 +598,16 @@ class RunScreenTest {
         assertFalse(needsEndConfirm(timeAxis.copy(kind = RunKind.MAINTENANCE, remaining = null)))
     }
 
+    // 2026-11-16: 저장하지 않는 3분 미만 종료에 "기록을 저장하고 있어요"를 띄우지 않는다.
+    @Test
+    fun `종료 중 띠는 저장하지 않는 종료·목표 전 종료·목표를 채운 종료를 나눠 말한다`() {
+        assertEquals(R.string.run_finish_ending, finishSavingText(timeAxis.copy(kind = RunKind.MAINTENANCE, movingMs = 20_000)))
+        assertEquals(R.string.run_finish_saving, finishSavingText(timeAxis.copy(kind = RunKind.MAINTENANCE, movingMs = savedMovingMs)))
+        assertEquals(R.string.run_finish_saving_goal, finishSavingText(timeAxis.copy(goalCompleted = true, movingMs = savedMovingMs)))
+        assertEquals(R.string.run_finish_saving, finishSavingText(timeAxis.copy(kind = RunKind.ASSESSMENT, movingMs = 20_000)))
+        assertEquals(R.string.run_finish_saving, finishSavingText(null))
+    }
+
     @Test
     fun `측정 종료 확인은 여기까지 잰 값과 무효 기준만 말하고 승급·XP·최고 연속은 보여 주지 않는다`() {
         showEndConfirm(timeAxis.copy(kind = RunKind.ASSESSMENT))
@@ -578,7 +617,7 @@ class RunScreenTest {
             .onNodeWithText(
                 "지금 끝내면 여기까지 잰 값으로 측정이 끝나요. 이동 시간 ${minimumMinutes}분, 거리 ${minimumMeters}m를 못 채우면 무효라 다시 재야 해요.",
             ).assertExists()
-        compose.onNodeWithText("확인하는 동안에도 기록은 이어져요.").assertExists()
+        compose.onNodeWithText("확인하는 동안에도 기록은 이어져요").assertExists()
         compose.onNodeWithText("승급", substring = true).assertDoesNotExist()
         compose.onNodeWithText("XP", substring = true).assertDoesNotExist()
         compose.onNodeWithText("최고 연속").assertDoesNotExist()
@@ -587,24 +626,39 @@ class RunScreenTest {
     @Test
     fun `기록 유지 수동 일시정지 안내는 기록 도전 승급 문구를 쓰지 않는다`() {
         show(RunUiState(timeAxis.copy(kind = RunKind.MAINTENANCE, state = RunSessionState.PAUSED, pauseKind = PauseKind.MANUAL)))
-        compose.onNodeWithText("연속 구간 2가 0분부터 다시 시작돼요. 기록 유지는 18분을 한 번에 이어 달려야 완료돼요.").assertExists()
+        compose.onNodeWithText("다시 달리면 새 구간이에요").assertExists()
+        compose.onNodeWithText("기록 유지는 18분을 한 번에 이어 달려야 완료돼요.").assertExists()
         compose.onNodeWithText("승급", substring = true).assertDoesNotExist()
+        // "직접 일시정지" 태그는 제목 "잠깐 멈췄어요"와 같은 말이라 두지 않는다(2026-11-16).
+        compose.onNodeWithText("잠깐 멈췄어요").assertExists()
+        compose.onNodeWithText("직접 일시정지").assertDoesNotExist()
+        // 배치 조정: 태그가 빠진 윗줄에 "멈춘 지"만 남지 않게 제목과 같은 줄에 둔다.
+        val title = compose.onNodeWithText("잠깐 멈췄어요").getUnclippedBoundsInRoot()
+        val pausedFor = compose.onNodeWithText("멈춘 지").getUnclippedBoundsInRoot()
+        assertTrue("멈춘 지가 제목 줄 밖에 있다", pausedFor.top >= title.top && pausedFor.bottom <= title.bottom)
+        compose.onNodeWithText("0분부터 다시", substring = true).assertDoesNotExist()
 
         show(RunUiState(timeAxis.copy(kind = RunKind.CHALLENGE, state = RunSessionState.PAUSED, pauseKind = PauseKind.MANUAL)))
-        compose.onNodeWithText("연속 구간 2가 0분부터 다시 시작돼요. 기록 도전은 18분을 한 번에 이어 달려야 승급해요.").assertExists()
+        compose.onNodeWithText("기록 도전은 18분을 한 번에 이어 달려야 승급해요.").assertExists()
     }
 
     // 2026-11-12: 멈춤·일시정지에서 남은 시간을 처음부터 다시 세지 않는다(006 FR-038·FR-044).
     private val pausedTime = timeAxis.copy(state = RunSessionState.PAUSED, pauseKind = PauseKind.MANUAL)
 
     @Test
-    fun `늘리기 일시정지 안내는 다시 달리면 이어 간다고 말하고 새 구간이라고 하지 않는다`() {
+    fun `늘리기 일시정지 안내는 채울 시간만 말하고 새 구간이라고 하지 않는다`() {
         show(
             RunUiState(
                 pausedTime.copy(journeyKind = com.learnrun.core.domain.model.stage.JourneyKind.EXTEND, goalDistanceMeters = 3970.0),
             ),
         )
-        compose.onNodeWithText("다시 달리면 기록을 이어 가요. 18분을 채워야 완료돼요.").assertExists()
+        compose.onNodeWithText("18분을 채워야 완료돼요").assertExists()
+        // 위 카드 제목 "잠깐 멈췄어요"와 겹치는 노란 안내 제목은 두지 않는다.
+        compose.onAllNodesWithText("잠깐 멈췄어요").assertCountEquals(1)
+        compose.onNodeWithText("다시 달리면 기록을 이어 가요", substring = true).assertDoesNotExist()
+        // 늘리기는 연속 조건이 없어 진행 막대 이름이 "달린 시간"이다.
+        compose.onNodeWithText("달린 시간").assertExists()
+        compose.onNodeWithText("연속 구간", substring = true).assertDoesNotExist()
         compose.onNodeWithText("다시 달리면 이어서 세어요").assertExists()
         compose.onNodeWithText("다시 달리면 새 구간이에요").assertDoesNotExist()
         compose.onNodeWithText("0분부터 다시", substring = true).assertDoesNotExist()
@@ -619,10 +673,9 @@ class RunScreenTest {
             ),
         )
         compose.onNodeWithText("18초 뒤 러닝이 끝나요").assertExists()
-        compose
-            .onNodeWithText(
-                "30초 넘게 멈추면 러닝이 자동으로 끝나요. 그 전에 다시 달리면 이어서 세어요. 18분을 한 번에 이어 달려야 완료돼요.",
-            ).assertExists()
+        // 30초 안에 다시 달리면 이어 세므로(FR-044) "한 번에 이어 달려야"와 자동 종료 설명은 여기 붙이지 않는다(2026-11-16).
+        compose.onNodeWithText("30초 넘게", substring = true).assertDoesNotExist()
+        compose.onNodeWithText("한 번에", substring = true).assertDoesNotExist()
         compose.onNodeWithText("0분부터 다시", substring = true).assertDoesNotExist()
 
         show(
@@ -679,7 +732,7 @@ class RunScreenTest {
 
         compose.onNodeWithText("멈췄어요").assertExists()
         compose.onNodeWithTag(RunScreenTags.REMAINING).assertTextEquals("01:01")
-        compose.onAllNodesWithText("움직인 시간").assertCountEquals(2)
+        compose.onAllNodesWithText("이동 시간").assertCountEquals(2)
         compose.onAllNodesWithText("01:35", substring = true).assertCountEquals(0)
     }
 

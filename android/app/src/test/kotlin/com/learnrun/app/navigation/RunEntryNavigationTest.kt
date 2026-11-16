@@ -40,6 +40,7 @@ class RunEntryNavigationTest {
 
     private var finishedRunId by mutableStateOf<String?>(null)
     private var discarded by mutableStateOf(false)
+    private var restTimeout = false
     private lateinit var navController: NavHostController
 
     private fun setShell() {
@@ -52,7 +53,7 @@ class RunEntryNavigationTest {
                     runScreen = { onFinished, onDiscarded, _ ->
                         Text("달리기", modifier = Modifier.testTag(RUN))
                         finishedRunId?.let { LaunchedEffect(it) { onFinished(it) } }
-                        if (discarded) LaunchedEffect(Unit) { onDiscarded() }
+                        if (discarded) LaunchedEffect(Unit) { onDiscarded(restTimeout) }
                     },
                     runRequested = runRequested,
                     openRunSignal = openRunSignal,
@@ -133,6 +134,25 @@ class RunEntryNavigationTest {
 
         composeRule.onNodeWithTag(RUN).assertDoesNotExist()
         composeRule.runOnIdle { assertEquals(LearnRunRoutes.STAGE, navController.currentDestination?.route) }
+        // 달리기 화면 scope로 띄우면 홈으로 가며 취소돼 바로 사라졌다. 홈에서도 안내가 남아 있다(2026-11-16).
+        composeRule.mainClock.advanceTimeBy(1_000)
+        composeRule.onNodeWithText(composeRule.activity.getString(R.string.run_discarded_short)).assertIsDisplayed()
+    }
+
+    @Test
+    fun `버티기에서 30초 넘게 멈춰 끝난 3분 미만 달리기는 멈춰 끝났다고 홈에서 알린다`() {
+        setShell()
+        restTimeout = true
+        composeRule.runOnIdle { runRequested = true }
+        composeRule.onNodeWithTag(RUN).assertIsDisplayed()
+
+        composeRule.runOnIdle { discarded = true }
+        composeRule.waitForIdle()
+
+        composeRule.onNodeWithTag(RUN).assertDoesNotExist()
+        composeRule.mainClock.advanceTimeBy(1_000)
+        composeRule.onNodeWithText(composeRule.activity.getString(R.string.run_discarded_short_rest_timeout)).assertIsDisplayed()
+        composeRule.onNodeWithText(composeRule.activity.getString(R.string.run_discarded_short)).assertDoesNotExist()
     }
 
     private companion object {
