@@ -68,7 +68,7 @@ internal fun ReminderTimeButton(
     val typography = LearnRunTheme.typography
     val text = formatReminderTime(time)
     val split = text.indexOf(' ')
-    val clock = if (large) typography.numberMedium.copy(fontSize = typography.headline.fontSize) else typography.title
+    val clock = if (large) typography.numberCard else typography.title
     val half = if (large) typography.label.toSpanStyle().copy(color = colors.textSecondary) else clock.toSpanStyle()
     val content: @Composable RowScope.() -> Unit = {
         // 한 Text로 두어 화면 읽기와 테스트가 "오전 7:00"을 한 덩어리로 읽는다. 띄어쓰기는 숫자 크기로 둬 사이를 벌린다.

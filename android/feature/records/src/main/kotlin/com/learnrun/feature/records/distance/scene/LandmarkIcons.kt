@@ -33,6 +33,7 @@ import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import com.learnrun.core.designsystem.theme.LearnRunDistanceScene
+import com.learnrun.core.designsystem.theme.LearnRunFontFamily
 import com.learnrun.core.designsystem.theme.LearnRunTheme
 import kotlin.math.cos
 import kotlin.math.floor
@@ -212,7 +213,8 @@ private fun DrawScope.label(
     color: Color,
 ) {
     val u = pen.unit
-    val style = TextStyle(color = color, fontSize = (fontSize * u).toSp(), fontWeight = FontWeight.ExtraBold)
+    val style =
+        TextStyle(color = color, fontFamily = LearnRunFontFamily, fontSize = (fontSize * u).toSp(), fontWeight = FontWeight.ExtraBold)
     val layout = pen.textMeasurer.measure(text, style)
     withTransform({ scale(1f / u, 1f / u, Offset.Zero) }) {
         drawText(layout, topLeft = Offset(x * u - layout.size.width / 2f, baselineY * u - layout.firstBaseline))
