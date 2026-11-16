@@ -50,13 +50,13 @@ Room은 화면 조회의 기준이고 PostgreSQL은 계정 간 접근 통제와 
 
 | 필드 | 타입 | 규칙 |
 | --- | --- | --- |
-| experience, continuousRunAnswerMinutes | `NEW/PAST/CURRENT`?, Int? | 온보딩 전 null. 답은 0 이상, 선택지·상한은 002가 확정한다. |
+| experience, continuousRunAnswerMinutes | `NEW/PAST/CURRENT`?, Int? | 온보딩 전 null. `continuousRunAnswerMinutes`는 002 맞춤 질문 삭제(2026-11-16, S15P31E104-622)로 쓰지 않는다. 이전 값은 읽기만 하고 온보딩 완료 검사에 넣지 않는다. |
 | axis, targetDistanceMeters, goal | Axis?, Meters?, Goal? | RECORD이면 targetDistanceMeters >0 필수. goal.axis는 axis와 같고 목표 기록의 거리도 일치한다. |
 | weeklyFrequency | Int? | 온보딩 완료 시 필수, 1~7(2026-11-03, 계약 1.4.0에서 2~5를 넓힘). |
 | currentWeightKg, birthYear | Kg?, Int? | 체중은 선택. 생년은 현재 연도 이하 양수이며 심박 계산용 선택값이다. 가입 나이 검증을 대체하지 않는다. |
 | defaultRunMode, defaultPhonePosition | RunMode, PhonePosition? | 러닝 방식 기본 PHONE. (1.1.0) 휴대폰 위치는 첫 사용자 null이고 출발에 성공하면 005가 채운다. |
 | notificationTime, notificationDays | LocalTime?, Set<Int> | ISO 요일 1~7, 중복 금지. 알림 선택 시 시간·요일을 함께 저장한다. 켜짐 여부는 012 소유다. |
-| watchConnected | Boolean | 초기 false. watchConnected는 사용자가 워치를 연결했는지 남긴 이력이며 현재 연결 상태(013 `WatchStatus`)를 대신하지 않는다. 013이 연결·해제 때 PATCH로 바꾼다. |
+| watchConnected | Boolean | (2026-11-16 쓰지 않음, S15P31E104-622: 013 FR-004 삭제. 다른 스펙이 읽지 않고 013은 기기 저장값으로 연결을 판단한다.) 초기 false. watchConnected는 사용자가 워치를 연결했는지 남긴 이력이며 현재 연결 상태(013 `WatchStatus`)를 대신하지 않는다. 013이 연결·해제 때 PATCH로 바꾼다. |
 | heightCm | Double? | (1.3.0) 신장(cm). 선택값이며 초기 null. 100~250, 0.1 단위(초안 값). 서버 열 `height_cm numeric(4,1)`. 범위 밖이나 소수 둘째 자리 값은 거절한다. |
 | sex | `MALE/FEMALE/UNSPECIFIED`? | (1.3.0) 성별. 선택값이며 초기 null. null은 아직 받지 않은 값, UNSPECIFIED는 "선택 안 함"을 고른 값이다. 체중은 기존 currentWeightKg(011 체중 기록)를 쓴다. |
 | weeklyReportNotificationReceive | Boolean | (1.5.0, 018) "주간 리포트 알림". 초기 true. 서버 열 `weekly_report_notification_receive boolean NOT NULL DEFAULT true`. 1.4.0 클라이언트가 PATCH에 넣지 않으면 유지한다. 기록 초기화 뒤 true로 돌아간다. 012 알림 설정과 서로 영향이 없다. |
@@ -135,7 +135,7 @@ Room은 화면 조회의 기준이고 PostgreSQL은 계정 간 접근 통제와 
 | voiceLogs | List<VoiceLog> | `{at, phraseKey:String, text:String, triggerSignalId:Id?, metronomeRequested:Boolean, ruleVersion:String}`. 코치 검사 통과 문구만 사용. |
 | recommendation | Recommendation? | `{kind:MAINTENANCE/CHALLENGE/NONE, reason:String?, userChoice:String?, chosenAt:Instant?}`. 추천과 실제 선택을 분리해 보존한다. |
 | trackingEndReason | `USER/GOAL/SAFETY_LIMIT/STOP/APP_EXIT/PERMISSION_REVOKED/LOCATION_OFF/START_FAILED/PAUSE_TIMEOUT`? | 006의 종료·권한 회수·앱 종료 사유. 권한 회수 흔적을 보존한다. (1.1.0) 코드 목록을 고정했다. (1.2.0, 006) 일시정지를 오래 두어 자동 종료한 `PAUSE_TIMEOUT`(006 FR-032)을 더했다. 그 전 기록은 `USER`로 남아 있다. 진행 중 null. |
-| segments | List<TrackSegment> | (1.1.0) 신호 끊김·멈춤(판정 제외)·맞바람·앱 공백 구간(`SIGNAL_LOST/STOPPED_EXCLUDED/HEADWIND/APP_GAP`, 시작·끝 시각). 006만 쓰고 008·009는 읽기만 한다. 일시정지는 `pauses`에 두고 `Pause.kind`에 값을 더하지 않는다. 17절. |
+| segments | List<TrackSegment> | (1.1.0) 신호 끊김·멈춤(판정 제외)·맞바람·앱 공백 구간(`SIGNAL_LOST/STOPPED_EXCLUDED/HEADWIND/APP_GAP`, 시작·끝 시각). `HEADWIND`는 2026-11-16부터 새로 쓰지 않고 이전 기록 읽기용으로 남긴다(006 FR-035, S15P31E104-622). 006만 쓰고 008·009는 읽기만 한다. 일시정지는 `pauses`에 두고 `Pause.kind`에 값을 더하지 않는다. 17절. |
 | completed, goalCompletedAt | Boolean?, Instant? | (1.1.0) 006 FR-039 축별 완료 여부(측정은 null)와 목표를 처음 채운 시각. 종료 뒤 바뀌지 않는다. 004 인정·012 XP 조건이 읽는다. |
 | cadenceValid, trackingRuleVersion | Boolean?, String? | (1.1.0) 케이던스를 판정에 쓸 수 있는지, 006 추적 규칙 버전. |
 | fatigueEvaluation | FatigueEvaluation? | (1.1.0) 008 피로 판정 요약(판정 제외 사유·규칙 버전·디커플링·과강도 누적 시간). 17절. |
