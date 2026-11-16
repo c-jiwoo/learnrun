@@ -75,18 +75,18 @@ class CardContentBuilderTest {
 
     @Test
     fun `비교 문구는 사용자가 고른 것만 넣는다`() {
-        val on = CardContentBuilder.build(stageRun(ratio = 0.9), comparisonText = "에펠탑 높이 12개만큼 달렸어요")
+        val on = CardContentBuilder.build(stageRun(ratio = 0.9), comparisonText = "에펠탑 높이의 12배를 달렸어요")
         val off = CardContentBuilder.build(stageRun(ratio = 0.9), comparisonText = null)
         val blank = CardContentBuilder.build(stageRun(ratio = 0.9), comparisonText = "  ")
 
-        assertEquals("에펠탑 높이 12개만큼 달렸어요", on.comparisonText)
+        assertEquals("에펠탑 높이의 12배를 달렸어요", on.comparisonText)
         assertNull(off.comparisonText)
         assertNull(blank.comparisonText)
     }
 
     @Test
     fun `좌표·경로·닉네임은 카드 내용에 들어가지 않는다`() {
-        val content = CardContentBuilder.build(stageRun(ratio = 0.9), comparisonText = "에펠탑 높이 12개만큼 달렸어요")
+        val content = CardContentBuilder.build(stageRun(ratio = 0.9), comparisonText = "에펠탑 높이의 12배를 달렸어요")
         val text = content.toString()
 
         listOf("37.5665", "126.978", "latitude", "longitude", "route", userId.toString(), runId.toString()).forEach {
