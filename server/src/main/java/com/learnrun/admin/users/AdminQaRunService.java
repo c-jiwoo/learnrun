@@ -336,6 +336,19 @@ public class AdminQaRunService {
                 Stream.concat(cancelled.stream(), Stream.of(plan.awaiting())).toList(),
                 List.of(),
                 List.of()));
+    // 늘리기·줄이기는 고른 여정 목표를 프로필 최종 목표로 저장한다(앱 saveJourneyGoalAsProfileGoal). 앱은 프로필 목표와 여정이 다르면
+    // 목표 변경 여정을 만들기 때문에 같게 맞춘다. 앱은 스테이지 뒤에 저장하지만, 여기서 실패해도 다시 넣을 수 있게 스테이지를 만들기 전에 저장한다.
+    // 다시 넣으면 이 값이 프로필 최종 목표라 같은 여정이 나온다.
+    var goal = plan.profileGoal();
+    if (profile.axis() != goal.axis()
+        || !Objects.equals(profile.goal(), goal.goal())
+        || profile.targetDistanceMeters() != null) {
+      ObjectNode fields = objectMapper.createObjectNode();
+      fields.put("axis", goal.axis().name());
+      fields.set("goal", objectMapper.valueToTree(goal.goal()));
+      fields.putNull("targetDistanceMeters");
+      profiles.patch(userId, new ProfilePatchRequest(UUID.randomUUID(), fields));
+    }
     applied(
         ladders.sync(
             userId,
@@ -352,25 +365,15 @@ public class AdminQaRunService {
             List.of(plan.applied()),
             List.of(),
             List.of(plan.journey())));
+    // 여기서부터 스테이지가 있다. 뒤 단계가 실패해도 첫 측정을 마친 것은 감사 로그에 남긴다.
+    transactions.executeWithoutResult(
+        status -> audit.record(operator, AuditKind.COMPLETE_FIRST_ASSESSMENT, userId, reason));
+    // 첫 주 안내. 없어도 앱이 이번 주 안내를 만들지만 앱처럼 함께 올린다.
     applied(
         guides.sync(
             userId,
             new WeeklyRunGuideService.Request(UUID.randomUUID(), List.of(plan.guide())),
             traceId));
-    // 늘리기·줄이기는 고른 여정 목표를 프로필 최종 목표로 저장한다(앱 saveJourneyGoalAsProfileGoal). 앱은 프로필 목표와 여정이 다르면
-    // 목표 변경 여정을 만들기 때문에 같게 맞춘다.
-    var goal = plan.profileGoal();
-    if (profile.axis() != goal.axis()
-        || !Objects.equals(profile.goal(), goal.goal())
-        || profile.targetDistanceMeters() != null) {
-      ObjectNode fields = objectMapper.createObjectNode();
-      fields.put("axis", goal.axis().name());
-      fields.set("goal", objectMapper.valueToTree(goal.goal()));
-      fields.putNull("targetDistanceMeters");
-      profiles.patch(userId, new ProfilePatchRequest(UUID.randomUUID(), fields));
-    }
-    transactions.executeWithoutResult(
-        status -> audit.record(operator, AuditKind.COMPLETE_FIRST_ASSESSMENT, userId, reason));
     return new ActionRequests.FirstAssessmentResult(
         plan.runId(),
         plan.measurement().measuredAt(),
