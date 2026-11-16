@@ -408,7 +408,8 @@ private fun BodyField(
         label = stringResource(label),
         placeholder = stringResource(R.string.signup_body_unset),
         isError = isError,
-        modifier = modifier.testTag(tag),
+        modifier = modifier,
+        fieldModifier = Modifier.testTag(tag),
     )
 }
 
@@ -450,7 +451,7 @@ private val SEX_OPTIONS =
         Sex.UNSPECIFIED to R.string.signup_body_sex_unspecified,
     )
 
-/** 카드 안 단계 제목(Jua)과 설명. [tag]는 단계가 보이는지 확인하는 test tag다. */
+/** 카드 안 단계 제목과 설명. [tag]는 단계가 보이는지 확인하는 test tag다. */
 @Composable
 internal fun StepHeader(
     @StringRes title: Int,

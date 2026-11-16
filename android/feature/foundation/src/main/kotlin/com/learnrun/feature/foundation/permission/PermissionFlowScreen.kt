@@ -37,7 +37,6 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import com.learnrun.core.designsystem.component.LearnRunCard
 import com.learnrun.core.designsystem.component.LearnRunIconTile
 import com.learnrun.core.designsystem.component.LearnRunKeycapButton
-import com.learnrun.core.designsystem.component.LearnRunKeycapStyle
 import com.learnrun.core.designsystem.component.LearnRunRequirementTag
 import com.learnrun.core.designsystem.component.LearnRunRoundIconButton
 import com.learnrun.core.designsystem.component.LearnRunTag
@@ -103,6 +102,7 @@ fun PermissionFlowRoute(
         onNextFromDenied = viewModel::onNextFromDenied,
         modifier = modifier,
         onBack = onBack,
+        locationBlocked = state.locationBlocked,
     )
 }
 
@@ -117,6 +117,7 @@ fun PermissionFlowScreen(
     onNextFromDenied: () -> Unit,
     modifier: Modifier = Modifier,
     onBack: (() -> Unit)? = null,
+    locationBlocked: Boolean = false,
 ) {
     val colors = LearnRunTheme.colors
     // 화면 안 뒤로 키와 시스템 뒤로가기는 같은 곳으로 간다(019 FR-010).
@@ -203,17 +204,18 @@ fun PermissionFlowScreen(
                 // 초기 설문과 같이 버튼을 내용 끝에 둔다.
                 bottomBarInScroll = true,
                 bottomBar = {
-                    Column(verticalArrangement = Arrangement.spacedBy(LearnRunTheme.spacing.md)) {
+                    // 다시 물을 수 있으면 OS 요청, 막혔으면 설정으로 가는 버튼 하나만 둔다(FR-010).
+                    if (locationBlocked) {
+                        LearnRunKeycapButton(
+                            text = stringResource(R.string.permission_open_settings),
+                            onClick = onOpenSettings,
+                            modifier = Modifier.testTag(PermissionTestTags.OPEN_SETTINGS),
+                        )
+                    } else {
                         LearnRunKeycapButton(
                             text = stringResource(R.string.permission_retry_location),
                             onClick = onRetryLocation,
                             modifier = Modifier.testTag(PermissionTestTags.RETRY_LOCATION),
-                        )
-                        LearnRunKeycapButton(
-                            text = stringResource(R.string.permission_open_settings),
-                            onClick = onOpenSettings,
-                            style = LearnRunKeycapStyle.SECONDARY,
-                            modifier = Modifier.testTag(PermissionTestTags.OPEN_SETTINGS),
                         )
                     }
                     LearnRunTextLink(
@@ -224,7 +226,10 @@ fun PermissionFlowScreen(
                     )
                 },
             ) {
-                Heading(R.string.permission_location_denied_title, message = R.string.permission_location_denied_body)
+                Heading(
+                    R.string.permission_location_denied_title,
+                    message = if (locationBlocked) R.string.permission_location_blocked_body else null,
+                )
             }
         }
 
@@ -306,4 +311,10 @@ private fun PermissionExplainPreview() {
 @Composable
 private fun PermissionDeniedPreview() {
     LearnRunTheme { PermissionFlowScreen(PermissionFlowStep.LOCATION_DENIED, {}, {}, {}, {}, {}, {}) }
+}
+
+@Preview(name = "위치 거부 · 다시 묻지 않음", widthDp = 390, heightDp = 844)
+@Composable
+private fun PermissionBlockedPreview() {
+    LearnRunTheme { PermissionFlowScreen(PermissionFlowStep.LOCATION_DENIED, {}, {}, {}, {}, {}, {}, locationBlocked = true) }
 }

@@ -92,7 +92,7 @@ internal fun OnboardingNotice(
 }
 
 /**
- * 온보딩 질문 제목(Jua 큰 제목)과 한두 줄 설명. 카드보다 조금 안쪽에서 시작한다.
+ * 온보딩 질문 제목(큰 제목)과 한두 줄 설명. 카드보다 조금 안쪽에서 시작한다.
  * 첫 실행 공용 [com.learnrun.core.designsystem.component.diorama.FirstRunHeading]보다 제목이 크다(Figma 206~210).
  */
 @Composable

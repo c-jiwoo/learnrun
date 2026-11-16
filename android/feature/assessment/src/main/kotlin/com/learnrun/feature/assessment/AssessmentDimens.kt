@@ -25,9 +25,6 @@ internal object AssessmentDimens {
     // 주요 버튼 높이
     val primaryButtonHeight = 58.dp
 
-    // 큰 카드 반경
-    val largeCardRadius = 28.dp
-
     // 선택 옵션 반경
     val optionRadius = 16.dp
 }

@@ -61,7 +61,7 @@ fun WeightInputDialog(
                 value = state.date,
                 onClick = { picker = WeightPicker.DATE },
                 label = stringResource(R.string.weight_date),
-                modifier = Modifier.testTag("weight_date"),
+                fieldModifier = Modifier.testTag("weight_date"),
                 errorText = state.dateError?.let { inputErrorText(it) },
                 enabled = !state.saving,
             )
@@ -69,7 +69,7 @@ fun WeightInputDialog(
                 value = state.time,
                 onClick = { picker = WeightPicker.TIME },
                 label = stringResource(R.string.weight_time),
-                modifier = Modifier.testTag("weight_time"),
+                fieldModifier = Modifier.testTag("weight_time"),
                 errorText = state.timeError?.let { inputErrorText(it) },
                 enabled = !state.saving,
             )
@@ -80,7 +80,7 @@ fun WeightInputDialog(
                 label = stringResource(R.string.weight_kg),
                 placeholder = stringResource(R.string.weight_kg_placeholder),
                 suffix = stringResource(R.string.weight_kg_unit),
-                modifier = Modifier.testTag("weight_kg"),
+                fieldModifier = Modifier.testTag("weight_kg"),
                 errorText = state.kgError?.let { inputErrorText(it) },
                 enabled = !state.saving,
             )

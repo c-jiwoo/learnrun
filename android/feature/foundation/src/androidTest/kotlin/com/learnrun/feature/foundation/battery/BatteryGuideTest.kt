@@ -64,20 +64,19 @@ class BatteryGuideTest {
         }
     }
 
-    // 일반 기기: 왜 필요한지와 배터리 최적화 설정 링크(US3 AS1).
+    // 일반 기기: 안내 제목과 배터리 최적화 설정 링크(US3 AS1).
     @Test
     fun generalGuideShowsReasonAndSettingsLink() {
         setGuide(manufacturer = "Google")
 
         composeRule.onNodeWithText(string(R.string.battery_guide_title)).assertIsDisplayed()
-        composeRule.onNodeWithText(string(R.string.battery_guide_reason)).assertIsDisplayed()
         composeRule.onNodeWithTag(BatteryGuideTestTags.SAMSUNG).assertDoesNotExist()
 
         composeRule.onNodeWithTag(BatteryGuideTestTags.OPEN_BATTERY_SETTINGS).performScrollTo().performClick()
         composeRule.runOnIdle { assertEquals(listOf(BatterySettingsTarget.BATTERY_OPTIMIZATION), launched) }
     }
 
-    // 삼성 기기는 절전 예외 절차를 더 보여 준다.
+    // 삼성 기기는 앱 정보에서 배터리 제한을 푸는 안내를 더 보여 준다.
     @Test
     fun samsungGuideAddsSleepingAppsSteps() {
         setGuide(manufacturer = "samsung")

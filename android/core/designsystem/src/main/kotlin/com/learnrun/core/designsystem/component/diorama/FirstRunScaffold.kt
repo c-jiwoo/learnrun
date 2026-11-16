@@ -119,7 +119,7 @@ fun FirstRunScaffold(
 }
 
 /**
- * 첫 실행 화면 제목(Jua)과 한두 줄 설명. 카드보다 조금 안쪽에서 시작한다.
+ * 첫 실행 화면 제목과 한두 줄 설명. 카드보다 조금 안쪽에서 시작한다.
  * 두 줄 제목처럼 크게 보일 때는 [titleStyle]에 `headlineLarge`, 짧은 설명은 [messageStyle]에 `bodySmall`을 넘긴다.
  */
 @Composable
