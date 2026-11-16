@@ -6,14 +6,13 @@
     <string name="assessment_recommend_title">첫 여정 시작하기</string>
     <string name="assessment_reassess_title">실력 측정</string>
     <!-- 005 측정 모드 시작 화면 상단 안내 카드(FR-001·002, US1 AS1) -->
-    <string name="assessment_guide_title_first">실력 측정 안내</string>
-    <string name="assessment_guide_title_reassess">실력 측정 안내</string>
-    <string name="assessment_guide_comfortable">편한 속도로 쉬지 않고 달려요</string>
-    <string name="assessment_guide_end_title">이럴 때 측정이 끝나요</string>
+    <string name="assessment_guide_title_first">측정은 이럴 때 끝나요</string>
+    <string name="assessment_guide_title_reassess">측정은 이럴 때 끝나요</string>
     <string name="assessment_guide_end_user">\"더 이상 못 뛰겠어요\"를 누르면</string>
-    <string name="assessment_guide_end_stop">20초 넘게 멈추면</string>
-    <string name="assessment_guide_end_goal">목표 %1$s에 닿으면(%2$d분은 달린 뒤)</string>
-    <string name="assessment_guide_end_safety">안전 상한 %1$d분이 되면</string>
+    <string name="assessment_guide_end_stop">%1$s 이상 멈추면</string>
+    <string name="assessment_guide_end_goal_duration">목표 %1$s 채우면</string>
+    <string name="assessment_guide_end_goal_distance">목표 %1$s 달리면</string>
+    <string name="assessment_guide_end_safety">시작하고 %1$s이 지나면</string>
     <string name="assessment_guide_first">실력 측정을 해야 스테이지가 만들어져요</string>
 
     <!-- 006 추적 화면 측정 HUD(FR-004·005) -->
