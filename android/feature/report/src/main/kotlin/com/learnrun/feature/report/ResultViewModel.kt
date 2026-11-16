@@ -5,6 +5,7 @@ import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.learnrun.core.domain.common.Clock
+import com.learnrun.core.domain.common.DomainError
 import com.learnrun.core.domain.common.DomainResult
 import com.learnrun.core.domain.common.getOrNull
 import com.learnrun.core.domain.model.Id
@@ -13,6 +14,7 @@ import com.learnrun.core.domain.model.run.JudgementStatus
 import com.learnrun.core.domain.model.run.RunRecord
 import com.learnrun.core.domain.port.RunRepository
 import com.learnrun.core.domain.report.DiscardOutcome
+import com.learnrun.core.domain.report.PerceivedExertionRule
 import com.learnrun.core.domain.report.ReportDetail
 import com.learnrun.core.domain.report.ReportDetailRepository
 import com.learnrun.core.domain.report.ReportRuleSet
@@ -237,7 +239,9 @@ class ResultViewModel
                             if (saved is DomainResult.Success) recalculateRecommendation(id)
                         }
                     }
-                if (result is DomainResult.Failure) {
+                // 이미 고른 값은 바꿀 수 없다(2026-11-16). 저장 실패가 아니라 안내하지 않는다.
+                val alreadyChosen = (result as? DomainResult.Failure)?.error == DomainError.Conflict(PerceivedExertionRule.ALREADY_CHOSEN)
+                if (result is DomainResult.Failure && !alreadyChosen) {
                     Log.w(TAG, "perceived exertion save failed: ${result.error}")
                     eventChannel.send(ResultEvent.PerceivedExertionNotSaved)
                 }

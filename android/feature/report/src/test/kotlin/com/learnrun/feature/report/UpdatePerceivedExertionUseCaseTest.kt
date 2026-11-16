@@ -10,6 +10,7 @@ import com.learnrun.core.domain.model.run.RunRecord
 import com.learnrun.core.domain.model.run.TargetDistanceMeasurement
 import com.learnrun.core.domain.port.ReportResult
 import com.learnrun.core.domain.port.RunRepository
+import com.learnrun.core.domain.report.PerceivedExertionRule
 import com.learnrun.core.domain.report.PerceivedExertionWriter
 import com.learnrun.core.fixtures.fake.FixedClock
 import com.learnrun.core.fixtures.fake.InMemoryRunRepository
@@ -89,14 +90,15 @@ class UpdatePerceivedExertionUseCaseTest {
         }
 
     @Test
-    fun `이미 고른 값을 다른 표정으로 바꾸면 새 값으로 덮는다`() =
+    fun `이미 고른 값을 다른 표정으로 바꾸려 하면 거절하고 처음 값을 그대로 둔다`() =
         runTest {
             runs.value = finalized.copy(report = finalized.report!!.copy(perceivedExertion = 2))
 
-            update(ResultFixtures.RUN_ID, 5)
+            val result = update(ResultFixtures.RUN_ID, 5)
 
-            assertEquals(5, runs.value!!.report!!.perceivedExertion)
-            assertEquals(finalized.report!!.copy(perceivedExertion = 5), runs.value!!.report)
+            assertEquals(DomainResult.Failure(DomainError.Conflict(PerceivedExertionRule.ALREADY_CHOSEN)), result)
+            assertEquals(2, runs.value!!.report!!.perceivedExertion)
+            assertTrue(supplements.isEmpty())
         }
 
     @Test
@@ -109,11 +111,11 @@ class UpdatePerceivedExertionUseCaseTest {
         }
 
     @Test
-    fun `011 상세에서 다시 연 기록도 같은 use case로 바꾸고 확정 값은 다시 계산하지 않는다`() =
+    fun `기록 상세에서 다시 연 기록도 고르지 않았으면 같은 use case로 고르고 확정 값은 다시 계산하지 않는다`() =
         runTest {
-            // 011 상세는 결과 화면 ViewModel 없이 PerceivedExertionWriter port만으로 이 use case를 만든다.
+            // 기록 상세는 결과 화면 ViewModel 없이 PerceivedExertionWriter port만으로 이 use case를 만든다.
             val fromRecords = UpdatePerceivedExertionUseCase(RunRepositoryPerceivedExertionWriter(repository))
-            runs.value = finalized.copy(report = finalized.report!!.copy(perceivedExertion = 4))
+            runs.value = finalized
 
             fromRecords(ResultFixtures.RUN_ID, 1)
 

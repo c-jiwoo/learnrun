@@ -43,104 +43,7 @@ import com.learnrun.core.designsystem.theme.LearnRunTheme
 import com.learnrun.core.domain.model.run.RunKind
 import java.util.Locale
 
-// 결과 화면 디오라마 머리와 카드 안 부품. 배치는 ResultScreen이 정한다.
-
-// 원본 섬 칸은 390×310이고 섬은 좌우 40씩 비켜 그린다.
-private const val ISLAND_ASPECT = 390f / 310f
-
-// 노드는 섬 윗면 가운데보다 조금 위(섬 칸 높이의 0.4)에 선다.
-private const val NODE_CENTER_Y = 0.4f
-
-// 노드는 원본 섬 칸 폭(390)일 때 원래 크기다.
-private const val NODE_SCALE_PER_WIDTH = 1f / 390f
-
-// 원본 하늘: 위 하늘 → 지평선 → 화면 바탕. 지평선은 머리 높이의 0.55, 바탕은 끝에서 닿는다.
-private const val SKY_MIDDLE_STOP = 0.3f
-private const val SKY_HORIZON_STOP = 0.6f
-
-/** 머리 바탕. 지형 하늘색에서 화면 바탕색으로 옅어진다. 단계를 모르면 1단계 지형 하늘을 쓴다. */
-@Composable
-internal fun resultSky(stage: Int?): Brush {
-    val zone = LearnRunTheme.zones.forStage(stage ?: 1)
-    return Brush.verticalGradient(
-        0f to zone.skyTop,
-        SKY_MIDDLE_STOP to zone.skyMiddle,
-        SKY_HORIZON_STOP to zone.skyHorizon,
-        1f to LearnRunTheme.colors.screen,
-    )
-}
-
-/** 머리 맨 위 흰 알약. "기록 도전 · 6단계 22분". 종류를 모르면 그리지 않는다. */
-@Composable
-internal fun HeroChip(
-    hero: ResultHero,
-    modifier: Modifier = Modifier,
-) {
-    val kind =
-        when (hero.kind) {
-            RunKind.MAINTENANCE -> R.string.report_hero_kind_maintenance
-            RunKind.CHALLENGE -> R.string.report_hero_kind_challenge
-            RunKind.ASSESSMENT -> return
-        }
-    val stage = hero.stage?.let { stringResource(R.string.report_hero_stage, it) }
-    val goal =
-        hero.goalMinutes?.let { stringResource(R.string.report_hero_goal_minutes, it) }
-            ?: hero.goalMeters?.let {
-                stringResource(
-                    R.string.report_hero_goal_km,
-                    String.format(Locale.KOREA, "%.1f", it / METERS_PER_KM),
-                )
-            }
-    val text =
-        buildString {
-            append(stringResource(kind))
-            if (stage != null) {
-                append(stringResource(R.string.report_hero_separator))
-                append(stage)
-                if (goal != null) append(" ").append(goal)
-            }
-        }
-    LearnRunTag(text = text, modifier = modifier)
-}
-
-/**
- * 머리 섬. 단계 섬 위에 단계 노드를 세우고, [badge](XP 알약)를 노드 오른쪽 위에 단다.
- * 통과·판정 중은 지금 단계처럼, 미통과는 다음 단계처럼 노드를 그린다. 섬은 장식이라 설명은 단계 번호만 둔다.
- */
-@Composable
-internal fun HeroIsland(
-    stage: Int,
-    verdict: Verdict,
-    modifier: Modifier = Modifier,
-    badge: @Composable () -> Unit = {},
-) {
-    val nodeState = if (verdict == Verdict.FAILED) StageNodeState.NEXT else StageNodeState.CURRENT
-    BoxWithConstraints(modifier = modifier.fillMaxWidth().aspectRatio(ISLAND_ASPECT)) {
-        val width = maxWidth
-        val height = maxHeight
-        Island(
-            stage = stage,
-            pad = nodeState,
-            contentDescription = stringResource(R.string.report_hero_island, stage),
-            modifier = Modifier.fillMaxSize().padding(horizontal = LearnRunTheme.spacing.xxl + LearnRunTheme.spacing.lg).floating(),
-        )
-        StageNode(
-            stage = stage,
-            state = nodeState,
-            scale = width.value * NODE_SCALE_PER_WIDTH,
-            modifier = Modifier.align(Alignment.TopCenter).offset(y = height * NODE_CENTER_Y - LearnRunTheme.sizes.choiceTile),
-        )
-        Box(
-            Modifier
-                .align(Alignment.TopCenter)
-                .offset(
-                    x = LearnRunTheme.sizes.squareKey + LearnRunTheme.spacing.lg,
-                    y =
-                        height * NODE_CENTER_Y - LearnRunTheme.sizes.choiceTile - LearnRunTheme.spacing.md,
-                ),
-        ) { badge() }
-    }
-}
+// 결과 화면 카드 안 부품. 배치는 ResultScreen이 정한다.
 
 /** 목표 대비 비율 막대. [threshold] 자리에 세로 기준선을 긋는다. 통과면 주요 색, 아니면 회색으로 채운다. */
 @Composable
@@ -180,29 +83,6 @@ internal fun RatioBar(
                     .height(LearnRunTheme.sizes.gaugeMarkerHeight - LearnRunTheme.spacing.xxs)
                     .clip(shape)
                     .background(if (ratio == null) colors.textSecondary else colors.textPrimary),
-            )
-        }
-    }
-}
-
-/** 비율 막대 아래 줄. 왼쪽은 목표 페이스 범위, 기준선 아래에 기준 비율. */
-@Composable
-internal fun RatioCaption(
-    range: String?,
-    threshold: Float,
-    thresholdPercent: Int,
-) {
-    val style = LearnRunTheme.typography.caption
-    val color = LearnRunTheme.colors.textSecondary
-    Box(Modifier.fillMaxWidth()) {
-        if (range != null) Text(text = range, style = style, color = color)
-        Row(Modifier.fillMaxWidth()) {
-            Spacer(Modifier.fillMaxWidth(threshold.coerceIn(0f, 1f)))
-            Text(
-                text = stringResource(R.string.report_percent, thresholdPercent),
-                style = style,
-                color = color,
-                modifier = Modifier.offset(x = -LearnRunTheme.spacing.sm),
             )
         }
     }
@@ -269,14 +149,6 @@ internal enum class CoachTone(
     WARM(LearnRunCoachTone.WARM),
     BLUE(LearnRunCoachTone.BLUE),
     VIOLET(LearnRunCoachTone.VIOLET),
-}
-
-/** 목표 페이스 범위 글. 범위가 없으면 null. */
-@Composable
-internal fun paceRangeText(hero: ResultHero?): String? {
-    val pace = hero?.targetPace ?: return null
-    val time = LocalTimeFormatter.current
-    return stringResource(R.string.report_pace_range, time.pace(pace.fastSecPerKm), time.pace(pace.slowSecPerKm))
 }
 
 private const val MUTED_FILL_ALPHA = 0.5f

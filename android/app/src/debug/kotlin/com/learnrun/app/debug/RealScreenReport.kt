@@ -36,8 +36,10 @@ import com.learnrun.core.domain.report.slot.ResultSlot
 import com.learnrun.core.domain.report.slot.XpBadge
 import com.learnrun.feature.report.FinalizeStatus
 import com.learnrun.feature.report.ImprovementLine
+import com.learnrun.feature.report.JudgeCheck
+import com.learnrun.feature.report.JudgeCheckKind
+import com.learnrun.feature.report.JudgeCheckValue
 import com.learnrun.feature.report.RecommendationLine
-import com.learnrun.feature.report.RecordLine
 import com.learnrun.feature.report.ResultHeader
 import com.learnrun.feature.report.ResultHero
 import com.learnrun.feature.report.ResultScreen
@@ -45,8 +47,6 @@ import com.learnrun.feature.report.ResultScreenSlots
 import com.learnrun.feature.report.ResultSummary
 import com.learnrun.feature.report.ResultUiState
 import com.learnrun.feature.report.ResultUiStateFactory
-import com.learnrun.feature.report.SplitEvenness
-import com.learnrun.feature.report.SplitEvennessLine
 import com.learnrun.feature.report.Verdict
 import com.learnrun.feature.report.card.RecordCardScreen
 import com.learnrun.feature.report.card.RecordCardUiState
@@ -112,7 +112,6 @@ private fun result(
         onPerceivedExertion = { current = current.copy(perceivedExertion = it) },
         slots =
             ResultScreenSlots(
-                onOpenDetails = if (state.header.verdict == Verdict.PENDING) null else ({}),
                 routeMap = { _, mapModifier -> DemoRouteMap(mapModifier) },
                 onShareCard = {},
             ),
@@ -152,8 +151,8 @@ private fun ready(
     ai: AiFeedbackSlot,
     xp: Int?,
     exertion: Int?,
-    record: RecordLine? = null,
-    evenness: SplitEvennessLine? = null,
+    checks: List<JudgeCheck> = emptyList(),
+    ratioFailReason: Boolean = false,
 ) = ResultUiState.Ready(
     runId = "demo",
     header =
@@ -161,10 +160,10 @@ private fun ready(
             verdict = verdict,
             ratioPercent = ratio,
             thresholdPercent = 70,
-            splitEvenness = evenness,
-            record = record,
-            durationGoalAchieved = null,
             shortRun = null,
+            checks = checks,
+            ratioFailReason = ratioFailReason,
+            paceRange = demoPace,
         ),
     route = demoRoute,
     summary = summary,
@@ -200,7 +199,7 @@ private val passed =
         ai = ai("마지막 5분이 조금 느려졌지만 끝까지 잘 버텼어요."),
         xp = 20,
         exertion = 3,
-        evenness = SplitEvennessLine(6, SplitEvenness.EVEN),
+        checks = extendChecks(4_050.0, slowedAt = null),
     )
 
 private val kept =
@@ -214,7 +213,7 @@ private val kept =
         ai = ai("처음부터 끝까지 범위 안에서 고르게 달렸어요."),
         xp = 10,
         exertion = 2,
-        evenness = SplitEvennessLine(5, SplitEvenness.EVEN),
+        checks = extendChecks(4_120.0, slowedAt = null),
     )
 
 private val failed =
@@ -228,7 +227,8 @@ private val failed =
         ai = AiFeedbackSlot.HIDDEN,
         xp = null,
         exertion = 4,
-        evenness = SplitEvennessLine(14, SplitEvenness.UNEVEN),
+        checks = extendChecks(3_900.0, slowedAt = null),
+        ratioFailReason = true,
     )
 
 private val pending =
@@ -242,8 +242,22 @@ private val pending =
         ai = AiFeedbackSlot(AiFeedbackState.WAITING, emptyList(), null),
         xp = null,
         exertion = null,
-        record = RecordLine.Calculating,
+        checks =
+            listOf(
+                JudgeCheck(JudgeCheckKind.GOAL_DISTANCE, JudgeCheckValue.Calculating),
+                JudgeCheck(JudgeCheckKind.GOAL_TIME, JudgeCheckValue.Completed(durationMs = 1_800_000)),
+            ),
     )
+
+// 늘리기 30분 4km 판정 줄: 목표 거리(기준) → 목표 시간(완주) → 후반 페이스.
+private fun extendChecks(
+    meters: Double,
+    slowedAt: Int?,
+) = listOf(
+    JudgeCheck(JudgeCheckKind.GOAL_DISTANCE, JudgeCheckValue.DistanceAtLeast(meters, 4_000.0)),
+    JudgeCheck(JudgeCheckKind.GOAL_TIME, JudgeCheckValue.Completed(durationMs = 1_800_000)),
+    JudgeCheck(JudgeCheckKind.LATE_PACE, JudgeCheckValue.LatePace(515.0, slowedAt)),
+)
 
 // 22분 30초 기록 도전의 지표 그래프. 페이스는 15분 근처에서 느려지고 케이던스는 12~15분에 떨어진다.
 private val chartStart: Instant = Instant.parse("2026-10-21T06:00:00Z")

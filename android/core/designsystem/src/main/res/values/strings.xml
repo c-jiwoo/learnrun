@@ -45,6 +45,12 @@
     <string name="settings_object_perm_notification">알림</string>
     <!-- 경로 지도(009 RouteCanvas). 경로 점이 하나도 없을 때 -->
     <string name="route_empty">경로 없음</string>
+    <string name="route_pace_slow">느림</string>
+    <string name="route_pace_in_range">목표 범위</string>
+    <string name="route_pace_fast">빠름</string>
+    <!-- 카드 제목 옆 설명 버튼·설명 창(009 결과 화면, 2026-11-16) -->
+    <string name="info_open">%s 설명 보기</string>
+    <string name="info_close">닫기</string>
     <string name="chart_empty">표시할 기록이 없어요</string>
     <string name="chart_marker_circle">원</string>
     <string name="chart_marker_square">사각형</string>
@@ -87,15 +93,12 @@
     <string name="chart_pause_connection_hint">멈춘 구간은 선을 잇지 않아요</string>
     <string name="chart_notice_time">%1$s – %2$s · %3$d초</string>
     <string name="chart_unconnected_gap_hint">측정값이 없어 선을 잇지 않은 구간이에요</string>
-    <string name="pace_flow_line">%d분 평균 페이스</string>
-    <string name="pace_flow_trend">추세선</string>
-    <string name="pace_flow_target">목표 페이스 범위</string>
-    <string name="pace_flow_start_excluded">판정에서 뺀 출발 구간</string>
+    <string name="pace_flow_line">%d분 평균</string>
+    <string name="pace_flow_target">목표 범위</string>
+    <string name="pace_flow_keep_limit">유지 기준 %s /km</string>
+    <string name="pace_flow_collapse_limit">후반 페이스 기준 %s /km</string>
     <string name="pace_flow_minute">%d분</string>
     <string name="pace_flow_description">이동 시간에 따른 %d분 평균 페이스와 목표 페이스 범위</string>
-    <string name="pace_flow_summary_even">추세 %1$s → %2$s · 처음부터 끝까지 고르게 달렸어요</string>
-    <string name="pace_flow_summary_slower">추세 %1$s → %2$s · 후반으로 갈수록 %3$d%% 느려졌어요</string>
-    <string name="pace_flow_summary_faster">추세 %1$s → %2$s · 후반으로 갈수록 %3$d%% 빨라졌어요</string>
     <string name="run_time_total">총 소요 시간</string>
     <string name="run_time_moving">이동 시간</string>
     <string name="run_time_moving_explanation">이동 시간은 멈춤·일시정지를 제외하고, 총 소요 시간은 포함해요</string>

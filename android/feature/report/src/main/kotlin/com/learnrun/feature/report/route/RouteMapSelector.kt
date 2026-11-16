@@ -1,6 +1,9 @@
 package com.learnrun.feature.report.route
 
 import android.os.Build
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -9,6 +12,9 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import com.learnrun.core.designsystem.route.RouteCanvas
 import com.learnrun.core.designsystem.route.RouteMapData
+import com.learnrun.core.designsystem.route.RoutePaceLegend
+import com.learnrun.core.designsystem.route.RoutePaceTone
+import com.learnrun.core.designsystem.theme.LearnRunTheme
 import com.learnrun.core.map.KakaoMapAvailability
 import com.learnrun.core.map.KakaoMapConfig
 import com.learnrun.core.map.KakaoMapInitializer
@@ -58,9 +64,13 @@ fun RouteMap(
     },
 ) {
     var mapFailed by remember { mutableStateOf(false) }
-    if (kind == RouteMapKind.KAKAO && !mapFailed && !route.isEmpty) {
-        kakaoMap(route, modifier) { mapFailed = true }
-    } else {
-        RouteCanvas(route = route, modifier = modifier)
+    Column(modifier, verticalArrangement = Arrangement.spacedBy(LearnRunTheme.spacing.sm)) {
+        if (kind == RouteMapKind.KAKAO && !mapFailed && !route.isEmpty) {
+            kakaoMap(route, Modifier.fillMaxWidth()) { mapFailed = true }
+        } else {
+            RouteCanvas(route = route, modifier = Modifier.fillMaxWidth())
+        }
+        // 구간 색이 있으면 색만으로 읽지 않게 범례를 붙인다(DESIGN.md 페이스 색).
+        if (route.sections.any { it.tone != RoutePaceTone.NONE }) RoutePaceLegend()
     }
 }

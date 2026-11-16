@@ -130,7 +130,7 @@ class RecordsListDetailTest {
                     {},
                     slots =
                         RecordDetailSlots(
-                            routeMap = { runId, modifier -> Text("지도 $runId", modifier.testTag("test_route_map")) },
+                            routeMap = { runId, _, modifier -> Text("지도 $runId", modifier.testTag("test_route_map")) },
                             fatigue = { Text("피로도 카드", Modifier.testTag("test_fatigue")) },
                             recordCard = { Text("자동 기록 카드", Modifier.testTag("test_record_card")) },
                             onShareCard = { shared++ },

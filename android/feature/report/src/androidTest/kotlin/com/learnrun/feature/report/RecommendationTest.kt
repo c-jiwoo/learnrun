@@ -39,6 +39,7 @@ import com.learnrun.core.domain.report.ReportRules
 import com.learnrun.core.domain.report.StoredGapSource
 import com.learnrun.core.domain.report.UploadHoldRepository
 import com.learnrun.core.domain.report.card.CardKind
+import com.learnrun.core.domain.report.card.CardPhotoFiles
 import com.learnrun.core.domain.report.card.RecordCard
 import com.learnrun.core.domain.report.card.RecordCardRepository
 import com.learnrun.core.domain.report.coaching.ReportPhrases
@@ -58,6 +59,7 @@ import com.learnrun.feature.report.ResultFixtures.record
 import com.learnrun.feature.report.ResultFixtures.report
 import com.learnrun.feature.report.card.CardImage
 import com.learnrun.feature.report.card.CardImageStore
+import com.learnrun.feature.report.card.CardPhoto
 import com.learnrun.feature.report.card.RecordCardMaker
 import com.learnrun.feature.report.navigation.ReportRoutes
 import com.learnrun.feature.report.usecase.ComparisonPhrase
@@ -182,7 +184,7 @@ class RecommendationTest {
     }
 
     @Test
-    fun `체감이 낮아지면 수준 안내가 돌아오고 닫은 뒤에는 재계산하지 않는다`() {
+    fun `체감이_낮으면_수준_안내가_남고_한_번_고른_뒤에는_다른_값을_골라도_다시_계산하지_않는다`() {
         levelGuide =
             com.learnrun.core.domain.stage.ResultLevelGuide(
                 com.learnrun.core.domain.stage.ResultLevelKind.CAN_CLEAR_HIGHER,
@@ -191,8 +193,6 @@ class RecommendationTest {
                     .ResultLevelBasis(distanceMeters = 4700.0),
             )
         show()
-        choosePerceivedExertion(5)
-        assertEquals(null, stored().report!!.recommendation!!.levelGuidance)
         choosePerceivedExertion(3)
         assertEquals(
             7,
@@ -202,9 +202,9 @@ class RecommendationTest {
                 .levelGuidance!!
                 .stageNumber,
         )
-        composeRule.runOnUiThread { store.clear() }
-        composeRule.waitForIdle()
+        // 체감 강도는 한 번 고르면 바꿀 수 없다(2026-11-16). 5를 골라도 저장·재계산하지 않는다.
         choosePerceivedExertion(5)
+        assertEquals(3, stored().report!!.perceivedExertion)
         assertEquals(
             7,
             stored()
@@ -292,9 +292,6 @@ class RecommendationTest {
         composeRule.onAllNodesWithText(ReportPhrases.text(ReportPhrases.RECOMMEND_CHALLENGE)).assertCountEquals(0)
         assertEquals(RecommendationKind.MAINTENANCE, stored().report?.recommendation?.kind)
         assertEquals("RPE_HIGH", stored().report?.recommendation?.reason)
-
-        choosePerceivedExertion(5)
-        assertEquals(RecommendationKind.MAINTENANCE, stored().report?.recommendation?.kind)
     }
 
     @Test
@@ -417,6 +414,11 @@ class RecommendationTest {
             cardId: Id,
             image: CardImage,
         ): DomainResult<String> = DomainResult.Success(CardImageStore.pathFor(cardId))
+
+        override suspend fun writePhoto(
+            cardId: Id,
+            photo: CardPhoto,
+        ): DomainResult<String> = DomainResult.Success(CardPhotoFiles.pathFor(cardId))
 
         override suspend fun exists(path: String): Boolean = false
 
