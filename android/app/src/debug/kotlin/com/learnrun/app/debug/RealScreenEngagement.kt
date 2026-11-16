@@ -150,7 +150,7 @@ internal fun reminderPromptState(
         },
         bottomBar = { RunReminderPromptActions(saving = false, onNext = {}, onSkip = {}) },
     ) {
-        FirstRunReminderBell(text = bellTime.format(state.time)) {
+        FirstRunReminderBell(text = if (state.enabled) bellTime.format(state.time) else null) {
             RunReminderPromptForm(
                 state = state,
                 onEnabledChange = { state = state.copy(enabled = it, daysRequired = false) },

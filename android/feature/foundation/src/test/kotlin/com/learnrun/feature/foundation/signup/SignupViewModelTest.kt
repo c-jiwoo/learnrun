@@ -208,6 +208,66 @@ class SignupViewModelTest {
     }
 
     @Test
+    fun `가입 중 동의 문구가 바뀌면 체크를 끄고 이유를 알리며 다시 체크하면 안내를 지운다`() {
+        val vm = viewModel()
+        vm.toConsentStep()
+        vm.setTrainingAgreed(true)
+        auth.nextFailure = DomainError.Conflict("CONSENT_VERSION_CHANGED")
+        vm.submitConsent()
+
+        val state = vm.state.value
+        assertFalse(state.aiFeedbackAgreed)
+        assertFalse(state.trainingAgreed)
+        assertEquals(SignupProblem.CONSENT_CHANGED, state.problem)
+        assertEquals(SignupStep.CONSENT, state.step)
+
+        vm.setAiFeedbackAgreed(true)
+        assertNull(vm.state.value.problem)
+    }
+
+    @Test
+    fun `동의 문구가 바뀌어 거절되면 새 문구를 받고 다시 체크해 제출하면 새 버전으로 보낸다`() {
+        val vm = viewModel()
+        vm.toConsentStep()
+        documents.aiVersion = "v4"
+        auth.nextFailure = DomainError.Conflict("CONSENT_VERSION_CHANGED")
+        vm.submitConsent()
+
+        val loaded = vm.state.value.documents
+        val aiDocument = loaded.first { it.kind == ConsentKind.AI_FEEDBACK }
+        assertEquals("v4", aiDocument.textVersion)
+        assertEquals(SignupProblem.CONSENT_CHANGED, vm.state.value.problem)
+        assertFalse(vm.state.value.busy)
+
+        vm.setAiFeedbackAgreed(true)
+        vm.submitConsent()
+
+        val sent = checkNotNull(auth.signIns.last())
+        val consent = sent.consents.first { it.kind == ConsentKind.AI_FEEDBACK }
+        assertEquals("v4", consent.textVersion)
+        assertTrue(consent.agreed)
+        assertEquals(SignupResult.SIGNED_UP, vm.state.value.finished)
+    }
+
+    @Test
+    fun `바뀐 동의 문구를 못 받았다가 다시 시도해 받으면 체크가 꺼진 이유를 알린다`() {
+        val vm = viewModel()
+        vm.toConsentStep()
+        documents.aiVersion = "v4"
+        documents.fail = DomainError.Offline
+        auth.nextFailure = DomainError.Conflict("CONSENT_VERSION_CHANGED")
+        vm.submitConsent()
+        assertEquals(SignupProblem.OFFLINE, vm.state.value.problem)
+        assertFalse(vm.state.value.aiFeedbackAgreed)
+
+        documents.fail = null
+        vm.retry()
+        assertEquals(SignupProblem.CONSENT_CHANGED, vm.state.value.problem)
+        val reloaded = vm.state.value.documents
+        assertEquals("v4", reloaded.single { it.kind == ConsentKind.AI_FEEDBACK }.textVersion)
+    }
+
+    @Test
     fun `동의 문구를 못 받으면 이유와 재시도를 보여 준다`() {
         documents.fail = DomainError.Offline
         val vm = viewModel()
@@ -327,6 +387,8 @@ class SignupViewModelTest {
     fun `필수 동의를 거절하면 다시 동의와 가입 취소를 고르게 하고 계정을 만들지 않는다`() {
         val vm = viewModel()
         vm.toConsentStep()
+        assertTrue(vm.state.value.aiFeedbackAgreed)
+        vm.setAiFeedbackAgreed(false)
         vm.setTrainingAgreed(true)
 
         vm.submitConsent()
@@ -436,11 +498,12 @@ class SignupViewModelTest {
 
     private class FakeDocuments : ConsentDocumentSource {
         var fail: DomainError? = null
+        var aiVersion = "v3"
 
         override suspend fun load(): DomainResult<List<ConsentDocument>> =
             fail?.let { DomainResult.Failure(it) } ?: DomainResult.Success(
                 listOf(
-                    ConsentDocument(ConsentKind.AI_FEEDBACK, "v3", "AI 피드백 고지", requiredForSignup = true),
+                    ConsentDocument(ConsentKind.AI_FEEDBACK, aiVersion, "AI 피드백 고지", requiredForSignup = true),
                     ConsentDocument(ConsentKind.TRAINING, "v2", "학습 활용 고지", requiredForSignup = false),
                 ),
             )
