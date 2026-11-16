@@ -14,7 +14,8 @@ import com.learnrun.core.domain.common.DomainResult
 import com.learnrun.core.domain.watch.AccountDeletionAck
 import com.learnrun.core.domain.watch.DeleteAccountData
 import com.learnrun.core.domain.watch.WatchMessage
-import com.learnrun.core.domain.watch.WatchPrepAck
+import com.learnrun.core.domain.watch.WatchPaceCue
+import com.learnrun.core.domain.watch.WatchPaceCueKind
 import com.learnrun.core.fixtures.watch.WatchScenarios
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.async
@@ -134,7 +135,7 @@ class GmsWatchMessageChannelTest {
             runCurrent()
             shadowOf(Looper.getMainLooper()).idle()
             assertEquals(DomainResult.Success(Unit), toOther.await())
-            val toActive = async { channel.send(WatchPrepAck(WatchScenarios.RUN_ID)) }
+            val toActive = async { channel.send(WatchPaceCue(WatchScenarios.RUN_ID, WatchPaceCueKind.FAST)) }
             runCurrent()
             shadowOf(Looper.getMainLooper()).idle()
             assertEquals(DomainResult.Success(Unit), toActive.await())
@@ -154,11 +155,14 @@ class GmsWatchMessageChannelTest {
             val listener = client.added.single()
 
             listener.onMessageReceived(event("other", AccountDeletionAck(WatchScenarios.DELETION_ID)))
-            listener.onMessageReceived(event("other", WatchPrepAck(WatchScenarios.RUN_ID)))
-            listener.onMessageReceived(event("watch", WatchPrepAck(WatchScenarios.RUN_ID)))
+            listener.onMessageReceived(event("other", WatchPaceCue(WatchScenarios.RUN_ID, WatchPaceCueKind.FAST)))
+            listener.onMessageReceived(event("watch", WatchPaceCue(WatchScenarios.RUN_ID, WatchPaceCueKind.FAST)))
             runCurrent()
 
-            assertEquals(listOf(AccountDeletionAck(WatchScenarios.DELETION_ID), WatchPrepAck(WatchScenarios.RUN_ID)), received)
+            assertEquals(
+                listOf(AccountDeletionAck(WatchScenarios.DELETION_ID), WatchPaceCue(WatchScenarios.RUN_ID, WatchPaceCueKind.FAST)),
+                received,
+            )
             job.cancelAndJoin()
         }
 
