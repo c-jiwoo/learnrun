@@ -44,11 +44,12 @@ import androidx.core.net.toUri
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.learnrun.core.designsystem.component.LearnRunCard
 import com.learnrun.core.designsystem.component.LearnRunKeycapButton
+import com.learnrun.core.designsystem.component.LearnRunKeycapStyle
 import com.learnrun.core.designsystem.component.LearnRunRoundIconButton
 import com.learnrun.core.designsystem.component.LearnRunSecondaryButton
 import com.learnrun.core.designsystem.component.LearnRunSheet
 import com.learnrun.core.designsystem.component.LearnRunSwitch
-import com.learnrun.core.designsystem.component.LearnRunTextButton
+import com.learnrun.core.designsystem.component.LocalNavIslandInset
 import com.learnrun.core.designsystem.theme.LearnRunTheme
 import com.learnrun.core.domain.report.card.CardContent
 import com.learnrun.feature.report.R
@@ -65,7 +66,7 @@ import com.learnrun.core.designsystem.R as DesignR
  * 결과 화면 맨 아래 블록의 "오늘의 한 장"(T073). 자동 카드 미리보기를 그리고, 그린 이미지를 [onAutoCardRendered]로 넘긴다.
  * 사진 카드 없이 결과 화면을 떠나면 이 이미지가 `AUTO` 카드로 저장된다(T075).
  * [onAutoCardRendered]가 null이면(011 기록 상세) 이미지를 꺼내지 않는다. 자동 카드 저장은 결과 화면이 이미 했다.
- * [onPick]은 카메라를 열고, [onPickFromAlbum]이 있으면 그 아래 "앨범에서 고르기"를 둔다(T141).
+ * "앨범에서 고르기"와 "사진 촬영하기"를 한 줄에 두고 각각 [onPickFromAlbum]과 [onPick]을 부른다.
  */
 @Composable
 fun RecordCardSection(
@@ -94,23 +95,29 @@ fun RecordCardSection(
         RecordCardPreview(content = content, photo = null, modifier = Modifier.recordInto(layer) { draws.update { it + 1 } })
         SectionBody(stringResource(R.string.report_card_auto_notice))
         message?.let { CardMessageText(it) }
-        LearnRunSecondaryButton(
-            text = stringResource(R.string.report_card_pick),
-            onClick = onPick,
-            modifier = Modifier.fillMaxWidth().testTag(RecordCardTestTags.PICK),
-        )
-        onPickFromAlbum?.let {
-            LearnRunTextButton(
-                text = stringResource(R.string.report_card_pick_album),
-                onClick = it,
-                modifier = Modifier.align(Alignment.CenterHorizontally).testTag(RecordCardTestTags.PICK_ALBUM),
+        Row(horizontalArrangement = Arrangement.spacedBy(LearnRunTheme.spacing.sm)) {
+            onPickFromAlbum?.let {
+                LearnRunKeycapButton(
+                    text = stringResource(R.string.report_card_pick_album),
+                    onClick = it,
+                    style = LearnRunKeycapStyle.SECONDARY,
+                    leadingIcon = DesignR.drawable.ic_lucide_image,
+                    modifier = Modifier.weight(1f).testTag(RecordCardTestTags.PICK_ALBUM),
+                )
+            }
+            LearnRunKeycapButton(
+                text = stringResource(R.string.report_card_take_photo),
+                onClick = onPick,
+                style = LearnRunKeycapStyle.SECONDARY,
+                leadingIcon = DesignR.drawable.ic_lucide_camera,
+                modifier = Modifier.weight(1f).testTag(RecordCardTestTags.PICK),
             )
         }
     }
 }
 
 /**
- * 사진 카드 화면(T073, "인증하기" 시트). 사진 위에 값을 얹은 미리보기, 비교 문구 켜고 끄기, 공유. 공유를 누르면 미리보기를 기록해 [onShare]로 넘긴다.
+ * 사진 카드 화면(T073, "공유하기" 시트). 사진 위에 값을 얹은 미리보기, 비교 문구 켜고 끄기, 공유. 공유를 누르면 미리보기를 기록해 [onShare]로 넘긴다.
  * 미리보기를 이미지로 바꾸지 못하면 [onShareFailed]를 부른다.
  * 뒤로 가기·닫기 키·바깥 어둠막은 [onBack]으로 결과 화면에 돌아간다.
  * [onRetake]·[onPickFromAlbum]이 있으면 미리보기 아래에 "다시 찍기"·"앨범에서 고르기"를 둬 사진을 바꾼다(T141).
@@ -144,7 +151,8 @@ fun RecordCardScreen(
         // 시트는 위쪽 하늘을 조금 남기고 화면 끝까지 채운다.
         LearnRunSheet(onDismissRequest = onBack, modifier = Modifier.statusBarsPadding().padding(top = spacing.xxl * 4).fillMaxHeight()) {
             Column(
-                modifier = Modifier.verticalScroll(rememberScrollState()),
+                // 기록 상세에서 열면 하단 탭 아일랜드가 시트 위에 떠 있어 끝을 그 높이만큼 띄운다. 러닝 직후 결과 화면에서는 0이다.
+                modifier = Modifier.verticalScroll(rememberScrollState()).padding(bottom = LocalNavIslandInset.current),
                 verticalArrangement = Arrangement.spacedBy(spacing.lg),
             ) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
@@ -165,10 +173,12 @@ fun RecordCardScreen(
                     RecordCardPreview(content = content, photo = photo, modifier = Modifier.recordInto(layer))
                 }
                 if (onRetake != null || onPickFromAlbum != null) {
+                    // 공유하기로 사진 없이 연 창이면 아직 찍은 사진이 없어 "사진 촬영하기"로 쓴다(2026-11-16 UI 검수).
+                    val takeLabel = if (state.photoUri == null) R.string.report_card_take_photo else R.string.report_card_retake
                     Row(horizontalArrangement = Arrangement.spacedBy(spacing.sm)) {
                         onRetake?.let {
                             LearnRunSecondaryButton(
-                                text = stringResource(R.string.report_card_retake),
+                                text = stringResource(takeLabel),
                                 onClick = it,
                                 enabled = !state.sharing,
                                 modifier = Modifier.weight(1f).testTag(RecordCardTestTags.RETAKE),
@@ -200,7 +210,7 @@ fun RecordCardScreen(
                         }
                     },
                     leadingIcon = DesignR.drawable.ic_lucide_send,
-                    enabled = content != null && photo != null && !state.sharing,
+                    enabled = content != null && (state.photoUri == null || photo != null) && !state.sharing,
                     modifier = Modifier.fillMaxWidth().testTag(RecordCardTestTags.SHARE),
                 )
             }
@@ -256,7 +266,7 @@ private fun CardMessageText(message: CardMessage) {
 }
 
 /**
- * 결과 화면 밖에서 오늘의 한 장을 쓰는 진입점(011 기록 상세, 2026-11-06). 사진을 고르면 [content] 대신 [RecordCardScreen]을 그리고,
+ * 결과 화면 밖에서 오늘의 한 장을 쓰는 진입점(011 기록 상세). 공유하거나 사진을 고르면 [content] 대신 [RecordCardScreen]을 그리고,
  * 아니면 자동 카드 미리보기 자리와 사진 고르기를 [content]에 넘긴다. 기록을 아직 못 읽었으면 자리는 null이다.
  * 자동 카드 저장(T075)은 결과 화면이 맡았으므로 여기서는 미리보기 이미지를 받지 않는다.
  */
@@ -294,7 +304,7 @@ fun RecordCardHost(
                 )
             }
         }
-    content(section, card.pick)
+    content(section, viewModel::openEditor)
 }
 
 /**
@@ -308,6 +318,7 @@ class RecordCardController internal constructor(
     val pickFromAlbum: () -> Unit,
     // 미리보기 카드와 함께 사진만 담은 이미지(011 앨범 칸)를 저장한다.
     val share: (CardImage) -> Unit,
+    val openEditor: () -> Unit,
 )
 
 @Composable
@@ -350,6 +361,7 @@ fun rememberRecordCardController(viewModel: RecordCardViewModel): RecordCardCont
     val current = photo?.takeIf { it.first == uri }?.second
     return RecordCardController(
         state = state,
+        openEditor = viewModel::openEditor,
         photo = current,
         share = { image -> viewModel.share(image, current?.let { PhotoOnlyImage(it.asAndroidBitmap()) }) },
         pick = {

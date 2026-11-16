@@ -84,7 +84,7 @@ internal fun recordsZone(stage: Int?): ZonePalette = stage?.let { LearnRunTheme.
 
 /**
  * "2.48 km"·"7:40/km"·"166.0 SPM"처럼 숫자 뒤 단위를 작게 쓴다. 글자 전체는 그대로라 화면 읽기·테스트에서는 원래 문구와 같다.
- * 단위가 없거나 "측정 안 됨"처럼 숫자가 아니면 그대로 둔다.
+ * 단위가 없거나 측정 안 된 "-"처럼 숫자가 아니면 그대로 둔다.
  */
 @Composable
 internal fun withSmallUnit(

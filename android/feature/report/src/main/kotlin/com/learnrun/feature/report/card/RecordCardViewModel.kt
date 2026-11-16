@@ -38,7 +38,7 @@ enum class CardMessage {
 }
 
 /**
- * 사진 카드 화면 상태(T073). [photoUri]가 있으면 카드 화면을 연다. [comparison]이 없으면 "비교 문구 넣기"를 숨긴다.
+ * 카드 화면 상태. 공유 버튼으로 [editorOpen]을 켜거나 [photoUri]가 있으면 카드 화면을 연다. [comparison]이 없으면 "비교 문구 넣기"를 숨긴다.
  * [content]는 비교 문구를 켰으면 그 문구까지 넣은 값이다.
  */
 data class RecordCardUiState(
@@ -48,8 +48,9 @@ data class RecordCardUiState(
     val comparisonOn: Boolean = false,
     val sharing: Boolean = false,
     val message: CardMessage? = null,
+    val editorOpen: Boolean = false,
 ) {
-    val editing: Boolean get() = photoUri != null
+    val editing: Boolean get() = editorOpen || photoUri != null
 }
 
 /** 카드를 저장했다. 화면이 [imagePath]로 공유 시트를 열고 결과를 알려 준다. */
@@ -80,6 +81,7 @@ class RecordCardViewModel
                 RecordCardUiState(
                     photoUri = savedStateHandle[KEY_PHOTO],
                     comparisonOn = savedStateHandle[KEY_COMPARISON] ?: false,
+                    editorOpen = savedStateHandle[KEY_EDITOR] ?: false,
                 ),
             )
         val uiState: StateFlow<RecordCardUiState> = state.asStateFlow()
@@ -103,6 +105,14 @@ class RecordCardViewModel
             savedStateHandle[KEY_PHOTO] = uri
             savedStateHandle[KEY_COMPARISON] = false
             state.update { it.copy(photoUri = uri, comparisonOn = false, message = null) }
+            load()
+        }
+
+        /** 공유는 사진 촬영 없이 카드 편집 화면부터 연다. */
+        fun openEditor() {
+            if (runId == null) return
+            savedStateHandle[KEY_EDITOR] = true
+            state.update { it.copy(editorOpen = true, message = null) }
             load()
         }
 
@@ -131,7 +141,9 @@ class RecordCardViewModel
             state.update { it.copy(sharing = true, message = null) }
             viewModelScope.launch {
                 val text = current.comparison?.displayValue?.takeIf { current.comparisonOn }
-                when (val saved = maker.savePhoto(id, text, image, photo)) {
+                val result =
+                    if (current.photoUri == null) maker.saveAutoForShare(id, text, image) else maker.savePhoto(id, text, image, photo)
+                when (val saved = result) {
                     is DomainResult.Success -> shareChannel.send(ShareRequest(saved.value.id, saved.value.imagePath))
                     is DomainResult.Failure -> state.update { it.copy(sharing = false, message = CardMessage.SHARE_FAILED) }
                 }
@@ -160,6 +172,7 @@ class RecordCardViewModel
 
         private fun closeWith(message: CardMessage?) {
             savedStateHandle[KEY_PHOTO] = null
+            savedStateHandle[KEY_EDITOR] = false
             savedStateHandle[KEY_COMPARISON] = false
             state.value = RecordCardUiState(message = message)
         }
@@ -171,6 +184,7 @@ class RecordCardViewModel
 
         private companion object {
             const val KEY_PHOTO = "report_card_photo"
+            const val KEY_EDITOR = "report_card_editor"
             const val KEY_COMPARISON = "report_card_comparison"
             const val STOP_TIMEOUT_MS = 5_000L
         }

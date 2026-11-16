@@ -105,7 +105,7 @@ internal fun RowScope.StatCell(
     label: String,
 ) {
     Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(LearnRunTheme.spacing.xxs)) {
-        // 숫자가 아닌 값("측정 안 됨")은 작은 글자로 쓴다.
+        // 숫자가 아닌 값(측정 안 된 "-")은 작은 글자로 쓴다.
         val number = value.text.firstOrNull()?.isDigit() == true
         Text(
             text = value,

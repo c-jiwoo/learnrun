@@ -12,7 +12,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.HorizontalDivider
@@ -29,12 +28,11 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.layout
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.semantics.heading
-import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.paging.LoadState
@@ -45,6 +43,7 @@ import androidx.paging.compose.itemKey
 import com.learnrun.core.designsystem.component.LearnRunCard
 import com.learnrun.core.designsystem.component.LearnRunCardSegment
 import com.learnrun.core.designsystem.component.LearnRunCardSegmentPosition
+import com.learnrun.core.designsystem.component.LearnRunPageHeading
 import com.learnrun.core.designsystem.component.LearnRunSoftIconTile
 import com.learnrun.core.designsystem.component.LearnRunStatusPill
 import com.learnrun.core.designsystem.component.LearnRunStatusPillTone
@@ -252,21 +251,18 @@ private fun Spaced(
 
 @Composable
 private fun RecordsTitle() {
+    // 설정 탭 제목과 같은 높이에 둔다(SettingsScreen의 위 여백 + 지운 머리말 줄 높이, 2026-11-16 UI 검수).
+    val spacing = LearnRunTheme.spacing
+    val eyebrowLineHeight = LearnRunTheme.typography.labelSmall.lineHeight
+    val eyebrowHeight = with(LocalDensity.current) { eyebrowLineHeight.toDp() }
     RecordsTitleText(
-        Modifier.fillMaxWidth().statusBarsPadding().padding(top = LearnRunTheme.spacing.xxl, bottom = LearnRunTheme.spacing.xxs),
+        Modifier.fillMaxWidth().padding(top = spacing.xxl + spacing.xl + spacing.sm + eyebrowHeight, bottom = spacing.xxs),
     )
 }
 
 @Composable
 private fun RecordsTitleText(modifier: Modifier = Modifier) {
-    Column(modifier) {
-        Text(
-            "기록",
-            style = LearnRunTheme.typography.display,
-            color = LearnRunTheme.colors.textPrimary,
-            modifier = Modifier.semantics { heading() },
-        )
-    }
+    LearnRunPageHeading(eyebrow = null, title = "기록", modifier = modifier)
 }
 
 /** 최근 러닝(2026-11-06까지 "지난 러닝"). 앞에서 [count]개를 위·가운데·아래 조각으로 이어 한 장의 카드처럼 그리고, 남은 기록이 있으면 아래 조각에 "더보기"를 둔다. */

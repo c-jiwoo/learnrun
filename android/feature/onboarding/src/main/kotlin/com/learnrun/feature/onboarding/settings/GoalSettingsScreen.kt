@@ -546,6 +546,7 @@ private fun Notice(
         text = text,
         icon = DesignR.drawable.ic_lucide_clock,
         textModifier = Modifier.testTag(GoalSettingsTestTags.NOTICE),
+        centerIcon = true,
     )
 }
 

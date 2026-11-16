@@ -1,6 +1,7 @@
 package com.learnrun.core.designsystem.component
 
 import androidx.annotation.DrawableRes
+import androidx.compose.animation.core.animate
 import androidx.compose.foundation.MutatePriority
 import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.background
@@ -101,7 +102,21 @@ fun ScrollToTopOnTabReselect(state: LazyListState) {
 fun ScrollToTopOnTabReselect(state: ScrollState) {
     val reselect = LocalTabReselect.current
     val spec = LearnRunTheme.motion.scrollToTop.tween<Float>()
-    LaunchedEffect(state, reselect, spec) { reselect.collectLatest { scrollToTop(state) { state.animateScrollTo(0, spec) } } }
+    LaunchedEffect(state, reselect, spec) {
+        reselect.collectLatest {
+            // 멈추기와 이동을 별도 스크롤로 나누지 않는다. 사용자 스크롤을 넘겨받은 같은 구간에서 끝까지 올린다.
+            // 그래도 다른 스크롤에 밀리면 이번 신호만 버리고 다음 탭 신호는 계속 받는다(S15P31E104-619).
+            try {
+                state.scroll(MutatePriority.PreventUserInput) {
+                    animate(state.value.toFloat(), 0f, animationSpec = spec) { value, _ ->
+                        scrollBy(value - state.value)
+                    }
+                }
+            } catch (e: CancellationException) {
+                currentCoroutineContext().ensureActive()
+            }
+        }
+    }
 }
 
 // 맨 위로 올리기 전에 이 거리 안으로 바로 옮긴다.
