@@ -56,6 +56,12 @@ internal val NotoSansKrFamily =
         variable(R.font.noto_sans_kr_variable, FontWeight.ExtraBold),
     )
 
+/**
+ * Compose 테마를 읽을 수 없는 그리기 코드(DrawScope 안의 [androidx.compose.ui.text.TextMeasurer] 등)에서 글자를 잴 때 쓰는 앱 글꼴.
+ * 화면 코드는 [LearnRunTheme.typography]를 쓴다.
+ */
+val LearnRunFontFamily: FontFamily get() = NotoSansKrFamily
+
 internal val FredokaFamily = FontFamily(variable(R.font.fredoka_variable, FontWeight.Bold))
 
 /**
