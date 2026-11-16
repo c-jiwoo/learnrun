@@ -75,19 +75,24 @@ class PermissionFlowScreenTest {
         ).forEach { composeRule.onNodeWithText(string(it)).performScrollTo().assertIsDisplayed() }
     }
 
-    // 위치 거절 안내·재요청·OS 설정·다음 단계(AS3·AS4).
+    // 위치 거절 안내·재요청·OS 설정·다음 단계(AS3·AS4). 버튼은 상태에 따라 하나만 보인다.
     @Test
     fun locationDeniedShowsGuideRetrySettingsAndNext() {
-        setFlow { action -> if (action == PermissionAction.RequestForegroundLocation) false else true }
+        var canAskAgain = true
+        setFlow { action -> if (action == PermissionAction.RequestForegroundLocation) canAskAgain else true }
 
         composeRule.onNodeWithTag(PermissionTestTags.CONTINUE).performClick()
 
         composeRule.onNodeWithText(string(R.string.permission_location_denied_title)).assertIsDisplayed()
         composeRule.onNodeWithTag(PermissionTestTags.RETRY_LOCATION).assertIsDisplayed()
-        composeRule.onNodeWithTag(PermissionTestTags.OPEN_SETTINGS).assertIsDisplayed()
+        composeRule.onNodeWithTag(PermissionTestTags.OPEN_SETTINGS).assertDoesNotExist()
 
-        // 다시 묻지 않음 상태라 재요청은 OS 설정으로 간다.
+        // 다시 묻지 않음 상태가 되면 설정으로 가는 버튼과 설정 경로 안내만 남는다.
+        canAskAgain = false
         composeRule.onNodeWithTag(PermissionTestTags.RETRY_LOCATION).performClick()
+        composeRule.onNodeWithText(string(R.string.permission_location_blocked_body)).assertIsDisplayed()
+        composeRule.onNodeWithTag(PermissionTestTags.RETRY_LOCATION).assertDoesNotExist()
+        composeRule.onNodeWithTag(PermissionTestTags.OPEN_SETTINGS).performClick()
         assertEquals(PermissionAction.OpenAppSettings, launched.last())
 
         composeRule.onNodeWithTag(PermissionTestTags.NEXT).performClick()

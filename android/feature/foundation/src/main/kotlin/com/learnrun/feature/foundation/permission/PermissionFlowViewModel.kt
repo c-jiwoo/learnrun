@@ -29,6 +29,8 @@ enum class PermissionFlowStep {
 data class PermissionFlowUiState(
     val step: PermissionFlowStep = PermissionFlowStep.EXPLAIN,
     val permission: PermissionState? = null,
+    // 위치 거부 안내에서 OS가 더 묻지 않는 상태다. 버튼을 설정으로 가는 것 하나만 둔다.
+    val locationBlocked: Boolean = false,
 )
 
 /**
@@ -83,7 +85,7 @@ class PermissionFlowViewModel(
         val permission = provider.onActionResult(action, canAskAgain)
         val locationStep = action == PermissionAction.RequestForegroundLocation || action == PermissionAction.OpenAppSettings
         if (locationStep && permission.location == LocationPermission.NONE) {
-            moveTo(PermissionFlowStep.LOCATION_DENIED)
+            moveTo(PermissionFlowStep.LOCATION_DENIED, locationBlocked = !permission.locationCanRequest)
         } else {
             advance()
         }
@@ -101,7 +103,7 @@ class PermissionFlowViewModel(
 
             // 처음부터 다시 묻지 못하는 상태면 거절 안내에서 설정 버튼을 보여 준다.
             PermissionAction.OpenAppSettings -> {
-                moveTo(PermissionFlowStep.LOCATION_DENIED)
+                moveTo(PermissionFlowStep.LOCATION_DENIED, locationBlocked = true)
             }
 
             PermissionAction.RequestForegroundLocation, PermissionAction.RequestActivity, PermissionAction.RequestNotification -> {
@@ -111,7 +113,10 @@ class PermissionFlowViewModel(
         }
     }
 
-    private fun moveTo(step: PermissionFlowStep) = state.update { it.copy(step = step) }
+    private fun moveTo(
+        step: PermissionFlowStep,
+        locationBlocked: Boolean = state.value.locationBlocked,
+    ) = state.update { it.copy(step = step, locationBlocked = locationBlocked) }
 
     private fun launch(action: PermissionAction) {
         viewModelScope.launch { launchRequests.send(action) }

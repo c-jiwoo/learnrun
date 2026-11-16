@@ -73,11 +73,15 @@ class PermissionFlowViewModelTest {
                 assertEquals(PermissionAction.RequestForegroundLocation, awaitItem())
                 viewModel.onActionResult(PermissionAction.RequestForegroundLocation, canAskAgain = true)
                 assertEquals(PermissionFlowStep.LOCATION_DENIED, step)
+                // 다시 물을 수 있으면 위치 허용 버튼을 둔다.
+                assertFalse(viewModel.uiState.value.locationBlocked)
 
                 viewModel.onRetryLocation()
                 assertEquals(PermissionAction.RequestForegroundLocation, awaitItem())
                 viewModel.onActionResult(PermissionAction.RequestForegroundLocation, canAskAgain = false)
                 assertEquals(PermissionFlowStep.LOCATION_DENIED, step)
+                // 다시 묻지 않음이면 설정으로 가는 버튼만 둔다.
+                assertTrue(viewModel.uiState.value.locationBlocked)
 
                 // 다시 묻지 않음이면 재요청 버튼도 OS 설정으로 보낸다.
                 viewModel.onRetryLocation()

@@ -59,7 +59,7 @@ class GpsStartBarTest {
             state = state.copy(gps = GpsStatus.READY, primaryAction = PreRunPrimaryAction.Start(true))
             notice = true
         }
-        composeRule.onNodeWithText("위치를 잡았어요").assertIsDisplayed()
+        composeRule.onNodeWithText("위치를 잡았어요").assertDoesNotExist()
         composeRule.onNodeWithText("바로 출발하면 첫 100~200m 기록이 튈 수 있어요").assertIsDisplayed()
         composeRule.onNodeWithTag(PreRunTestTags.PRIMARY_ACTION).assertIsEnabled().performClick()
         assertEquals(1, starts)
