@@ -6,7 +6,7 @@
     <string name="assessment_recommend_title">첫 여정 시작하기</string>
     <string name="assessment_reassess_title">실력 측정</string>
     <!-- 005 측정 모드 시작 화면 상단 안내 카드(FR-001·002, US1 AS1) -->
-    <string name="assessment_guide_title_first">첫 측정 안내</string>
+    <string name="assessment_guide_title_first">실력 측정 안내</string>
     <string name="assessment_guide_title_reassess">실력 측정 안내</string>
     <string name="assessment_guide_comfortable">편한 속도로 쉬지 않고 달려요</string>
     <string name="assessment_guide_end_title">이럴 때 측정이 끝나요</string>
@@ -14,7 +14,7 @@
     <string name="assessment_guide_end_stop">20초 넘게 멈추면</string>
     <string name="assessment_guide_end_goal">목표 %1$s에 닿으면(%2$d분은 달린 뒤)</string>
     <string name="assessment_guide_end_safety">안전 상한 %1$d분이 되면</string>
-    <string name="assessment_guide_first">첫 측정을 해야 스테이지가 만들어져요</string>
+    <string name="assessment_guide_first">실력 측정을 해야 스테이지가 만들어져요</string>
 
     <!-- 006 추적 화면 측정 HUD(FR-004·005) -->
     <string name="assessment_hud_moving">움직인 시간</string>
@@ -34,7 +34,7 @@
     <string name="assessment_hud_stop_confirm_end">끝내기</string>
 
     <!-- 004 스테이지 홈 잠금(FR-016) -->
-    <string name="assessment_locked_message">첫 측정을 마치면 스테이지가 열려요</string>
+    <string name="assessment_locked_message">실력 측정을 마치면 스테이지가 열려요</string>
     <string name="assessment_locked_start">측정 시작</string>
     <string name="assessment_locked_pending">측정은 끝났어요. 이어서 첫 여정을 시작하면 스테이지가 열려요.</string>
     <string name="assessment_locked_continue">이어서 첫 여정 시작하기</string>
@@ -75,7 +75,7 @@
     <string name="assessment_invalid_tip_run_longer">10분 이상 달려요</string>
     <string name="assessment_invalid_tip_run_farther">300m 이상 달려요</string>
     <string name="assessment_invalid_streak">%1$d번 이어서 측정이 안 됐어요</string>
-    <string name="assessment_invalid_locked">첫 유효 측정 전까지 스테이지는 잠겨 있어요.</string>
+    <string name="assessment_invalid_locked">실력 측정이 유효하게 끝나기 전까지 스테이지는 잠겨 있어요.</string>
     <!-- 사다리 제안(US2 AS2~AS5, FR-012~014) -->
     <string name="assessment_recommend_first_goal">추천 시작 스테이지</string>
     <string name="assessment_recommend_pace">목표 페이스 %1$s ~ %2$s</string>
@@ -101,7 +101,7 @@
     <!-- 예약 취소 뒤 재선택 안내(US3 AS8, FR-020) -->
 
     <!-- 측정 결과·추천 Figma 화면(214~217). 테스트용 흐름이라 spec 문구와 다를 수 있다 -->
-    <string name="assessment_result_first_done">첫 측정 완료</string>
+    <string name="assessment_result_first_done">실력 측정 완료</string>
     <string name="assessment_result_reassess_done">실력 측정 완료</string>
     <string name="assessment_xp">+%1$d XP</string>
     <string name="assessment_result_headline_over">%1$d분 넘게 쉬지 않고 달렸어요</string>
@@ -112,7 +112,7 @@
     <string name="assessment_unit_km">km</string>
     <string name="assessment_back">이전 단계로</string>
     <string name="assessment_close">닫기</string>
-    <string name="assessment_recommend_eyebrow">첫 측정 결과</string>
+    <string name="assessment_recommend_eyebrow">실력 측정 결과</string>
     <string name="assessment_recommend_reassess_eyebrow">실력 측정 결과</string>
     <!-- 지형 이름, 단계 -->
     <string name="assessment_recommend_start_title">%1$s 스테이지 %2$d에서\n출발해요</string>

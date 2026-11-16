@@ -309,7 +309,7 @@ class StageHomeNavigationTest {
     fun `첫 측정 잠금은 다른 탭 이용 후에도 유지되고 자유 달리기를 노출하지 않는다`() {
         show(FakeTodayRunPlanReader(TodayRunPlan(1L, StageReadiness.NEEDS_FIRST_ASSESSMENT)))
         composeRule.onNodeWithTag(StageLockedTestTags.LOCKED).assertIsDisplayed()
-        composeRule.onNodeWithText("첫 측정을 마치면 스테이지가 열려요").assertIsDisplayed()
+        composeRule.onNodeWithText("실력 측정을 마치면 스테이지가 열려요").assertIsDisplayed()
         composeRule.onNodeWithTag("stage_start_run").assertDoesNotExist()
         for (tab in listOf(TopLevelDestination.RECORDS, TopLevelDestination.SETTINGS)) {
             composeRule.onNodeWithTag(NavigationTestTags.tab(tab)).performClick()

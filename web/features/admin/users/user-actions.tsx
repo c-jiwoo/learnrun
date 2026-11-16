@@ -33,7 +33,7 @@ const AI_FEEDBACK_OPTIONS: readonly { value: string; label: string }[] = [
 ];
 
 const FIRST_ASSESSMENT_OPTIONS: readonly { value: string; label: string }[] = [
-  { value: "true", label: "첫 측정을 먼저 마치고 넣기" },
+  { value: "true", label: "실력 측정을 먼저 마치고 넣기" },
   { value: "false", label: "넣지 않기(실패)" },
 ];
 
@@ -256,7 +256,7 @@ export function UserActions({
             초기화로만 지워져요.
           </p>
           <p className="text-body-small text-text-secondary">
-            첫 측정을 마치지 않은 계정이면 기본값으로 첫 측정을 먼저 마쳐요. 가장 이른 기록보다
+            실력 측정을 마치지 않은 계정이면 기본값으로 실력 측정을 먼저 마쳐요. 가장 이른 기록보다
             1시간 앞에 측정 기록(이 페이스, 최대 1km 7분)을 넣고 앱 기본값대로 첫 여정 1단계와 여정
             목표를 만들어요. 여정 목표는 프로필 최종 목표로도 저장돼요. 앱은 로그아웃 후 다시
             로그인해야 첫 여정을 받아요. 기록 초기화보다 이른 시각에는 넣을 수 없어요.
@@ -320,7 +320,7 @@ export function UserActions({
             options={AI_FEEDBACK_OPTIONS}
           />
           <SelectField
-            label="첫 측정 전 계정"
+            label="실력 측정 전 계정"
             name="completeFirstAssessmentIfMissing"
             defaultValue="true"
             options={FIRST_ASSESSMENT_OPTIONS}
