@@ -36,6 +36,8 @@ data class RecordsListState(
     val failed: Boolean = false,
     // 기록 탭 앨범 카드: 기록이 있는 가장 최근 달의 최신 칸들(러닝 앨범과 같은 데이터, 사진 또는 섬).
     val album: List<AlbumDayCell> = emptyList(),
+    // 진입 정보·주간 안내·앨범을 한 번씩 다 받았는지. 앱을 켤 때 기록 탭을 미리 채워 두는 로딩 화면이 이 값을 기다린다.
+    val loaded: Boolean = false,
 )
 
 /** 같은 PagingData를 상세 왕복·탭 재진입 때 다시 수집할 수 있도록 VM 범위에 보관한다. */
@@ -50,21 +52,27 @@ class RecordsListViewModel(
 
     // 앨범을 못 읽어도 기록 탭은 그대로 보이게 빈 목록으로 둔다(카드는 예전처럼 날짜 섬 타일). Room 구독은 일시 오류를 내지 않아
     // 다시 구독하지 않는다. 오류가 나면 이 VM이 살아 있는 동안 앨범 카드는 섬 타일로 남는다.
-    private val album: Flow<List<AlbumDayCell>> =
+    // 처음 값 null은 아직 읽는 중이라는 뜻이다. 화면은 빈 목록과 같게 그리고, 로딩 화면은 null이 아닐 때까지 기다린다.
+    private val album: Flow<List<AlbumDayCell>?> =
         flow { emitAll(records.observeAlbumMonths()) }
             .map { it.firstOrNull() }
             .distinctUntilChanged()
             .flatMapLatest { month ->
                 month?.let { m -> records.observeAlbumMonth(m).map { it.cells.take(ALBUM_PREVIEW_CELLS) } }
                     ?: flowOf(emptyList())
-            }.onStart { emit(emptyList()) }
+            }.onStart<List<AlbumDayCell>?> { emit(null) }
             .catch { emit(emptyList()) }
 
     val state =
         combine(entries, weekly, album) { entry, guide, cells ->
             val ownGuide = guide?.takeIf { it.userId == accountId }
-            RecordsListState(entry = entry, header = RecordsHeaderState(ownGuide?.completedRuns, ownGuide?.weeklyFrequency), album = cells)
-        }.catch { emit(RecordsListState(failed = true)) }
+            RecordsListState(
+                entry = entry,
+                header = RecordsHeaderState(ownGuide?.completedRuns, ownGuide?.weeklyFrequency),
+                album = cells.orEmpty(),
+                loaded = cells != null,
+            )
+        }.catch { emit(RecordsListState(failed = true, loaded = true)) }
             .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), RecordsListState())
 }
 

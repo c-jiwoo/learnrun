@@ -115,6 +115,32 @@ class CumulativeDistanceCardTest {
     }
 
     @Test
+    fun staleKeptCardWaitsForThisVisitBeforeStartingEntry() {
+        var state by mutableStateOf(CumulativeDistanceState(DistanceCard(4_000.0, emptyList(), false), stale = true))
+        var starts = 0
+        var shown = 0
+        val callbacks = { current: CumulativeDistanceState -> current.copy(onEntryStart = { starts++ }, onShown = { shown++ }) }
+        state = callbacks(state)
+        compose.setContent { LearnRunTheme { CumulativeDistanceCard(state, {}, {}) } }
+        compose.mainClock.advanceTimeBy(5_000)
+        compose.waitForIdle()
+        // 남겨 둔 카드는 장면 자리를 그대로 그리되(불러오는 중 아님) 이번 방문 조회 전에는 등장을 시작하지 않는다.
+        compose.onNodeWithText("누적 거리를 불러오고 있어요").assertDoesNotExist()
+        compose.onNodeWithTag("records_cumulative_distance_tap").assertExists()
+        assertEquals(0, starts)
+        assertEquals(0, shown)
+        // 조회가 와서 거리가 늘었으면 새 거리 장면에서 지난번 위치부터 달려와 끝난다.
+        compose.runOnIdle {
+            state = callbacks(CumulativeDistanceState(DistanceCard(84_000.0, emptyList(), false), runFromMeters = 4_000.0))
+        }
+        compose.mainClock.advanceTimeBy(20_000)
+        compose.waitForIdle()
+        compose.onNodeWithText("84.00 km").assertIsDisplayed()
+        assertEquals(1, starts)
+        assertEquals(1, shown)
+    }
+
+    @Test
     fun runFromLastShownEndsOnNewTotalAndNewlyPassedTarget() {
         compose.setContent {
             LearnRunTheme {

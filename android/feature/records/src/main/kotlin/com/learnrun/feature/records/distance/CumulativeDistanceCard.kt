@@ -13,8 +13,13 @@ import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clipToBounds
@@ -44,6 +49,7 @@ import com.learnrun.feature.records.R
 import com.learnrun.feature.records.RecordsCardTitle
 import com.learnrun.feature.records.distance.scene.DistanceScene
 import com.learnrun.feature.records.distance.scene.DistanceSceneLayout
+import com.learnrun.feature.records.distance.scene.DistanceScenePlaceholder
 import com.learnrun.feature.records.distance.scene.DistanceSceneState
 import com.learnrun.feature.records.distance.scene.GoalKind
 import com.learnrun.feature.records.distance.scene.SceneTargets
@@ -97,6 +103,7 @@ fun CumulativeDistanceCard(
             card == null -> {
                 RecordsCardTitle(stringResource(R.string.distance_title))
                 RecordsMessage(stringResource(R.string.distance_loading))
+                DistanceScenePlaceholder(Modifier.padding(top = LearnRunTheme.spacing.sm))
             }
 
             else -> {
@@ -105,6 +112,7 @@ fun CumulativeDistanceCard(
                     state.runFromMeters,
                     card.emptyGuide,
                     entered = state.entryPlayed,
+                    canEnter = !state.stale,
                     onRotate = onRotate,
                     onShown = state.onShown,
                     onEntryStart = state.onEntryStart,
@@ -122,6 +130,7 @@ private fun DistanceContent(
     runFrom: Double?,
     empty: Boolean,
     entered: Boolean,
+    canEnter: Boolean,
     onRotate: () -> Unit,
     onShown: () -> Unit,
     onEntryStart: () -> Unit,
@@ -130,12 +139,35 @@ private fun DistanceContent(
     val reduced = LocalInspectionMode.current || animatorDurationScale() <= 0f
     val scope = rememberCoroutineScope()
     val density = LocalDensity.current.density
+    // 장면을 옆으로 옮겨 둔 위치. 목록 항목의 rememberSaveable이라 카드가 스크롤로 나갔다 돌아와도 남는다.
+    var keptScroll by rememberSaveable(total) { mutableStateOf<Float?>(null) }
     val scene =
-        // 목록(LazyColumn)에서 스크롤로 나갔다 돌아오면 다시 만들어진다. 이번 방문에 이미 등장했으면 끝난 모습으로 시작한다.
+        // 목록(LazyColumn)에서 스크롤로 나갔다 돌아오면 다시 만들어진다. 이번 방문에 이미 등장했으면 끝난 모습으로,
+        // 옮겨 둔 위치에서 시작한다. 탭을 떠났다 오면(새 방문) 등장 연출과 함께 내 위치에서 시작한다.
         remember(total) {
-            DistanceSceneState(SceneLayout, total, runFrom, reduced, scope, density, ::phraseText, entered = entered)
+            DistanceSceneState(
+                SceneLayout,
+                total,
+                runFrom,
+                reduced,
+                scope,
+                density,
+                ::phraseText,
+                entered = entered,
+                restoredScroll = keptScroll,
+            )
         }
-    LaunchedEffect(scene) { onEntryStart() }
+    LaunchedEffect(scene) {
+        // 새 방문이면 지난 방문에 옮겨 둔 위치는 버린다. 되살리기는 이번 방문에 이미 등장한 장면만 쓴다.
+        if (!entered) keptScroll = null
+        // 등장 연출 중 위치(달려오기·달려 들어오기 중간)는 사용자가 옮긴 곳이 아니라서 연출이 끝난 뒤부터 남긴다.
+        snapshotFlow { (scene.viewportPx > 0 && scene.entryDone) to scene.sceneScroll }.collect { (settled, position) ->
+            if (settled) keptScroll = position
+        }
+    }
+    // 탭에 다시 들어온 첫 프레임에는 ViewModel이 아직 이번 방문 콜백을 붙이기 전일 수 있어, 콜백이 바뀌면 다시 알린다(중복은 ViewModel이 거른다).
+    // 이번 방문 조회가 오기 전(남겨 둔 카드)에는 연출을 시작하지 않으므로 알리지도 않는다.
+    LaunchedEffect(scene, onEntryStart, canEnter) { if (canEnter) onEntryStart() }
     val spacing = LearnRunTheme.spacing
     Column(
         Modifier
@@ -162,7 +194,7 @@ private fun DistanceContent(
             PhraseReel(scene)
         }
     }
-    DistanceScene(scene, sceneTexts(), reduced, Modifier.padding(top = spacing.sm), onShown)
+    DistanceScene(scene, sceneTexts(), reduced, Modifier.padding(top = spacing.sm), onShown, canEnter)
 }
 
 /** 카탈로그 이름으로 비교 문구를 만든다. 카탈로그에 아직 없는 키면 장면 표의 이름과 단위를 쓴다. */
