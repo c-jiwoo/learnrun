@@ -1,5 +1,6 @@
 package com.learnrun.app.navigation
 
+import android.os.SystemClock
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -52,5 +53,44 @@ internal fun Modifier.blockTouchesWhileNavigating(navController: NavController):
 }
 
 private fun Lifecycle.State.isSettled(): Boolean = isAtLeast(Lifecycle.State.RESUMED)
+
+/**
+ * 화면 전환이 끝났는지 지금 바로 읽는다. 맨 위 화면이 RESUMED이고, 전환 중이라 아직 남아 있는 화면(CREATED로 내려간 나가는 화면)이 없어야 한다.
+ * navigate 직후에는 새 맨 위 화면이 STARTED라 걸러진다. 홈으로 돌아가는 pop은 홈이 바로 RESUMED가 되지만
+ * 나가는 탭 화면이 [NavController.visibleEntries]에 CREATED로 남아 있어 걸러진다(S15P31E104-644).
+ * 둘 다 navigate 안에서 바로 바뀌어 같은 프레임 안 두 번째 입력도 걸러진다. [currentBackStackEntryAsState]는 다음 프레임에야 바뀐다.
+ */
+internal fun NavController.isNavigationSettled(): Boolean {
+    val top = currentBackStackEntry ?: return true
+    return top.lifecycle.currentState.isSettled() &&
+        visibleEntries.value.all { it.lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED) }
+}
+
+/**
+ * 하단 탭 입력 문. 앞 화면 전환이 끝나기 전([isNavigationSettled]가 거짓) 탭은 버린다(S15P31E104-644).
+ * 맨 위 화면이 어떤 이유로 RESUMED가 되지 않아도 탭이 굳지 않게, 기다리기 시작한 뒤 [MAX_BLOCK_MILLIS]가 지나면 다시 받는다.
+ */
+internal class TabTapGate(
+    private val now: () -> Long = SystemClock::uptimeMillis,
+) {
+    private var waitingSince: Long? = null
+
+    fun accept(settled: Boolean): Boolean {
+        if (settled) {
+            waitingSince = null
+            return true
+        }
+        val time = now()
+        val since = waitingSince ?: time.also { waitingSince = it }
+        if (time - since < MAX_BLOCK_MILLIS) return false
+        waitingSince = null
+        return true
+    }
+
+    /** 탭으로 화면을 옮겼다. 이제부터 전환이 끝날 때까지 기다린다. */
+    fun onNavigated() {
+        waitingSince = now()
+    }
+}
 
 internal const val MAX_BLOCK_MILLIS = 1_000L
