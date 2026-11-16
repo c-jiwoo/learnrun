@@ -231,6 +231,7 @@ fun LearnRunTimeInputSheet(
 /**
  * 창 위에 띄우는 [LearnRunTimeInputPanel] 시트. 스크롤 화면 안처럼 화면 전체 레이어를 둘 수 없는 곳에서 조건문으로 넣고 뺀다
  * (지금 `AlertDialog` 시계를 띄우는 자리를 그대로 바꿀 때).
+ * [skipPartiallyExpanded]이면 확인 버튼까지 바로 보이도록 반쯤 펼친 상태를 건너뛴다.
  */
 @Composable
 fun LearnRunTimeInputModalSheet(
@@ -241,8 +242,9 @@ fun LearnRunTimeInputModalSheet(
     hourFilter: (old: String, new: String) -> String?,
     minuteFilter: (old: String, new: String) -> String?,
     modifier: Modifier = Modifier,
+    skipPartiallyExpanded: Boolean = false,
 ) {
-    LearnRunModalSheet(onDismissRequest = onDismissRequest, modifier = modifier) {
+    LearnRunModalSheet(onDismissRequest = onDismissRequest, modifier = modifier, skipPartiallyExpanded = skipPartiallyExpanded) {
         LearnRunTimeInputPanel(
             title = title,
             initial = initial,

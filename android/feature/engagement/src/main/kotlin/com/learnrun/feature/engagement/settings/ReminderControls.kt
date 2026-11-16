@@ -187,6 +187,7 @@ internal fun ReminderTimeSheet(
     onDismiss: () -> Unit,
 ) {
     LearnRunTimeInputModalSheet(
+        skipPartiallyExpanded = true,
         title = stringResource(R.string.engagement_reminder_time_title),
         initial = initial,
         onConfirm = onConfirm,
