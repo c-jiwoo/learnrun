@@ -13,12 +13,14 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performScrollToNode
+import androidx.paging.PagingData
 import androidx.paging.compose.collectAsLazyPagingItems
 import com.learnrun.core.designsystem.theme.LearnRunTheme
 import com.learnrun.core.domain.assessment.PendingAssessment
 import com.learnrun.core.domain.model.Id
 import com.learnrun.core.domain.records.DailyDistance
 import com.learnrun.core.domain.records.LocalDateRange
+import com.learnrun.core.domain.records.RecordListItem
 import com.learnrun.core.domain.records.SplitPaceAverage
 import com.learnrun.core.domain.records.WeeklySummary
 import com.learnrun.core.domain.stage.model.StageReadiness
@@ -27,6 +29,7 @@ import com.learnrun.feature.records.list.RecordsListScreen
 import com.learnrun.feature.records.list.RecordsListState
 import com.learnrun.feature.records.summary.SummaryState
 import com.learnrun.feature.records.summary.WeeklySummarySection
+import kotlinx.coroutines.flow.MutableStateFlow
 import org.junit.Assert.assertEquals
 import org.junit.Rule
 import org.junit.Test
@@ -61,6 +64,26 @@ class WeeklySummaryTest {
         compose.onNodeWithTag("records_home").performScrollToNode(hasTestTag("record_${detail.runId}"))
         compose.onNodeWithTag("record_${detail.runId}").performClick()
         assertEquals(detail.runId, opened)
+    }
+
+    @Test
+    fun noRunsAtAllHidesSummaryCardsAndKeepsOneEmptyLine() {
+        val pages = MutableStateFlow(PagingData.empty<RecordListItem>())
+        compose.setContent {
+            LearnRunTheme {
+                RecordsListScreen(
+                    RecordsListState(RecordsEntry(StageReadiness.READY, currentStageNumber = 1)),
+                    pages.collectAsLazyPagingItems(),
+                    {},
+                    SummaryState(summary().copy(runCount = 0, splitPaces = emptyList())),
+                )
+            }
+        }
+        compose.onNodeWithText("아직 러닝 기록이 없어요").assertExists()
+        compose.onNodeWithTag("records_seven_day_card").assertDoesNotExist()
+        compose.onNodeWithText("최근 7일 기록이 없어요").assertDoesNotExist()
+        compose.onNodeWithText("완성된 1km 구간 기록이 없어요").assertDoesNotExist()
+        compose.onNodeWithText("나의 기록").assertDoesNotExist()
     }
 
     private fun summary() =
@@ -116,6 +139,7 @@ class WeeklySummaryTest {
             }
         }
         compose.onNodeWithText("최근 7일 기록이 없어요").assertIsDisplayed()
+        compose.onNodeWithText("0회 달림").assertDoesNotExist()
         compose.onNodeWithText("1회 평균 거리").assertDoesNotExist()
         compose.onNodeWithText("완성된 1km 구간 기록이 없어요").performScrollTo().assertIsDisplayed()
     }
@@ -139,7 +163,7 @@ class WeeklySummaryTest {
                 )
             }
         }
-        assertEquals(4, compose.onAllNodesWithText("측정 안 됨").fetchSemanticsNodes().size)
+        assertEquals(4, compose.onAllNodesWithText("-").fetchSemanticsNodes().size)
         compose.onNodeWithText("4/3회 완료").assertDoesNotExist()
         compose.onNodeWithText("첫 측정 시작").assertDoesNotExist()
     }

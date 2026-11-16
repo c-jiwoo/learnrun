@@ -36,7 +36,7 @@ private enum class WeightPicker {
 
 /**
  * 체중 기록 입력 창(011). 날짜·시각·체중을 직접 치지 않고 휠로만 고른다(019 FR-004). 체중은 가입·프로필과 같은 30.0~200.0kg 0.1 단위 휠,
- * 날짜는 오늘까지의 연·월·일 휠, 시각은 알림 시간과 같은 "휠 / 직접 입력" 시트다. 미래 시각은 저장 때 [WeightInputError.FUTURE]로 막는다.
+ * 날짜는 오늘까지의 연·월·일 휠, 시각은 알림 시간과 같은 시각 시트다. 시간대 이름은 보이지 않는다. 미래 시각은 저장 때 [WeightInputError.FUTURE]로 막는다.
  */
 @Composable
 fun WeightInputDialog(
@@ -73,7 +73,6 @@ fun WeightInputDialog(
                 errorText = state.timeError?.let { inputErrorText(it) },
                 enabled = !state.saving,
             )
-            Text(state.zone.id, style = LearnRunTheme.typography.caption, color = LearnRunTheme.colors.textSecondary)
             LearnRunPickerField(
                 value = state.kg,
                 onClick = { picker = WeightPicker.KG },

@@ -169,12 +169,12 @@ class WeightScreenTest {
     @Test fun weightToggleMixedAndSameWeekNoticeOnce() {
         open()
         compose.onNodeWithText("830 kcal · 추정").assertIsDisplayed()
-        compose.onNodeWithText("칼로리가 없는 기록 1개 제외").assertIsDisplayed()
+        compose.onNodeWithText("칼로리가 없는 기록 1개는 빼고 셌어요").assertIsDisplayed()
         compose.onNodeWithText("기본 체중 65kg으로 추정한 기록이 포함돼요").assertIsDisplayed()
         compose.onNodeWithTag("weight_chart").assertDoesNotExist()
         compose.runOnIdle { assertEquals(false, consumed) }
         compose.onNodeWithTag("weight_toggle").performClick()
-        compose.onNodeWithText("너무 빨리 줄고 있어요, 무리하지 말아요").assertIsDisplayed()
+        compose.onNodeWithText("무리하지 말고 천천히 가요").assertIsDisplayed()
         compose.onNodeWithText("확인").performClick()
         compose.onNodeWithText("원: 직접 입력 · 사각형: Health Connect").performScrollTo().assertIsDisplayed()
         compose.onNodeWithTag("weight_chart").performScrollTo().assertIsDisplayed()
@@ -186,19 +186,19 @@ class WeightScreenTest {
             .assert(hasContentDescription("2026-10-23 직접 입력", substring = true))
         compose.onNodeWithTag("weight_toggle").performScrollTo().performClick()
         compose.onNodeWithTag("weight_toggle").performClick()
-        compose.onNodeWithText("너무 빨리 줄고 있어요, 무리하지 말아요").assertDoesNotExist()
+        compose.onNodeWithText("무리하지 말고 천천히 가요").assertDoesNotExist()
     }
 
     @Test fun weightEmptyInsufficientAndActualInputValidationThenSave() {
         trend.value = WeightTrend(emptyList(), WeeklyWeightComparison(null, null, null, WeightComparisonState.INSUFFICIENT), false, true)
         open()
         compose.onNodeWithTag("weight_toggle").performClick()
-        compose.onNodeWithText("체중을 입력하거나 설정에서 워치를 연결해 주세요").performScrollTo().assertIsDisplayed()
-        compose.onNodeWithText("비교할 기록이 부족해요").performScrollTo().assertIsDisplayed()
-        compose.onNodeWithText("체중 기록").performScrollTo().performClick()
+        compose.onNodeWithText("체중을 입력하거나 설정에서 Health Connect를 연결해 주세요").performScrollTo().assertIsDisplayed()
+        compose.onNodeWithText("비교할 기록이 부족해요").assertDoesNotExist()
+        compose.onNodeWithText("체중 입력").performScrollTo().performClick()
         // 체중을 고르지 않고 저장하면 막는다. 체중은 휠로만 고른다(019 FR-004).
         compose.onNodeWithText("저장").performClick()
-        compose.onNodeWithText("30~200kg 범위에서 0.1kg 단위로 입력해 주세요").assertIsDisplayed()
+        compose.onNodeWithText("체중을 골라 주세요").assertIsDisplayed()
         compose.runOnIdle { assertEquals(0, writes) }
         compose.onNodeWithTag("weight_kg").performClick()
         compose.onNodeWithTag(LearnRunNumberWheelTestTags.CONFIRM).performClick()

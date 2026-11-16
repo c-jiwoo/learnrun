@@ -11,7 +11,7 @@ class InvalidReasonTextTest {
     @Test
     fun `003 무효 사유 코드를 사용자 말로 바꾼다`() {
         assertEquals("위치 권한 꺼짐", invalidReasonText("PERMISSION_REVOKED"))
-        assertEquals("GPS 신호 약함", invalidReasonText("POOR_GPS"))
+        assertEquals("위치 신호 약함", invalidReasonText("POOR_GPS"))
         assertEquals("달린 시간 10분 미만", invalidReasonText("SHORT_MOVING_TIME"))
         assertEquals("달린 거리 300m 미만", invalidReasonText("SHORT_DISTANCE"))
     }
@@ -28,6 +28,13 @@ class InvalidReasonTextTest {
 
         assertEquals("첫 측정 · 무효 · 달린 시간 10분 미만", text)
         assertFalse(text.contains("SHORT_MOVING_TIME"))
+    }
+
+    @Test
+    fun `유효 측정 줄은 측정 종류만 보인다`() {
+        val valid = RecordAssessment(type = MeasurementType.FIRST, valid = true, invalidReason = null, ladderChoice = null)
+
+        assertEquals("첫 측정", assessmentText(valid))
     }
 
     private fun sample(invalidReason: String?) =

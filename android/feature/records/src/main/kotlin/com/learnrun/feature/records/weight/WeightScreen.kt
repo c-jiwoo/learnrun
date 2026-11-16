@@ -130,7 +130,7 @@ fun WeightScreen(
             modifier = Modifier.testTag("weight_toggle"),
         )
         if (state.expanded) {
-            LearnRunTextButton(stringResource(R.string.weight_input_title), onInput)
+            LearnRunTextButton(stringResource(R.string.weight_input_open), onInput)
             val trend = state.trend
             when {
                 state.trendFailed -> {
@@ -148,7 +148,10 @@ fun WeightScreen(
                     } else {
                         val manual = stringResource(R.string.weight_manual)
                         val health = stringResource(R.string.weight_health)
-                        WeightText(stringResource(R.string.weight_legend))
+                        // 모양 범례는 Health Connect 체중이 하나라도 있을 때만 둔다. 직접 입력만 있으면 구분할 것이 없다.
+                        if (trend.points.any { it.source != WeightRecordSource.MANUAL }) {
+                            WeightText(stringResource(R.string.weight_legend))
+                        }
                         val chartPoints =
                             trend.points.map { point ->
                                 ChartPoint(
@@ -166,14 +169,15 @@ fun WeightScreen(
                                 ChartAxis(
                                     // 날짜가 하루뿐이면 앞뒤 3일만 보인다(S15P31E104-572).
                                     range = singleDateRange(chartPoints.map { it.x }, SINGLE_DATE_PADDING_DAYS.toDouble()),
-                                    formatter = { LocalDate.ofEpochDay(it.toLong()).toString() },
+                                    formatter = { axisDate(LocalDate.ofEpochDay(it.toLong())) },
                                 ),
                             yAxis = ChartAxis(formatter = { "${number(it)} kg" }),
                         )
                     }
                     val comparison = trend.weeklyComparison
+                    // 체중이 하나도 없으면 위 안내 한 줄만 두고 비교 부족 안내는 숨긴다.
                     if (comparison.state == WeightComparisonState.INSUFFICIENT) {
-                        WeightText(stringResource(R.string.weight_insufficient))
+                        if (!trend.emptyGuide) WeightText(stringResource(R.string.weight_insufficient))
                     } else {
                         comparison.lastWeekKg?.let { WeightText(stringResource(R.string.weight_last_week, number(it))) }
                         comparison.thisWeekKg?.let { WeightText(stringResource(R.string.weight_this_week, number(it))) }
@@ -199,6 +203,9 @@ private fun WeightText(
         color = LearnRunTheme.colors.textPrimary,
     )
 }
+
+// 그래프 아래 날짜는 "11.12"처럼 월.일로 쓴다.
+private fun axisDate(date: LocalDate): String = "${date.monthValue}.${date.dayOfMonth}"
 
 private fun number(value: Double): String =
     if (value % 1.0 == 0.0) String.format(Locale.KOREA, "%.0f", value) else String.format(Locale.KOREA, "%.1f", value)
