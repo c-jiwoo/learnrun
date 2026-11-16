@@ -61,7 +61,7 @@
 
     <string name="signup_birth_title">생년월일을 알려 주세요</string>
     <string name="signup_birth_label">생년월일 8자리 (예: 19950301)</string>
-    <string name="signup_birth_error_invalid">날짜를 다시 확인해 주세요</string>
+    <string name="signup_birth_error_invalid">날짜를 다시 확인해 주세요.</string>
     <string name="signup_birth_error_under_age">만 14세 미만은 가입할 수 없어요</string>
     <!-- 생년월일 단계 신체 정보(FR-005a). 모두 선택이고 개인화 스테이지 설계에 쓴다 -->
     <string name="signup_body_title">신체 정보 · 선택</string>
@@ -73,6 +73,7 @@
     <string name="signup_body_weight_unit">kg</string>
     <string name="signup_body_height_unit">cm</string>
     <string name="signup_body_unset">-</string>
+    <string name="signup_body_unset_description">선택 안 함</string>
     <string name="signup_body_weight_error">체중은 30~200kg, 0.1kg 단위로 넣어 주세요</string>
     <string name="signup_body_height_error">키는 100~250cm, 0.1cm 단위로 넣어 주세요</string>
     <string name="signup_body_sex">성별</string>
@@ -84,6 +85,9 @@
     <string name="signup_consent_title">건강 정보는 이렇게 다뤄요</string>
     <string name="signup_consent_terms">전문 보기</string>
     <string name="signup_consent_terms_close">접기</string>
+    <!-- 선택 동의 카드의 목적·항목·보관 펼침 상태(스크린리더 전용) -->
+    <string name="signup_consent_expanded">펼쳐짐</string>
+    <string name="signup_consent_collapsed">접힘</string>
     <string name="signup_consent_required">필수</string>
     <string name="signup_consent_optional">선택</string>
     <string name="signup_consent_sends_label">보내는 것</string>
@@ -110,6 +114,7 @@
     <string name="signup_problem_no_google_account">이 기기에 Google 계정이 없어요. 설정에서 계정을 추가해 주세요.</string>
     <string name="signup_problem_deletion_pending">탈퇴를 요청한 계정이라 로그인할 수 없어요.</string>
     <string name="signup_problem_unknown">문제가 생겨 진행하지 못했어요.</string>
+    <string name="signup_problem_consent_changed">동의 내용이 바뀌었어요. 다시 확인해 주세요.</string>
     <string name="signup_retry">다시 시도</string>
     <!-- 가입 진행 막대. 지금 단계 / 전체 단계 -->
     <string name="signup_progress">가입 %1$d / %2$d</string>

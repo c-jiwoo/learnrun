@@ -208,6 +208,24 @@ class SignupViewModelTest {
     }
 
     @Test
+    fun `가입 중 동의 문구가 바뀌면 체크를 끄고 이유를 알리며 다시 체크하면 안내를 지운다`() {
+        val vm = viewModel()
+        vm.toConsentStep()
+        vm.setTrainingAgreed(true)
+        auth.nextFailure = DomainError.Conflict("CONSENT_VERSION_CHANGED")
+        vm.submitConsent()
+
+        val state = vm.state.value
+        assertFalse(state.aiFeedbackAgreed)
+        assertFalse(state.trainingAgreed)
+        assertEquals(SignupProblem.CONSENT_CHANGED, state.problem)
+        assertEquals(SignupStep.CONSENT, state.step)
+
+        vm.setAiFeedbackAgreed(true)
+        assertNull(vm.state.value.problem)
+    }
+
+    @Test
     fun `동의 문구를 못 받으면 이유와 재시도를 보여 준다`() {
         documents.fail = DomainError.Offline
         val vm = viewModel()

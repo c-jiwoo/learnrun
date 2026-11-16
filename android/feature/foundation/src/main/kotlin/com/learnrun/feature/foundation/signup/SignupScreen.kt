@@ -34,6 +34,7 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.input.KeyboardType
@@ -386,13 +387,15 @@ private fun BodyField(
     tag: String,
     modifier: Modifier = Modifier,
 ) {
+    val unsetDescription = stringResource(R.string.signup_body_unset_description)
     LearnRunPickerField(
         value = value,
         onClick = onClick,
         label = stringResource(label),
         placeholder = stringResource(R.string.signup_body_unset),
         isError = isError,
-        modifier = modifier.testTag(tag),
+        // 빈 값 "-"는 스크린리더가 읽지 못하므로 "선택 안 함"으로 알린다.
+        modifier = modifier.testTag(tag).semantics { if (value.isEmpty()) stateDescription = unsetDescription },
     )
 }
 
@@ -535,6 +538,7 @@ private fun SignupProblemCard(
             SignupProblem.SERVER_UNAVAILABLE -> R.string.signup_problem_server
             SignupProblem.NO_GOOGLE_ACCOUNT -> R.string.signup_problem_no_google_account
             SignupProblem.DELETION_PENDING -> R.string.signup_problem_deletion_pending
+            SignupProblem.CONSENT_CHANGED -> R.string.signup_problem_consent_changed
             SignupProblem.UNKNOWN -> R.string.signup_problem_unknown
         }
     // 로그인 화면은 디오라마 아래 카드 밑에 붙어 첫 화면 밖에 걸릴 수 있다. 안내가 생기면 보이는 곳으로 끌어온다.
@@ -543,8 +547,8 @@ private fun SignupProblemCard(
     LearnRunCard(Modifier.fillMaxWidth().bringIntoViewRequester(bringIntoView).testTag(SignupTestTags.PROBLEM)) {
         Column(verticalArrangement = Arrangement.spacedBy(LearnRunTheme.spacing.sm)) {
             Text(text = stringResource(message), style = LearnRunTheme.typography.body, color = LearnRunTheme.colors.cautionText)
-            // 삭제 대기 계정은 다시 해도 같은 결과라 재시도를 두지 않는다.
-            if (problem != SignupProblem.DELETION_PENDING) {
+            // 삭제 대기 계정은 다시 해도 같은 결과라, 동의 문구가 바뀐 경우는 다시 체크하면 되므로 재시도를 두지 않는다.
+            if (problem != SignupProblem.DELETION_PENDING && problem != SignupProblem.CONSENT_CHANGED) {
                 LearnRunTextLink(
                     text = stringResource(R.string.signup_retry),
                     onClick = onRetry,

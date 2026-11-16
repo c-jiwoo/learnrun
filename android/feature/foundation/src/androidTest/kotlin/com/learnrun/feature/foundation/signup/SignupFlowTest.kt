@@ -33,6 +33,7 @@ import com.learnrun.core.domain.port.UnsyncedPolicy
 import com.learnrun.feature.foundation.R
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flowOf
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -124,11 +125,20 @@ class SignupFlowTest {
     fun relaunchDuringSignupStartsOverFromNickname() {
         launch()
         goToConsent()
-        tap(SignupConsentTestTags.checkbox(ConsentKind.AI_FEEDBACK))
+        // 필수 항목은 켜진 채로 들어온다. 선택 항목까지 켜서 동의 화면에서 고른 값이 있는 상태로 만든다.
+        tap(SignupConsentTestTags.checkbox(ConsentKind.TRAINING))
+        composeRule.runOnIdle {
+            assertTrue(viewModel!!.state.value.aiFeedbackAgreed)
+            assertTrue(viewModel!!.state.value.trainingAgreed)
+        }
 
         // 앱 재실행: 새 ViewModel은 아무 입력도 이어받지 않는다.
         composeRule.runOnIdle { viewModel = newViewModel() }
         composeRule.onNodeWithTag(SignupTestTags.LOGIN).assertIsDisplayed()
+        composeRule.runOnIdle {
+            assertFalse(viewModel!!.state.value.aiFeedbackAgreed)
+            assertFalse(viewModel!!.state.value.trainingAgreed)
+        }
         tap(SignupTestTags.GOOGLE_BUTTON)
         composeRule.onNodeWithTag(SignupTestTags.NICKNAME_FIELD).assert(emptyText())
         assertTrue(auth.signIns.none { it != null })

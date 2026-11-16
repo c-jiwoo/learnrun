@@ -4,6 +4,10 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.junit4.createComposeRule
@@ -24,7 +28,7 @@ import org.robolectric.annotation.Config
 
 /**
  * S15P31E104-611: 2/3 "다음" 연타의 두 번째 탭이 같은 자리의 3/3 "동의하고 시작하기"로 들어가 동의가 처리되지 않는다.
- * S15P31E104-624: 필수 동의 체크를 끄면 "동의하고 시작하기"가 막히고, 선택 동의의 목적·항목·보관은 카드를 눌러야 펼쳐진다.
+ * S15P31E104-624: 필수 동의 체크를 끄면 "동의하고 시작하기"가 막히고, 선택 동의의 목적·항목·보관은 제목 줄을 눌러야 펼쳐진다.
  */
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [36])
@@ -102,13 +106,39 @@ class SignupConsentSubmitGuardTest {
     }
 
     @Test
-    fun `선택 동의의 목적·항목·보관은 카드를 누르면 펼쳐진다`() {
+    fun `선택 동의의 목적·항목·보관은 제목 줄을 누르면 펼쳐지고 상태를 알린다`() {
         toConsent()
+        val header = composeRule.onNodeWithTag(SignupConsentTestTags.TRAINING_HEADER)
         composeRule.onNodeWithTag(SignupConsentTestTags.TRAINING_TERMS).assertDoesNotExist()
+        header.assert(SemanticsMatcher.expectValue(SemanticsProperties.StateDescription, "접힘"))
+        header.assert(SemanticsMatcher.keyIsDefined(SemanticsActions.Expand))
 
-        composeRule.onNodeWithTag(SignupConsentTestTags.item(ConsentKind.TRAINING)).performScrollTo().performClick()
+        header.performScrollTo().performClick()
         composeRule.waitForIdle()
         composeRule.onNodeWithTag(SignupConsentTestTags.TRAINING_TERMS, useUnmergedTree = true).assertExists()
+        header.assert(SemanticsMatcher.expectValue(SemanticsProperties.StateDescription, "펼쳐짐"))
+        header.assert(SemanticsMatcher.keyIsDefined(SemanticsActions.Collapse))
+    }
+
+    @Test
+    fun `펼친 전문이나 카드 본문을 눌러도 선택 동의가 접히지 않는다`() {
+        toConsent()
+        composeRule.onNodeWithTag(SignupConsentTestTags.TRAINING_HEADER).performScrollTo().performClick()
+        composeRule.onNodeWithTag(SignupConsentTestTags.TERMS).performClick()
+        composeRule.waitForIdle()
+
+        composeRule.onNodeWithText("학습 활용 고지 본문").performScrollTo().performClick()
+        composeRule.onNodeWithTag(SignupConsentTestTags.TRAINING_TERMS, useUnmergedTree = true).performClick()
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag(SignupConsentTestTags.TRAINING_TERMS, useUnmergedTree = true).assertExists()
+    }
+
+    @Test
+    fun `스위치를 눌러도 선택 동의가 펼쳐지지 않는다`() {
+        toConsent()
+        composeRule.onNodeWithTag(SignupConsentTestTags.checkbox(ConsentKind.TRAINING)).performScrollTo().performClick()
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag(SignupConsentTestTags.TRAINING_TERMS).assertDoesNotExist()
     }
 
     @Test

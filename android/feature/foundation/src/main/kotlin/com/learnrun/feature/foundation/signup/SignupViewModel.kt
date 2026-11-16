@@ -56,6 +56,9 @@ enum class SignupProblem {
     SERVER_UNAVAILABLE,
     NO_GOOGLE_ACCOUNT,
     DELETION_PENDING,
+
+    // 가입 중에 동의 문구가 바뀌어 동의를 되돌렸다. 다시 체크해야 "동의하고 시작하기"가 풀린다.
+    CONSENT_CHANGED,
     UNKNOWN,
 }
 
@@ -240,7 +243,10 @@ class SignupViewModel(
         }
     }
 
-    fun setAiFeedbackAgreed(agreed: Boolean) = mutableState.update { it.copy(aiFeedbackAgreed = agreed) }
+    fun setAiFeedbackAgreed(agreed: Boolean) =
+        mutableState.update {
+            it.copy(aiFeedbackAgreed = agreed, problem = it.problem.takeUnless { p -> agreed && p == SignupProblem.CONSENT_CHANGED })
+        }
 
     fun setTrainingAgreed(agreed: Boolean) = mutableState.update { it.copy(trainingAgreed = agreed) }
 
@@ -354,8 +360,9 @@ class SignupViewModel(
 
             // 가입 중에 동의 문구가 바뀌었으면 새 문구를 다시 보여 준다(FR-015).
             error is DomainError.Conflict && error.code == CONSENT_VERSION_CHANGED -> {
-                mutableState.update { it.copy(aiFeedbackAgreed = false, trainingAgreed = false) }
                 loadDocuments()
+                // 새 문구를 받는 동안 체크가 꺼진 이유를 알린다. 다시 체크하면 지운다.
+                mutableState.update { it.copy(aiFeedbackAgreed = false, trainingAgreed = false, problem = SignupProblem.CONSENT_CHANGED) }
             }
 
             else -> {

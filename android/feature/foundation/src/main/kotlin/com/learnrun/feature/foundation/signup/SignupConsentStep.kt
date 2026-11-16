@@ -1,6 +1,5 @@
 package com.learnrun.feature.foundation.signup
 
-import androidx.annotation.DrawableRes
 import androidx.annotation.StringRes
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.animateFloatAsState
@@ -35,13 +34,15 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.rotate
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.collapse
+import androidx.compose.ui.semantics.expand
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
@@ -70,6 +71,7 @@ object SignupConsentTestTags {
     const val CANCEL = "signup_consent_cancel"
     const val TERMS = "signup_consent_terms"
     const val TRAINING_TERMS = "signup_consent_training_terms"
+    const val TRAINING_HEADER = "signup_consent_training_header"
 
     fun item(kind: ConsentKind) = "signup_consent_item_${kind.name}"
 
@@ -87,7 +89,7 @@ internal const val CONSENT_SUBMIT_GUARD_MILLIS = 500L
 private const val HALF_TURN = 180f
 
 /**
- * 가입 동의 단계(T097, US5 AS1·AS2, FR-013). Figma 흐름대로 필수인 AI 피드백 외부 전송은 아래 "동의하고 시작하기" 키로 동의하고,
+ * 가입 동의 단계(T097, US5 AS1·AS2, FR-013). 필수인 AI 피드백 외부 전송은 카드의 체크가 켜져 있을 때 아래 "동의하고 시작하기" 키로 동의하고,
  * 선택인 학습 활용은 카드 안 스위치로 따로 받는다. "전문 보기"를 누르면 `GET /consent-documents`의 현재 문구를 카드 안에 펼친다.
  */
 @Composable
@@ -234,11 +236,8 @@ private fun RequiredItem(
         }
         Spacer(Modifier.height(spacing.md))
         DataBox(
-            icon = DesignR.drawable.ic_lucide_send,
             title = R.string.signup_consent_sends_label,
             body = R.string.signup_consent_ai_sends,
-            background = colors.surfaceTint,
-            titleColor = colors.primaryText,
             modifier = Modifier.fillMaxWidth(),
         )
         // 칸 아래 lip(3dp)이 레이아웃 밖에 그려지므로 그만큼 더 띄운다.
@@ -249,8 +248,8 @@ private fun RequiredItem(
 }
 
 /**
- * 선택 항목 카드. 스위치로 동의하고, 목적·항목·보관은 평소에 접어 두었다가 카드를 누르면 표처럼 펼친다.
- * 스위치는 카드 누르기와 따로 켜고 끈다.
+ * 선택 항목 카드. 스위치로 동의하고, 목적·항목·보관은 평소에 접어 두었다가 제목 줄을 누르면 표처럼 펼친다.
+ * 스위치는 제목 줄 누르기와 따로 켜고 끈다. 펼친 전문을 누르거나 스크롤해도 접히지 않게 펼치기는 제목 줄에만 둔다.
  */
 @Composable
 private fun OptionalItem(
@@ -265,15 +264,23 @@ private fun OptionalItem(
     val kind = ConsentKind.TRAINING
     var expanded by rememberSaveable { mutableStateOf(false) }
     val rotation by animateFloatAsState(if (expanded) HALF_TURN else 0f, LearnRunTheme.motion.medium.tween(), label = "chevron")
-    LearnRunCard(
-        modifier.fillMaxWidth().testTag(SignupConsentTestTags.item(kind)),
-        contentPadding = PaddingValues(spacing.lg),
-        onClick = { expanded = !expanded },
-    ) {
+    val stateText = stringResource(if (expanded) R.string.signup_consent_expanded else R.string.signup_consent_collapsed)
+    LearnRunCard(modifier.fillMaxWidth().testTag(SignupConsentTestTags.item(kind)), contentPadding = PaddingValues(spacing.lg)) {
         Row(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(spacing.md),
-            modifier = Modifier.fillMaxWidth(),
+            modifier =
+                Modifier
+                    .fillMaxWidth()
+                    .clickable(role = Role.Button) { expanded = !expanded }
+                    .semantics {
+                        stateDescription = stateText
+                        if (expanded) {
+                            collapse { true.also { expanded = false } }
+                        } else {
+                            expand { true.also { expanded = true } }
+                        }
+                    }.testTag(SignupConsentTestTags.TRAINING_HEADER),
         ) {
             LearnRunSwitch(
                 checked = agreed,
@@ -352,29 +359,27 @@ private fun TermRow(
     }
 }
 
-/** 보내는 것·보내지 않는 것 한 칸. 머리 줄에 아이콘과 이름, 아래에 항목을 줄마다 적는다. */
+/** 필수 항목의 보내는 것 칸. 머리 줄에 아이콘과 이름, 아래에 항목을 줄마다 적는다. */
 @Composable
 private fun DataBox(
-    @DrawableRes icon: Int,
     @StringRes title: Int,
     @StringRes body: Int,
-    background: Color,
-    titleColor: Color,
     modifier: Modifier = Modifier,
 ) {
     val spacing = LearnRunTheme.spacing
+    val titleColor = LearnRunTheme.colors.primaryText
     Column(
         modifier =
             modifier
                 .keycap(LearnRunTheme.shapes.inset, LearnRunTheme.colors.cardLip, LearnRunTheme.elevation.iconKey)
                 .clip(LearnRunTheme.shapes.inset)
-                .background(background)
+                .background(LearnRunTheme.colors.surfaceTint)
                 .padding(start = spacing.md, end = spacing.md, top = spacing.md, bottom = spacing.xs),
         verticalArrangement = Arrangement.spacedBy(spacing.xxs),
     ) {
         Row(horizontalArrangement = Arrangement.spacedBy(spacing.xs), verticalAlignment = Alignment.CenterVertically) {
             Icon(
-                painter = painterResource(icon),
+                painter = painterResource(DesignR.drawable.ic_lucide_send),
                 contentDescription = null,
                 tint = titleColor,
                 modifier = Modifier.size(LearnRunTheme.sizes.iconSmall),
