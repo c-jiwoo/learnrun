@@ -308,8 +308,14 @@ class AccountViewModel(
 
     fun onWeightChange(value: String) = editBody(BodyError.WEIGHT) { it.copy(weightKg = bodyNumberText(value)) }
 
-    /** 고른 성별을 다시 누르면 선택을 지운다. 가입 화면과 같다. */
-    fun onSexChange(value: Sex) = editBody(null) { it.copy(sex = value.takeIf { sex -> sex != it.sex }) }
+    /**
+     * 성별은 셋 중 하나를 고른다. 넣지 않은 계정은 "선택 안 함"이 골라진 모양이라(비어 있음과 같다), 저장된 값이 비어 있을 때
+     * "선택 안 함"을 고르면 비운 채로 둔다.
+     */
+    fun onSexChange(value: Sex) =
+        editBody(null) {
+            it.copy(sex = value.takeUnless { sex -> sex == Sex.UNSPECIFIED && state.value.account.sex == null })
+        }
 
     /** 저장된 값과 다른 칸만 저장한다. 범위 밖 칸이 있으면 저장하지 않고 그 칸에 오류를 보인다. */
     fun saveBody() {

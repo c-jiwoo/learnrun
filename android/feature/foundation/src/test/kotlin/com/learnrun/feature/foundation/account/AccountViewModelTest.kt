@@ -167,7 +167,7 @@ class AccountViewModelTest {
 
         account.value = savedBody
 
-        assertEquals(ProfileBodyForm(heightCm = "170", sex = Sex.FEMALE), vm.state.value.body)
+        assertEquals(ProfileBodyForm(heightCm = "170.0", sex = Sex.FEMALE), vm.state.value.body)
     }
 
     @Test
@@ -180,6 +180,31 @@ class AccountViewModelTest {
 
         assertEquals(listOf(ProfileBodyChange(sex = Patch.Set(Sex.UNSPECIFIED))), bodySaves)
         assertTrue(vm.state.value.bodySaved)
+    }
+
+    @Test
+    fun `성별을 넣지 않은 계정에서 선택 안 함을 눌러도 바뀐 것이 없다`() {
+        account.value = AccountSnapshot(heightCm = 172.0)
+        val vm = bodyViewModel()
+        assertEquals("172.0", vm.state.value.body.heightCm)
+
+        vm.onSexChange(Sex.UNSPECIFIED)
+
+        assertEquals(null, vm.state.value.body.sex)
+        assertEquals(ProfileBodyForm(heightCm = "172.0"), vm.state.value.body)
+    }
+
+    @Test
+    fun `키를 그대로 두면 0_1cm보다 잘게 저장된 값도 다시 저장하지 않는다`() {
+        account.value = savedBody.copy(heightCm = 172.25)
+        val vm = bodyViewModel()
+        assertEquals("172.3", vm.state.value.body.heightCm)
+
+        vm.onHeightChange("172.3")
+        vm.onSexChange(Sex.MALE)
+        vm.saveBody()
+
+        assertEquals(listOf(ProfileBodyChange(sex = Patch.Set(Sex.MALE))), bodySaves)
     }
 
     @Test

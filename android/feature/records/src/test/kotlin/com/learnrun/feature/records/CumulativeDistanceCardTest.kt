@@ -86,7 +86,7 @@ class CumulativeDistanceCardTest {
         }
         compose.onNodeWithText("4.00 km").performScrollTo().assertIsDisplayed()
         // 내 위치 문구는 마지막으로 지난 대상(한라산) 기준 한 줄이다. 저장소가 고른 둘째 줄은 두지 않는다.
-        compose.onNodeWithText("한라산 높이 2개만큼 달렸어요").assertIsDisplayed()
+        compose.onNodeWithText("한라산 높이의 2배를 달렸어요").assertIsDisplayed()
         compose.onNodeWithText(repository.second.displayValue).assertDoesNotExist()
         compose.onNodeWithText("다음 목표까지 4.85km").assertExists()
         compose.onNodeWithTag("records_home").performScrollToNode(hasTestTag("record_${detail.runId}"))
@@ -102,15 +102,15 @@ class CumulativeDistanceCardTest {
             }
         }
         compose.onNodeWithText("37.42 km").assertIsDisplayed()
-        compose.onNodeWithText("마리아나 해구 깊이 3개만큼 달렸어요").assertIsDisplayed()
+        compose.onNodeWithText("마리아나 해구 깊이의 3배를 달렸어요").assertIsDisplayed()
         compose.onNodeWithText("다음 목표까지 44.6km").assertExists()
         compose.onNodeWithText("한라산").performSemanticsAction(SemanticsActions.OnClick)
-        compose.onNodeWithText("한라산 높이 19개만큼 달렸어요").assertIsDisplayed()
+        compose.onNodeWithText("한라산 높이의 19배를 달렸어요").assertIsDisplayed()
         compose.onNodeWithText("35.5km 더 달렸어요").assertExists()
         compose.onNodeWithText("제주 올레길 완주").performSemanticsAction(SemanticsActions.OnClick)
         compose.onNodeWithText("400km 남았어요").assertExists()
         compose.onNodeWithTag("records_cumulative_distance_tap").performClick()
-        compose.onNodeWithText("마리아나 해구 깊이 3개만큼 달렸어요").assertIsDisplayed()
+        compose.onNodeWithText("마리아나 해구 깊이의 3배를 달렸어요").assertIsDisplayed()
         compose.onNodeWithText("다음 목표까지 44.6km").assertExists()
     }
 
@@ -152,7 +152,7 @@ class CumulativeDistanceCardTest {
             }
         }
         compose.onNodeWithText("84.00 km").assertIsDisplayed()
-        compose.onNodeWithText("파나마 운하 1.0번만큼 달렸어요").assertIsDisplayed()
+        compose.onNodeWithText("파나마 운하의 1.0배를 달렸어요").assertIsDisplayed()
         compose.onNodeWithText("다음 목표까지 80.8km").assertExists()
     }
 

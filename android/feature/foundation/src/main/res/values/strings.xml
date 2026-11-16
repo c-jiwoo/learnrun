@@ -6,12 +6,10 @@
     <string name="consent_settings_kind_training">서비스 개선에 활용</string>
     <string name="consent_settings_required">가입 때 필수</string>
     <string name="consent_settings_optional">선택</string>
-    <string name="consent_settings_ai_feedback_off">거두면 다음 러닝부터 보내지 않고 기본 안내만 보여 줘요. 계정과 다른 기능은 그대로예요.</string>
-    <string name="consent_settings_training_off">켜면 그 뒤 시작한 러닝부터 학습에 써요.</string>
     <string name="consent_settings_history">동의·철회 기록 보기</string>
     <string name="consent_status_granted_on">%1$d월 %2$d일에 동의했어요</string>
     <string name="consent_kind_ai_feedback">AI 피드백용 건강 정보 외부 전송</string>
-    <string name="consent_kind_ai_feedback_summary">러닝이 끝나면 달린 시간·거리·페이스·케이던스, 체감 강도·피로도·통증 부위, 워치 심박 변화를 AI 코치에게 보내 피드백을 받아요. 위치 좌표와 이름은 보내지 않아요.</string>
+    <string name="consent_kind_ai_feedback_summary">러닝이 끝나면 달린 시간·거리·페이스·케이던스, 체감 강도·피로도·통증 부위, 워치 심박 변화를 AI 코치에게 보내 피드백을 받아요.</string>
     <string name="consent_kind_training">서비스 개선에 활용</string>
     <string name="consent_kind_training_summary">심박수·페이스·체감 강도를 AI 코치 피드백 품질을 높이는 데 써요. 2년 보관한 뒤 바로 지워요.</string>
     <string name="consent_status_granted">동의했어요</string>
@@ -22,7 +20,9 @@
     <string name="consent_action_withdraw">철회하기</string>
     <string name="consent_action_agree">동의하기</string>
     <string name="consent_withdraw_confirm_title">동의를 철회할까요?</string>
-    <string name="consent_withdraw_confirm_message">철회한 뒤 시작하는 러닝부터 이 용도로 쓰지 않아요. 이미 만든 기록과 피드백은 그대로 남아요.</string>
+    <!-- 철회 확인 창 본문. 동의마다 철회하면 무엇이 달라지는지 쓴다 -->
+    <string name="consent_withdraw_confirm_message_ai_feedback">다음 러닝부터 보내지 않고 기본 안내만 보여 줘요. 이미 받은 피드백은 남아요</string>
+    <string name="consent_withdraw_confirm_message_training">다음 러닝부터 서비스 개선에 쓰지 않아요</string>
     <string name="consent_withdraw_confirm">철회하기</string>
     <string name="consent_withdraw_cancel">취소</string>
     <string name="consent_message_version_changed">동의 문구가 바뀌었어요. 새 문구를 확인하고 다시 동의해 주세요.</string>
@@ -126,7 +126,7 @@
     <string name="profile_body_title">개인 정보</string>
     <string name="profile_avatar_change">프로필 사진 바꾸기</string>
     <string name="profile_avatar_title">프로필 사진</string>
-    <string name="profile_avatar_message">사진은 내 프로필에서만 보여요. 다른 기기에서 같은 계정으로 로그인해도 같은 사진이 보여요.</string>
+    <string name="profile_avatar_message">다른 사람에게는 보이지 않아요</string>
     <string name="profile_avatar_pick">앨범에서 사진 고르기</string>
     <string name="profile_avatar_delete">사진 지우기</string>
     <string name="profile_avatar_problem_title">사진을 바꾸지 못했어요</string>
@@ -139,33 +139,33 @@
     <string name="profile_height">키</string>
     <string name="profile_height_unit">cm</string>
     <string name="profile_body_save">저장</string>
-    <string name="profile_body_saved">개인 정보를 저장했어요.</string>
-    <string name="profile_body_help">맞춤 스테이지와 칼로리 계산에 참고해요. 체중을 바꾸면 기록 탭 칼로리·체중에도 남아요.</string>
+    <string name="profile_body_saved">개인 정보를 저장했어요</string>
+    <string name="profile_body_help">바꾼 체중은 기록 탭에도 남아요</string>
     <string name="profile_login_account">로그인 계정</string>
     <string name="profile_login_provider_google">Google</string>
     <string name="account_nickname_save">저장</string>
-    <string name="account_nickname_saved">닉네임을 바꿨어요.</string>
-    <string name="account_nickname_help">한글·영문·숫자 2~12자로 정해요. 코치가 이 이름으로 불러요.</string>
+    <string name="account_nickname_saved">닉네임을 바꿨어요</string>
+    <string name="account_nickname_help">한글·영문·숫자 2~12자</string>
     <string name="account_nickname_count">%1$d/%2$d</string>
 
-    <string name="account_logout_message">이 기기 화면에서 기록이 사라져요. 같은 계정으로 다시 로그인하면 스테이지와 기록을 그대로 볼 수 있어요.</string>
+    <string name="account_logout_message">같은 계정으로 다시 로그인하면 기록을 그대로 볼 수 있어요</string>
     <string name="account_logout_button">로그아웃</string>
     <string name="account_logout_confirm_title">로그아웃할까요?</string>
     <string name="account_logout_unsynced_title">아직 올라가지 않은 기록이 있어요</string>
-    <string name="account_logout_unsynced_message">올린 뒤 로그아웃하거나 이 기기에 그대로 둘 수 있어요. 기기에 둔 기록은 같은 계정으로 다시 로그인해야 보여요.</string>
+    <string name="account_logout_unsynced_message">기기에 둔 기록은 같은 계정으로 다시 로그인해야 보여요</string>
     <string name="account_logout_upload_first">올리고 로그아웃</string>
     <string name="account_logout_keep_local">기기에 두고 로그아웃</string>
     <string name="account_logout_upload_failed_title">기록을 다 올리지 못했어요</string>
-    <string name="account_logout_upload_failed_message">연결을 확인하고 다시 시도하거나, 기기에 두고 로그아웃할 수 있어요.</string>
+    <string name="account_logout_upload_failed_message">인터넷 연결을 확인해 주세요</string>
 
     <string name="account_delete_button">탈퇴</string>
     <string name="account_delete_first_title">탈퇴할까요?</string>
-    <string name="account_delete_first_message">잠깐 쉬고 싶다면 로그아웃만 해도 돼요. 기록은 그대로 남아 있어요.</string>
+    <string name="account_delete_first_message">로그아웃만 하면 기록은 그대로 남아요</string>
     <string name="account_delete_continue">탈퇴 계속하기</string>
     <string name="account_delete_logout_only">로그아웃만 하기</string>
     <string name="account_delete_final_title">정말 지울까요?</string>
     <string name="account_delete_fact_data">스테이지, 러닝 기록, XP가 모두 지워져요</string>
-    <string name="account_delete_fact_login">탈퇴를 요청하면 이 계정으로 다시 로그인할 수 없어요</string>
+    <string name="account_delete_fact_login">30일 동안은 같은 계정으로 다시 가입할 수 없어요</string>
     <string name="account_delete_fact_purge">30일 동안 보관한 뒤 개인 데이터를 완전히 지워요</string>
     <string name="account_delete_acknowledge">모두 지워진다는 걸 확인했어요</string>
     <string name="account_delete_confirm">탈퇴</string>
@@ -174,7 +174,7 @@
     <string name="account_reset_button">기록 초기화</string>
     <string name="account_reset_step">기록 초기화 · %1$d/%2$d</string>
     <string name="account_reset_first_title">기록을 처음부터 다시 시작할까요?</string>
-    <string name="account_reset_first_message">계정은 그대로 두고 지금까지 쌓은 기록을 지워요. 지우고 나면 온보딩부터 다시 시작해요.</string>
+    <string name="account_reset_first_message">지우고 나면 온보딩부터 다시 시작해요</string>
     <string name="account_reset_deleted_label">지워지는 것</string>
     <string name="account_reset_deleted_runs">러닝 기록, 스테이지, 측정 결과</string>
     <string name="account_reset_deleted_rewards">XP, 연속 기록, 주간 가이드</string>
@@ -188,7 +188,8 @@
     <string name="account_reset_final_title">정말 초기화할까요?</string>
     <string name="account_reset_fact_undo">지운 기록은 되돌릴 수 없어요</string>
     <string name="account_reset_fact_devices">다른 기기에서는 로그아웃돼요</string>
-    <string name="account_reset_fact_onboarding">초기화가 끝나면 온보딩 화면으로 이동해요</string>
+    <!-- 초기화는 계정·닉네임이 남아 탈퇴 체크("모두 지워진다")와 나눈다 -->
+    <string name="account_reset_acknowledge">되돌릴 수 없다는 걸 확인했어요</string>
     <string name="account_reset_confirm">기록 초기화</string>
 
     <string name="account_cancel">취소</string>
@@ -234,24 +235,20 @@
     <string name="permission_settings_denied">꺼짐</string>
     <string name="permission_settings_while_in_use">사용 중에만</string>
     <string name="permission_settings_location_always_note">항상 허용 · 화면을 꺼도 거리와 페이스를 재요</string>
-    <string name="permission_settings_location_while_in_use_note">앱 사용 중에만 허용 · 화면이 꺼지면 기록이 끊길 수 있어요</string>
+    <string name="permission_settings_location_while_in_use_note">화면이 꺼지면 기록이 끊길 수 있어요</string>
     <string name="permission_settings_location_none_note">위치가 없으면 러닝을 기록할 수 없어요</string>
-    <string name="permission_settings_activity_note">멈췄는지, 계속 달리는지 알아채요</string>
-    <string name="permission_settings_activity_denied_note">꺼져 있어서 케이던스를 기록하지 않아요. 러닝 기록에는 문제없어요.</string>
-    <string name="permission_settings_notification_note">러닝 알림과 진행 중 알림을 보여 줘요</string>
-    <string name="permission_settings_notification_denied_note">꺼져 있어서 러닝 알림을 받을 수 없어요. 러닝 기록에는 문제없어요.</string>
+    <string name="permission_settings_activity_note">걸음 수와 케이던스를 재요</string>
+    <string name="permission_settings_activity_denied_note">걸음 수와 케이던스를 기록하지 않아요</string>
+    <string name="permission_settings_notification_note">러닝 알림과 달리는 중 기록 상태를 보여 줘요</string>
+    <string name="permission_settings_notification_denied_note">러닝 알림을 받을 수 없어요</string>
     <string name="permission_settings_open_os">휴대폰 설정에서 허용하기</string>
-    <string name="permission_settings_refresh_note">휴대폰 설정에서 바꾸고 돌아오면 상태를 다시 읽어요.</string>
 
-    <!-- 설정 > 권한·기록 안정성 > 기록이 끊겨요 (FR-011) -->
-    <string name="permission_settings_battery">기록이 끊겨요</string>
-    <string name="permission_settings_battery_exempt">배터리 최적화에서 빼기</string>
-    <string name="permission_settings_battery_exempt_note">화면이 꺼져도 런런이 멈추지 않아요</string>
+    <!-- 설정 > 권한·기록 안정성 > 배터리 (FR-011). 행을 누르면 배터리 안내를 연다 -->
+    <string name="permission_settings_battery">배터리</string>
+    <string name="permission_settings_battery_exempt">배터리 최적화 끄기</string>
+    <string name="permission_settings_battery_exempt_note">화면이 꺼져도 기록이 멈추지 않아요</string>
     <string name="permission_settings_battery_set">설정됨</string>
     <string name="permission_settings_battery_check">확인 필요</string>
-    <string name="permission_settings_battery_samsung">삼성 절전 예외 앱</string>
-    <string name="permission_settings_battery_samsung_note">배터리 &gt; 백그라운드 사용 제한</string>
-    <string name="permission_settings_battery_guide">방법 보기</string>
 
     <!-- 배터리 안내 (US3, FR-011). 직접 제외 요청은 쓰지 않고 설정 화면으로만 안내한다(research 9절). -->
     <string name="battery_guide_title">배터리 최적화를\n꺼 주세요</string>
@@ -266,9 +263,13 @@
     <string name="battery_guide_open_app_details">앱 정보 열기</string>
     <string name="battery_guide_done">설정했어요</string>
     <string name="battery_guide_skip">나중에</string>
+    <!-- 설정에서 다시 열었을 때 아래 버튼. 첫 실행 흐름은 "나중에"다 -->
+    <string name="battery_guide_close">닫기</string>
+    <!-- 배터리 최적화가 이미 꺼져 있을 때 제목 -->
+    <string name="battery_guide_title_done">배터리 최적화가\n꺼져 있어요</string>
     <string name="battery_guide_settings_unavailable">설정 화면을 열지 못했어요. 설정 앱 &gt; 앱에서 LearnRun을 찾아 주세요.</string>
     <!-- 013 설정 · 워치·Health Connect(Figma 187:2) -->
-    <string name="watch_settings_title">연결</string>
+    <string name="watch_settings_title">갤럭시 워치</string>
     <string name="watch_settings_watch_title">갤럭시 워치</string>
     <string name="watch_settings_watch_summary">워치4 이후 모델 · 달리는 동안 심박을 함께 기록해요</string>
     <string name="watch_status_connected">연결됨</string>
@@ -278,23 +279,20 @@
     <string name="watch_guide_no_watch">갤럭시 워치4 이후 모델을 휴대폰과 먼저 연결해 주세요</string>
     <string name="watch_guide_unsupported">지원하지 않는 워치예요. 갤럭시 워치4 이후 모델에서 쓸 수 있어요</string>
     <string name="watch_guide_app_not_installed">워치에 런런 앱을 설치해 주세요</string>
-    <string name="watch_guide_unreachable">워치와 연결이 끊겼어요. 워치가 켜져 있고 휴대폰과 가까이 있는지 확인해 주세요</string>
+    <string name="watch_guide_unreachable">워치가 켜져 있고 휴대폰 가까이 있는지 확인해 주세요</string>
     <string name="watch_guide_exercise_permission">워치에서 런런 앱의 심박·운동 측정 권한을 허용해 주세요</string>
     <string name="watch_steps_title">이렇게 연결해요</string>
-    <string name="watch_step_install_title">워치에 런런 앱 설치</string>
+    <string name="watch_step_install_title">워치에 앱 설치</string>
     <string name="watch_step_install_body">휴대폰과 짝지은 워치의 Play 스토어에서 받아요</string>
     <string name="watch_step_permission_title">워치 측정 권한 허용</string>
-    <string name="watch_step_permission_body">심박과 운동 측정을 허용해 주세요</string>
     <string name="watch_step_health_title">Health Connect 읽기 허용</string>
-    <string name="watch_step_health_body">심박과 체중을 런런이 읽을 수 있게 해요</string>
     <string name="health_connect_heart_rate">Health Connect 심박</string>
-    <string name="health_connect_heart_rate_body">끊긴 구간을 나중에 채워요</string>
+    <string name="health_connect_heart_rate_body">워치 심박이 끊긴 구간을 채워요</string>
     <string name="health_connect_heart_rate_body_unlinked">워치를 연결하면 켤 수 있어요</string>
     <string name="health_connect_weight">Health Connect 체중</string>
-    <string name="health_connect_weight_body">프로필 체중과 함께 추이에 보여요</string>
+    <string name="health_connect_weight_body">기록 탭 체중 그래프에 보여요</string>
     <string name="health_connect_on">켜짐</string>
     <string name="health_connect_off">꺼짐</string>
-    <string name="health_connect_guide_denied">끊긴 구간 채우기와 체중 읽기는 Health Connect 권한이 있어야 해요</string>
     <string name="health_connect_guide_weight_denied">체중은 권한이 없어 읽지 못해요</string>
     <string name="health_connect_guide_unavailable">Health Connect를 설치하면 켤 수 있어요</string>
     <string name="watch_action_connect">갤럭시 워치 연결</string>

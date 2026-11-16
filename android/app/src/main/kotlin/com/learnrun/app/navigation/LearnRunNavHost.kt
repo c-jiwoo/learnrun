@@ -151,6 +151,7 @@ import com.learnrun.feature.assessment.guide.FirstAssessmentGuideCard
 import com.learnrun.feature.assessment.locked.StageLockedContent
 import com.learnrun.feature.feedback.AiFeedbackConsentNotice
 import com.learnrun.feature.foundation.battery.BatteryGuideRoute
+import com.learnrun.feature.foundation.battery.rememberBatteryOptimizationOff
 import com.learnrun.feature.foundation.permission.PermissionFlowRoute
 import com.learnrun.feature.foundation.permission.PermissionSettingsRoute
 import com.learnrun.feature.foundation.permission.rememberPermissionActionLauncher
@@ -164,6 +165,7 @@ import com.learnrun.feature.prerun.PreRunViewModel
 import com.learnrun.feature.prerun.usecase.ObservePreRunState
 import com.learnrun.feature.prerun.usecase.PreRunDraftSession
 import com.learnrun.feature.prerun.usecase.StartRun
+import com.learnrun.feature.records.detail.MeasurementResultCard
 import com.learnrun.feature.records.detail.RecordDetailRoute
 import com.learnrun.feature.records.detail.RecordDetailSlots
 import com.learnrun.feature.records.detail.RecordDetailViewModel
@@ -403,7 +405,7 @@ fun LearnRunNavHost(
         null,
     // 009 지표 그래프(결과 화면 "자세히 보기"·011 기록 상세 그래프). null이면 등록하지 않는다.
     metricsScreen: (@Composable (runId: String, onBack: () -> Unit) -> Unit)? = null,
-    // 011 기록 상세를 009 결과 화면(기록 상세 모드)으로 그린다(009 US6, 2026-11-16). 측정 기록이면 [assessmentDetail]을 그린다.
+    // 011 기록 상세를 009 결과 화면(기록 상세 모드)으로 그린다(009 US6, 2026-11-16). 측정 기록이면 판정 자리에 [assessmentDetail](측정 결과 카드)을 둔다.
     // null이면 예전 011 상세를 그대로 쓴다(화면 뼈대 테스트).
     recordResultScreen: (
         @Composable (
@@ -877,13 +879,16 @@ fun LearnRunNavHost(
                     CompositionLocalProvider(LocalNavIslandInset provides tabInset) {
                         val id = Id.parse(rawId).getOrNull()
                         if (signedIn && stageAccountId != null && id != null && records != null && resultSeen != null) {
-                            // 003 측정 체감 강도는 report가 아니라 MeasurementResult에 저장된다.
-                            val assessmentExertion =
+                            // 003 측정 결과(버틴 시간·편한 페이스·체감 강도)는 report가 아니라 MeasurementResult에 저장된다.
+                            // 첫 조회 전(null)과 "측정 기록 없음"을 나눠, 불러오는 동안 "찾을 수 없어요"가 깜박이지 않게 한다.
+                            val history =
                                 key(stageAccountId, id) {
                                     val historyFlow = remember(assessment) { assessment?.observeHistory() ?: flowOf(emptyList()) }
-                                    val history by historyFlow.collectAsStateWithLifecycle(initialValue = emptyList())
-                                    history.firstOrNull { it.runId == id }?.perceivedExertion
+                                    val loaded by historyFlow.collectAsStateWithLifecycle(initialValue = null)
+                                    loaded
                                 }
+                            val measurement = history?.firstOrNull { it.runId == id }
+                            val assessmentExertion = measurement?.perceivedExertion
                             val model =
                                 viewModel<RecordDetailViewModel>(recordsOwner, key = "record-detail-$id") {
                                     RecordDetailViewModel(id, records, resultSeen) { runId, level -> updateRecordRpe(runId, level) }
@@ -925,13 +930,14 @@ fun LearnRunNavHost(
                                 }
                             }
                             if (recordResultScreen != null) {
-                                // 기록 유지·기록 도전은 결과 화면과 같은 화면이다. 열람 표시는 011 상세가 하던 대로 남긴다.
+                                // 기록 유지·기록 도전·측정 모두 결과 화면과 같은 화면이다. 측정은 판정 자리에 측정 결과를 둔다(2026-11-16).
+                                // 열람 표시는 011 상세가 하던 대로 남긴다.
                                 LaunchedEffect(id, resultSeen) { resultSeen.markSeen(id, ViewOrigin.RECORD_DETAIL) }
                                 recordResultScreen(
                                     rawId,
                                     { navController.popBackStack() },
                                     { navController.navigate(LearnRunRoutes.settingsItem(SettingsItem.CONSENT)) },
-                                    oldDetail,
+                                    { MeasurementResultCard(measurement, loading = history == null) },
                                 )
                             } else {
                                 oldDetail()
@@ -1081,7 +1087,8 @@ fun LearnRunNavHost(
                     val voiceOn = voiceGuidance?.enabled?.collectAsStateWithLifecycle()
                     val scope = rememberCoroutineScope()
                     SettingsScreen(
-                        summary = settingsSummary?.invoke() ?: SettingsSummary(),
+                        // 배터리 최적화는 OS 값이라 화면에 돌아올 때마다 다시 읽는다.
+                        summary = (settingsSummary?.invoke() ?: SettingsSummary()).copy(batteryExempt = rememberBatteryOptimizationOff()),
                         onItemClick = { item -> navController.navigate(LearnRunRoutes.settingsItem(item)) },
                         voiceGuideOn = voiceOn?.value,
                         onVoiceGuideChange = { on -> voiceGuidance?.let { scope.launch { it.setEnabled(on) } } },
@@ -1498,7 +1505,7 @@ fun LearnRunNavHost(
 
                         // 설정에서 다시 연 배터리 안내는 끝나면 이전 화면으로 돌아간다(FR-011).
                         item == SettingsItem.BATTERY -> {
-                            BatteryGuideRoute(provider = permissionStateProvider, onFinished = onBack, onBack = onBack)
+                            BatteryGuideRoute(provider = permissionStateProvider, onFinished = onBack, onBack = onBack, fromSettings = true)
                         }
 
                         else -> {

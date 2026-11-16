@@ -21,6 +21,7 @@
     <!-- 결과 화면 머리(디오라마). 종류 · 단계 · 목표 -->
     <string name="report_hero_kind_maintenance">기록 유지</string>
     <string name="report_hero_kind_challenge">기록 도전</string>
+    <string name="report_hero_kind_assessment">측정</string>
     <string name="report_ratio_label">목표 페이스 유지</string>
     <string name="report_threshold">%1$d%% 이상</string>
     <string name="report_percent">%1$d%%</string>

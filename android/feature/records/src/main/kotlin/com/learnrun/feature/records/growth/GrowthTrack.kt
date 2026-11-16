@@ -87,8 +87,6 @@ internal fun paceMark(secondsPerKm: Double): String {
     return String.format(Locale.US, "%d'%02d\"", total / SECONDS_PER_MINUTE, total % SECONDS_PER_MINUTE)
 }
 
-internal fun shortDate(date: LocalDate): String = "${date.monthValue}/${date.dayOfMonth}"
-
 internal fun dotDate(date: LocalDate): String = "${date.monthValue}.${date.dayOfMonth}"
 
 /** 차이가 0이 아니면 좋아진 쪽이 양수인 차이. 거리 고정은 시간이 줄수록 좋다. */
