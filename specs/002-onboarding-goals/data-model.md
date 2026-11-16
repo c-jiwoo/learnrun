@@ -10,7 +10,7 @@
 | `continuousRunAnswerMinutes` | 맞춤 질문(2026-11-16 삭제, 쓰지 않음) | 0·5·10·20·30 중 하나. "잘 모르겠어요"는 0이고 NEW에서만 가능(FR-002, research R2) |
 | `axis` | 목표 화면 | 필수. 기본값은 경험별 추천(FR-004). 프로필 목표 종류를 그대로 저장하고, 스테이지 축은 아래 §1.1 규칙으로 바꿔 쓴다(FR-009·027) |
 | `targetDistanceMeters` | 목표 화면(RECORD) | RECORD면 필수, 그 외 null. 프리셋 1000·3000·5000·10000·21097.5·42195 또는 1000~42000의 500 배수(FR-007) |
-| `goal` | 목표 화면 | 축별 표현은 research R4(001 계약 1.1.0의 선택 필드). DURATION `durationMs` 10~120분·5분 배수(FR-006). DISTANCE `distanceMeters`는 위 거리 규칙. RECORD는 `distanceMeters` 필수, `targetTimeMs`는 선택이며 있으면 그 거리의 세계 기록보다 느리고 목표 거리 km × 900초 이하(FR-008, 2026-11-06 변경). WEIGHT `targetWeightKg`(< `currentWeightKg`)와 `periodWeeks`(4~24)는 각각 선택(FR-010·012) |
+| `goal` | 목표 화면 | 축별 표현은 research R4(001 계약 1.1.0의 선택 필드). DURATION `durationMs` 10~240분·5분 배수(FR-006, 2026-11-16 120분에서 올림). DISTANCE `distanceMeters`는 위 거리 규칙. RECORD는 `distanceMeters` 필수, `targetTimeMs`는 선택이며 있으면 그 거리의 세계 기록보다 느리고 목표 거리 km × 900초 이하(FR-008, 2026-11-06 변경). WEIGHT `targetWeightKg`(< `currentWeightKg`)와 `periodWeeks`(4~24)는 각각 선택(FR-010·012) |
 | `currentWeightKg` | 체중 입력 | WEIGHT면 필수. 30.0~200.0, 소수 첫째 자리까지(FR-010). 002가 직접 patch하지 않고 011 `WeightRecordRepository.addManual`이 체중 기록과 함께 쓴다(§4) |
 | `weeklyFrequency` | 주간 빈도 | 1~7 정수(2026-11-03 변경), 기본값 NEW·PAST 2, CURRENT 3(FR-014·015) |
 | `notificationTime`, `notificationDays` | 012 알림 안내 | 002가 쓰지 않는다. 012 `NotificationSettingsRepository.save`가 켤 때 저장한다(FR-025·026, §4) |

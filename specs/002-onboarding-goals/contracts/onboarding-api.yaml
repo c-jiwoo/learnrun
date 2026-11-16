@@ -1,13 +1,15 @@
 openapi: 3.1.0
 info:
   title: Learn Run 002 온보딩 API (001 확장)
-  version: 1.1.0
+  version: 1.2.0
   description: >-
     001 openapi.yaml에 더하는 경로와 스키마만 담는다. 인증·오류·동기화 규칙은 001을 따른다.
     프로필 값은 001 PATCH /me/profile, 목표 변경 예약은 001 POST /me/foundation:sync로 저장한다.
     이 spec은 그 두 경로와 PUT /me/onboarding에 같은 목표 범위 검사(GoalInputPolicy)를 더한다.
     위반은 422이며 error.details.code가 GoalValidationCode, error.details.field가 위반 필드다.
     스테이지 상태가 있는 사용자의 축·목표·목표 거리·주간 빈도 직접 PATCH는 001대로 422 RESERVATION_REQUIRED다.
+    1.2.0(2026-11-16, 002 FR-006)은 DURATION 고정 시간 상한을 120분에서 240분으로 넓힌 minor 개정이다.
+    기존 값은 모두 새 범위 안이라 이전 앱 요청도 그대로 받는다. 설정 화면의 필수 칸(FR-030)은 앱 화면 규칙이라 서버 검사는 바꾸지 않는다.
 servers:
   - url: http://localhost:8080/api/v1
     description: 로컬 개발
@@ -88,7 +90,7 @@ components:
     GoalValidationCode:
       type: string
       description: >-
-        422 error.details.code. 초안 범위는 research R13. DURATION 10~120분·5분 단위,
+        422 error.details.code. 초안 범위는 research R13. DURATION 10~240분·5분 단위(1.2.0, 2026-11-16에 120분에서 넓힘),
         거리 1~42.195km·0.1km 단위(프리셋 21.0975·42.195 허용, 2026-11-16 0.5km에서 변경), 목표 기록은 세계 기록보다 느리고 1km당 15분 이하
         (2026-11-06에 1km당 2분 하한을 세계 기록 기준으로 바꿈. 남자 세계 기록, 트랙 1500·3000·5000·10000m와 도로 하프·마라톤,
         사이 거리는 log(거리) 기준 VDOT 보간, 범위 밖은 가장 가까운 기록. 표와 VDOT는 004 서버 여정 규칙과 같은 구현.

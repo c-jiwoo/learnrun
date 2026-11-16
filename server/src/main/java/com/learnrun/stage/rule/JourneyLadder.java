@@ -24,7 +24,7 @@ public final class JourneyLadder {
 
   public static final int MAX_STAGES = 30;
   public static final long MIN_DURATION_MS = 60_000;
-  public static final long MAX_DURATION_MS = 7_200_000;
+  public static final long MAX_DURATION_MS = 14_400_000;
   public static final double MIN_DISTANCE_METERS = 100;
   public static final double MAX_DISTANCE_METERS = 42_195;
   static final long MIN_RECORD_MS = 1_000;

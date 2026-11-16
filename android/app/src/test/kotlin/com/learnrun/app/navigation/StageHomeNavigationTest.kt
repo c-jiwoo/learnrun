@@ -349,14 +349,14 @@ class StageHomeNavigationTest {
     }
 
     @Test
-    fun `120분 상한에서도 홈과 현재 단계 유지 선택이 열려 있다`() {
-        show(FakeTodayRunPlanReader(maximumStagePlan(firstStage = 1, firstDurationMs = 7_140_000)))
+    fun `240분 상한에서도 홈과 현재 단계 유지 선택이 열려 있다`() {
+        show(FakeTodayRunPlanReader(maximumStagePlan(firstStage = 1, firstDurationMs = 14_340_000)))
         composeRule.onNodeWithTag("stage_current_stage").assertTextContains("2", substring = true)
         openSheet("stage_node_current")
         composeRule.onNodeWithTag("stage_start_run").assertIsEnabled()
         openStageStart()
         composeRule.onNodeWithTag("stage_selection_stage_label").assertTextEquals("스테이지")
-        composeRule.onNodeWithTag("stage_selection_goal").assertTextContains("120", substring = true)
+        composeRule.onNodeWithTag("stage_selection_goal").assertTextContains("240", substring = true)
         composeRule.onNodeWithTag("stage_selection_challenge").assertDoesNotExist()
         composeRule.onNodeWithTag("stage_selection_next_goal").performScrollTo().assertIsDisplayed()
         composeRule.onNodeWithTag("stage_selection_locked").assertDoesNotExist()

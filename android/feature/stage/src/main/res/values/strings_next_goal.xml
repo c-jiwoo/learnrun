@@ -38,7 +38,7 @@
     <string name="next_goal_direct_invalid">숫자로 넣어 주세요</string>
     <string name="next_goal_direct_out_of_range">이번 여정에서 닿을 수 있는 범위 밖이에요</string>
     <string name="next_goal_intermediate_body">30단계로는 최종 목표 %1$s까지 닿지 않아요. 이번 여정에서 닿을 목표를 골라요.</string>
-    <string name="next_goal_error_range">목표가 정할 수 있는 범위를 벗어났어요. 시간은 120분, 거리는 42.195km까지이고 기록은 세계 기록보다 느려야 해요.</string>
+    <string name="next_goal_error_range">목표가 정할 수 있는 범위를 벗어났어요. 시간은 240분, 거리는 42.195km까지이고 기록은 세계 기록보다 느려야 해요.</string>
     <string name="next_goal_error_not_awaiting">이미 새 여정을 시작했거나 여정 마지막 단계를 아직 깨지 않았어요.</string>
     <string name="next_goal_error_failed">다음 목표를 불러오지 못했어요. 잠시 후 다시 시도해 주세요.</string>
     <string name="next_goal_retry">다시 시도</string>
