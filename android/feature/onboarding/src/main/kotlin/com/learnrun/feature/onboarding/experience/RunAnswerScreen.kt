@@ -66,7 +66,6 @@ fun RunAnswerScreen(
         step = OnboardingStep.RUN_ANSWER,
         scene = FirstRunScene.RUN_ANSWER,
         title = stringResource(R.string.onboarding_run_answer_title),
-        message = stringResource(R.string.onboarding_run_answer_description),
         missing = state.missing,
         missingTag = RunAnswerTestTags.MISSING,
         saveFailed = state.saveFailed,

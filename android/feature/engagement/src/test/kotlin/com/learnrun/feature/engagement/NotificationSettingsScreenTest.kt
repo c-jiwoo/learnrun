@@ -139,7 +139,7 @@ class NotificationSettingsScreenTest {
     fun `요일 없이 켜려 하면 하루 이상 고르라고 안내한다`() {
         show(NotificationSettingsUiState.initial().copy(daysRequired = true))
 
-        composeRule.onNodeWithText("켜려면 요일을 하루 이상 골라 주세요").assertIsDisplayed()
+        composeRule.onNodeWithText("요일을 하루 이상 골라 주세요").assertIsDisplayed()
     }
 
     @Test
