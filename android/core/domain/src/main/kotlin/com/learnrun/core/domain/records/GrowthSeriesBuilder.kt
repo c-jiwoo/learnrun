@@ -156,8 +156,24 @@ class GrowthSeriesBuilder {
             fixedDurationMs = selectedFixed,
             availableFixedDurationsMs = fixedDurations,
             journeyKinds = journeys.associate { it.id to it.kind },
+            journeys = journeys.associate { it.id to GrowthJourney(it.id, it.kind, it.axis, it.fixedGoal, it.startedAt, it.endedAt) },
+            startGoal = stage?.let { GrowthStartGoal(it.firstStageNumber, it.firstStageGoal) },
+            journeyBests = journeyBests(points),
         )
     }
+
+    /** 기록 도전의 저장값만으로 여정별 최고 기록을 고른다. 측정 점과 값이 없는 점은 쓰지 않는다. */
+    private fun journeyBests(points: List<GrowthPoint>): Map<Id, GrowthJourneyBest> =
+        points
+            .filter {
+                it.runKind == RunKind.CHALLENGE && it.journeyId != null && it.valueState == GrowthValueState.VALUE && it.value != null &&
+                    (it.metric == GrowthMetric.FIXED_TIME_DISTANCE || it.metric == GrowthMetric.RECORD_ACTUAL)
+            }.groupBy { checkNotNull(it.journeyId) }
+            .mapValues { (_, values) ->
+                val metric = values.first().metric
+                val same = values.filter { it.metric == metric }.mapNotNull { it.value }
+                GrowthJourneyBest(metric, if (metric == GrowthMetric.RECORD_ACTUAL) same.min() else same.max())
+            }
 
     /** 지금 여정의 성장세 축과 고정값. 프로필만 바뀌고 새 여정이 아직 없으면 지금 여정 그대로다(FR-012). */
     private fun current(
@@ -267,6 +283,7 @@ class GrowthSeriesBuilder {
                 else -> GrowthValueState.INCOMPLETE
             }
         return point(run, null, Axis.DURATION, GrowthMetric.FIXED_TIME_DISTANCE, stored?.distanceMeters, state, fixedDurationMs)
+            .copy(partialDistanceMeters = run.tracking.distanceMeters.takeIf { state == GrowthValueState.INCOMPLETE })
     }
 
     private fun actual(
