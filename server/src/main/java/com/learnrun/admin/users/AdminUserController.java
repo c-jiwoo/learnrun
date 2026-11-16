@@ -2,6 +2,8 @@ package com.learnrun.admin.users;
 
 import com.learnrun.admin.auth.AdminSecurityConfig;
 import com.learnrun.admin.auth.AuthenticatedOperator;
+import com.learnrun.shared.web.TraceIds;
+import jakarta.servlet.http.HttpServletRequest;
 import java.util.UUID;
 import lombok.RequiredArgsConstructor;
 import org.springframework.lang.Nullable;
@@ -17,7 +19,7 @@ import org.springframework.web.bind.annotation.RestController;
 /**
  * contracts/openapi.yaml
  * searchUsers·getUserDetail·listUserActivity·revokeUserSessions·requestUserDeletion·
- * sendUserWeeklyReport·sendUserTestPush.
+ * sendUserWeeklyReport·sendUserTestPush·injectUserRuns.
  */
 @RestController
 @RequestMapping(AdminSecurityConfig.ADMIN_API + "/users")
@@ -25,6 +27,7 @@ import org.springframework.web.bind.annotation.RestController;
 public class AdminUserController {
   private final AdminUserService users;
   private final AdminUserActionService actions;
+  private final AdminQaRunService qaRuns;
 
   @GetMapping
   public UserRowView.Page search(
@@ -79,6 +82,15 @@ public class AdminUserController {
       @PathVariable UUID userId,
       @RequestBody ActionRequests.SendTestPush request) {
     return actions.sendTestPush(operator, userId, request.type(), request.reason());
+  }
+
+  @PostMapping("/{userId}:inject-runs")
+  public ActionRequests.InjectRunsResult injectRuns(
+      @AuthenticationPrincipal AuthenticatedOperator operator,
+      @PathVariable UUID userId,
+      @RequestBody ActionRequests.InjectRuns request,
+      HttpServletRequest http) {
+    return qaRuns.injectRuns(operator, userId, request, TraceIds.current(http));
   }
 
   /** contracts/openapi.yaml AccountStatus. 다른 값은 400이다. */

@@ -232,7 +232,7 @@ private fun StepRow(
         ) {
             Text(text = number.toString(), style = LearnRunTheme.typography.numberSmall, color = colors.onAccent)
         }
-        Text(text = text, style = LearnRunTheme.typography.label.copy(fontWeight = FontWeight.Normal), color = colors.textPrimary)
+        Text(text = text, style = LearnRunTheme.typography.bodySmall, color = colors.textPrimary)
     }
 }
 

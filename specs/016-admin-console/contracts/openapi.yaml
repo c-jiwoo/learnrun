@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: Learn Run 016 운영자 API
-  version: 1.2.0
+  version: 1.3.0
   description: >-
     tailnet 어드민 웹 서버만 부르는 운영자 API다. 공개 nginx는 /api/v1/admin/ 아래를 모두 404로 돌린다(research R1).
     /admin/auth/tailnet 말고는 운영자 JWT(token_use=operator)가 필요하다. 앱 access token은 받지 않는다(research R2).
@@ -11,6 +11,8 @@ info:
     VALIDATION_FAILED(400, 001과 같음). 감사 로그를 쓰지 못하면 500이고 결과·조치는 내보내지 않는다(FR-025).
     1.2.0(2026-11-13, 019 FR-026~028): 운영자 푸시 조작 sendUserWeeklyReport·sendUserTestPush와 감사 종류
     SEND_WEEKLY_REPORT·SEND_TEST_PUSH를 더했다.
+    1.3.0(2026-11-16, S15P31E104-623): QA용 injectUserRuns와 감사 종류 INJECT_RUNS, 오류 code
+    QA_RUNS_DISABLED(403, 서버 설정으로 꺼 둠)·USER_NOT_ACTIVE(422)·STAGE_NOT_READY(422)를 더했다.
 servers:
   - url: http://server:8080/api/v1
     description: docker 네트워크 안 어드민 웹 서버에서
@@ -177,6 +179,38 @@ paths:
       responses:
         '200': {description: 결과, content: {application/json: {schema: {$ref: '#/components/schemas/TestPushResult'}}}}
         default: {$ref: '../../001-foundation/contracts/openapi.yaml#/components/responses/Failure'}
+  /admin/users/{userId}:inject-runs:
+    post:
+      operationId: injectUserRuns
+      summary: QA용 러닝 기록 넣기
+      description: >-
+        현재 스테이지의 유지 달리기 완료 기록을 count개 만든다. 첫 기록은 latestStartedAt에 시작하고, 나머지는 intervalDays일씩 앞 날짜의
+        같은 시각이다. 앱 run 업로드(POST /me/runs:sync)와 같은 경로로 start·tracking·report·judgement를 보내고, 넘은 거리 이정표는
+        POST /me/distance-milestones:sync 경로로 만든다. 앱은 GET /me/runs로 받아 기록 화면에 보인다. 승급·주간 완료 횟수 같은
+        스테이지 진행은 바꾸지 않는다. 학습 동의는 넣지 않고, aiFeedback이 true면 현재 AI 피드백 동의를 넣는다.
+        감사 로그에 INJECT_RUNS로 남긴다. 스테이지가 없으면 STAGE_NOT_READY, 정상 계정이 아니면 USER_NOT_ACTIVE다.
+        run마다 따로 저장해서 중간에 실패하면 앞서 넣은 기록은 남는다.
+      parameters:
+        - {$ref: '#/components/parameters/UserId'}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [latestStartedAt, distanceKm, durationMinutes, count, intervalDays, aiFeedback, reason]
+              properties:
+                latestStartedAt: {type: string, format: date-time, description: 가장 늦은 기록의 시작 시각. 끝나는 시각이 지금보다 앞이어야 한다.}
+                distanceKm: {type: number, minimum: 0.1, maximum: 42.195}
+                durationMinutes: {type: integer, minimum: 1, maximum: 360, description: 이동 시간. 페이스는 1km 150~1200초여야 한다.}
+                count: {type: integer, minimum: 1, maximum: 20}
+                intervalDays: {type: integer, minimum: 1, maximum: 14}
+                aiFeedback: {type: boolean}
+                reason: {type: string, minLength: 1, maxLength: 200}
+      responses:
+        '200': {description: 넣은 기록, content: {application/json: {schema: {$ref: '#/components/schemas/InjectRunsResult'}}}}
+        default: {$ref: '../../001-foundation/contracts/openapi.yaml#/components/responses/Failure'}
   /admin/audit-logs:
     get:
       operationId: listAuditLogs
@@ -216,7 +250,7 @@ components:
     AccountStatus: {type: string, enum: [ACTIVE, DELETION_PENDING]}
     AuditKind:
       type: string
-      enum: [SEARCH, VIEW_USER, VIEW_ACTIVITY, REVOKE_SESSIONS, REQUEST_DELETION, SEND_WEEKLY_REPORT, SEND_TEST_PUSH]
+      enum: [SEARCH, VIEW_USER, VIEW_ACTIVITY, REVOKE_SESSIONS, REQUEST_DELETION, SEND_WEEKLY_REPORT, SEND_TEST_PUSH, INJECT_RUNS]
     Operator:
       type: object
       additionalProperties: false
@@ -374,6 +408,13 @@ components:
       required: [result]
       properties:
         result: {type: string, enum: [SENT, NO_DEVICE, RECEIVE_OFF, NOT_ACTIVE, PUSH_DISABLED]}
+    InjectRunsResult:
+      type: object
+      additionalProperties: false
+      required: [runIds, milestoneKeys]
+      properties:
+        runIds: {type: array, items: {type: string, format: uuid}, minItems: 1, maxItems: 20, description: 시작 시각이 이른 것부터}
+        milestoneKeys: {type: array, items: {type: string}, description: 이번에 새로 넘은 거리 이정표}
     AuditEntry:
       type: object
       additionalProperties: false
