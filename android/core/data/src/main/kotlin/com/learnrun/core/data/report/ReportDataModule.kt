@@ -2,6 +2,7 @@ package com.learnrun.core.data.report
 
 import android.content.Context
 import com.learnrun.core.data.db.UserDatabaseProvider
+import com.learnrun.core.domain.report.AssessmentRecordSource
 import com.learnrun.core.domain.report.FinalReportWriter
 import com.learnrun.core.domain.report.PendingReportFinalizer
 import com.learnrun.core.domain.report.PerceivedExertionWriter
@@ -54,6 +55,9 @@ abstract class ReportDataModule {
 
     @Binds
     abstract fun storedGapSource(impl: StoredGapSourceImpl): StoredGapSource
+
+    @Binds
+    abstract fun assessmentRecordSource(impl: AssessmentRecordSourceImpl): AssessmentRecordSource
 }
 
 /** 짧은 기록 전송 보류 해제(T087)와 끊긴 종료 처리 마무리. domain use case는 Inject를 모르므로 여기서 만든다. */

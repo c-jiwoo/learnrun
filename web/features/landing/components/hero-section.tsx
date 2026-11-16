@@ -10,7 +10,7 @@ export function HeroSection() {
         <p className="text-label text-primary-text">런런 · Learn Run</p>
         <h1 className="font-display text-display">한 스테이지씩, 꾸준히 달리기</h1>
         <p className="text-body text-text-secondary">
-          첫 측정으로 내 페이스를 찾고, 스테이지를 하나씩 올리며 러닝을 습관으로 만듭니다.
+          실력 측정으로 내 페이스를 찾고, 스테이지를 하나씩 올리며 러닝을 습관으로 만듭니다.
         </p>
         <ButtonLink href={APK_URL}>Android 앱 다운로드</ButtonLink>
       </Container>

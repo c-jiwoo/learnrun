@@ -163,7 +163,7 @@ private fun LearnRunAiReportPanelPlacementPreview() {
         LearnRunAiReportPanel {
             LearnRunAiReportSections(
                 listOf(
-                    LearnRunAiSection("측정 결과", "첫 측정에서 3분 59초 동안 0.63km를 달렸어요"),
+                    LearnRunAiSection("측정 결과", "실력 측정에서 3분 59초 동안 0.63km를 달렸어요"),
                     LearnRunAiSection("이렇게 정했어요", "그 기록이면 1단계부터 시작하는 게 좋아요"),
                     LearnRunAiSection("1단계는", "1단계는 5분 동안 쉬지 않고 이어 달리는 거예요"),
                 ),

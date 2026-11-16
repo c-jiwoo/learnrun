@@ -133,7 +133,7 @@ export function injectRunsMessage(result: InjectRunsResult): string {
   }
   const kind = first.journeyKind === "EXTEND" ? "늘리기" : "줄이기";
   return (
-    `첫 측정을 마치고 ${kind} 여정(1단계 ${goalText(first.firstStageGoal)}, ` +
+    `실력 측정을 마치고 ${kind} 여정(1단계 ${goalText(first.firstStageGoal)}, ` +
     `여정 목표 ${goalText(first.journeyGoal)}, ${first.maxStageNumber}단계)을 만든 뒤 ` +
     `러닝 기록 ${result.runIds.length}개를 넣었어요.${milestones} ` +
     "앱에서 로그아웃한 뒤 다시 로그인하면 스테이지 홈과 기록이 보여요."

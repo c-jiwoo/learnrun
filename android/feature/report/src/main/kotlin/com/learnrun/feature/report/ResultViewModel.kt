@@ -13,6 +13,8 @@ import com.learnrun.core.domain.model.RunId
 import com.learnrun.core.domain.model.run.JudgementStatus
 import com.learnrun.core.domain.model.run.RunRecord
 import com.learnrun.core.domain.port.RunRepository
+import com.learnrun.core.domain.report.AssessmentRecord
+import com.learnrun.core.domain.report.AssessmentRecordSource
 import com.learnrun.core.domain.report.DiscardOutcome
 import com.learnrun.core.domain.report.PerceivedExertionRule
 import com.learnrun.core.domain.report.ReportDetail
@@ -107,6 +109,8 @@ class ResultViewModel
         private val reportUpdates: ReportUpdateWriter,
         private val cardMaker: RecordCardMaker,
         private val levelGuides: ResultLevelGuideSource = ResultLevelGuideSource.None,
+        // 실력 측정 기록 상세의 측정 결과(009 US7).
+        assessments: AssessmentRecordSource = AssessmentRecordSource.None,
     ) : ViewModel() {
         private val runId: RunId? =
             savedStateHandle.get<String>(ReportRoutes.RUN_ID)?.let { Id.parse(it, ReportRoutes.RUN_ID).getOrNull() }
@@ -161,6 +165,7 @@ class ResultViewModel
                     answer,
                     finalizeStatus,
                     pendingCelebration,
+                    assessments.observe(runId),
                 ) { values ->
                     val record = values[0] as RunRecord?
                     val held = values[2] as Boolean
@@ -176,6 +181,7 @@ class ResultViewModel
                                 xp = values[4] as XpBadge?,
                                 rules = rules,
                                 finalize = values[6] as FinalizeStatus,
+                                assessment = values[8] as AssessmentRecord,
                             ).withCelebration(values[7] as Celebration?)
                     held to state
                 }.onEach { (held, state) ->

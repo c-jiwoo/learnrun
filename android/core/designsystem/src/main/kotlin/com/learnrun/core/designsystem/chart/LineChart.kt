@@ -252,7 +252,7 @@ private fun LineChartPreview() {
 @Preview(name = "선 · 한 점", widthDp = 390)
 @Composable
 private fun SinglePointPreview() {
-    LearnRunTheme { LineChart(listOf(LineChartSeries("first", "첫 측정", listOf(ChartPoint(1.0, 10.0)))), "측정 지속 시간") }
+    LearnRunTheme { LineChart(listOf(LineChartSeries("first", "실력 측정", listOf(ChartPoint(1.0, 10.0)))), "측정 지속 시간") }
 }
 
 @Preview(name = "선 · 빈 기록", widthDp = 390)
