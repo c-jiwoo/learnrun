@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
@@ -29,6 +30,7 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.drawOutline
 import androidx.compose.ui.graphics.drawscope.translate
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.error
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.SpanStyle
@@ -37,6 +39,7 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.TextFieldValue
+import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.tooling.preview.Preview
@@ -226,8 +229,18 @@ private fun RowScope.InlineSuffixContent(
                 modifier = Modifier.fillMaxWidth(),
             )
         }
+        // 한 줄 입력은 남는 폭을 다 차지하므로, 보이는 글자(값 또는 흐린 예상값) 폭만큼만 잡아 단위가 값 바로 옆에 오게 한다.
+        val measurer = rememberTextMeasurer()
+        val shown =
+            when {
+                value.isNotEmpty() -> value
+                placeholderAsValue -> placeholder.orEmpty()
+                else -> ""
+            }
+        val shownWidth = measurer.measure(shown, textStyle).size.width
+        val textWidth = with(LocalDensity.current) { shownWidth.toDp() }
         Row(horizontalArrangement = Arrangement.spacedBy(LearnRunTheme.spacing.xxs)) {
-            Box(Modifier.weight(1f, fill = false).alignByBaseline()) {
+            Box(Modifier.width(textWidth + LearnRunTheme.spacing.xxs).alignByBaseline()) {
                 if (empty && placeholderAsValue && placeholder != null) {
                     Text(text = placeholder, style = textStyle.copy(color = colors.textDisabled), maxLines = 1)
                 }
