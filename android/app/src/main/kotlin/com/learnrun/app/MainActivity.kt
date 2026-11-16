@@ -284,7 +284,7 @@ class MainActivity : ComponentActivity() {
                                                 aiFeedbackConsentNotice = { AiFeedbackConsentNotice(onOpenConsentSettings) },
                                                 assessmentDetail = assessmentDetail,
                                             ),
-                                        recordCard = hiltViewModel(),
+                                        // 기록 상세는 자동 기록 카드와 "공유하기"를 두지 않아 recordCard를 넘기지 않는다(2026-11-16).
                                         mode = ResultScreenMode.DETAIL,
                                     )
                                 },
