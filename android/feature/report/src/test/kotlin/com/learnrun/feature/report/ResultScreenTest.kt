@@ -347,15 +347,18 @@ class ResultScreenTest {
     }
 
     @Test
-    fun `기록 상세에서 연 측정 기록은 측정 상세 자리를 그리고 003으로 넘기지 않는다`() {
+    fun `기록 상세에서 연 측정 기록은 다른 기록 상세와 같은 카드로 그리고 003으로 넘기지 않는다`() {
         show(
             ready(record(kind = RunKind.ASSESSMENT, report = report(ratio = null, passed = null))),
-            ResultScreenSlots(assessmentDetail = { Text("측정 상세") }),
+            ResultScreenSlots(),
             ResultScreenMode.DETAIL,
         )
         composeRule.waitForIdle()
 
-        composeRule.onNodeWithText("측정 상세").assertExists()
+        composeRule.onNodeWithText("실력 측정").assertExists()
+        composeRule.onNodeWithTag(ResultTestTags.block(ResultBlock.SUMMARY)).assertExists()
+        composeRule.onNodeWithTag(ResultTestTags.block(ResultBlock.IMPROVEMENT)).assertDoesNotExist()
+        composeRule.onNodeWithTag(ResultTestTags.SHARE_CARD).assertDoesNotExist()
         assertTrue(openedAssessments.isEmpty())
     }
 

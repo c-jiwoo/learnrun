@@ -456,7 +456,7 @@ class ResultViewModelTest {
         runTest(dispatcher) {
             runs.value = record(kind = RunKind.ASSESSMENT, report = null)
 
-            assertEquals(ResultUiState.Assessment(ResultFixtures.RUN_ID.toString()), viewModel().uiState.value)
+            assertEquals(ResultFixtures.RUN_ID.toString(), (viewModel().uiState.value as ResultUiState.Assessment).runId)
         }
 
     @Test
