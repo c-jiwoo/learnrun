@@ -68,6 +68,21 @@ fun needsOnboarding(
     stageReady: Boolean?,
 ): Boolean = completed == false && stageReady == false && route in GATED_ROUTES
 
+/**
+ * 게이트가 [route]에서 아직 판정하지 못했거나(온보딩 상태나 홈 계획을 모름) 곧 온보딩으로 돌릴지. 앱 시작 덮개가 이 동안
+ * 홈을 가린다(S15P31E104-628). 스테이지가 있는 계정은 판정을 기다리지 않는다([needsOnboarding]과 같은 규칙).
+ */
+fun onboardingGatePending(
+    route: String?,
+    completed: Boolean?,
+    stageReady: Boolean?,
+): Boolean =
+    when {
+        stageReady == true -> false
+        completed == null || stageReady == null -> route in GATED_ROUTES
+        else -> needsOnboarding(route, completed, stageReady)
+    }
+
 /** 첫 실행 흐름(온보딩 → 권한 → 배터리 안내)이 끝난 뒤 갈 곳. 스테이지가 이미 있으면 첫 측정 대신 홈이다. */
 fun firstRunFlowExit(stageReady: Boolean?): String = if (stageReady == true) LearnRunRoutes.STAGE else LearnRunRoutes.FIRST_ASSESSMENT_START
 

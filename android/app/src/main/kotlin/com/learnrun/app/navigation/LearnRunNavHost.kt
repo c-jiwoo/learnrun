@@ -600,15 +600,6 @@ fun LearnRunNavHost(
                     recordsSummaryState?.let { it.summary != null || it.failed } == true &&
                     (cumulativeDistanceModel == null || recordsDistanceState?.let { it.card != null || it.failed } == true)
             )
-    // 앱을 켜거나 로그인해 계정이 열리면 기록 탭 카드를 다 받을 때까지 로딩 화면을 덮는다. 카드가 하나씩 들어오며 화면이 덜컥거리지
-    // 않게 한다. 저장소가 늦어도 [STARTUP_LOADING_MAX_MILLIS] 뒤에는 걷는다. 한 번 걷으면 이 계정에서는 다시 덮지 않는다.
-    var startupLoaded by remember(recordsOwner) { mutableStateOf(false) }
-    LaunchedEffect(recordsOwner) {
-        delay(STARTUP_LOADING_MAX_MILLIS)
-        startupLoaded = true
-    }
-    LaunchedEffect(recordsReady) { if (recordsReady) startupLoaded = true }
-    val showStartupLoading = !startupLoaded && !recordsReady
     val tabs = visibleTopLevelDestinations()
     // 시작 화면은 처음 한 번만 정한다. 바꾸면 NavHost가 그래프를 새로 만들어 가입 도중 화면이 홈으로 튄다.
     // 009 결과 화면을 닫을 때 갈 곳. runId가 Id 형식이 아니면 003 화면을 열 수 없어 스테이지 화면으로 간다.
@@ -640,16 +631,17 @@ fun LearnRunNavHost(
         }
     }
     // 로그아웃 동안에는 null을 모아 이전 계정 값을 지운다. 다시 로그인하면 새 계정 값이 올 때까지 게이트가 돌지 않는다.
-    val completedFlow = remember(onboardingCompleted, signedIn) { onboardingCompleted?.takeIf { signedIn } ?: flowOf(null) }
-    val completed by completedFlow.collectAsStateWithLifecycle(initialValue = null)
+    // 계정이 바뀌면 새 계정 값이 올 때까지 모름(null)으로 되돌린다. 이전 계정 값으로 판정하지 않게 한다(S15P31E104-628).
+    val completedFlow =
+        remember(onboardingCompleted, signedIn, stageAccountId) { onboardingCompleted?.takeIf { signedIn } ?: flowOf(null) }
+    val completed =
+        key(completedFlow) {
+            val value by completedFlow.collectAsStateWithLifecycle(initialValue = null)
+            value
+        }
     // 스테이지가 준비된 계정은 온보딩과 첫 측정을 이미 마쳤다. 다시 로그인해 받은 계정 DB에는 온보딩 진행 상태 행이 없어도
     // 온보딩·첫 측정으로 보내지 않는다(S15P31E104-549). 계획을 읽는 중이면 null이다.
     val stageReady = todayPlan?.let { it.readiness == StageReadiness.READY }
-    // 앱을 켜면 시작 화면이 홈이라, 온보딩 진행 상태를 읽기 전에 홈(잠긴 스테이지)을 먼저 그렸다가 [OnboardingGate]가 온보딩으로
-    // 돌렸다. 알림 단계에서 앱을 다시 켜면 홈이 2초쯤 보였고 그 사이 "측정 시작"이 눌려 보였다(S15P31E104-628).
-    // 진행 상태를 모르거나, 마치지 않았고 스테이지도 없어 게이트가 곧 돌릴 계정이면 홈 대신 읽는 중 화면을 둔다.
-    // 온보딩 상태를 받지 않는 화면 뼈대 테스트(onboardingCompleted == null)와 스테이지가 있는 계정(S15P31E104-549)은 그대로 홈을 그린다.
-    val holdStageHome = signedIn && onboardingCompleted != null && completed != true && stageReady != true
     OnboardingGate(
         completed = if (signedIn) completed else null,
         stageReady = stageReady,
@@ -657,6 +649,24 @@ fun LearnRunNavHost(
         navController = navController,
         snackbarHostState = snackbarHostState,
     )
+    // 시작 화면인 홈이 보이는 동안(온보딩으로 넘어가는 전환 포함). 홈이 아직 그려지지 않았으면(route 없음) 곧 홈이 그려진다.
+    val visibleEntries by navController.visibleEntries.collectAsState()
+    val stageVisible = currentRoute == null || visibleEntries.any { it.destination.route == LearnRunRoutes.STAGE }
+    // 앱을 켜면 시작 화면이 홈이라, 온보딩 진행 상태를 읽기 전에 홈(잠긴 스테이지)을 먼저 그렸다가 [OnboardingGate]가 온보딩으로
+    // 돌렸다. 알림 단계에서 앱을 다시 켜면 홈이 2초쯤 보였고 그 사이 "측정 시작"과 하단 탭이 눌렸다(S15P31E104-628).
+    // 게이트가 아직 판정하지 못했거나 곧 온보딩으로 돌릴 때는 아래 시작 덮개를 걷지 않는다. 판정은 게이트와 같은 규칙이다.
+    val onboardingPending =
+        signedIn && onboardingCompleted != null && stageVisible && onboardingGatePending(LearnRunRoutes.STAGE, completed, stageReady)
+    // 앱을 켜거나 로그인해 계정이 열리면 기록 탭 카드를 다 받고 온보딩 판정이 끝날 때까지 로딩 화면을 덮는다. 카드가 하나씩
+    // 들어오며 화면이 덜컥거리거나 온보딩 전 홈이 잠깐 보이지 않게 한다. 저장소가 늦어도 [STARTUP_LOADING_MAX_MILLIS] 뒤에는 걷는다.
+    // 한 번 걷으면 이 계정에서는 다시 덮지 않는다.
+    var startupLoaded by remember(recordsOwner) { mutableStateOf(false) }
+    LaunchedEffect(recordsOwner) {
+        delay(STARTUP_LOADING_MAX_MILLIS)
+        startupLoaded = true
+    }
+    LaunchedEffect(recordsReady, onboardingPending) { if (recordsReady && !onboardingPending) startupLoaded = true }
+    val showStartupLoading = !startupLoaded && (!recordsReady || onboardingPending)
     // 아일랜드가 가리는 높이(내비게이션 바 포함). 홈 시트가 덮어 아일랜드가 내려가도 마지막 값을 둬서 홈이 다시 배치되지 않는다.
     var islandInset by remember { mutableStateOf(0.dp) }
     val underIsland = !hideBottomBar && LearnRunRoutes.drawsUnderNavIsland(currentRoute)
@@ -753,7 +763,7 @@ fun LearnRunNavHost(
                     key(stageAccountId) {
                         val plan = todayPlan
                         val homeFailure = homeLoadState as? StageHomeLoadState.Error
-                        if (plan == null || homeFailure != null || holdStageHome) {
+                        if (plan == null || homeFailure != null) {
                             StageHomeLoadStatus(homeFailure, { stageViewModel?.retry() })
                         } else {
                             StageHomeScreen(

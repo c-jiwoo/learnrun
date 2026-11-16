@@ -95,21 +95,52 @@ class OnboardingGateNavigationTest {
         composeRule.onNodeWithText("온보딩을 마쳐요").assertDoesNotExist()
     }
 
-    // S15P31E104-628: 진행 상태를 읽기 전에는 홈(잠긴 스테이지)을 그리지 않는다. 그 사이 "측정 시작"이 눌려 보였다.
+    // S15P31E104-628: 진행 상태를 읽기 전에는 시작 덮개가 홈(잠긴 스테이지)과 하단 탭을 가리고 입력을 막는다.
+    // 그 사이 "측정 시작"이나 탭을 눌러 온보딩을 마치지 않은 채 빠져나갈 수 있었다.
     @Test
-    fun `앱을 켤 때 온보딩 진행 상태를 읽기 전에는 홈을 그리지 않고 미완료로 오면 이어 하기를 연다`() {
+    fun `앱을 켤 때 온보딩 진행 상태를 읽기 전에는 덮개가 탭 입력을 막고 미완료로 오면 이어 하기를 연다`() {
         val source = MutableSharedFlow<Boolean>()
         show(source = source)
 
+        composeRule.onNodeWithTag(NavigationTestTags.STARTUP_LOADING).assertExists()
+        composeRule.onNodeWithTag(NavigationTestTags.tab(TopLevelDestination.SETTINGS)).performClick()
         composeRule.runOnIdle { assertEquals(LearnRunRoutes.STAGE, route()) }
-        composeRule.onNodeWithTag(NavigationTestTags.STAGE_LOCKED).assertDoesNotExist()
-        composeRule.onNodeWithTag(STAGE_LOADING).assertIsDisplayed()
 
         composeRule.runOnIdle { runBlocking { source.emit(false) } }
 
         composeRule.onNodeWithTag(COMPLETE).assertIsDisplayed()
         composeRule.runOnIdle { assertEquals(OnboardingRoutes.RESUME, route()) }
-        composeRule.onNodeWithTag(NavigationTestTags.STAGE_LOCKED).assertDoesNotExist()
+        composeRule.onNodeWithTag(NavigationTestTags.STARTUP_LOADING).assertDoesNotExist()
+    }
+
+    @Test
+    fun `다른 계정으로 다시 로그인하면 새 계정 값이 올 때까지 덮고 마친 계정이면 홈을 보인다`() {
+        val source = MutableSharedFlow<Boolean>()
+        val signedIn = mutableStateOf(true)
+        show(signedInState = signedIn, source = source)
+        composeRule.runOnIdle { runBlocking { source.emit(true) } }
+        composeRule.onNodeWithTag(NavigationTestTags.STARTUP_LOADING).assertDoesNotExist()
+        composeRule.onNodeWithTag(NavigationTestTags.STAGE_LOCKED).assertIsDisplayed()
+
+        composeRule.runOnIdle { signedIn.value = false }
+        composeRule.runOnIdle { signedIn.value = true }
+        composeRule.runOnIdle { navController.navigate(LearnRunRoutes.STAGE) }
+
+        // 이전 계정 값(완료)으로 홈을 보이지 않고 새 계정 값을 기다린다.
+        composeRule.onNodeWithTag(NavigationTestTags.STARTUP_LOADING).assertExists()
+        composeRule.runOnIdle { runBlocking { source.emit(true) } }
+        composeRule.onNodeWithTag(NavigationTestTags.STARTUP_LOADING).assertDoesNotExist()
+        composeRule.onNodeWithTag(NavigationTestTags.STAGE_LOCKED).assertIsDisplayed()
+        composeRule.runOnIdle { assertEquals(LearnRunRoutes.STAGE, route()) }
+    }
+
+    // S15P31E104-549와 같은 계정: 스테이지가 있으면 온보딩 진행 상태를 기다리지 않고 바로 홈을 보인다.
+    @Test
+    fun `스테이지가 있는 계정은 온보딩 진행 상태를 기다리지 않고 바로 홈을 보인다`() {
+        show(source = MutableSharedFlow(), reader = FakeTodayRunPlanReader(readyStagePlan()))
+
+        composeRule.onNodeWithTag(NavigationTestTags.STARTUP_LOADING).assertDoesNotExist()
+        composeRule.onNodeWithTag(NavigationTestTags.STAGE_HOME).assertIsDisplayed()
     }
 
     @Test
@@ -275,8 +306,5 @@ class OnboardingGateNavigationTest {
     private companion object {
         const val SIGNUP = "test_signup"
         const val COMPLETE = "test_onboarding_complete"
-
-        // feature/stage `StageHomeLoadStatus`의 읽는 중 표시.
-        const val STAGE_LOADING = "stage_loading"
     }
 }
