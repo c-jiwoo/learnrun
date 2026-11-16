@@ -86,7 +86,7 @@
     <string name="onboarding_goal_record_legacy">지금 저장된 목표 기록은 %1$d분 %2$d초예요. 고치면 분 단위로 저장해요</string>
     <string name="onboarding_goal_error_duration_range">고정 시간은 10~120분 사이로 넣어 주세요</string>
     <string name="onboarding_goal_error_duration_step">고정 시간은 5분 단위로 넣어 주세요</string>
-    <string name="onboarding_goal_error_distance_range">거리는 1~42km 사이로 넣거나 하프·풀을 골라 주세요</string>
+    <string name="onboarding_goal_error_distance_range">거리는 1~42.195km 사이로 넣거나 하프·풀을 골라 주세요</string>
     <string name="onboarding_goal_error_distance_step">거리는 0.1km 단위로 넣거나 하프·풀을 골라 주세요</string>
     <string name="onboarding_goal_error_target_distance">기록 줄이기는 목표 거리를 꼭 정해 주세요</string>
     <string name="onboarding_goal_error_target_time_world_record">세계 기록보다 빠른 기록은 받을 수 없어요</string>
