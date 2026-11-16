@@ -495,3 +495,21 @@ internal fun labelRowHeight(
     textDp: Float,
     top: Float,
 ): Float = max(DistanceSceneLayout.LABEL_ROW, top + textDp)
+
+/**
+ * 이름 칸 왼쪽 끝(px). 대상 가운데([center]) 아래에 두되, 가운데가 보이는 동안에는 칸 전체가 보이는 영역 안에 들어오게 민다.
+ * 가운데가 영역 밖으로 나가면 나간 거리의 두 배만큼 따라 나가, 반 칸을 더 가면 원래 자리로 돌아온다. 경계에서 위치가 튀지 않는다.
+ */
+internal fun labelLeft(
+    center: Float,
+    width: Float,
+    scroll: Float,
+    viewport: Float,
+): Float {
+    val left = center - width / 2
+    if (viewport <= 0f || width >= viewport) return left
+    val end = scroll + viewport
+    val min = minOf(scroll, 2 * center - scroll)
+    val max = maxOf(end - width, 2 * center - end - width)
+    return left.coerceIn(min, max)
+}
