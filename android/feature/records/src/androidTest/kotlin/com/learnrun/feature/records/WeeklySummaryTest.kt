@@ -110,7 +110,7 @@ class WeeklySummaryTest {
                 )
             }
         }
-        assertEquals(4, compose.onAllNodesWithText("측정 안 됨").fetchSemanticsNodes().size)
+        assertEquals(4, compose.onAllNodesWithText("-").fetchSemanticsNodes().size)
         compose.onNodeWithText("4/3회 완료").assertDoesNotExist()
         compose.onNodeWithText("첫 측정 시작").assertDoesNotExist()
     }

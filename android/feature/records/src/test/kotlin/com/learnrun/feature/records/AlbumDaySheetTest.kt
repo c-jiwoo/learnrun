@@ -13,6 +13,7 @@ import androidx.compose.ui.test.performClick
 import com.learnrun.core.designsystem.theme.LearnRunTheme
 import com.learnrun.core.domain.model.Id
 import com.learnrun.core.domain.model.run.RunKind
+import com.learnrun.core.domain.model.stage.JourneyKind
 import com.learnrun.core.domain.records.RecordDetail
 import com.learnrun.core.domain.report.card.CardContent
 import com.learnrun.core.domain.report.card.CardKind
@@ -22,7 +23,6 @@ import com.learnrun.feature.records.album.AlbumDaySheet
 import com.learnrun.feature.records.album.AlbumDayState
 import com.learnrun.feature.records.album.AlbumRun
 import com.learnrun.feature.records.album.OriginalCardViewer
-import com.learnrun.feature.records.album.runTitle
 import kotlinx.coroutines.Dispatchers
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -101,8 +101,7 @@ class AlbumDaySheetTest {
 
         compose.onNodeWithText("11월 9일 월요일").assertExists()
         compose.onAllNodesWithText("3.21km").assertCountEquals(2) // 부제와 러닝 줄 거리 칸
-        assertEquals("스테이지 3 · ${kindText(only.kind)}", runTitle(only))
-        compose.onNodeWithText(runTitle(only)).assertExists()
+        compose.onNodeWithText("스테이지 3 · ${kindText(only.kind)}").assertExists()
         compose.onAllNodesWithText("러닝 1 / 1").assertCountEquals(0)
         compose.onAllNodesWithText("다음 러닝").assertCountEquals(0)
         // 카드가 없는 러닝은 섬을 그리고 누를 수 없다.
@@ -120,9 +119,18 @@ class AlbumDaySheetTest {
         compose.setContent { LearnRunTheme { AlbumDaySheet(AlbumDayState(date, listOf(run(challenge))), {}, {}, {}) } }
         compose.waitForIdle()
 
-        assertEquals("스테이지 2 · ${kindText(RunKind.CHALLENGE)}", runTitle(challenge))
-        compose.onNodeWithText(runTitle(challenge)).assertExists()
+        compose.onNodeWithText("스테이지 2 · ${kindText(RunKind.CHALLENGE)}").assertExists()
         compose.onAllNodesWithText("스테이지 1 · ${kindText(RunKind.CHALLENGE)}").assertCountEquals(0)
+    }
+
+    // 여정이 있는 run은 최근 러닝 목록처럼 "늘리기 여정 스테이지 5"로 쓴다.
+    @Test fun `run row shows journey kind with stage like the recent runs list`() {
+        val plain = detail(stage = 5, meters = 3_000.0)
+        val extend = plain.copy(startConditions = plain.startConditions.copy(journeyKind = JourneyKind.EXTEND))
+        compose.setContent { LearnRunTheme { AlbumDaySheet(AlbumDayState(date, listOf(run(extend))), {}, {}, {}) } }
+        compose.waitForIdle()
+
+        compose.onNodeWithText("늘리기 여정 스테이지 5 · ${kindText(extend.kind)}").assertExists()
     }
 
     @Test fun `two runs page with next and previous keys and run row follows the current card`() {
@@ -211,7 +219,7 @@ class AlbumDaySheetTest {
         compose.waitUntil(5_000) { compose.onAllNodesWithText("앨범을 불러오고 있어요").fetchSemanticsNodes().isEmpty() }
 
         compose.onNodeWithText("자동 카드").assertIsDisplayed()
-        compose.onNodeWithText("카드 이미지를 열 수 없어요. 파일이 없거나 읽을 수 없어요").assertIsDisplayed()
+        compose.onNodeWithText("카드 이미지를 열 수 없어요").assertIsDisplayed()
         compose.onAllNodesWithText("이 러닝 기록 상세 보기").assertCountEquals(0)
         compose.onAllNodesWithContentDescription("사진첩에 저장").assertCountEquals(0)
     }

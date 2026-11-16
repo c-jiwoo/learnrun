@@ -135,7 +135,7 @@ enum class ResultInfo { VERDICT, PACE_FLOW, FATIGUE }
  * - [recordCard]: US5 오늘의 한 장. [ResultRoute]가 `RecordCardViewModel`을 받으면 자동 카드와 "오늘의 한 장" 버튼으로 채운다.
  * - [routeMap]: 경로 블록. 기본은 [RouteMap](카카오맵 또는 RouteCanvas).
  * - [onShareCard]: 아래 "공유하기" 키. 오늘의 한 장 카메라를 연다(T141). 없으면 키를 두지 않는다.
- * - [assessmentDetail]: 기록 상세 모드에서 측정 기록을 열었을 때 그릴 화면(011 측정 상세). 없으면 003 결과로 넘긴다.
+ * - [assessmentDetail]: 기록 상세 모드에서 연 측정 기록의 측정 결과 카드(판정 자리). 없으면 003 결과로 넘긴다.
  * 체감 강도(T052)는 상태([ResultUiState.Ready.asksPerceivedExertion])로 정해 [PerceivedExertionPicker]로 그린다.
  */
 class ResultScreenSlots(
@@ -271,10 +271,21 @@ fun ResultScreen(
 
         // 측정은 003이 유효·무효, 체감 강도, 사다리 선택을 맡는다. 무효면 003이 이유와 "다시 재기"만 보인다.
         is ResultUiState.Assessment -> {
-            // 기록 상세에서 연 측정 기록은 011 측정 상세를 그대로 그린다(측정 상세는 이번에 바꾸지 않는다).
-            val assessmentDetail = slots.assessmentDetail
-            if (mode == ResultScreenMode.DETAIL && assessmentDetail != null) {
-                assessmentDetail()
+            // 기록 상세에서 연 측정 기록은 같은 상세 화면에 그리고, 판정 자리에 측정 결과를 둔다(2026-11-16).
+            val detail = state.detail
+            if (mode == ResultScreenMode.DETAIL && detail != null && slots.assessmentDetail != null) {
+                ReadyContent(
+                    state = detail,
+                    onKeep = onKeep,
+                    onDiscard = onDiscard,
+                    onClose = onClose,
+                    onPerceivedExertion = onPerceivedExertion,
+                    onAiFeedbackHelpful = onAiFeedbackHelpful,
+                    slots = slots,
+                    mode = mode,
+                    modifier = screenModifier,
+                    measurement = slots.assessmentDetail,
+                )
                 return
             }
             val open by rememberUpdatedState(onOpenAssessment)
@@ -309,6 +320,8 @@ private fun ReadyContent(
     slots: ResultScreenSlots,
     mode: ResultScreenMode,
     modifier: Modifier,
+    // 측정 기록 상세면 판정 자리에 그릴 측정 결과. 있으면 판정·페이스 흐름·피로도·코치·체감 강도를 그리지 않는다.
+    measurement: (@Composable () -> Unit)? = null,
 ) {
     val spacing = LearnRunTheme.spacing
     val cardModifier = Modifier.padding(horizontal = spacing.screenHorizontal).fillMaxWidth()
@@ -328,6 +341,13 @@ private fun ReadyContent(
         TopBar(mode, onClose)
         Block(ResultBlock.HEADER, cardModifier) { KindCard(state) }
         Block(ResultBlock.SUMMARY, cardModifier) { SummaryBlock(state.summary) }
+        // 측정 기록은 판정 대신 측정 결과를 두고, 측정에 없는 피로도·코치·체감 강도는 그리지 않는다.
+        // 측정 분기는 상태(Assessment)에서 정하므로 hero가 없는 예전 측정 기록도 판정 카드로 떨어지지 않는다.
+        if (measurement != null) {
+            Block(ResultBlock.VERDICT, cardModifier) { measurement() }
+            Block(ResultBlock.ROUTE, cardModifier) { RouteBlock(state, slots) }
+            return@Column
+        }
         Block(ResultBlock.VERDICT, cardModifier) { VerdictCard(state, mode, onKeep, onDiscard) { info = ResultInfo.VERDICT } }
         if (!short) {
             state.paceFlow?.let {
@@ -412,6 +432,7 @@ private fun KindCard(state: ResultUiState.Ready) {
         when (state.hero?.kind) {
             RunKind.MAINTENANCE -> R.string.report_hero_kind_maintenance
             RunKind.CHALLENGE -> R.string.report_hero_kind_challenge
+            RunKind.ASSESSMENT -> R.string.report_hero_kind_assessment
             else -> null
         }
     LearnRunCard(

@@ -30,6 +30,9 @@ import kotlin.math.roundToLong
 // 구간 막대 길이. 가장 느린 구간이 막대의 이 비율까지 차도록 맞춘다.
 private const val SLOWEST_FILL = 0.7f
 
+// 최근 7일 숫자 칸의 빈 값.
+private const val EMPTY_STAT = "-"
+
 /**
  * 기록 탭 요약 카드 묶음: 최근 7일 네 칸과 1km 구간 평균 페이스.
  * 이번 주 완료 수는 맨 위 보상 칸이 보여 주므로 이번 주 카드는 따로 두지 않는다(DEC-011-13).
@@ -65,19 +68,21 @@ private fun SevenDayCard(summary: WeeklySummary) {
         Modifier.fillMaxWidth().testTag("records_seven_day_card"),
         verticalArrangement = Arrangement.spacedBy(spacing.md),
     ) {
-        RecordsCardTitle("최근 7일", trailing = "${summary.runCount}회 달림")
+        // 달린 기록이 없으면 "0회 달림"은 숨기고 아래 안내 한 줄만 둔다.
+        RecordsCardTitle("최근 7일", trailing = if (summary.runCount > 0) "${summary.runCount}회 달림" else null)
         if (summary.runCount == 0) {
             RecordsMessage("최근 7일 기록이 없어요")
         } else {
+            // 값이 없는 칸은 큰 숫자 자리에 "-"만 둔다(가입 화면 빈 값과 같은 표기).
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(spacing.md)) {
-                StatTile("1회 평균 거리", distanceText(summary.avgDistanceMeters), Modifier.weight(1f))
-                StatTile("1회 평균 이동 시간", durationText(summary.avgMovingMs?.roundToLong()), Modifier.weight(1f))
+                StatTile("1회 평균 거리", summary.avgDistanceMeters?.let(::distanceText) ?: EMPTY_STAT, Modifier.weight(1f))
+                StatTile("1회 평균 이동 시간", summary.avgMovingMs?.let { durationText(it.roundToLong()) } ?: EMPTY_STAT, Modifier.weight(1f))
             }
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(spacing.md)) {
-                StatTile("합산 평균 페이스", paceText(summary.aggregatePaceSecPerKm), Modifier.weight(1f), accent = true)
+                StatTile("평균 페이스", summary.aggregatePaceSecPerKm?.let(::paceText) ?: EMPTY_STAT, Modifier.weight(1f), accent = true)
                 StatTile(
-                    "가중 평균 케이던스",
-                    summary.weightedCadenceSpm?.let { String.format(Locale.KOREA, "%.1f SPM", it) } ?: "측정 안 됨",
+                    "평균 케이던스",
+                    summary.weightedCadenceSpm?.let { String.format(Locale.KOREA, "%.1f SPM", it) } ?: EMPTY_STAT,
                     Modifier.weight(1f),
                 )
             }

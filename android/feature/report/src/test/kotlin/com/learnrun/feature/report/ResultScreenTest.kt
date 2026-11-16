@@ -347,15 +347,37 @@ class ResultScreenTest {
     }
 
     @Test
-    fun `기록 상세에서 연 측정 기록은 측정 상세 자리를 그리고 003으로 넘기지 않는다`() {
+    fun `기록 상세에서 연 측정 기록은 같은 상세 화면에 판정 대신 측정 결과를 두고 003으로 넘기지 않는다`() {
         show(
             ready(record(kind = RunKind.ASSESSMENT, report = report(ratio = null, passed = null))),
-            ResultScreenSlots(assessmentDetail = { Text("측정 상세") }),
+            ResultScreenSlots(assessmentDetail = { Text("측정 결과 카드") }),
             ResultScreenMode.DETAIL,
         )
         composeRule.waitForIdle()
 
-        composeRule.onNodeWithText("측정 상세").assertExists()
+        composeRule.onNodeWithText("측정 결과 카드").assertExists()
+        composeRule.onNodeWithText("측정").assertExists()
+        composeRule.onNodeWithTag(ResultTestTags.block(ResultBlock.SUMMARY)).assertExists()
+        composeRule.onAllNodesWithText("판정").assertCountEquals(0)
+        listOf(ResultBlock.PACE_FLOW, ResultBlock.FATIGUE, ResultBlock.IMPROVEMENT, ResultBlock.PERCEIVED_EXERTION).forEach {
+            composeRule.onNodeWithTag(ResultTestTags.block(it)).assertDoesNotExist()
+        }
+        assertTrue(openedAssessments.isEmpty())
+    }
+
+    @Test
+    fun `hero가 없는 측정 기록도 기록 상세에서 판정 카드 대신 측정 결과를 그린다`() {
+        val assessment = ready(record(kind = RunKind.ASSESSMENT, report = report(ratio = null, passed = null))) as ResultUiState.Assessment
+        show(
+            assessment.copy(detail = assessment.detail?.copy(hero = null)),
+            ResultScreenSlots(assessmentDetail = { Text("측정 결과 카드") }),
+            ResultScreenMode.DETAIL,
+        )
+        composeRule.waitForIdle()
+
+        composeRule.onNodeWithText("측정 결과 카드").assertExists()
+        composeRule.onAllNodesWithText("판정").assertCountEquals(0)
+        composeRule.onNodeWithTag(ResultTestTags.block(ResultBlock.FATIGUE)).assertDoesNotExist()
         assertTrue(openedAssessments.isEmpty())
     }
 

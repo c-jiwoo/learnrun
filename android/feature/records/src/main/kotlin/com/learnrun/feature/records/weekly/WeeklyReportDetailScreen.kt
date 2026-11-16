@@ -36,8 +36,6 @@ import com.learnrun.core.designsystem.component.LearnRunInsetTile
 import com.learnrun.core.designsystem.component.LearnRunPrimaryButton
 import com.learnrun.core.designsystem.component.LearnRunSecondaryButton
 import com.learnrun.core.designsystem.component.LearnRunSoftIconTile
-import com.learnrun.core.designsystem.component.LearnRunStatusPill
-import com.learnrun.core.designsystem.component.LearnRunStatusPillTone
 import com.learnrun.core.designsystem.component.LearnRunTag
 import com.learnrun.core.designsystem.component.LearnRunTopBar
 import com.learnrun.core.designsystem.component.LocalNavIslandInset
@@ -91,7 +89,7 @@ fun WeeklyReportDetailRoute(
 
 /**
  * 018 주간 리포트 상세(FR-015~FR-020·FR-025·FR-028). 기록 탭 하늘 바탕(`recordsSky`, 단계를 모르므로 첫 지형) 위에 기간 태그와 제목을 두고,
- * 한 주 요약(숫자 칸 2×2·지지난주 비교 줄·코치 한마디) → 러닝별 짚어보기(세로로 쌓은 카드) → 추세와 몸 상태·다음 주 계획(코치 노트 카드) 순서다.
+ * 한 주 요약(총 거리·이동 시간·주간 목표 세 칸·전 주 비교 줄·코치 한마디) → 러닝별 짚어보기(세로로 쌓은 카드) → 추세와 몸 상태·다음 주 계획(코치 노트 카드) 순서다.
  * 내용이 없는 영역은 빠진다. AI 글이 없으면(실패·시간 초과·탈락·미동의·중지·감춤) 수치와 카드만 보이고 오류 문구는 없다. 맨 아래에 집계 기준 시각을 두고,
  * 집계 뒤 들어와 리포트에 없는 러닝이 있으면 "이후 들어온 러닝은 이 리포트에 없어요"를 더한다(FR-013). Figma 시안이 없어 사용자가 확정한 웹 목업(B안)을
  * 공용 컴포넌트로 그린다(S15P31E104-541).
@@ -225,30 +223,14 @@ private fun SummaryCard(
 ) {
     val spacing = LearnRunTheme.spacing
     LearnRunCard(Modifier.fillMaxWidth().testTag("weekly_report_summary"), verticalArrangement = Arrangement.spacedBy(spacing.md)) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            RecordsCardTitle(stringResource(R.string.weekly_report_summary_title), Modifier.weight(1f))
-            if (summary.goal.status == WeeklyGoalStatus.ACHIEVED) {
-                LearnRunStatusPill(
-                    text = stringResource(R.string.weekly_report_goal_done),
-                    tone = LearnRunStatusPillTone.GREEN,
-                    leadingIcon = DesignR.drawable.ic_lucide_check,
-                    small = true,
-                )
-            }
-        }
+        // 달린 횟수는 제목("이 주에 3회 달렸어요")이, 목표 달성은 주간 목표 칸이 이미 말해 횟수 칸과 달성 알약은 두지 않는다.
+        RecordsCardTitle(stringResource(R.string.weekly_report_summary_title))
         Row(horizontalArrangement = Arrangement.spacedBy(spacing.md)) {
-            StatTile(
-                value = stringResource(R.string.weekly_report_runs_value, summary.runCount),
-                label = R.string.weekly_report_stat_runs,
-                modifier = Modifier.weight(1f),
-            )
             StatTile(weeklyDistanceText(summary.distanceMeters), R.string.weekly_report_stat_distance, Modifier.weight(1f))
-        }
-        Row(horizontalArrangement = Arrangement.spacedBy(spacing.md)) {
             StatTile(weeklyDurationText(summary.movingMs), R.string.weekly_report_stat_moving, Modifier.weight(1f))
-            val ratio = summary.goal.isRatio()
-            StatTile(goalText(summary.goal), R.string.weekly_report_stat_goal, Modifier.weight(1f), accent = ratio, muted = !ratio)
         }
+        val ratio = summary.goal.isRatio()
+        StatTile(goalText(summary.goal), R.string.weekly_report_stat_goal, Modifier.fillMaxWidth(), accent = ratio, muted = !ratio)
         Comparisons(summary)
         if (aiSentences.isNotEmpty()) {
             LearnRunCoachRow(

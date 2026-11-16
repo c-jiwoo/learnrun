@@ -48,21 +48,21 @@ class RecordCardMakerTest {
         runTest {
             assertEquals(expectedContent, maker.content(ResultFixtures.RUN_ID, null))
             assertEquals(
-                expectedContent.copy(comparisonText = "에펠탑 높이 12개만큼 달렸어요"),
-                maker.content(ResultFixtures.RUN_ID, "에펠탑 높이 12개만큼 달렸어요"),
+                expectedContent.copy(comparisonText = "에펠탑 높이의 12배를 달렸어요"),
+                maker.content(ResultFixtures.RUN_ID, "에펠탑 높이의 12배를 달렸어요"),
             )
         }
 
     @Test
     fun `사진 카드는 내부 저장소 cards 경로에 이미지를 쓰고 PHOTO로 저장한다`() =
         runTest {
-            val saved = maker.savePhoto(ResultFixtures.RUN_ID, "에펠탑 높이 12개만큼 달렸어요", fakeImage("photo"))
+            val saved = maker.savePhoto(ResultFixtures.RUN_ID, "에펠탑 높이의 12배를 달렸어요", fakeImage("photo"))
 
             val card = (saved as DomainResult.Success).value
             assertEquals(CardKind.PHOTO, card.kind)
             assertEquals("cards/${card.id}.png", card.imagePath)
             assertEquals("photo", images.files.getValue(card.imagePath).decodeToString())
-            assertEquals(expectedContent.copy(comparisonText = "에펠탑 높이 12개만큼 달렸어요"), card.content)
+            assertEquals(expectedContent.copy(comparisonText = "에펠탑 높이의 12배를 달렸어요"), card.content)
             assertEquals(ResultFixtures.RUN_ID, card.runId)
             assertEquals(now, card.createdAt)
             assertNull(card.sharedAt)

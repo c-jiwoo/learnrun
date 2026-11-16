@@ -155,7 +155,7 @@ private fun GrowthChartPages(track: GrowthTrack) {
             xAxis =
                 ChartAxis(
                     range = xRange(shown.size),
-                    formatter = { shortDate(shown[nearestIndex(shown.size, it)].date()) },
+                    formatter = { dotDate(shown[nearestIndex(shown.size, it)].date()) },
                 ),
             yAxis =
                 ChartAxis(
@@ -304,7 +304,7 @@ private fun valueRuns(shown: List<GrowthPoint>): List<List<Int>> {
     return runs
 }
 
-/** 고른 점 위의 말풍선. "10/13  3.95km  [통과]". 카드 가장자리에서는 안쪽으로 밀고 꼬리만 점을 가리킨다. */
+/** 고른 점 위의 말풍선. "10.13  3.95km  [통과]". 카드 가장자리에서는 안쪽으로 밀고 꼬리만 점을 가리킨다. */
 @Composable
 private fun GrowthPointTooltip(
     axis: Axis,
@@ -334,7 +334,7 @@ private fun GrowthPointTooltip(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(spacing.xs),
     ) {
-        Text(shortDate(point.date()), style = typography.caption, color = colors.controlBorder)
+        Text(dotDate(point.date()), style = typography.caption, color = colors.controlBorder)
         Text(valueText, style = if (value != null) typography.numberSmall else typography.labelSmall, color = colors.onAccent)
         judgementTextRes(point.judgementState)?.let { res ->
             Text(
