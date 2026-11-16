@@ -60,7 +60,7 @@ class RecordCardTest {
             targetKey = "eiffel",
             ratio = 12.0,
             form = com.learnrun.core.domain.records.ComparisonForm.MULTIPLE_INT,
-            displayValue = "에펠탑 높이 12개만큼 달렸어요",
+            displayValue = "에펠탑 높이의 12배를 달렸어요",
         )
     private val photo = Bitmap.createBitmap(40, 50, Bitmap.Config.ARGB_8888).apply { eraseColor(Color.GREEN) }
 

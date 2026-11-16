@@ -877,13 +877,15 @@ fun LearnRunNavHost(
                     CompositionLocalProvider(LocalNavIslandInset provides tabInset) {
                         val id = Id.parse(rawId).getOrNull()
                         if (signedIn && stageAccountId != null && id != null && records != null && resultSeen != null) {
-                            // 003 측정 체감 강도는 report가 아니라 MeasurementResult에 저장된다.
-                            val assessmentExertion =
+                            // 003 측정 체감 강도는 report가 아니라 MeasurementResult에 저장된다(예전 측정 상세 대체 경로용).
+                            val history =
                                 key(stageAccountId, id) {
                                     val historyFlow = remember(assessment) { assessment?.observeHistory() ?: flowOf(emptyList()) }
-                                    val history by historyFlow.collectAsStateWithLifecycle(initialValue = emptyList())
-                                    history.firstOrNull { it.runId == id }?.perceivedExertion
+                                    val loaded by historyFlow.collectAsStateWithLifecycle(initialValue = null)
+                                    loaded
                                 }
+                            val measurement = history?.firstOrNull { it.runId == id }
+                            val assessmentExertion = measurement?.perceivedExertion
                             val model =
                                 viewModel<RecordDetailViewModel>(recordsOwner, key = "record-detail-$id") {
                                     RecordDetailViewModel(id, records, resultSeen) { runId, level -> updateRecordRpe(runId, level) }

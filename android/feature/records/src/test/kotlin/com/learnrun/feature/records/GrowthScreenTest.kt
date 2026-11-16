@@ -295,12 +295,12 @@ class GrowthScreenTest {
         val values = (2 until 10).map { 3_000.0 + it * 100.0 }
         chart.performTouchInput { click(pointOffset(chart.plotBounds(), 0, values)) }
         compose.waitForIdle()
-        textIn("growth_point_tooltip", "10/3").assertExists()
+        textIn("growth_point_tooltip", "10.3").assertExists()
 
         // 값은 같지만 새로 만든 성장세가 와도 고른 기록이 남아 있으면 말풍선을 그대로 둔다.
         state = GrowthState(view.copy(series = view.series.map { it.copy(points = it.points.toList()) }))
         compose.waitForIdle()
-        textIn("growth_point_tooltip", "10/3").assertExists()
+        textIn("growth_point_tooltip", "10.3").assertExists()
 
         // 고른 기록이 빠지면 말풍선을 닫는다.
         state = GrowthState(view.copy(series = view.series.map { it.copy(points = it.points.drop(1)) }))
@@ -319,7 +319,7 @@ class GrowthScreenTest {
         val values = (2 until 10).map { 3_000.0 + it * 100.0 }
         chart.performTouchInput { click(pointOffset(chart.plotBounds(), 0, values)) }
         compose.waitForIdle()
-        textIn("growth_point_tooltip", "10/3").assertExists()
+        textIn("growth_point_tooltip", "10.3").assertExists()
         textIn("growth_point_tooltip", "3.2km").assertExists()
         textIn("growth_point_tooltip", "통과").assertExists()
     }
@@ -356,7 +356,7 @@ class GrowthScreenTest {
         assertEquals(JudgementStatus.FAILED, points[incomplete].judgementState)
         chart.performTouchInput { click(pointOffset(chart.plotBounds(), incomplete, chartValues)) }
         compose.waitForIdle()
-        textIn("growth_point_tooltip", "10/27").assertExists()
+        textIn("growth_point_tooltip", "10.27").assertExists()
         textIn("growth_point_tooltip", "2.5km").assertExists()
         textIn("growth_point_tooltip", "실패").assertExists()
     }
@@ -405,9 +405,9 @@ class GrowthScreenTest {
     fun `totals card shows run count distance and promotions`() {
         show(GrowthSamples.duration())
         textIn("growth_totals", "누적 기록").assertExists()
-        compose.onNode(hasContentDescription("달린 횟수 14번"), useUnmergedTree = true).assertExists()
+        compose.onNode(hasContentDescription("달린 횟수 14회"), useUnmergedTree = true).assertExists()
         compose.onNode(hasContentDescription("총 거리 52.3km"), useUnmergedTree = true).assertExists()
-        compose.onNode(hasContentDescription("승급 3번"), useUnmergedTree = true).assertExists()
+        compose.onNode(hasContentDescription("승급 3회"), useUnmergedTree = true).assertExists()
     }
 
     @Test

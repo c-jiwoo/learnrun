@@ -202,14 +202,14 @@ class WeightNavigationTest {
         compose.runOnIdle { assertEquals(RecordsDestinations.WEIGHT, nav.currentDestination?.route) }
         compose.onNodeWithText("830 kcal · 추정").assertIsDisplayed()
         compose.onNodeWithTag("weight_toggle").performClick()
-        compose.onNodeWithText("체중 기록").performScrollTo().performClick()
+        compose.onNodeWithText("체중 입력").performScrollTo().performClick()
         // 체중은 휠로만 고른다(019 FR-004). 값이 없으면 휠이 65.0kg에서 시작한다.
         compose.onNodeWithTag("weight_kg").performSemanticsAction(SemanticsActions.OnClick)
         compose.waitForIdle()
         compose.onNodeWithTag(LearnRunNumberWheelTestTags.CONFIRM).performSemanticsAction(SemanticsActions.OnClick)
         compose.onNodeWithText("저장").performClick()
         compose.runOnIdle { assertEquals(65.0, inputs.single().weightKg, 0.0) }
-        compose.onNodeWithText("체중 기록").performScrollTo().performClick()
+        compose.onNodeWithText("체중 입력").performScrollTo().performClick()
         compose.runOnIdle { account = Id(UUID.randomUUID()) }
         compose.onNodeWithTag("weight_kg").assertDoesNotExist()
         compose.onNodeWithText("체중 추이 펼치기").assertIsDisplayed()

@@ -150,7 +150,7 @@ class WeightScreenTest {
     @Test fun weightToggleMixedTrend() {
         open()
         compose.onNodeWithText("830 kcal · 추정").assertIsDisplayed()
-        compose.onNodeWithText("칼로리가 없는 기록 1개 제외").assertIsDisplayed()
+        compose.onNodeWithText("칼로리가 없는 기록 1개는 빼고 셌어요").assertIsDisplayed()
         compose.onNodeWithText("기본 체중 65kg으로 추정한 기록이 포함돼요").assertIsDisplayed()
         compose.onNodeWithTag("weight_chart").assertDoesNotExist()
         compose.onNodeWithTag("weight_toggle").performClick()
@@ -168,12 +168,12 @@ class WeightScreenTest {
         trend.value = WeightTrend(emptyList(), WeeklyWeightComparison(null, null, WeightComparisonState.INSUFFICIENT), true)
         open()
         compose.onNodeWithTag("weight_toggle").performClick()
-        compose.onNodeWithText("체중을 입력하거나 설정에서 워치를 연결해 주세요").performScrollTo().assertIsDisplayed()
-        compose.onNodeWithText("비교할 기록이 부족해요").performScrollTo().assertIsDisplayed()
-        compose.onNodeWithText("체중 기록").performScrollTo().performClick()
+        compose.onNodeWithText("체중을 입력하거나 설정에서 Health Connect를 연결해 주세요").performScrollTo().assertIsDisplayed()
+        compose.onNodeWithText("비교할 기록이 부족해요").assertDoesNotExist()
+        compose.onNodeWithText("체중 입력").performScrollTo().performClick()
         // 체중을 고르지 않고 저장하면 막는다. 체중은 휠로만 고른다(019 FR-004).
         compose.onNodeWithText("저장").performClick()
-        compose.onNodeWithText("30~200kg 범위에서 0.1kg 단위로 입력해 주세요").assertIsDisplayed()
+        compose.onNodeWithText("체중을 골라 주세요").assertIsDisplayed()
         compose.runOnIdle { assertEquals(0, writes) }
         compose.onNodeWithTag("weight_kg").performClick()
         compose.onNodeWithTag(LearnRunNumberWheelTestTags.CONFIRM).performClick()

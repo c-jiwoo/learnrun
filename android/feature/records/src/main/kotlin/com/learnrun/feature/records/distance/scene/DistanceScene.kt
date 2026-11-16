@@ -36,7 +36,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.layout.wrapContentWidth
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -71,6 +70,7 @@ import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
 import androidx.compose.ui.graphics.drawscope.withTransform
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.imageResource
 import androidx.compose.ui.semantics.Role
@@ -78,9 +78,11 @@ import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.text.TextMeasurer
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
+import androidx.compose.ui.unit.dp
 import com.learnrun.core.designsystem.component.diorama.STAGE_MASCOT_FOOT
 import com.learnrun.core.designsystem.component.diorama.StageMascotMotion
 import com.learnrun.core.designsystem.theme.LearnRunDistanceScene
@@ -568,8 +570,18 @@ private fun SceneLabels(
             val name = texts.labelOf(slot.key)
             Column(
                 Modifier
-                    .offset((slot.x - LABEL_WIDTH / 2).sceneDp, LABEL_TOP.sceneDp)
-                    .width(LABEL_WIDTH.sceneDp)
+                    // 이름 너비를 재서 양 끝 이름이 장면 칸 밖으로 잘리지 않게 안쪽으로 민다. 스크롤 값은 배치 단계에서만 읽는다.
+                    .layout { measurable, constraints ->
+                        val placeable = measurable.measure(constraints.copy(minWidth = 0, maxWidth = Constraints.Infinity))
+                        val left =
+                            labelLeft(
+                                center = slot.x * density,
+                                width = placeable.width.toFloat(),
+                                scroll = state.scroll.value.toFloat(),
+                                viewport = state.viewportPx.toFloat(),
+                            )
+                        layout(placeable.width, placeable.height) { placeable.place(left.roundToInt(), LABEL_TOP.dp.roundToPx()) }
+                    }.widthIn(min = LABEL_WIDTH.sceneDp)
                     .clip(LearnRunTheme.shapes.badge)
                     .background(if (lit) colors.surfaceTint else Color.Transparent)
                     .clickable(role = Role.Button, onClickLabel = texts.labelMove(name)) { state.focusTarget(slot.key) },
@@ -587,7 +599,6 @@ private fun SceneLabels(
                     maxLines = 1,
                     softWrap = false,
                     overflow = TextOverflow.Visible,
-                    modifier = Modifier.wrapContentWidth(unbounded = true),
                 )
                 Text(texts.labelKm(kmLabelText(slot.meters)), style = typography.caption, color = colors.textSecondary, maxLines = 1)
             }

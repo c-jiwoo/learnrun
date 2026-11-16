@@ -79,7 +79,7 @@ class RecordCardRepositoryTest {
     fun `저장한 카드를 그대로 읽고 관찰한다`() =
         runTest {
             val auto = card(AUTO_ID, CardKind.AUTO)
-            val photo = card(PHOTO_ID, CardKind.PHOTO, comparisonText = "에펠탑 높이 12개만큼 달렸어요")
+            val photo = card(PHOTO_ID, CardKind.PHOTO, comparisonText = "에펠탑 높이의 12배를 달렸어요")
 
             assertEquals(DomainResult.Success(null), repository.save(auto))
             assertEquals(DomainResult.Success(null), repository.save(photo))
@@ -93,7 +93,7 @@ class RecordCardRepositoryTest {
     fun `같은 종류를 새로 만들면 교체하고 이전 카드를 돌려준다`() =
         runTest {
             val first = card(PHOTO_ID, CardKind.PHOTO)
-            val second = card(OTHER_PHOTO_ID, CardKind.PHOTO, comparisonText = "남산타워 높이 20개만큼 달렸어요")
+            val second = card(OTHER_PHOTO_ID, CardKind.PHOTO, comparisonText = "남산타워 높이의 20배를 달렸어요")
             repository.save(first)
             repository.save(card(AUTO_ID, CardKind.AUTO))
 
