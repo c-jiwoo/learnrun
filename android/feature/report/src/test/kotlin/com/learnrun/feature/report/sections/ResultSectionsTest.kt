@@ -260,6 +260,7 @@ class ResultSectionsTest {
 
         assertEquals(settled.height, first.height)
     }
+
     private fun sectionsSlot(sections: ReportSections) =
         AiFeedbackSlot(AiFeedbackState.READY, emptyList(), ResultFixtures.RUN_ID, sections = sections)
 

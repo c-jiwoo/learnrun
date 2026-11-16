@@ -7,7 +7,6 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -72,7 +71,8 @@ import com.learnrun.core.designsystem.R as DesignR
 
 /**
  * 멈춘 동안 첫 카드. 멈춘 지 지난 시간, 이번 연속 구간에서 이어 달린 시간.
- * 제목 "잠깐 멈췄어요"와 같은 말이라 "직접 일시정지" 태그는 두지 않는다(2026-11-16).
+ * 제목 "잠깐 멈췄어요"와 같은 말이라 "직접 일시정지" 태그는 두지 않는다(2026-11-16). 태그가 빠진 윗줄에 "멈춘 지"만 혼자 남지 않게
+ * 제목 줄 오른쪽에 함께 둔다.
  */
 @Composable
 internal fun PausedCard(
@@ -84,7 +84,12 @@ internal fun PausedCard(
     val spacing = LearnRunTheme.spacing
     LearnRunCard(modifier = Modifier.fillMaxWidth().testTag(RunScreenTags.PAUSED_CARD), contentPadding = runCardPadding()) {
         Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            Spacer(Modifier.weight(1f))
+            Text(
+                text = stringResource(R.string.run_paused_manual_title),
+                color = colors.textPrimary,
+                style = typography.headlineLarge,
+                modifier = Modifier.weight(1f),
+            )
             Text(text = stringResource(R.string.run_paused_for), color = colors.textSecondary, style = typography.caption)
             Text(
                 text = clock(snapshot.pausedForMs),
@@ -93,12 +98,6 @@ internal fun PausedCard(
                 modifier = Modifier.padding(start = spacing.xxs),
             )
         }
-        Text(
-            text = stringResource(R.string.run_paused_manual_title),
-            color = colors.textPrimary,
-            style = typography.headlineLarge,
-            modifier = Modifier.padding(top = spacing.md),
-        )
         if (streak != null) {
             Row(modifier = Modifier.fillMaxWidth().padding(top = spacing.sm), verticalAlignment = Alignment.Bottom) {
                 NumberText(

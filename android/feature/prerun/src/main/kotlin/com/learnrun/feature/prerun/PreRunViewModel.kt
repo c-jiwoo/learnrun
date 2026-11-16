@@ -216,7 +216,8 @@ class PreRunViewModel(
         }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS), null)
 
     // 날씨는 화면이 상태를 구독하는 동안만 받는다.
-    private fun forecasts(weather: Flow<WindForecast>): Flow<WindForecast> = weather.onStart { emit(WindForecast.Loading) }.distinctUntilChanged()
+    private fun forecasts(weather: Flow<WindForecast>): Flow<WindForecast> =
+        weather.onStart { emit(WindForecast.Loading) }.distinctUntilChanged()
 
     /**
      * 강풍 안내 창(FR-024). 들어올 때마다 저절로 띄우지 않고, 경고색 바람 칩을 눌렀을 때만 연다(2026-11-16, 사용자 확인 대기).

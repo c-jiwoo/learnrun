@@ -7,6 +7,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertTextEquals
+import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.isDialog
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
@@ -631,6 +632,10 @@ class RunScreenTest {
         // "직접 일시정지" 태그는 제목 "잠깐 멈췄어요"와 같은 말이라 두지 않는다(2026-11-16).
         compose.onNodeWithText("잠깐 멈췄어요").assertExists()
         compose.onNodeWithText("직접 일시정지").assertDoesNotExist()
+        // 배치 조정: 태그가 빠진 윗줄에 "멈춘 지"만 남지 않게 제목과 같은 줄에 둔다.
+        val title = compose.onNodeWithText("잠깐 멈췄어요").getUnclippedBoundsInRoot()
+        val pausedFor = compose.onNodeWithText("멈춘 지").getUnclippedBoundsInRoot()
+        assertTrue("멈춘 지가 제목 줄 밖에 있다", pausedFor.top >= title.top && pausedFor.bottom <= title.bottom)
         compose.onNodeWithText("0분부터 다시", substring = true).assertDoesNotExist()
 
         show(RunUiState(timeAxis.copy(kind = RunKind.CHALLENGE, state = RunSessionState.PAUSED, pauseKind = PauseKind.MANUAL)))
