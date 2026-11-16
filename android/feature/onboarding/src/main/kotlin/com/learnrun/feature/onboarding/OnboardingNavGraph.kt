@@ -40,7 +40,7 @@ object OnboardingTestTags {
 
 /**
  * 온보딩 graph(contracts/android-interfaces.md 내비게이션 계약). feature 모듈끼리 참조하지 않으므로 012 알림 안내는
- * [reminderContent] slot으로 받아 질문 1~4와 같은 화면 틀 안에 그리게 하고(기본은 테스트용 [ReminderScreen]), 완료 뒤 다음 화면(001 권한 → 배터리 → 005)은 [onCompleted]로 앱에 맡긴다.
+ * [reminderContent] slot으로 받아 질문 1~3과 같은 화면 틀 안에 그리게 하고(기본은 테스트용 [ReminderScreen]), 완료 뒤 다음 화면(001 권한 → 배터리 → 005)은 [onCompleted]로 앱에 맡긴다.
  * 앱 `LearnRunNavHost.kt`에 등록하는 일은 001 T154다.
  *
  * 각 단계의 화면 안 뒤로 키와 시스템 뒤로가기는 같은 곳(앞 단계)으로 간다(019 FR-010). 첫 단계(EXPERIENCE)는 앞 단계가 없어

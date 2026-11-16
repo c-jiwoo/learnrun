@@ -438,7 +438,7 @@ private fun frequency(): SceneSpec {
 }
 
 private fun reminder(): SceneSpec {
-    // 앞마당 가로등(기둥 + 등)과 벤치(앉는 판 + 등받이). 질문 5/5라 하늘은 다 밝았다.
+    // 앞마당 가로등(기둥 + 등)과 벤치(앉는 판 + 등받이). 질문 4/4라 하늘은 다 밝았다.
     val pole = tri(0x5C6680, 0x4B5570, 0x3A4359)
     val lamp = tri(0xFFF6D8, 0xFFE6A3, 0xF2CC73)
     val bench = tri(0xE5C29F, 0xC99D74, 0xA87D58)

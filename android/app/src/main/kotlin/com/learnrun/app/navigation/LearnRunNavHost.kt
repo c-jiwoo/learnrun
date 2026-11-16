@@ -466,7 +466,7 @@ fun LearnRunNavHost(
     },
     onOpenRecordGraph: ((Id) -> Unit)? = null,
     onboardingGraph: OnboardingGraph? = null,
-    // 002 알림 단계가 넘기는 화면 틀(진행 막대 "질문 5 / 5"·디오라마·뒤로 키) 안에 012 알림 안내를 그린다(S15P31E104-627).
+    // 002 알림 단계가 넘기는 화면 틀(진행 막대 "질문 4 / 4"·디오라마·뒤로 키) 안에 012 알림 안내를 그린다(S15P31E104-627).
     onboardingReminder: com.learnrun.feature.onboarding.reminder.ReminderContent = { onDone, onSkip, frame ->
         com.learnrun.feature.engagement.onboarding.RunReminderPrompt(
             viewModel = hiltViewModel(),
