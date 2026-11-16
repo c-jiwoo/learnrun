@@ -111,7 +111,4 @@ data class RunSegmentEntity(
     @ColumnInfo(name = "kind") val kind: TrackSegmentKind,
     @ColumnInfo(name = "started_at") val startedAt: Instant,
     @ColumnInfo(name = "ended_at") val endedAt: Instant?,
-    @ColumnInfo(name = "heading_degrees") val headingDegrees: Double?,
-    @ColumnInfo(name = "headwind_mps") val headwindMps: Double?,
-    @ColumnInfo(name = "announced") val announced: Boolean,
 )

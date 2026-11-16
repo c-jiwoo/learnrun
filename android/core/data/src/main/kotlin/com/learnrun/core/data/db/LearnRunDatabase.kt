@@ -133,9 +133,11 @@ import com.learnrun.core.data.weeklyreport.WeeklyReportEntity
  * - 31: 002 온보딩 맞춤 질문 제거. user_profiles.continuous_run_answer_minutes·onboarding_progress.run_answer_choice 열을 지우고
  *   RUN_ANSWER까지 저장한 진행 상태를 EXPERIENCE로 바꾼다(AutoMigration + [RunAnswerRemovalMigrationSpec]).
  * - 32: 001 프로필 워치 연결 이력 제거. user_profiles.watch_connected 열을 지운다(AutoMigration + [WatchConnectedRemovalMigrationSpec]).
+ * - 33: 006 맞바람 구간 저장 제거. run_segments의 heading_degrees·headwind_mps·announced 열과 HEADWIND 행을 지운다
+ *   (AutoMigration + [HeadwindSegmentRemovalMigrationSpec]).
  */
 @Database(
-    version = 32,
+    version = 33,
     exportSchema = true,
     views = [CompletedRecordView::class],
     autoMigrations = [
@@ -162,6 +164,7 @@ import com.learnrun.core.data.weeklyreport.WeeklyReportEntity
         AutoMigration(from = 29, to = 30, spec = WeightPaceNoticeRemovalMigrationSpec::class),
         AutoMigration(from = 30, to = 31, spec = RunAnswerRemovalMigrationSpec::class),
         AutoMigration(from = 31, to = 32, spec = WatchConnectedRemovalMigrationSpec::class),
+        AutoMigration(from = 32, to = 33, spec = HeadwindSegmentRemovalMigrationSpec::class),
     ],
     entities = [
         UserEntity::class,

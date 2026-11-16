@@ -69,7 +69,7 @@ class RunAnswerRemovalMigrationTest {
                     .build()
             try {
                 val db = database.openHelper.writableDatabase
-                assertEquals(32, db.version)
+                assertEquals(33, db.version)
                 assertFalse("continuous_run_answer_minutes" in columns(db, "user_profiles"))
                 assertFalse("run_answer_choice" in columns(db, "onboarding_progress"))
 

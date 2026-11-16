@@ -407,7 +407,7 @@ class WearRunEngine(
         baseWall = wallNow
         val gapMs = Duration.between(checkpointAt, wallNow).toMillis()
         if (gapMs <= 0) return
-        segments += TrackSegment(segments.size, TrackSegmentKind.APP_GAP, checkpointAt, wallNow, null, null, announced = false)
+        segments += TrackSegment(segments.size, TrackSegmentKind.APP_GAP, checkpointAt, wallNow)
         tracker.onAppGap(gapMs, assessment = false, limitMs = config.assessmentGapLimitMs, restLimitMs = config.holdRestLimitMs)
     }
 
@@ -600,7 +600,7 @@ class WearRunEngine(
         at: Instant,
     ) {
         if (segments.any { it.kind == kind && it.endedAt == null }) return
-        segments += TrackSegment(segments.size, kind, at, null, null, null, announced = false)
+        segments += TrackSegment(segments.size, kind, at, null)
     }
 
     private fun closeSegment(

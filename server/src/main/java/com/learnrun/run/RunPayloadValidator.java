@@ -512,12 +512,6 @@ public class RunPayloadValidator {
       if (s.endedAt() == null && trackingEndedAt != null) {
         issues.add(at + ".endedAt is required after the run ended");
       }
-      if (s.headingDegrees() != null) degrees(at + ".headingDegrees", s.headingDegrees(), issues);
-      nonNegative(at + ".headwindMps", s.headwindMps(), issues);
-      if (s.kind() != TrackSegmentKind.HEADWIND
-          && (s.headingDegrees() != null || s.headwindMps() != null)) {
-        issues.add(at + " headingDegrees·headwindMps are only for HEADWIND");
-      }
     }
     Map<TrackSegmentKind, List<TrackSegment>> byKind = new LinkedHashMap<>();
     for (TrackSegment s : segments) {

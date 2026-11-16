@@ -173,7 +173,7 @@ class FatigueRunBuilder internal constructor() {
                 }
                 signalLost.forEach { add(Triple(TrackSegmentKind.SIGNAL_LOST, timeline.wall(it.first), timeline.wall(it.last))) }
             }.sortedBy { it.second }
-                .mapIndexed { seq, (kind, start, end) -> TrackSegment(seq, kind, start, end, null, null, announced = false) }
+                .mapIndexed { seq, (kind, start, end) -> TrackSegment(seq, kind, start, end) }
         val checkIn =
             checkIn?.let {
                 CheckIn(

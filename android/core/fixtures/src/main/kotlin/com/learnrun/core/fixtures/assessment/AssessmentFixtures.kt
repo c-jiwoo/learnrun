@@ -751,7 +751,7 @@ private class Timeline(
             }.sortedWith(compareBy({ it.second.first }, { it.first.ordinal }))
         val segments =
             segmentRanges.mapIndexed { seq, (kind, range) ->
-                TrackSegment(seq, kind, range.first, range.second, headingDegrees = null, headwindMps = null, announced = false)
+                TrackSegment(seq, kind, range.first, range.second)
             }
         return Tracking.empty().copy(
             endedAt = endedAt,

@@ -312,7 +312,7 @@ class DtoSerializationTest {
         assertTrue("goalCompletedAt" in tracking && "trackingRuleVersion" in tracking)
         assertFalse("intervals" in tracking || "intervalSummary" in tracking)
         assertEquals(
-            "HEADWIND",
+            "STOPPED_EXCLUDED",
             tracking["segments"]!!
                 .jsonArray[1]
                 .jsonObject["kind"]!!

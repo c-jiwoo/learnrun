@@ -289,7 +289,6 @@ class ChartSeriesBuilderTest {
                             listOf(
                                 ReportTracks.segment(0, START, TrackSegmentKind.SIGNAL_LOST, 100, 130),
                                 ReportTracks.segment(1, START, TrackSegmentKind.APP_GAP, 200, 260),
-                                ReportTracks.segment(2, START, TrackSegmentKind.HEADWIND, 400, 500),
                             ),
                         heartRateSamples = ChartRuns.heartRates(0, 600, skip = (300L until 360L).toSet()),
                     )
@@ -374,7 +373,6 @@ class ChartSeriesBuilderTest {
                         pauses = listOf(ReportTracks.pause(START, 1_800, 1_830, PauseKind.MANUAL)),
                         segments =
                             listOf(
-                                ReportTracks.segment(0, START, TrackSegmentKind.HEADWIND, 1_380, 1_500),
                                 ReportTracks.segment(1, START, TrackSegmentKind.STOPPED_EXCLUDED, 2_000, 2_030),
                                 ReportTracks.segment(2, START, TrackSegmentKind.SIGNAL_LOST, 2_100, 2_110),
                             ),
@@ -405,7 +403,6 @@ class ChartSeriesBuilderTest {
         assertTrue(abs(firstKm.end.toEpochMilli() - at(360).toEpochMilli()) <= 1, "${firstKm.end}")
         // 피로는 첫 FATIGUE 신호부터 끝까지. DRIFT는 보지 않는다.
         assertEquals(listOf(Band(BandKind.AFTER_FATIGUE, at(900), end)), bands.filter { it.kind == BandKind.AFTER_FATIGUE })
-        assertEquals(listOf(Band(BandKind.HEADWIND, at(1_380), at(1_500))), bands.filter { it.kind == BandKind.HEADWIND })
         assertEquals(
             listOf(Band(BandKind.PAUSE, at(1_800), at(1_830)), Band(BandKind.PAUSE, at(2_000), at(2_030))),
             bands.filter { it.kind == BandKind.PAUSE },

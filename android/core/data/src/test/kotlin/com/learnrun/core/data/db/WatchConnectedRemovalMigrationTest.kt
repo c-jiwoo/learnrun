@@ -47,7 +47,7 @@ class WatchConnectedRemovalMigrationTest {
                     .build()
             try {
                 val db = database.openHelper.writableDatabase
-                assertEquals(32, db.version)
+                assertEquals(33, db.version)
                 val columns =
                     db.query("PRAGMA table_info(user_profiles)").use { cursor ->
                         buildList { while (cursor.moveToNext()) add(cursor.getString(cursor.getColumnIndexOrThrow("name"))) }
