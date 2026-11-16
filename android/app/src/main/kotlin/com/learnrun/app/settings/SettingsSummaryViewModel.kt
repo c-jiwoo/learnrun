@@ -8,9 +8,13 @@ import com.learnrun.core.domain.engagement.NotificationSettingsView
 import com.learnrun.core.domain.engagement.XpRepository
 import com.learnrun.core.domain.model.Axis
 import com.learnrun.core.domain.model.GrantState
+import com.learnrun.core.domain.model.LocationPermission
 import com.learnrun.core.domain.model.PermissionState
 import com.learnrun.core.domain.model.UserProfile
+import com.learnrun.core.domain.model.consent.ConsentKind
+import com.learnrun.core.domain.model.consent.ConsentState
 import com.learnrun.core.domain.onboarding.OnboardingRules
+import com.learnrun.core.domain.port.ConsentRepository
 import com.learnrun.core.domain.port.PermissionStateProvider
 import com.learnrun.core.domain.port.ProfileAvatarRepository
 import com.learnrun.core.domain.port.ProfileRepository
@@ -34,7 +38,7 @@ import javax.inject.Inject
 
 /**
  * 설정 메인의 계정 카드와 행 값(FR-027). 계정 DB·스테이지·XP·프로필·알림 설정에서 읽는다.
- * 워치는 005와 같은 현재 연결 상태를 읽는다. 마지막 측정일·Health Connect·권한·배터리·동의 수는 아직 null이다.
+ * 워치는 005와 같은 현재 연결 상태, 권한은 OS 권한 상태, 동의 수는 지금 효력이 있는 동의를 읽는다. 배터리 최적화는 화면이 OS에서 직접 읽는다.
  * 018 주간 리포트 알림은 프로필 값과 알림 권한을 읽는다. 저장은 설정 화면이 프로필 patch로 한다.
  */
 @HiltViewModel
@@ -49,6 +53,7 @@ class SettingsSummaryViewModel
         watch: WatchStatusProvider,
         permissions: PermissionStateProvider,
         avatars: ProfileAvatarRepository,
+        consents: ConsentRepository,
     ) : ViewModel() {
         val summary: StateFlow<SettingsSummary> =
             combine(
@@ -68,6 +73,7 @@ class SettingsSummaryViewModel
                 )
             }.withWatchConnection(watch)
                 .withWeeklyReport(profiles.observe(), permissions.observe())
+                .withPermissionsAndConsents(permissions.observe(), consents.observeEffective())
                 .withAvatar(auth.observeCurrentUser().map { it?.avatarUrl }, avatars)
                 .stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS), SettingsSummary())
 
@@ -119,7 +125,7 @@ private fun <T> Flow<T?>.orNullOnStart(): Flow<T?> = onStart { emit(null) }.catc
 
 internal fun Flow<SettingsSummary>.withWatchConnection(watch: WatchStatusProvider): Flow<SettingsSummary> =
     combine(this, watch.observe().map<WatchStatus, WatchStatus?> { it }.orNullOnStart()) { summary, status ->
-        summary.copy(watchConnected = status?.let { it == WatchStatus.CONNECTED })
+        summary.copy(watchStatus = status)
     }
 
 /** 019 FR-019 본인 프로필 사진. 주소가 바뀔 때만 사진을 받고, 받기 전·실패하면 첫 글자 아바타를 그린다. */
@@ -135,6 +141,28 @@ internal fun Flow<SettingsSummary>.withAvatar(
             .orNullOnStart()
     return combine(this, avatar) { summary, image -> summary.copy(avatar = image) }
 }
+
+/**
+ * "권한" 행(모두 허용·확인 필요)과 "동의 관리" 행(N개 동의) 값. 권한 화면과 같은 기준으로, 위치는 항상 허용이고
+ * 동작(해당 OS만)·알림이 켜져 있어야 모두 허용이다. 동의는 지금 효력이 있는 것만 센다. 하나를 아직 못 읽으면 그 값만 null이다.
+ */
+internal fun Flow<SettingsSummary>.withPermissionsAndConsents(
+    permission: Flow<PermissionState>,
+    consents: Flow<ConsentState>,
+): Flow<SettingsSummary> =
+    combine(
+        this,
+        permission.map<PermissionState, PermissionState?> { it }.orNullOnStart(),
+        consents.map<ConsentState, ConsentState?> { it }.orNullOnStart(),
+    ) { summary, state, consent ->
+        summary.copy(
+            allPermissionsGranted =
+                state?.let {
+                    it.location == LocationPermission.ALWAYS && it.cadenceAvailable && it.notification == GrantState.GRANTED
+                },
+            grantedConsents = consent?.let { current -> ConsentKind.entries.count { current.isGranted(it) } },
+        )
+    }
 
 /** 018 주간 리포트 알림 켜짐과, 알림 권한이 없어 받을 수 없는지(FR-030). 하나를 아직 못 읽으면 그 값만 null이다. */
 internal fun Flow<SettingsSummary>.withWeeklyReport(

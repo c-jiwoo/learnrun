@@ -14,15 +14,15 @@ import org.junit.jupiter.api.Test
 @OptIn(ExperimentalCoroutinesApi::class)
 class SettingsWatchSummaryTest {
     @Test
-    fun `설정 요약은 연결 이력 대신 현재 연결과 끊김 재연결 권한 상태를 따른다`() =
+    fun `설정 요약은 워치 화면과 같은 현재 연결 상태(연결됨·끊김·권한 없음·연결 안 됨)를 따른다`() =
         runTest(UnconfinedTestDispatcher()) {
             val watch = FakeWatchStatusProvider(WatchStatus.CONNECTED)
             val seen = mutableListOf<SettingsSummary>()
             flowOf(SettingsSummary(nickname = "러너")).withWatchConnection(watch).onEach(seen::add).launchIn(backgroundScope)
-            assertEquals(true, seen.last().watchConnected)
+            assertEquals(WatchStatus.CONNECTED, seen.last().watchStatus)
             for (status in listOf(WatchStatus.DISCONNECTED, WatchStatus.CONNECTED, WatchStatus.NO_PERMISSION, WatchStatus.NOT_PAIRED)) {
                 watch.emit(status)
-                assertEquals(status == WatchStatus.CONNECTED, seen.last().watchConnected)
+                assertEquals(status, seen.last().watchStatus)
                 assertEquals("러너", seen.last().nickname)
             }
         }

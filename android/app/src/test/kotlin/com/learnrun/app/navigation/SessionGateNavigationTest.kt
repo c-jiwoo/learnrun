@@ -151,7 +151,7 @@ class SessionGateNavigationTest {
 
     private companion object {
         const val SIGNUP = "test_signup"
-        const val DELETED_NOTICE = "탈퇴가 완료됐어요"
+        const val DELETED_NOTICE = "탈퇴했어요"
         const val FRAME_MILLIS = 16L
     }
 }

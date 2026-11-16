@@ -1,5 +1,6 @@
 package com.learnrun.app.settings
 
+import com.learnrun.core.domain.watch.WatchStatus
 import java.time.DayOfWeek
 import java.time.LocalTime
 
@@ -15,7 +16,8 @@ data class SettingsSummary(
     val goal: GoalSummary? = null,
     val weeklyFrequency: Int? = null,
     val reminder: RunReminderSettings? = null,
-    val watchConnected: Boolean? = null,
+    // 워치 화면과 같은 연결 상태(005·013). null이면 아직 읽지 못했다.
+    val watchStatus: WatchStatus? = null,
     val allPermissionsGranted: Boolean? = null,
     val batteryExempt: Boolean? = null,
     val grantedConsents: Int? = null,
@@ -74,7 +76,7 @@ object SettingsDemo {
             goal = GoalSummary.FixedDuration(fixedMinutes = 40),
             weeklyFrequency = 3,
             reminder = reminderOff,
-            watchConnected = false,
+            watchStatus = WatchStatus.NOT_PAIRED,
             allPermissionsGranted = true,
             batteryExempt = true,
             grantedConsents = 1,
