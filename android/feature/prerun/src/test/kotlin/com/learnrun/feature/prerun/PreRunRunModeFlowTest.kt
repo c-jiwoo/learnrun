@@ -33,7 +33,7 @@ import org.junit.jupiter.api.Test
 class PreRunRunModeFlowTest {
     private val f = RunModeFixture()
     private val watch = FakeWatchStatusProvider(WatchStatus.CONNECTED)
-    private val profile = f.profile.copy(defaultRunMode = RunMode.WATCH)
+    private val profile = f.profile.copy(defaultRunMode = RunMode.PHONE_WATCH)
 
     @BeforeEach fun before() {
         Dispatchers.setMain(UnconfinedTestDispatcher())
@@ -61,7 +61,7 @@ class PreRunRunModeFlowTest {
             profiles = flowOf(profile),
         )
 
-    @Test fun `워치 연결 해제는 저장 WATCH를 잠그고 권한 없는 선택 명령도 거절한다`() =
+    @Test fun `워치 연결 해제는 저장 휴대폰+워치를 잠그고 권한 없는 선택 명령도 거절한다`() =
         runTest {
             val vm = viewModel()
             backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { vm.state.collect {} }

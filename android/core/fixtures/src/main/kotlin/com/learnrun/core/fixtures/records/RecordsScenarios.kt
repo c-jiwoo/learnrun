@@ -106,7 +106,7 @@ enum class RecordsScenario {
     KCAL_FROZEN,
     WEIGHT_MIXED,
     WEIGHT_SAME_DAY,
-    WEIGHT_TOO_FAST,
+    WEIGHT_TWO_WEEKS,
     WEIGHT_INSUFFICIENT,
     WEIGHT_EMPTY,
     WEIGHT_TOGGLE,
@@ -400,7 +400,7 @@ object RecordsScenarios {
                     }
 
                     RecordsScenario.SUNDAY_WATCH_LATE -> {
-                        listOf(run(18, hour = 23).let { it.copy(mode = RunMode.WATCH) })
+                        listOf(run(18, hour = 23).let { it.copy(mode = RunMode.PHONE_WATCH) })
                     }
 
                     RecordsScenario.DUP_RESEND -> {

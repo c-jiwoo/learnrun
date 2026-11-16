@@ -20,7 +20,6 @@
     <string name="debug_screens_permission">권한 설명</string>
     <string name="debug_screens_battery">배터리 안내</string>
     <string name="debug_screens_experience">러닝 경험</string>
-    <string name="debug_screens_run_answer">맞춤 질문</string>
     <string name="debug_screens_goal">목표</string>
     <string name="debug_screens_frequency">주간 빈도</string>
     <string name="debug_screens_reminder">알림</string>

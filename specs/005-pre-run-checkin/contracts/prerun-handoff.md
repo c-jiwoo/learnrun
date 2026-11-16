@@ -1,5 +1,7 @@
 # 005 Android 계약 1.2.0
 
+> (2026-11-16, S15P31E104-622) "워치만"(`RunMode.WATCH`) 러닝 방식을 없앴다. 아래의 WATCH·워치만·`SendToWatch`·워치 준비 전달 관련 내용은 이전 설계이며 새 러닝에는 쓰지 않는다. 러닝 방식은 PHONE·PHONE_WATCH 두 가지다.
+
 시작 화면의 입력(003·004·006·013에서 받는 값)과 출력(006·013에 넘기는 값)이다. 표현 규칙은 [001 android-interfaces](../../001-foundation/contracts/android-interfaces.md), 필드 타입은 [data-model.md](../data-model.md), [004 stage-interfaces](../../004-stage-progression/contracts/stage-interfaces.md), [006 run-session](../../006-run-tracking-coach/contracts/run-session.md), [013 watch-prerun](../../013-galaxy-watch/contracts/watch-prerun.md)을 따른다.
 
 1.2.0(2026-10-21): 003·004·006·013 구현에 맞춰 signature와 위치를 실제 코드 기준으로 고쳤다. 1.1.0에서 005가 기대했던 모양과 다른 점은 각 절의 "1.1.0과 다른 점"에 적었다.

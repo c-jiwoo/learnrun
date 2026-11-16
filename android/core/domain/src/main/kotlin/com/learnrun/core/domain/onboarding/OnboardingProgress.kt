@@ -17,7 +17,6 @@ data class OnboardingProgress(
     val startedAt: Instant,
     val lastSavedAt: Instant?,
     val completedAt: Instant?,
-    val runAnswerChoice: RunAnswerChoice?,
     // SC-003 집계용. 목표·주간 빈도 단계를 저장할 때 추천값과 그대로 뒀는지 남긴다.
     val recommendedAxis: Axis?,
     val axisKeptDefault: Boolean?,
@@ -29,7 +28,7 @@ data class OnboardingProgress(
 
     /**
      * [step] 저장을 반영한다. 앞 단계를 다시 저장해도 lastSavedStep은 줄지 않고, COMPLETED 이후에는 바꾸지 않는다.
-     * 단계 값(runAnswerChoice 등)은 호출하는 쪽이 같은 트랜잭션에서 채운다.
+     * 단계 값(recommendedAxis 등)은 호출하는 쪽이 같은 트랜잭션에서 채운다.
      */
     fun advance(
         step: OnboardingStep,
@@ -48,13 +47,11 @@ data class OnboardingProgress(
 
     /**
      * 다시 들어왔을 때 보여 줄 단계. REMINDER까지 저장했으면 COMPLETED(완료 처리만 남음), 완료했으면 null이다.
-     * 경험을 바꿔 맞춤 질문 답이 지워졌으면 lastSavedStep은 그대로 두고 맞춤 질문부터 다시 받는다.
      */
     fun resumeStep(): OnboardingStep? =
         when {
             isCompleted -> null
             lastSavedStep == null -> OnboardingStep.EXPERIENCE
-            lastSavedStep >= OnboardingStep.RUN_ANSWER && runAnswerChoice == null -> OnboardingStep.RUN_ANSWER
             else -> OnboardingStep.entries[lastSavedStep.ordinal + 1]
         }
 
@@ -70,7 +67,6 @@ data class OnboardingProgress(
                 startedAt = at,
                 lastSavedAt = null,
                 completedAt = null,
-                runAnswerChoice = null,
                 recommendedAxis = null,
                 axisKeptDefault = null,
                 recommendedWeeklyFrequency = null,

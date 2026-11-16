@@ -14,7 +14,6 @@ import com.learnrun.core.domain.model.Goal
 import com.learnrun.core.domain.onboarding.OnboardingStep
 import com.learnrun.core.domain.onboarding.OnboardingStepInput
 import com.learnrun.core.domain.onboarding.ReminderOutcome
-import com.learnrun.core.domain.onboarding.RunAnswerChoice
 import com.learnrun.core.domain.port.Patch
 import com.learnrun.core.domain.port.ProfilePatch
 import com.learnrun.core.fixtures.fake.FixedClock
@@ -53,7 +52,6 @@ class OnboardingResumeTest {
     private fun save(vararg inputs: OnboardingStepInput) = runBlocking { inputs.forEach { onboarding.saveStep(it) } }
 
     private val experience = OnboardingStepInput.ExperienceAnswer(Experience.NEW)
-    private val runAnswer = OnboardingStepInput.RunAnswer(RunAnswerChoice.FROM_5_TO_10)
     private val goal =
         OnboardingStepInput.GoalAnswer(
             axis = Axis.DURATION,
@@ -70,7 +68,7 @@ class OnboardingResumeTest {
 
     @Test
     fun goalSavedThenKilledResumesAtWeeklyFrequency() {
-        save(experience, runAnswer, goal)
+        save(experience, goal)
 
         assertEquals(ResumeTarget.Step(OnboardingStep.WEEKLY_FREQUENCY), resumeAfterRestart())
 
@@ -81,11 +79,10 @@ class OnboardingResumeTest {
 
     @Test
     fun earlierAnswersAreKeptAfterRestart() {
-        save(experience, runAnswer, goal)
+        save(experience, goal)
 
         val profile = runBlocking { profiles.observe().first() }
         assertEquals(Experience.NEW, profile.experience)
-        assertEquals(RunAnswerChoice.FROM_5_TO_10.minutes, profile.continuousRunAnswerMinutes)
         assertEquals(Goal(Axis.DURATION, durationMs = thirtyMinutes), profile.goal)
 
         // 주간 빈도에서 뒤로 가면 다시 만든 목표 화면이 저장한 값을 보여 준다.
@@ -100,9 +97,6 @@ class OnboardingResumeTest {
         assertEquals(ResumeTarget.Step(OnboardingStep.EXPERIENCE), resumeAfterRestart())
 
         save(experience)
-        assertEquals(ResumeTarget.Step(OnboardingStep.RUN_ANSWER), resumeAfterRestart())
-
-        save(runAnswer)
         assertEquals(ResumeTarget.Step(OnboardingStep.GOAL), resumeAfterRestart())
 
         save(goal, OnboardingStepInput.WeeklyFrequencyAnswer(count = 3, recommended = 2))

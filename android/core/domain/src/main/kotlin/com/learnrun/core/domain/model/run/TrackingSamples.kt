@@ -105,31 +105,23 @@ data class WeatherHour(
 enum class TrackSegmentKind {
     SIGNAL_LOST,
     STOPPED_EXCLUDED,
-    HEADWIND,
     APP_GAP,
 }
 
-/** 1.1.0 추적 구간(data-model 17절). 006만 쓰고 008·009는 읽기만 한다. APP_GAP은 이동 시간·거리에 넣지 않는다. */
+/**
+ * 1.1.0 추적 구간(data-model 17절). 006만 쓰고 008·009는 읽기만 한다. APP_GAP은 이동 시간·거리에 넣지 않는다.
+ * 맞바람 구간(HEADWIND)은 저장하지 않는다(S15P31E104-622). 달리는 중 맞바람 음성 안내는 006 `HeadwindDetector`가 그대로 낸다.
+ */
 data class TrackSegment(
     val seq: Int,
     val kind: TrackSegmentKind,
     val startedAt: Instant,
     val endedAt: Instant?,
-    val headingDegrees: Double?,
-    val headwindMps: Double?,
-    val announced: Boolean,
 ) {
     fun validate(): DomainResult<TrackSegment> =
         validated {
             atLeast(seq, 0, "seq")
             notBefore(startedAt, endedAt, "endedAt")
-            if (kind == TrackSegmentKind.HEADWIND) {
-                number(headingDegrees, "headingDegrees", min = 0.0, exclusiveMax = 360.0)
-                number(headwindMps, "headwindMps", min = 0.0)
-            } else {
-                absent(headingDegrees, "headingDegrees")
-                absent(headwindMps, "headwindMps")
-            }
         }
 }
 

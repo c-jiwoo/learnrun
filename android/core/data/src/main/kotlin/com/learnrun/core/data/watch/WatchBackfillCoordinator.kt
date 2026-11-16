@@ -212,6 +212,8 @@ class WatchBackfillCoordinator(
         private val logger = Logger.getLogger(WatchBackfillCoordinator::class.java.name)
 
         private const val PAGE_SIZE = 50
+
+        // WATCH는 예전 "워치만" 기록을 읽을 때만 나온다(S15P31E104-622).
         private val WATCH_MODES = setOf(RunMode.PHONE_WATCH, RunMode.WATCH)
     }
 }

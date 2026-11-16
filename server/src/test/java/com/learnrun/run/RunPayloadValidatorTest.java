@@ -64,9 +64,40 @@ class RunPayloadValidatorTest {
     List<TrackSegment> mixed =
         List.of(
             RunSamples.segment(0, TrackSegmentKind.SIGNAL_LOST, 100, 200L),
-            RunSamples.segment(1, TrackSegmentKind.HEADWIND, 150, 250L));
+            RunSamples.segment(1, TrackSegmentKind.STOPPED_EXCLUDED, 150, 250L));
     RunPayload parsed = accepted(RunSection.TRACKING, RunSamples.tracking().withSegments(mixed));
     assertEquals(2, ((TrackingPayload) parsed).value().segments().size());
+  }
+
+  @Test
+  @DisplayName("구버전 앱이 보낸 HEADWIND 구간과 맞바람 키는 400 없이 받고 구간은 버린다")
+  void retiredHeadwindSegmentsAreDropped() {
+    ObjectNode tracking = node(mapper, RunSamples.tracking());
+    ArrayNode segments = tracking.putArray("segments");
+    segments
+        .addObject()
+        .put("seq", 0)
+        .put("kind", "SIGNAL_LOST")
+        .put("startedAt", RunSamples.STARTED_AT.plusSeconds(100).toString())
+        .put("endedAt", RunSamples.STARTED_AT.plusSeconds(200).toString())
+        .putNull("headingDegrees")
+        .putNull("headwindMps")
+        .put("announced", false);
+    segments
+        .addObject()
+        .put("seq", 1)
+        .put("kind", "HEADWIND")
+        .put("startedAt", RunSamples.STARTED_AT.plusSeconds(150).toString())
+        .put("endedAt", RunSamples.STARTED_AT.plusSeconds(250).toString())
+        .put("headingDegrees", 270.0)
+        .put("headwindMps", 6.0)
+        .put("announced", true);
+
+    TrackingPayload parsed = (TrackingPayload) accepted(RunSection.TRACKING, tracking);
+
+    assertEquals(
+        List.of(TrackSegmentKind.SIGNAL_LOST),
+        parsed.value().segments().stream().map(TrackSegment::kind).toList());
   }
 
   @Test
@@ -1070,7 +1101,7 @@ class RunPayloadValidatorTest {
     // 1.1.0·1.6.0 필드가 빠진 재전송은 저장된 값을 지키고 나머지는 새 값을 쓴다.
     Tracking storedTracking =
         RunSamples.tracking()
-            .withSegments(List.of(RunSamples.segment(0, TrackSegmentKind.HEADWIND, 0, 60L)))
+            .withSegments(List.of(RunSamples.segment(0, TrackSegmentKind.STOPPED_EXCLUDED, 0, 60L)))
             .withFatigueEvaluation(RunSamples.fatigueEvaluation())
             .withMaxContinuousDistanceMeters(4200.0);
     ObjectNode legacyTracking =

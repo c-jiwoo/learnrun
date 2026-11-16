@@ -3,7 +3,6 @@ package com.learnrun.core.domain.onboarding
 /** 온보딩 단계(data-model 2절). 선언 순서가 화면 순서이고 [OnboardingProgress.lastSavedStep]은 이 순서로만 늘어난다. */
 enum class OnboardingStep {
     EXPERIENCE,
-    RUN_ANSWER,
     GOAL,
     WEEKLY_FREQUENCY,
     REMINDER,

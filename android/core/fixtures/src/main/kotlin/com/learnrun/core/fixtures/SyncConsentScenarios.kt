@@ -47,7 +47,7 @@ internal object SyncConsentScenarios {
     fun sameTimeDifferentIds(f: SampleFactory): SampleBundle {
         val setup = f.stageSetup(currentStage = 3)
         val phone = maintenance(f, setup, dayOffset = 2)
-        val watch = maintenance(f, setup, dayOffset = 2, mode = RunMode.WATCH)
+        val watch = maintenance(f, setup, dayOffset = 2, mode = RunMode.PHONE_WATCH)
         return f.stageBundle(setup, listOf(phone, watch))
     }
 
@@ -102,7 +102,7 @@ internal object SyncConsentScenarios {
                 startedAt = f.at(f.lastMonday.plusDays(dayOffset), 7),
                 distanceMeters = f.vary(3_300.0, 0.03),
                 paceSecPerKm = f.vary(425.0),
-                cadence = if (mode == RunMode.WATCH) CadenceSource.WATCH else CadenceSource.PHONE,
+                cadence = if (mode == RunMode.PHONE_WATCH) CadenceSource.WATCH else CadenceSource.PHONE,
             ),
             mode = mode,
             consent = consent,

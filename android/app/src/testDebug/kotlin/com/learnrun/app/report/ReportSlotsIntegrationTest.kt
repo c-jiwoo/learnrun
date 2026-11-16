@@ -74,7 +74,6 @@ import com.learnrun.feature.report.sections.ResultSectionTestTags
 import com.learnrun.feature.report.usecase.FinalizeOutcome
 import com.learnrun.feature.report.usecase.FinalizeRunResultUseCase
 import com.learnrun.feature.report.usecase.StageJudgementRequest
-import com.learnrun.feature.report.usecase.WatchReceiptStatus
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -148,7 +147,6 @@ class ReportSlotsIntegrationTest {
         val runs = recording(h.runs)
         return FinalizeRunResultUseCase(
             runs = runs,
-            watchReceipt = WatchReceiptStatus { true },
             elevation = FakeElevationRepository().apply { behavior = FakeElevationRepository.Behavior.Slope(30.0, 0.0) },
             fatigueFinalizer = fatigue,
             engine = ReportJudgementEngine(h.clock, ReportRules.from(rules)),

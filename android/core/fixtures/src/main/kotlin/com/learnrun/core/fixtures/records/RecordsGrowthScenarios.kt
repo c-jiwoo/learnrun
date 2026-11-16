@@ -356,7 +356,7 @@ internal object RecordsGrowthScenarios {
                             Axis.RECORD,
                             5_000.0,
                             1_880_000,
-                        ).copy(mode = RunMode.WATCH, phonePosition = null, report = null, judgement = Judgement.initial())
+                        ).copy(mode = RunMode.PHONE_WATCH, phonePosition = null, report = null, judgement = Judgement.initial())
                     RecordsGrowthInputs(
                         bundle(
                             Axis.RECORD,

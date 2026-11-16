@@ -90,11 +90,10 @@ class ReminderStepViewModelTest {
 
     @Test
     fun `완료 조건 field마다 단계가 있다`() {
-        val fields = listOf("experience", "continuousRunAnswerMinutes", "axis", "targetDistanceMeters", "weeklyFrequency")
+        val fields = listOf("experience", "axis", "targetDistanceMeters", "weeklyFrequency")
         assertEquals(
             listOf(
                 OnboardingStep.EXPERIENCE,
-                OnboardingStep.RUN_ANSWER,
                 OnboardingStep.GOAL,
                 OnboardingStep.GOAL,
                 OnboardingStep.WEEKLY_FREQUENCY,

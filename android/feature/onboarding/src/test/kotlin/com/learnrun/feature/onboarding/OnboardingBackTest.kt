@@ -97,8 +97,8 @@ class OnboardingBackTest {
             }
         }
 
-        // 질문 1~4처럼 마지막 단계도 "질문 5 / 5"를 보인다(S15P31E104-627).
-        compose.onNodeWithText("질문 5 / 5").assertExists()
+        // 질문 1~3처럼 마지막 단계도 "질문 4 / 4"를 보인다(S15P31E104-627).
+        compose.onNodeWithText("질문 4 / 4").assertExists()
         compose.onNodeWithText("012").assertExists()
         compose.onNodeWithTag(OnboardingTestTags.BACK).performClick()
 

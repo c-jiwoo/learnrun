@@ -108,7 +108,6 @@ fun RunModeSummary(
                 when (reason) {
                     RunModeLock.WATCH_PERMISSION -> PreRunPhrases.WATCH_PERMISSION_LOCK
                     RunModeLock.WATCH_DISCONNECTED -> PreRunPhrases.WATCH_DISCONNECTED_LOCK
-                    RunModeLock.ASSESSMENT_NEEDS_PHONE -> PreRunPhrases.ASSESSMENT_NEEDS_PHONE_LOCK
                     RunModeLock.WATCH_NOT_CONNECTED -> null
                 }
             key?.let { LockNotice(PreRunPhrases.text(it)) }
@@ -171,8 +170,11 @@ private fun Notice(text: String) {
 private fun RunMode.label(): String =
     when (this) {
         RunMode.PHONE -> "휴대폰만"
+
         RunMode.PHONE_WATCH -> "휴대폰+워치"
-        RunMode.WATCH -> "워치만"
+
+        // 이전 기록 읽기용 값이다. RunModePolicy가 휴대폰만으로 바꿔 선택지·요약에 나오지 않는다(S15P31E104-622).
+        RunMode.WATCH -> "휴대폰만"
     }
 
 private fun PhonePosition.label(): String =

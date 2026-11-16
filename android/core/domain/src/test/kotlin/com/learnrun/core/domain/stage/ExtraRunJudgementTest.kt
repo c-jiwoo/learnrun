@@ -403,7 +403,6 @@ class ExtraRunJudgementTest {
             profile =
                 UserProfile.initial(owner).copy(
                     experience = Experience.CURRENT,
-                    continuousRunAnswerMinutes = 20,
                     axis = axis,
                     goal = goal,
                     targetDistanceMeters = ladder.targetDistanceMeters,

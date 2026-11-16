@@ -76,7 +76,7 @@ class OnboardingControllerContractTest extends EmbeddedPostgresSpringTest {
   void staleRevision() {
     send(put(ONBOARDING), mutation(UUID.randomUUID(), 0, step("EXPERIENCE")));
 
-    MvcResult result = send(put(ONBOARDING), mutation(UUID.randomUUID(), 0, step("RUN_ANSWER")));
+    MvcResult result = send(put(ONBOARDING), mutation(UUID.randomUUID(), 0, step("GOAL")));
 
     assertEquals(409, result.getResponse().getStatus());
     assertEquals("REVISION_CONFLICT", errorCode(result));
@@ -90,7 +90,7 @@ class OnboardingControllerContractTest extends EmbeddedPostgresSpringTest {
     JsonNode first = json(send(put(ONBOARDING), body));
 
     JsonNode replay = json(send(put(ONBOARDING), body));
-    MvcResult changed = send(put(ONBOARDING), mutation(mutationId, 0, step("RUN_ANSWER")));
+    MvcResult changed = send(put(ONBOARDING), mutation(mutationId, 0, step("GOAL")));
 
     assertEquals(first, replay);
     assertEquals(1, json(send(get(ONBOARDING), null)).get("revision").asLong());
@@ -103,7 +103,7 @@ class OnboardingControllerContractTest extends EmbeddedPostgresSpringTest {
   void stepCannotDecrease() {
     send(put(ONBOARDING), mutation(UUID.randomUUID(), 0, step("GOAL")));
 
-    MvcResult result = send(put(ONBOARDING), mutation(UUID.randomUUID(), 1, step("RUN_ANSWER")));
+    MvcResult result = send(put(ONBOARDING), mutation(UUID.randomUUID(), 1, step("EXPERIENCE")));
 
     assertEquals(409, result.getResponse().getStatus());
     assertEquals("ONBOARDING_STEP_DECREASED", errorCode(result));
@@ -119,15 +119,7 @@ class OnboardingControllerContractTest extends EmbeddedPostgresSpringTest {
             "mutationId",
             UUID.randomUUID(),
             "fields",
-            Map.of(
-                "experience",
-                "NEW",
-                "continuousRunAnswerMinutes",
-                5,
-                "axis",
-                "DURATION",
-                "weeklyFrequency",
-                2)));
+            Map.of("experience", "NEW", "axis", "DURATION", "weeklyFrequency", 2)));
     Map<String, Object> completed = step("COMPLETED");
     completed.put("completedAt", "2026-11-02T03:05:00Z");
     send(put(ONBOARDING), mutation(UUID.randomUUID(), 0, completed));
@@ -149,13 +141,26 @@ class OnboardingControllerContractTest extends EmbeddedPostgresSpringTest {
     assertEquals(400, result.getResponse().getStatus());
   }
 
+  @Test
+  @DisplayName("구버전 앱이 보낸 RUN_ANSWER·runAnswerChoice는 오류 없이 EXPERIENCE로 받고 답은 버린다")
+  void acceptsRetiredRunAnswer() {
+    Map<String, Object> legacy = step("RUN_ANSWER");
+    legacy.put("runAnswerChoice", "FROM_5_TO_10");
+
+    MvcResult result = send(put(ONBOARDING), mutation(UUID.randomUUID(), 0, legacy));
+
+    assertEquals(200, result.getResponse().getStatus());
+    JsonNode saved = json(result);
+    assertEquals("EXPERIENCE", saved.get("lastSavedStep").asText());
+    assertTrue(saved.get("runAnswerChoice").isNull());
+  }
+
   private Map<String, Object> step(String lastSavedStep) {
     Map<String, Object> progress = new LinkedHashMap<>();
     FIELDS.forEach(it -> progress.put(it, null));
     progress.put("lastSavedStep", lastSavedStep);
     progress.put("startedAt", "2026-11-02T03:00:00Z");
     progress.put("lastSavedAt", "2026-11-02T03:01:00Z");
-    progress.put("runAnswerChoice", "FROM_5_TO_10");
     progress.put("recommendedAxis", "DURATION");
     progress.put("axisKeptDefault", true);
     return progress;

@@ -43,7 +43,7 @@ object MetronomeTarget {
         return Result(spm, MetronomeTargetSource.RECENT)
     }
 
-    /** 휴대폰만은 휴대폰 걸음, 휴대폰+워치는 워치 값. 워치만은 006 대상이 아니다. */
+    /** 휴대폰만은 휴대폰 걸음, 휴대폰+워치는 워치 값. 예전 "워치만" 기록은 006 대상이 아니다. */
     fun sourceOf(mode: RunMode): CadenceSource? =
         when (mode) {
             RunMode.PHONE -> CadenceSource.PHONE

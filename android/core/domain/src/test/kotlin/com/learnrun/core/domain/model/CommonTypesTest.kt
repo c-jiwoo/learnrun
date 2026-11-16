@@ -163,18 +163,6 @@ class CommonTypesTest {
         }
 
         @Test
-        fun `달리기 답 0분은 null과 다른 유효한 값이다`() {
-            assertInstanceOf(
-                DomainResult.Success::class.java,
-                profile().copy(continuousRunAnswerMinutes = 0).validate(currentYear = 2026),
-            )
-            assertEquals(
-                ValidationCodes.OUT_OF_RANGE,
-                profile().copy(continuousRunAnswerMinutes = -1).validate(currentYear = 2026).validationCode(),
-            )
-        }
-
-        @Test
         fun `RECORD 프로필은 목표 거리가 필요하고 goal 거리와 같아야 한다`() {
             val base = profile().copy(axis = Axis.RECORD)
             assertEquals(ValidationCodes.REQUIRED, base.validate(2026).validationCode())
@@ -210,7 +198,6 @@ class CommonTypesTest {
             val initial = profile()
             assertEquals(RunMode.PHONE, initial.defaultRunMode)
             assertNull(initial.defaultPhonePosition)
-            assertEquals(false, initial.watchConnected)
             assertEquals(emptySet<Int>(), initial.notificationDays)
         }
     }

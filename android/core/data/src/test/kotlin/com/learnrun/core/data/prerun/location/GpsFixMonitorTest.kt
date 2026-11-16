@@ -135,7 +135,7 @@ class GpsFixMonitorTest {
         }
 
     @Test
-    fun `워치만과 권한 없음은 위치를 구독하지 않고 권한 복구 뒤 새로 탐색한다`() =
+    fun `권한 없음은 위치를 구독하지 않고 권한 복구 뒤 새로 탐색한다`() =
         runTest {
             val locations = FakeLocationUpdates()
             val permissions = FakePermissionStateProvider(clock)
@@ -147,12 +147,6 @@ class GpsFixMonitorTest {
                 }
             val monitor = GpsFixMonitor(locations, permissions, monotonic)
             val readings = mutableListOf<PreRunGpsReading>()
-            val watch = backgroundScope.launch { monitor.observe(RunMode.WATCH).collect { readings += it } }
-            runCurrent()
-            assertEquals(GpsStatus.NOT_USED, readings.last().status)
-            assertEquals(0, permissions.refreshCount)
-            assertEquals(0, locations.fixSubscribers.value)
-            watch.cancelAndJoin()
             backgroundScope.launch { monitor.observe(RunMode.PHONE).collect { readings += it } }
             runCurrent()
             assertEquals(GpsStatus.PERMISSION_REQUIRED, readings.last().status)

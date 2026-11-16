@@ -22,7 +22,6 @@ data class ShortRunRules(
  * 짧은 기록 전송 보류 대상(FR-006, research 15절). 006 종료 저장이 이 값으로 001 `RunRepository.finish`의 `holdUpload`를 정한다.
  * 거리 또는 이동 시간이 기준 미만이면 보류한다. 기준과 같으면 짧은 기록이 아니다.
  * 004가 배치한 목표를 채운 기록(`completed == true`), 측정(003 유효 기준을 따름), 시작 실패는 보류하지 않는다.
- * "워치만" 기록은 006 종료 저장을 거치지 않아 이 판단을 하지 않는다(013이 정하기 전까지 임시).
  */
 object ShortRunPolicy {
     fun shouldHold(
@@ -68,7 +67,7 @@ object ShortRunPolicy {
     /** 워밍업과 같은 3분. 사용자 결정(2026-11-06)으로 008 워밍업 제외 시간을 그대로 쓴다. */
     val DISCARD_BELOW_MOVING_MS: Long = FatigueRulesJson.WARMUP_EXCLUDE_MS
 
-    /** 거리·이동 시간만 본 짧은 기록 여부. 결과 화면의 "워치만" 짧은 기록 판단에도 쓴다. */
+    /** 거리·이동 시간만 본 짧은 기록 여부. 결과 화면의 짧은 기록 판단에도 쓴다. */
     fun isShort(
         tracking: Tracking,
         rules: ShortRunRules = ShortRunRules.DEFAULT,

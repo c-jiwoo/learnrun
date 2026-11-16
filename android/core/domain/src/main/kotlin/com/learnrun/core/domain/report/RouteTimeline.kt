@@ -12,7 +12,6 @@ import java.time.Instant
  *
  * - 시계를 멈추는 구간: `pauses`(자동·수동)와 `STOPPED_EXCLUDED`. 걸친 만큼 이동 시간에서 뺀다.
  * - 끊는 구간: `SIGNAL_LOST`·`APP_GAP`. 걸친 점 사이는 거리·시간을 모두 버린다(006처럼 끊긴 사이 거리를 메우지 않는다).
- * - `HEADWIND`는 그래프 띠로만 쓰고 여기서는 보지 않는다.
  */
 class RouteTimeline private constructor(
     val points: List<RoutePoint>,

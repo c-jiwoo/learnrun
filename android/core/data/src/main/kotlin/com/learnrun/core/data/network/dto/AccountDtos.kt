@@ -156,7 +156,6 @@ data class UserDto(
 data class ProfileFieldsDto(
     val nickname: String,
     val experience: String?,
-    val continuousRunAnswerMinutes: Int?,
     val axis: String?,
     val targetDistanceMeters: Double?,
     val goal: GoalDto?,
@@ -179,7 +178,6 @@ data class ProfileFieldsDto(
 data class ProfileDto(
     val userId: UUID,
     val fields: ProfileFieldsDto,
-    val watchConnected: Boolean,
     val revision: Long,
     val updatedAt: Instant,
 )
@@ -343,7 +341,6 @@ fun ProfileViewDto.toDomain(
                 UserProfile(
                     userId = profile.userId.toId(),
                     experience = codeOrNull<Experience>(fields.experience, "experience"),
-                    continuousRunAnswerMinutes = fields.continuousRunAnswerMinutes,
                     axis = codeOrNull<Axis>(fields.axis, "axis"),
                     targetDistanceMeters = fields.targetDistanceMeters,
                     goal = goalOrNull(fields.goal, "goal"),
@@ -354,7 +351,6 @@ fun ProfileViewDto.toDomain(
                     defaultPhonePosition = codeOrNull<PhonePosition>(fields.defaultPhonePosition, "defaultPhonePosition"),
                     notificationTime = fields.notificationTime,
                     notificationDays = fields.notificationDays.toSet(),
-                    watchConnected = profile.watchConnected,
                     heightCm = fields.heightCm,
                     sex = codeOrNull<Sex>(fields.sex, "sex"),
                     weeklyReportNotificationReceive = fields.weeklyReportNotificationReceive,
@@ -377,7 +373,6 @@ fun ProfilePatch.toPatchDto(mutationId: UUID): ProfilePatchDto {
 
     put("nickname", nickname, String.serializer())
     put("experience", experience.map { it?.name }, String.serializer().nullable)
-    put("continuousRunAnswerMinutes", continuousRunAnswerMinutes, Int.serializer().nullable)
     put("axis", axis.map { it?.name }, String.serializer().nullable)
     put("targetDistanceMeters", targetDistanceMeters, Double.serializer().nullable)
     put("goal", goal.map { it?.toDto() }, GoalDto.serializer().nullable)
@@ -391,8 +386,6 @@ fun ProfilePatch.toPatchDto(mutationId: UUID): ProfilePatchDto {
     put("heightCm", heightCm, Double.serializer().nullable)
     put("sex", sex.map { it?.name }, String.serializer().nullable)
     put("weeklyReportNotificationReceive", weeklyReportNotificationReceive, Boolean.serializer())
-    // openapi에서는 ProfileFields로 보내지만 응답은 ProfileDto.watchConnected로 돌아온다.
-    put("watchConnected", watchConnected, Boolean.serializer())
     return ProfilePatchDto(mutationId, JsonObject(fields))
 }
 

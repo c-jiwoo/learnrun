@@ -76,6 +76,21 @@ class ProfileRetiredFriendFieldsIntegrationTest extends EmbeddedPostgresIntegrat
     assertFalse(fields(result).get("friendNotificationPublic").asBoolean());
   }
 
+  @Test
+  @DisplayName("지운 맞춤 질문 답·워치 연결 이력도 400 없이 무시하고 응답에는 null·false로 남는다")
+  void ignoresRetiredRunAnswerAndWatchConnected() {
+    Map<String, Object> retired = new LinkedHashMap<>();
+    retired.put("continuousRunAnswerMinutes", 10);
+    retired.put("watchConnected", true);
+
+    MvcResult result = patchProfile(retired);
+
+    assertEquals(200, result.getResponse().getStatus(), body(result));
+    JsonNode profile = json(result).get("profile");
+    assertTrue(profile.get("fields").get("continuousRunAnswerMinutes").isNull());
+    assertFalse(profile.get("watchConnected").asBoolean());
+  }
+
   private MvcResult patchProfile(Map<String, Object> fields) {
     // 형식이 틀린 값도 보내므로 요청은 계약과 대조하지 않는다. 응답은 call이 대조한다.
     return call(

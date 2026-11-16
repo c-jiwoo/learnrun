@@ -18,11 +18,8 @@ import com.learnrun.core.data.stage.JourneyGoalProfileReconciler
 import com.learnrun.core.data.stage.JudgementApplier
 import com.learnrun.core.data.sync.ConnectivitySyncTrigger
 import com.learnrun.core.data.sync.OutboxSyncTrigger
-import com.learnrun.core.data.watch.GmsWatchMessageChannel
 import com.learnrun.core.data.watch.WatchAccountDeletionCoordinator
-import com.learnrun.core.data.watch.WatchAccountStateSender
 import com.learnrun.core.data.watch.WatchAvailabilityObserver
-import com.learnrun.core.data.watch.WatchRecordImporter
 import com.learnrun.core.data.watch.WatchRetryCollector
 import com.learnrun.core.map.KakaoMapInitializer
 import com.learnrun.feature.fatigue.FatigueSession
@@ -105,17 +102,6 @@ class LearnRunApplication :
     @Inject
     lateinit var watchRetryCollector: WatchRetryCollector
 
-    // 013: 워치에서 넘어온 "워치만" 기록을 같은 runId로 저장하고 ACK한다(US6).
-    @Inject
-    lateinit var watchRecordImporter: WatchRecordImporter
-
-    // S15P31E104-415: 계정이 바뀌면 워치가 다른 계정의 준비값을 지우게 한다.
-    @Inject
-    lateinit var watchAccountStateSender: WatchAccountStateSender
-
-    @Inject
-    lateinit var watchMessageChannel: GmsWatchMessageChannel
-
     // 013: 연결 의도가 있는 동안 화면 없이도 워치 상태 변화를 받고, 측정 중에는 폴링한다(US5).
     @Inject
     lateinit var watchAvailabilityObserver: WatchAvailabilityObserver
@@ -147,8 +133,6 @@ class LearnRunApplication :
         healthConnectStartupSync.install()
         watchBackfillStartup.install()
         watchRetryCollector.install()
-        watchRecordImporter.install(watchMessageChannel, watchMessageChannel, CoroutineScope(SupervisorJob() + Dispatchers.Default))
-        watchAccountStateSender.install(CoroutineScope(SupervisorJob() + Dispatchers.Default))
         watchAvailabilityObserver.install()
         watchAccountDeletionCoordinator.install()
         pushTokenRegistrar.install(CoroutineScope(SupervisorJob() + Dispatchers.IO))

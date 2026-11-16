@@ -1,9 +1,11 @@
 package com.learnrun.feature.onboarding.frequency
 
+import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.learnrun.core.designsystem.theme.LearnRunTheme
@@ -23,13 +25,33 @@ class FrequencyLayoutTest {
     @get:Rule
     val compose = createComposeRule()
 
-    @Test
-    fun `긴 화면에서 빈도 카드는 제목과 다음 키 사이 가운데에 온다`() {
+    private fun show() {
         compose.setContent {
             LearnRunTheme(darkTheme = false) {
                 FrequencyScreen(FrequencyUiState(loaded = true, count = 2), onDecrease = {}, onIncrease = {}, onNext = {})
             }
         }
+    }
+
+    // 남는 공간이 없는 짧은 화면에서는 카드가 제목 아래 lg 간격에 붙고, 다음 키는 스크롤해서 닿는다.
+    @Test
+    @Config(qualifiers = "w360dp-h640dp")
+    fun `짧은 화면에서는 카드가 제목과 겹치지 않고 다음 키는 스크롤로 닿는다`() {
+        show()
+
+        val title = compose.onNodeWithText("일주일에 몇 회 달릴까요?").getUnclippedBoundsInRoot()
+        val stepper = compose.onNodeWithTag(FrequencyTestTags.MINUS).getUnclippedBoundsInRoot()
+        assertTrue("제목 ${title.bottom} / 카드 안 키 ${stepper.top}", stepper.top - title.bottom >= MIN_SHORT_GAP)
+
+        compose.onNodeWithTag(FrequencyTestTags.NEXT).performScrollTo().assertIsDisplayed()
+        val next = compose.onNodeWithTag(FrequencyTestTags.NEXT).getUnclippedBoundsInRoot()
+        val stepperAfter = compose.onNodeWithTag(FrequencyTestTags.MINUS).getUnclippedBoundsInRoot()
+        assertTrue("카드 안 키 ${stepperAfter.bottom} / 다음 ${next.top}", next.top > stepperAfter.bottom)
+    }
+
+    @Test
+    fun `긴 화면에서 빈도 카드는 제목과 다음 키 사이 가운데에 온다`() {
+        show()
 
         val title = compose.onNodeWithText("일주일에 몇 회 달릴까요?").getUnclippedBoundsInRoot()
         val stepper = compose.onNodeWithTag(FrequencyTestTags.MINUS).getUnclippedBoundsInRoot()
@@ -45,5 +67,8 @@ class FrequencyLayoutTest {
     private companion object {
         val TOLERANCE: Dp = 24.dp
         val MIN_GAP: Dp = 48.dp
+
+        // 제목 아래 lg(16dp)와 카드 위 여백(xxl, 24dp)을 합친 최소 간격.
+        val MIN_SHORT_GAP: Dp = 40.dp
     }
 }

@@ -120,7 +120,7 @@ fun RunReminderPrompt(
     }
 }
 
-/** 알림 안내 제목. 002 화면 틀의 내용 칸(디오라마 바로 아래)에 넣는다. 질문 1~4처럼 올라오며 나타난다. */
+/** 알림 안내 제목. 002 화면 틀의 내용 칸(디오라마 바로 아래)에 넣는다. 질문 1~3처럼 올라오며 나타난다. */
 @Composable
 fun RunReminderPromptHeading(modifier: Modifier = Modifier) {
     FirstRunHeading(
@@ -131,7 +131,7 @@ fun RunReminderPromptHeading(modifier: Modifier = Modifier) {
 }
 
 /**
- * 알림 안내 입력 카드와 저장 실패 안내. 002 화면 틀의 가운데 칸에 그대로 넣을 수 있게 상태만 받는다. 제목 다음 차례로 올라오며 나타난다.
+ * 알림 안내 입력 카드와 저장 실패 안내. 002 화면 틀의 가운데 칸에 그대로 넣을 수 있게 상태만 받는다. 질문 1~3처럼 제목 다음 차례로 올라오며 나타난다.
  * 켠 채 요일 없이 "다음"을 누르면([RunReminderPromptUiState.daysRequired]) 요일 키를 강조하고 카드 아래에 주의 띠를 붙인다.
  */
 @Composable
@@ -199,7 +199,7 @@ fun RunReminderPromptCard(
     }
 }
 
-/** "다음" 키캡과 "건너뛰기" 링크. 002 화면 틀의 아래 버튼 칸에 넣어 질문 1~4의 "다음"과 같은 자리에 둔다. 저장 중에는 "다음"을 잠근다. */
+/** "다음" 키캡과 "건너뛰기" 링크. 002 화면 틀의 아래 버튼 칸에 넣어 질문 1~3의 "다음"과 같은 자리에 둔다. 저장 중에는 "다음"을 잠근다. */
 @Composable
 fun RunReminderPromptActions(
     saving: Boolean,
