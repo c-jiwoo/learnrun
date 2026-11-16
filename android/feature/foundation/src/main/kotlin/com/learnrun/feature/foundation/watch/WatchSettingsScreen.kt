@@ -245,35 +245,34 @@ private fun ConnectStepsCard() {
             color = LearnRunTheme.colors.textPrimary,
         )
         Column(Modifier.padding(top = spacing.xxs, bottom = spacing.xs)) {
-            STEPS.forEachIndexed { index, (title, body) ->
+            STEPS.forEachIndexed { index, title ->
                 if (index > 0) Divider()
-                StepRow(number = index + 1, title = stringResource(title), body = body?.let { stringResource(it) })
+                StepRow(number = index + 1, title = stringResource(title))
             }
         }
     }
 }
 
-// 이름만으로 뜻이 통하는 단계는 설명 줄을 두지 않는다.
-private val STEPS: List<Pair<Int, Int?>> =
+// 단계 이름만 둔다. 설명 줄은 두지 않는다(2026-11-16).
+private val STEPS =
     listOf(
-        R.string.watch_step_install_title to R.string.watch_step_install_body,
-        R.string.watch_step_permission_title to null,
-        R.string.watch_step_health_title to null,
+        R.string.watch_step_install_title,
+        R.string.watch_step_permission_title,
+        R.string.watch_step_health_title,
     )
 
 @Composable
 private fun StepRow(
     number: Int,
     title: String,
-    body: String?,
 ) {
     val colors = LearnRunTheme.colors
     val spacing = LearnRunTheme.spacing
     Row(
-        modifier = Modifier.fillMaxWidth().padding(top = spacing.md, bottom = spacing.sm),
+        // 이름 한 줄만 있어 위아래 여백을 같게 두고 번호 키 가운데에 맞춘다.
+        modifier = Modifier.fillMaxWidth().padding(vertical = spacing.sm),
         horizontalArrangement = Arrangement.spacedBy(spacing.md),
-        // 설명 줄이 없는 단계는 이름 한 줄만 남아 번호 키 가운데에 맞춘다.
-        verticalAlignment = if (body == null) Alignment.CenterVertically else Alignment.Top,
+        verticalAlignment = Alignment.CenterVertically,
     ) {
         // 번호 키: 옅은 파랑 면 아래에 카드 lip을 깐다(LearnRunSoftIconTile과 같은 모양).
         val shape = LearnRunTheme.shapes.iconKey
@@ -294,10 +293,7 @@ private fun StepRow(
             )
             Text(text = number.toString(), style = LearnRunTheme.typography.numberSmall, color = colors.primaryText)
         }
-        Column(Modifier.weight(1f)) {
-            Text(text = title, style = LearnRunTheme.typography.label, color = colors.textPrimary)
-            if (body != null) Text(text = body, style = LearnRunTheme.typography.caption, color = colors.textSecondary)
-        }
+        Text(text = title, style = LearnRunTheme.typography.label, color = colors.textPrimary, modifier = Modifier.weight(1f))
     }
 }
 

@@ -48,7 +48,6 @@
     <string name="signup_next">다음</string>
 
     <string name="signup_nickname_title">어떻게 불러 드릴까요?</string>
-    <string name="signup_nickname_message">다른 사람에게도 보이고, 설정에서 바꿀 수 있어요.</string>
     <string name="signup_nickname_label">닉네임</string>
     <string name="signup_nickname_error_length">닉네임은 2~12자로 정해 주세요</string>
     <string name="signup_nickname_help">한글·영문·숫자 2~12자</string>
@@ -152,15 +151,15 @@
     <string name="account_logout_button">로그아웃</string>
     <string name="account_logout_confirm_title">로그아웃할까요?</string>
     <string name="account_logout_unsynced_title">아직 올라가지 않은 기록이 있어요</string>
-    <string name="account_logout_unsynced_message">기기에 둔 기록은 같은 계정으로 다시 로그인해야 보여요</string>
+    <string name="account_logout_unsynced_message">올리지 않으면 이 휴대폰에 남아 있다가 같은 계정으로 다시 로그인할 때 올라가요</string>
     <string name="account_logout_upload_first">올리고 로그아웃</string>
-    <string name="account_logout_keep_local">기기에 두고 로그아웃</string>
+    <string name="account_logout_keep_local">올리지 않고 로그아웃</string>
     <string name="account_logout_upload_failed_title">기록을 다 올리지 못했어요</string>
-    <string name="account_logout_upload_failed_message">인터넷 연결을 확인해 주세요</string>
+    <string name="account_logout_upload_failed_message">인터넷 연결을 확인해 주세요. 올리지 않으면 기록은 이 휴대폰에 남아요</string>
 
     <string name="account_delete_button">탈퇴</string>
     <string name="account_delete_first_title">탈퇴할까요?</string>
-    <string name="account_delete_first_message">로그아웃만 하면 기록은 그대로 남아요</string>
+    <string name="account_delete_first_message">잠깐 쉬고 싶다면 로그아웃만 해도 돼요</string>
     <string name="account_delete_continue">탈퇴 계속하기</string>
     <string name="account_delete_logout_only">로그아웃만 하기</string>
     <string name="account_delete_final_title">정말 지울까요?</string>
@@ -253,7 +252,7 @@
     <!-- 배터리 안내 (US3, FR-011). 직접 제외 요청은 쓰지 않고 설정 화면으로만 안내한다(research 9절). -->
     <string name="battery_guide_title">배터리 최적화를\n꺼 주세요</string>
     <!-- '설정으로 가기'가 앱 정보를 바로 연다(S15P31E104-601). 설정 목록에서 직접 찾는 곳은 시스템에 보이는 이름 LearnRun으로 적는다(S15P31E104-613). -->
-    <string name="battery_guide_step_1">앱 정보를 열어요</string>
+    <string name="battery_guide_step_1">‘설정으로 가기’를 눌러요</string>
     <string name="battery_guide_step_2">배터리를 눌러요</string>
     <string name="battery_guide_step_3">‘제한 없음’을 골라요</string>
     <string name="battery_guide_open_settings">설정으로 가기</string>
@@ -283,7 +282,6 @@
     <string name="watch_guide_exercise_permission">워치에서 런런 앱의 심박·운동 측정 권한을 허용해 주세요</string>
     <string name="watch_steps_title">이렇게 연결해요</string>
     <string name="watch_step_install_title">워치에 앱 설치</string>
-    <string name="watch_step_install_body">휴대폰과 짝지은 워치의 Play 스토어에서 받아요</string>
     <string name="watch_step_permission_title">워치 측정 권한 허용</string>
     <string name="watch_step_health_title">Health Connect 읽기 허용</string>
     <string name="health_connect_heart_rate">Health Connect 심박</string>

@@ -4,6 +4,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -21,6 +22,7 @@ import com.learnrun.core.designsystem.chart.LineChart
 import com.learnrun.core.designsystem.chart.LineChartSeries
 import com.learnrun.core.designsystem.component.LearnRunCard
 import com.learnrun.core.designsystem.component.LearnRunTextButton
+import com.learnrun.core.designsystem.component.LearnRunTopBar
 import com.learnrun.core.designsystem.component.LocalNavIslandInset
 import com.learnrun.core.designsystem.theme.LearnRunTheme
 import com.learnrun.core.domain.records.WeightComparisonState
@@ -51,37 +53,56 @@ fun WeightScreen(
     onInput: () -> Unit,
     onRetry: () -> Unit,
 ) {
+    val spacing = LearnRunTheme.spacing
+    // 성장세 화면과 같은 틀: 공용 상단 바(이전 화살표) 아래 화면 폭을 채운 카드를 같은 간격으로 쌓는다.
     Column(
         Modifier
             .fillMaxSize()
             .background(LearnRunTheme.colors.screen)
             .verticalScroll(rememberScrollState())
-            .padding(LearnRunTheme.spacing.screenHorizontal)
             // 하단 메뉴 아일랜드가 본문 위에 떠 있으므로 마지막 내용이 아일랜드에 가리지 않게 그 높이만큼 더 띄운다.
-            .padding(bottom = LocalNavIslandInset.current),
-        verticalArrangement = Arrangement.spacedBy(LearnRunTheme.spacing.md),
+            .padding(top = spacing.lg, bottom = spacing.lg + LocalNavIslandInset.current),
+        verticalArrangement = Arrangement.spacedBy(spacing.md),
     ) {
-        LearnRunTextButton(stringResource(R.string.album_back), onBack)
-        WeightText(stringResource(R.string.weight_title), title = true)
-        LearnRunCard {
-            WeightText(stringResource(R.string.weight_calories_title), title = true)
-            val summary = state.summary
-            if (summary != null) {
-                WeightText(stringResource(R.string.weight_calories, number(summary.weeklyCaloriesKcal)))
-                if (summary.caloriesMissingCount >
-                    0
-                ) {
-                    WeightText(stringResource(R.string.weight_calories_missing, summary.caloriesMissingCount))
-                }
-                if (summary.defaultWeightUsed) WeightText(stringResource(R.string.weight_default_basis))
-            } else if (!state.summaryFailed) {
-                WeightText(stringResource(R.string.weight_loading))
-            }
-            if (state.summaryFailed) {
-                WeightText(stringResource(R.string.weight_load_error))
-                LearnRunTextButton(stringResource(R.string.weight_retry), onRetry)
-            }
+        LearnRunTopBar(title = stringResource(R.string.weight_title), onBack = onBack)
+        Column(
+            Modifier.padding(horizontal = spacing.screenHorizontal),
+            verticalArrangement = Arrangement.spacedBy(spacing.section),
+        ) {
+            WeightCards(state, onToggle, onInput, onRetry)
         }
+    }
+}
+
+@Composable
+private fun WeightCards(
+    state: WeightState,
+    onToggle: () -> Unit,
+    onInput: () -> Unit,
+    onRetry: () -> Unit,
+) {
+    val cardArrangement = Arrangement.spacedBy(LearnRunTheme.spacing.md)
+    LearnRunCard(Modifier.fillMaxWidth(), verticalArrangement = cardArrangement) {
+        WeightText(stringResource(R.string.weight_calories_title), title = true)
+        val summary = state.summary
+        if (summary != null) {
+            WeightText(stringResource(R.string.weight_calories, number(summary.weeklyCaloriesKcal)))
+            if (summary.caloriesMissingCount >
+                0
+            ) {
+                WeightText(stringResource(R.string.weight_calories_missing, summary.caloriesMissingCount))
+            }
+            if (summary.defaultWeightUsed) WeightText(stringResource(R.string.weight_default_basis))
+        } else if (!state.summaryFailed) {
+            WeightText(stringResource(R.string.weight_loading))
+        }
+        if (state.summaryFailed) {
+            WeightText(stringResource(R.string.weight_load_error))
+            LearnRunTextButton(stringResource(R.string.weight_retry), onRetry)
+        }
+    }
+    // 체중 추이도 위 카드와 같은 폭·모양의 카드 안에 펼친다.
+    LearnRunCard(Modifier.fillMaxWidth(), verticalArrangement = cardArrangement) {
         LearnRunTextButton(
             stringResource(if (state.expanded) R.string.weight_collapse else R.string.weight_expand),
             onToggle,

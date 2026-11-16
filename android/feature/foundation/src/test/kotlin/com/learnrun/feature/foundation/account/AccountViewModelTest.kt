@@ -390,7 +390,7 @@ class AccountViewModelTest {
     }
 
     @Test
-    fun `올리지 못하면 다시 시도하거나 기기에 두고 로그아웃하게 한다`() {
+    fun `올리지 못하면 다시 시도하거나 올리지 않고 로그아웃하게 한다`() {
         sync.status.value = SyncStatus(SyncPhase.WAITING, pendingCount = 1, lastSucceededAt = null, lastError = null)
         auth.logoutFailure = DomainError.Offline
         val vm = viewModel()

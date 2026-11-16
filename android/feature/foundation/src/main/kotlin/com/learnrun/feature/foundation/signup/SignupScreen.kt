@@ -236,7 +236,7 @@ private fun NicknameStep(
             Modifier.fillMaxWidth().enterUp(),
             contentPadding = PaddingValues(start = spacing.xl, end = spacing.xl, top = spacing.xl, bottom = spacing.lg),
         ) {
-            StepHeader(R.string.signup_nickname_title, R.string.signup_nickname_message, tag = SignupTestTags.NICKNAME)
+            StepHeader(R.string.signup_nickname_title, message = null, tag = SignupTestTags.NICKNAME)
             Spacer(Modifier.height(spacing.xl))
             val filter = remember(actions) { nicknameFilter(actions.onNicknameCharsRejected) }
             LearnRunTextField(
