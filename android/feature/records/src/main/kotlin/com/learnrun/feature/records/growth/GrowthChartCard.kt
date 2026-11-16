@@ -35,6 +35,8 @@ import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.drawText
+import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextAlign
 import com.learnrun.core.designsystem.chart.ChartAxis
 import com.learnrun.core.designsystem.chart.ChartPlot
@@ -43,6 +45,7 @@ import com.learnrun.core.designsystem.chart.ChartRange
 import com.learnrun.core.designsystem.chart.LineChart
 import com.learnrun.core.designsystem.chart.LineChartSeries
 import com.learnrun.core.designsystem.component.LearnRunCard
+import com.learnrun.core.designsystem.component.keycap
 import com.learnrun.core.designsystem.theme.LearnRunTheme
 import com.learnrun.core.domain.model.Axis
 import com.learnrun.core.domain.model.Id
@@ -55,6 +58,7 @@ import com.learnrun.feature.records.durationText
 import com.learnrun.feature.records.judgementTextRes
 import java.util.Locale
 import kotlin.math.abs
+import kotlin.math.floor
 import kotlin.math.max
 import kotlin.math.roundToInt
 import kotlin.math.roundToLong
@@ -365,7 +369,10 @@ private fun GrowthPointTooltip(
     }
 }
 
-/** 기록이 아직 없을 때. 흐린 예시 선과 첫 스테이지 목표 선을 그리고 가운데에 기다리는 말을 둔다. */
+/**
+ * 기록이 아직 없을 때. 첫 스테이지 목표 둘레로 y 눈금 셋과 목표 점선을 긋고, 흐린 예시 선 위 아래쪽에 기다리는 말을 둔다.
+ * 시간 고정은 0.5km 간격, 거리 고정은 2분 간격이고 빠를수록 위다. [startGoal]이 없으면 눈금과 목표 선 없이 예시 선과 말만 둔다.
+ */
 @Composable
 private fun GrowthChartPreview(
     track: GrowthTrack,
@@ -375,13 +382,26 @@ private fun GrowthChartPreview(
     val spacing = LearnRunTheme.spacing
     val sizes = LearnRunTheme.sizes
     val typography = LearnRunTheme.typography
-    val goalValue =
+    val record = track.axis == Axis.RECORD
+    val scale =
         startGoal?.goal?.let { goal ->
-            when (track.axis) {
-                Axis.RECORD -> goal.targetTimeMs?.let { durationText(it) }
-                else -> goal.distanceMeters?.let { kmText(it) }
-            }
+            if (record) goal.targetTimeMs?.let(::recordPreviewScale) else goal.distanceMeters?.let(::distancePreviewScale)
         }
+    val goalText = scale?.let { if (record) durationText(it.goal.roundToLong()) else kmText(it.goal) }
+    val tickTexts =
+        scale
+            ?.ticks
+            ?.map { value ->
+                if (record) {
+                    durationText(value.roundToLong())
+                } else {
+                    stringResource(R.string.growth_km, String.format(Locale.US, "%.1f", value / METERS_PER_KM))
+                }
+            }.orEmpty()
+    // 실제 차트의 y 눈금 글자와 같은 글꼴·색이다.
+    val tickStyle = typography.caption
+    val measurer = rememberTextMeasurer()
+    val tickLabels = remember(tickTexts, tickStyle) { tickTexts.map { measurer.measure(it, tickStyle) } }
     Box(
         Modifier
             .fillMaxWidth()
@@ -389,68 +409,120 @@ private fun GrowthChartPreview(
             .testTag("growth_chart_preview"),
     ) {
         Canvas(Modifier.matchParentSize()) {
-            val pad = spacing.lg.toPx()
-            val width = size.width - pad * 2
-            val dash = PathEffect.dashPathEffect(floatArrayOf(spacing.xs.toPx(), spacing.sm.toPx()))
+            val gap = spacing.sm.toPx()
+            val left = tickLabels.maxOfOrNull { it.size.width + gap } ?: spacing.lg.toPx()
+            val right = size.width - spacing.xs.toPx()
+            val top = size.height * PREVIEW_TICK_TOP
+            val bottom = size.height * PREVIEW_TICK_BOTTOM
+            if (scale != null) {
+                scale.ticks.forEachIndexed { index, value ->
+                    val y = top + (bottom - top) * scale.fraction(value)
+                    drawLine(colors.line, Offset(left, y), Offset(right, y), sizes.chartStroke.toPx() / 2)
+                    val label = tickLabels[index]
+                    drawText(label, colors.textSecondary, Offset(0f, y - label.size.height / 2f))
+                }
+            }
+            val sampleStart = left + spacing.xs.toPx()
+            val sampleWidth = right - spacing.lg.toPx() - sampleStart
             val sample =
                 Path().apply {
                     GHOST_LINE.forEachIndexed { index, fraction ->
-                        val x = pad + width * index / (GHOST_LINE.size - 1)
+                        val x = sampleStart + sampleWidth * index / (GHOST_LINE.size - 1)
                         val y = size.height * fraction
                         if (index == 0) moveTo(x, y) else lineTo(x, y)
                     }
                 }
-            drawPath(sample, colors.controlBorder, style = Stroke(sizes.chartGapStroke.toPx(), pathEffect = dash))
-            val first = Offset(pad, size.height * GHOST_LINE.first())
-            drawCircle(colors.controlBorder, sizes.chartMarker.toPx() / 2 + sizes.chartStroke.toPx(), first)
-            drawCircle(colors.surface, sizes.chartMarker.toPx() / 2, first)
-            if (goalValue != null) {
-                val y = size.height * GOAL_LINE
+            drawPath(
+                sample,
+                colors.controlBorder,
+                style =
+                    Stroke(
+                        sizes.chartGapStroke.toPx(),
+                        cap = StrokeCap.Round,
+                        pathEffect = PathEffect.dashPathEffect(floatArrayOf(spacing.xs.toPx(), spacing.xs.toPx())),
+                    ),
+            )
+            if (scale != null) {
+                val y = top + (bottom - top) * scale.fraction(scale.goal)
                 drawLine(
                     colors.primaryText.copy(alpha = GOAL_LINE_ALPHA),
-                    Offset(pad, y),
-                    Offset(size.width - pad, y),
+                    Offset(left, y),
+                    Offset(right, y),
                     sizes.chartStroke.toPx(),
                     pathEffect = PathEffect.dashPathEffect(floatArrayOf(spacing.xxs.toPx(), spacing.xxs.toPx())),
                 )
             }
+            val first = Offset(sampleStart, size.height * GHOST_LINE.first())
+            drawCircle(colors.controlBorder, sizes.chartMarker.toPx() / 2 + sizes.chartStroke.toPx(), first)
+            drawCircle(colors.surface, sizes.chartMarker.toPx() / 2, first)
         }
-        if (startGoal != null && goalValue != null) {
+        if (startGoal != null && scale != null && goalText != null) {
             val gap = with(LocalDensity.current) { spacing.xxs.toPx() }
             Text(
-                stringResource(R.string.growth_preview_goal, startGoal.stageNumber, goalValue),
+                stringResource(R.string.growth_preview_goal, startGoal.stageNumber, goalText),
                 Modifier
                     .align(Alignment.TopEnd)
-                    .padding(end = spacing.lg)
+                    .padding(end = spacing.xs)
                     .layout { measurable, constraints ->
                         val placeable = measurable.measure(constraints)
-                        val y = (constraints.maxHeight * GOAL_LINE - placeable.height - gap).roundToInt()
-                        layout(placeable.width, placeable.height) { placeable.place(0, y) }
+                        val height = constraints.maxHeight
+                        val top = height * PREVIEW_TICK_TOP
+                        val lineY = top + (height * PREVIEW_TICK_BOTTOM - top) * scale.fraction(scale.goal)
+                        layout(placeable.width, placeable.height) {
+                            placeable.place(0, (lineY - placeable.height - gap).roundToInt())
+                        }
                     },
                 style = typography.labelSmall,
                 color = colors.accentText,
             )
         }
         val title =
-            if (track.axis == Axis.RECORD) {
+            if (record) {
                 stringResource(R.string.growth_preview_wait_finish)
             } else {
                 stringResource(R.string.growth_preview_wait_challenge)
             }
+        val shape = LearnRunTheme.shapes.inset
         Text(
             title,
             Modifier
-                .align(Alignment.BottomCenter)
-                .padding(bottom = spacing.xl)
-                .fillMaxWidth(MESSAGE_WIDTH)
-                .clip(LearnRunTheme.shapes.inset)
-                .background(colors.surface.copy(alpha = MESSAGE_ALPHA))
-                .padding(spacing.md),
+                .align(Alignment.TopCenter)
+                .layout { measurable, constraints ->
+                    val placeable = measurable.measure(constraints)
+                    layout(placeable.width, placeable.height) {
+                        placeable.place(0, (constraints.maxHeight * MESSAGE_CENTER - placeable.height / 2f).roundToInt())
+                    }
+                }.fillMaxWidth(MESSAGE_WIDTH)
+                .keycap(shape, colors.surface, LearnRunTheme.elevation.option)
+                .clip(shape)
+                .background(colors.surface)
+                .padding(spacing.md)
+                .testTag("growth_chart_preview_message"),
             style = typography.label,
             color = colors.textPrimary,
             textAlign = TextAlign.Center,
         )
     }
+}
+
+/** 미리보기 y 눈금. [ticks]는 위에서 아래 순서이고, [fraction]은 맨 위 눈금이 0, 맨 아래 눈금이 1이다. */
+private class PreviewScale(
+    val ticks: List<Double>,
+    val goal: Double,
+) {
+    fun fraction(value: Double): Float = ((ticks.first() - value) / (ticks.first() - ticks.last())).toFloat()
+}
+
+/** 0.5km 간격. 목표 바로 위 0.5km 배수를 맨 위로 둔다(4.15km -> 4.5, 4.0, 3.5km). */
+private fun distancePreviewScale(meters: Double): PreviewScale {
+    val top = (floor(meters / PREVIEW_KM_STEP) + 1) * PREVIEW_KM_STEP
+    return PreviewScale(listOf(top, top - PREVIEW_KM_STEP, top - PREVIEW_KM_STEP * 2), meters)
+}
+
+/** 2분 간격, 빠를수록 위. 목표 바로 앞 2분 배수를 맨 위로 둔다(43:53 -> 42:00, 44:00, 46:00). */
+private fun recordPreviewScale(ms: Long): PreviewScale {
+    val top = floor(ms / PREVIEW_TIME_STEP) * PREVIEW_TIME_STEP
+    return PreviewScale(listOf(top, top + PREVIEW_TIME_STEP, top + PREVIEW_TIME_STEP * 2), ms.toDouble())
 }
 
 /**
@@ -487,8 +559,13 @@ private const val X_PADDING = 0.45
 private const val Y_PADDING = 0.2
 private const val Y_PADDING_SINGLE = 0.05
 private const val HALO_ALPHA = 0.18f
-private const val GOAL_LINE = 0.4f
 private const val GOAL_LINE_ALPHA = 0.7f
-private const val MESSAGE_WIDTH = 0.82f
-private const val MESSAGE_ALPHA = 0.94f
-private val GHOST_LINE = listOf(0.62f, 0.54f, 0.5f, 0.4f, 0.33f, 0.2f)
+
+// 미리보기 비율은 시안(높이 150 중 눈금 20·70·120, 안내 상자 가운데 105)을 따른다.
+private const val PREVIEW_TICK_TOP = 0.13f
+private const val PREVIEW_TICK_BOTTOM = 0.8f
+private const val MESSAGE_CENTER = 0.7f
+private const val MESSAGE_WIDTH = 0.78f
+private const val PREVIEW_KM_STEP = 500.0
+private const val PREVIEW_TIME_STEP = 120_000.0
+private val GHOST_LINE = listOf(0.75f, 0.65f, 0.61f, 0.51f, 0.44f, 0.29f)

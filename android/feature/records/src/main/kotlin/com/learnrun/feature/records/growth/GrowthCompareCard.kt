@@ -43,7 +43,7 @@ internal fun GrowthCardHeader(
     trailing: String? = null,
 ) {
     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-        Text(title, Modifier.weight(1f), style = LearnRunTheme.typography.headlineSmall, color = LearnRunTheme.colors.textPrimary)
+        Text(title, Modifier.weight(1f), style = LearnRunTheme.typography.headline, color = LearnRunTheme.colors.textPrimary)
         trailing?.let { Text(it, style = LearnRunTheme.typography.caption, color = LearnRunTheme.colors.textSecondary) }
     }
 }
