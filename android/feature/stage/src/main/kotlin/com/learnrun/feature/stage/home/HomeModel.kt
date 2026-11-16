@@ -1,10 +1,15 @@
 package com.learnrun.feature.stage.home
 
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.TextStyle
 import com.learnrun.core.designsystem.component.diorama.StageNodeState
 import com.learnrun.core.domain.model.Axis
 import com.learnrun.core.domain.model.Goal
@@ -235,4 +240,14 @@ internal fun hasFinalConsonant(word: String): Boolean {
         last.isDigit() -> last in "013678"
         else -> last.lowercaseChar() in "lmnr"
     }
+}
+
+/**
+ * 숫자 줄의 레이아웃 높이를 [style] 줄 높이로 고정하고 글자는 그 가운데에 그린다. 배너 숫자 칸 높이가 글자 내용과 관계없이
+ * 같게 유지된다.
+ */
+@Composable
+internal fun Modifier.numberLine(style: TextStyle): Modifier {
+    val height = with(LocalDensity.current) { style.lineHeight.toDp() }
+    return height(height).wrapContentHeight(unbounded = true)
 }
