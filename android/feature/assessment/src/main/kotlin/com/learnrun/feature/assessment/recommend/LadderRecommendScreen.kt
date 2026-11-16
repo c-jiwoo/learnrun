@@ -196,11 +196,11 @@ private fun Proposal(
         IntermediatePicker(state, onSelectIntermediate, onDirectInputChange, onStepGoal)
         if (state.reassessment) {
             // 1.6.0부터 새 여정은 "새 여정 시작"을 누르면 바로 1단계부터다. 다음 러닝부터 적용하는 예약은 없다(FR-019·020).
-            // 적용할 목표 줄은 아래 목표 고르기와 같은 말이라 두지 않는다(2026-11-16).
+            // 적용할 목표 줄은 목표 고르기와 같은 말이라 두지 않는다(2026-11-16). 남은 한 줄은 다른 안내 상자처럼 bodySmall로 쓴다.
             AssessmentNote(modifier = Modifier.padding(horizontal = spacing.screenHorizontal).padding(top = spacing.lg)) {
                 Text(
                     text = stringResource(R.string.assessment_recommend_reassess_note),
-                    style = LearnRunTheme.typography.caption,
+                    style = LearnRunTheme.typography.bodySmall,
                     color = colors.textStrong,
                 )
             }
