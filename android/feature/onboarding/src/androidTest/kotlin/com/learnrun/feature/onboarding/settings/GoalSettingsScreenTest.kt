@@ -129,7 +129,7 @@ class GoalSettingsScreenTest {
         composeRule.onNodeWithTag(GoalSettingsTestTags.axis(Axis.WEIGHT)).assertDoesNotExist()
         composeRule.onNodeWithText(string(R.string.settings_goal_axis_title)).assertExists()
         // 축 아래 설명 칸은 지금 값으로 쓴다. 값만 굵게 쓰고 글자는 이어진 한 문장이다.
-        tag(GoalSettingsTestTags.AXIS_DESCRIPTION).assertTextEquals("매일 30분 달리기")
+        tag(GoalSettingsTestTags.AXIS_DESCRIPTION).assertTextEquals("30분 달리기")
         tag(GoalSettingsTestTags.MEASUREMENT).assertTextContains("실력 재측정", substring = true)
     }
 
@@ -137,12 +137,12 @@ class GoalSettingsScreenTest {
     fun axisDescriptionFollowsValueAndShowsDashWhenBlank() {
         open()
         tag(GoalTestTags.DURATION_INPUT).performTextReplacement("")
-        tag(GoalSettingsTestTags.AXIS_DESCRIPTION).assertTextEquals("매일 – 분 달리기")
+        tag(GoalSettingsTestTags.AXIS_DESCRIPTION).assertTextEquals("– 분 달리기")
 
         tag(GoalSettingsTestTags.axis(Axis.DISTANCE)).performClick()
         tag(GoalTestTags.preset(21_097.5)).performClick()
         // km는 소수 첫째 자리까지만 보인다.
-        tag(GoalSettingsTestTags.AXIS_DESCRIPTION).assertTextEquals("매일 21.1km 달리기")
+        tag(GoalSettingsTestTags.AXIS_DESCRIPTION).assertTextEquals("21.1km 달리기")
     }
 
     @Test
