@@ -290,4 +290,16 @@ class GoalSettingsViewModelTest {
                     ?.distanceMeters,
             )
         }
+
+    @Test
+    fun `주간 빈도 키를 누르면 그 횟수로 바로 고른다`() =
+        runTest {
+            given()
+            val vm = GoalSettingsViewModel(settings, clock)
+
+            vm.selectWeeklyFrequency(5)
+
+            assertEquals(5, vm.state.value.weeklyFrequency)
+            assertTrue(vm.state.value.changed)
+        }
 }

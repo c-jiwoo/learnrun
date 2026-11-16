@@ -144,6 +144,7 @@
     <string name="settings_goal_record_title">목표 기록</string>
     <string name="settings_goal_unit_seconds">초</string>
     <string name="settings_goal_times">회</string>
+    <string name="settings_goal_frequency_note">편한 요일에 달리면 돼요</string>
     <string name="settings_goal_measurement">실력 측정</string>
     <string name="settings_goal_measurement_note">마지막 측정 %1$d월 %2$d일</string>
     <string name="settings_goal_pending_title">적용 예정</string>

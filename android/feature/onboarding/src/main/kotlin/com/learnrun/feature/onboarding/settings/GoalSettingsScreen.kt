@@ -43,6 +43,7 @@ import com.learnrun.core.designsystem.component.JourneyGoalPicker
 import com.learnrun.core.designsystem.component.JourneyGoalStepTag
 import com.learnrun.core.designsystem.component.JourneyGoalStepper
 import com.learnrun.core.designsystem.component.LearnRunCard
+import com.learnrun.core.designsystem.component.LearnRunChoiceChip
 import com.learnrun.core.designsystem.component.LearnRunConfirmDialog
 import com.learnrun.core.designsystem.component.LearnRunFormDialog
 import com.learnrun.core.designsystem.component.LearnRunKeycapButton
@@ -62,6 +63,7 @@ import com.learnrun.core.domain.model.GoalChangeReservation
 import com.learnrun.core.domain.model.GoalChangeValue
 import com.learnrun.core.domain.model.Id
 import com.learnrun.core.domain.model.stage.JourneyKind
+import com.learnrun.core.domain.onboarding.OnboardingRules
 import com.learnrun.core.domain.stage.JourneyGoalRange
 import com.learnrun.core.domain.stage.JourneyGoalSteps
 import com.learnrun.core.domain.stage.JourneyGoalUnit
@@ -104,6 +106,8 @@ object GoalSettingsTestTags {
     val frequencyStepper = StepperTags("settings_goal_frequency_minus", "settings_goal_frequency_count", "settings_goal_frequency_plus")
 
     fun axis(axis: Axis) = "settings_goal_axis_${axis.name}"
+
+    fun frequencyChip(count: Int) = "settings_goal_frequency_chip_$count"
 
     fun pickOption(index: Int) = "settings_goal_pick_option_$index"
 
@@ -173,6 +177,7 @@ fun GoalSettingsRoute(
             ),
         onConfirmJourneyEnd = viewModel::confirmJourneyEnd,
         onDismissJourneyEnd = viewModel::dismissJourneyEnd,
+        onSelectFrequency = viewModel::selectWeeklyFrequency,
     )
 }
 
@@ -207,6 +212,7 @@ fun GoalSettingsScreen(
     pickActions: GoalPickActions = GoalPickActions(),
     onConfirmJourneyEnd: () -> Unit = {},
     onDismissJourneyEnd: () -> Unit = {},
+    onSelectFrequency: (Int) -> Unit = {},
 ) {
     if (state.snapshot == null) return
     val colors = LearnRunTheme.colors
@@ -253,6 +259,7 @@ fun GoalSettingsScreen(
                 canIncrease = state.canIncrease,
                 onDecrease = onDecrease,
                 onIncrease = onIncrease,
+                onSelect = onSelectFrequency,
             )
         }
         if (showGoal) MeasurementCard(state, onReassess)
@@ -597,7 +604,7 @@ private fun AxisKey(
     }
 }
 
-/** 주간 빈도는 온보딩과 같은 −/+ 스테퍼로 조절한다. */
+/** 주간 빈도 −/+(1~7회). 온보딩 주간 빈도 단계와 같은 스테퍼를 쓰고, 아래 1~7 키를 누르면 그 값으로 바로 고른다. 요일은 정하지 않는다. */
 @Composable
 private fun FrequencyCard(
     count: Int,
@@ -605,8 +612,11 @@ private fun FrequencyCard(
     canIncrease: Boolean,
     onDecrease: () -> Unit,
     onIncrease: () -> Unit,
+    onSelect: (Int) -> Unit,
 ) {
+    val colors = LearnRunTheme.colors
     val spacing = LearnRunTheme.spacing
+    val range = OnboardingRules.WEEKLY_FREQUENCY
     SectionCard(
         title = stringResource(R.string.onboarding_frequency_title),
         modifier = Modifier.testTag(GoalSettingsTestTags.WEEKLY_FREQUENCY),
@@ -624,6 +634,26 @@ private fun FrequencyCard(
                 onIncrease = onIncrease,
                 tags = GoalSettingsTestTags.frequencyStepper,
                 unit = stringResource(R.string.onboarding_frequency_times),
+            )
+            // 1~7회 키. 누르면 그 횟수로 바로 고른다.
+            Row(
+                modifier = Modifier.fillMaxWidth().selectableGroup(),
+                horizontalArrangement = Arrangement.spacedBy(spacing.sm),
+            ) {
+                range.forEach { n ->
+                    LearnRunChoiceChip(
+                        text = n.toString(),
+                        selected = n == count,
+                        onClick = { onSelect(n) },
+                        numeric = true,
+                        modifier = Modifier.weight(1f).testTag(GoalSettingsTestTags.frequencyChip(n)),
+                    )
+                }
+            }
+            Text(
+                text = stringResource(R.string.settings_goal_frequency_note),
+                style = LearnRunTheme.typography.caption,
+                color = colors.textSecondary,
             )
         }
     }
