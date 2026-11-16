@@ -28,6 +28,7 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.State
+import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
@@ -145,6 +146,8 @@ fun StaggeredColumn(
 class StaggeredEntrance internal constructor(
     internal val delayMillis: Int,
     played: Boolean,
+    private val staggerMillis: Int = 0,
+    private val enterMillis: Int = 0,
 ) {
     // 시작 뒤 지난 시간(ms). 다 올라왔으면 MAX_VALUE다.
     internal val elapsed = Animatable(if (played) Float.MAX_VALUE else 0f)
@@ -158,19 +161,36 @@ class StaggeredEntrance internal constructor(
     }
 
     internal val done: Boolean get() = elapsed.value == Float.MAX_VALUE
+
+    /** 전체 진행도. 막 시작했으면 0, 마지막 항목까지 다 올라왔으면 1이다. */
+    val progress: Float
+        get() {
+            if (done) return 1f
+            val total = delayMillis + staggerMillis * lastIndex + enterMillis
+            return if (total <= 0) 1f else (elapsed.value / total).coerceIn(0f, 1f)
+        }
 }
 
 /**
+ * 탭 첫 화면을 하단 탭으로 새로 열 때마다 바뀌는 값. [rememberStaggeredEntrance]가 이 값이 바뀌면 다시 재생한다.
+ * 홈은 탭을 오가도 back stack의 같은 화면 기록이 남아, 저장된 '이미 재생함'이 남아 다시 올라오지 않았다(S15P31E104-644).
+ * 하위 화면에서 뒤로 돌아올 때는 값이 그대로라 끝난 모습이다. 탭 첫 화면 밖에서는 기본값(0) 그대로다.
+ */
+val LocalTabEntranceKey = compositionLocalOf { 0 }
+
+/**
  * [StaggeredEntrance]를 만들고 시계를 돌린다. 같은 화면 기록(back stack entry)에서는 한 번만 재생해,
- * 하위 화면에서 뒤로 돌아오면 끝난 모습이다. 탭을 옮겨 새로 열면 다시 재생한다.
+ * 하위 화면에서 뒤로 돌아오면 끝난 모습이다. 탭을 옮겨 새로 열면([LocalTabEntranceKey]가 바뀌면) 다시 재생한다.
  * 미리보기는 끝 상태로 그리고, 시스템 애니메이션을 끄면 Compose 기본 동작대로 바로 끝난다.
  */
 @Composable
 fun rememberStaggeredEntrance(delayMillis: Int = 0): StaggeredEntrance {
     val motion = LearnRunTheme.motion
     val inspection = LocalInspectionMode.current
-    var played by rememberSaveable { mutableStateOf(inspection) }
-    val entrance = remember { StaggeredEntrance(delayMillis, played) }
+    val replay = LocalTabEntranceKey.current
+    // 재생을 마친 탭 열기 값. 저장된 값은 key와 상관없이 되살아나므로 '재생함' 대신 어느 열기에서 재생했는지를 저장한다.
+    var playedFor by rememberSaveable { mutableStateOf(if (inspection) replay else null) }
+    val entrance = remember(replay) { StaggeredEntrance(delayMillis, playedFor == replay, motion.staggerMillis, motion.enter.durationMillis) }
     if (!entrance.done) {
         LaunchedEffect(entrance) {
             // 첫 프레임에 보이는 항목이 순서를 알린 뒤 시작한다.
@@ -184,7 +204,7 @@ fun rememberStaggeredEntrance(delayMillis: Int = 0): StaggeredEntrance {
             }
             // 다 올라온 뒤 새로 그려지는 항목은 바로 보인다.
             entrance.elapsed.snapTo(Float.MAX_VALUE)
-            played = true
+            playedFor = replay
         }
     }
     return entrance

@@ -580,7 +580,7 @@ tailnet 전용 어드민 웹(`web/app/(console)/admin`)은 Figma 시안 없이 �
 | `labelEnterOffset` / `labelEnterScale` | 8dp / 0.9 | 섬 이름표·깃발·추천 알약이 떠오를 때 올라오는 거리와 시작 배율 |
 | `mascotFps` | 24 | 홈 섬 위 마스코트 스프라이트를 넘기는 속도(초당 프레임) |
 
-- 화면 진입은 0.35초(`enter`) 동안 `enterOffset`만큼 아래에서 위로 올라오며 페이드한다. `Modifier.enterUp()`, 여러 요소는 `StaggeredColumn`을 쓴다. 지연 목록이나 여러 조각을 한 순서로 묶어 올리는 스크롤 칸(기록 탭 카드)과 홈(요약 카드·오프라인 배너·아래 안내 카드, 잠긴 홈은 제목·측정 안내)은 화면에서 `rememberStaggeredEntrance()`로 시계 하나를 만들고 항목마다 `Modifier.staggeredEnter(entrance, 순서)`를 붙인다. 화면을 열 때 한 번만 재생하고, 스크롤로 다시 보인 항목이나 하위 화면에서 돌아온 화면은 끝난 모습으로 보인다.
+- 화면 진입은 0.35초(`enter`) 동안 `enterOffset`만큼 아래에서 위로 올라오며 페이드한다. `Modifier.enterUp()`, 여러 요소는 `StaggeredColumn`을 쓴다. 지연 목록이나 여러 조각을 한 순서로 묶어 올리는 스크롤 칸(기록 탭 카드)과 홈(요약 카드·오프라인 배너·아래 안내 카드, 잠긴 홈은 제목·측정 안내)은 화면에서 `rememberStaggeredEntrance()`로 시계 하나를 만들고 항목마다 `Modifier.staggeredEnter(entrance, 순서)`를 붙인다. 화면을 열 때 한 번만 재생하고, 스크롤로 다시 보인 항목이나 하위 화면에서 돌아온 화면은 끝난 모습으로 보인다. 하단 탭으로 탭 첫 화면을 다시 열거나 앱 시작 덮개가 걷히면 `LocalTabEntranceKey`가 바뀌어 처음부터 다시 재생한다(홈은 탭을 오가도 같은 화면 기록이 남기 때문).
 - 키캡은 lip 변화와 면 이동으로 눌림을 표현하고, 주요·보조 버튼(`LearnRunKeycapButton`)은 `pressScale`(0.97배) 축소를 함께 쓴다.
 - 섬처럼 떠 있는 그림은 `Modifier.floating()`, 현재 스테이지 노드는 `Modifier.pulseRing()`, 진행 값은 `animatedProgress()`를 쓴다(`component/Motion.kt`).
 - 로그인 첫 화면의 러너 무리(`RunnerCrowd`)는 그림 안 움직임이라 위 토큰 대신 컴포넌트 안 상수와 그림 파일(`runner_crowd.webp`, 640×320·24fps·13초 애니메이션 WebP. 원본 띠에서 휴대폰에 보이는 가운데 절반만 남겼다)을 쓴다. 그림 높이를 내용 위 남는 높이의 46%에 맞추고 가운데를 보여 주므로 양옆은 잘리고, 그림보다 넓은 화면에서는 너비에 맞춰 키운다. 화면에 보이지 않는 동안은 재생을 멈춘다. 홀수 번째 재생은 왼쪽에서 오른쪽으로, 짝수 번째는 좌우를 뒤집어 오른쪽에서 왼쪽으로 달린다. 미리보기와 시스템 애니메이션을 끈 기기에서는 정지 그림(`runner_crowd_still.webp`)을 보여 준다.

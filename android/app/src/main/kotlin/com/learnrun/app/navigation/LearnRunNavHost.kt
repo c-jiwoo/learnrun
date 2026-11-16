@@ -37,13 +37,17 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.Stable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.Saver
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -94,6 +98,7 @@ import com.learnrun.core.designsystem.component.LearnRunNavItem
 import com.learnrun.core.designsystem.component.LearnRunTextButton
 import com.learnrun.core.designsystem.component.LearnRunTopBar
 import com.learnrun.core.designsystem.component.LocalNavIslandInset
+import com.learnrun.core.designsystem.component.LocalTabEntranceKey
 import com.learnrun.core.designsystem.component.LocalTabReselect
 import com.learnrun.core.designsystem.component.rememberStaggeredEntrance
 import com.learnrun.core.designsystem.component.staggeredEnter
@@ -681,6 +686,9 @@ fun LearnRunNavHost(
     val tabSwitch = remember { TabSwitch() }
     // 지금 탭을 다시 눌렀을 때 탭 첫 화면을 맨 위로 올리는 신호.
     val tabReselect = remember { MutableSharedFlow<Unit>(extraBufferCapacity = 1) }
+    // 하단 탭으로 탭 첫 화면을 새로 연 횟수. 탭 화면의 등장 애니메이션을 다시 재생하는 key다(S15P31E104-644).
+    // 홈은 탭을 오가도 back stack의 같은 화면 기록이 남아 key 없이는 처음 한 번만 재생됐다.
+    val tabEntrances = rememberSaveable(saver = TabEntrances.Saver) { TabEntrances() }
     DisposableEffect(navController) {
         val listener = NavController.OnDestinationChangedListener { _, destination, _ -> tabSwitch.onDestinationChanged(destination.route) }
         navController.addOnDestinationChangedListener(listener)
@@ -714,6 +722,7 @@ fun LearnRunNavHost(
                     tabSwitch = tabSwitch,
                     onMeasured = { islandInset = it },
                     onReselectRoot = { tabReselect.tryEmit(Unit) },
+                    onTabEntered = tabEntrances::enter,
                 )
             }
         },
@@ -769,7 +778,13 @@ fun LearnRunNavHost(
                 }
             }
             composable(LearnRunRoutes.STAGE) {
-                CompositionLocalProvider(LocalNavIslandInset provides tabInset, LocalTabReselect provides tabReselect) {
+                // 앱을 켤 때 시작 덮개 아래에서 재생이 끝나 버리지 않게, 덮개가 걷히면 다시 재생한다.
+                val homeEntrance = if (coverStartup) STARTUP_COVERED_ENTRANCE else tabEntrances[TopLevelDestination.STAGE]
+                CompositionLocalProvider(
+                    LocalNavIslandInset provides tabInset,
+                    LocalTabReselect provides tabReselect,
+                    LocalTabEntranceKey provides homeEntrance,
+                ) {
                     key(stageAccountId) {
                         val plan = todayPlan
                         val homeFailure = homeLoadState as? StageHomeLoadState.Error
@@ -816,7 +831,11 @@ fun LearnRunNavHost(
             }
             recordsGraph(
                 listScreen = {
-                    CompositionLocalProvider(LocalNavIslandInset provides tabInset, LocalTabReselect provides tabReselect) {
+                    CompositionLocalProvider(
+                        LocalNavIslandInset provides tabInset,
+                        LocalTabReselect provides tabReselect,
+                        LocalTabEntranceKey provides tabEntrances[TopLevelDestination.RECORDS],
+                    ) {
                         val models = recordsModels
                         if (models != null) {
                             key(models.account) {
@@ -1062,7 +1081,11 @@ fun LearnRunNavHost(
                 },
             )
             composable(LearnRunRoutes.SETTINGS) {
-                CompositionLocalProvider(LocalNavIslandInset provides tabInset, LocalTabReselect provides tabReselect) {
+                CompositionLocalProvider(
+                    LocalNavIslandInset provides tabInset,
+                    LocalTabReselect provides tabReselect,
+                    LocalTabEntranceKey provides tabEntrances[TopLevelDestination.SETTINGS],
+                ) {
                     val voiceOn = voiceGuidance?.enabled?.collectAsStateWithLifecycle()
                     val scope = rememberCoroutineScope()
                     SettingsScreen(
@@ -1577,6 +1600,7 @@ private fun LearnRunBottomBar(
     tabSwitch: TabSwitch,
     onMeasured: (Dp) -> Unit,
     onReselectRoot: () -> Unit = {},
+    onTabEntered: (TopLevelDestination) -> Unit = {},
 ) {
     val density = LocalDensity.current
     val backStackEntry by navController.currentBackStackEntryAsState()
@@ -1620,6 +1644,8 @@ private fun LearnRunBottomBar(
                     val selected = tabs.selectedTabIndex(navController.currentDestination)
                     // 이미 탭 첫 화면에서 같은 탭을 다시 누르면 맨 위로 올린다. 하위 화면이면 지금처럼 첫 화면으로 돌아간다.
                     if (isRootReselect(index, selected, navController.currentDestination?.route, tab.rootRoute)) onReselectRoot()
+                    // 다른 탭으로 옮기면 그 탭 화면의 등장 애니메이션을 다시 재생한다. 같은 탭 다시 누름은 그대로 둔다.
+                    if (index != selected) onTabEntered(tab)
                     navController.selectTab(tab, reselected = index == selected, tabSwitch = tabSwitch)
                     tapGate.onNavigated()
                 }
@@ -1634,6 +1660,28 @@ private fun LearnRunBottomBar(
         )
     }
 }
+
+/** 탭별로 하단 탭으로 새로 연 횟수. [LocalTabEntranceKey]로 탭 화면에 넘겨 등장 애니메이션을 다시 재생한다. */
+@Stable
+internal class TabEntrances(
+    initial: IntArray = IntArray(TopLevelDestination.entries.size),
+) {
+    private val counts = initial.map { mutableIntStateOf(it) }
+
+    operator fun get(tab: TopLevelDestination): Int = counts[tab.ordinal].intValue
+
+    fun enter(tab: TopLevelDestination) {
+        counts[tab.ordinal].intValue += 1
+    }
+
+    companion object {
+        val Saver: Saver<TabEntrances, IntArray> =
+            Saver(save = { tabs -> IntArray(tabs.counts.size) { tabs.counts[it].intValue } }, restore = { TabEntrances(it) })
+    }
+}
+
+// 시작 덮개가 덮고 있는 동안 홈에 주는 등장 key. 덮개가 걷히면 실제 key로 바뀌어 다시 재생한다.
+private const val STARTUP_COVERED_ENTRANCE = -1
 
 // 설정 하위 화면(settings/xxx)에 있어도 설정 탭을 선택 상태로 둔다.
 private fun List<TopLevelDestination>.selectedTabIndex(currentDestination: NavDestination?): Int =
