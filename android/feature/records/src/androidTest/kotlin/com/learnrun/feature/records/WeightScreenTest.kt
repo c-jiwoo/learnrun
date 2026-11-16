@@ -136,6 +136,7 @@ class WeightScreenTest {
                 )
             }
         }
+
     @After fun cleanup() {
         compose.runOnIdle { store.clear() }
     }

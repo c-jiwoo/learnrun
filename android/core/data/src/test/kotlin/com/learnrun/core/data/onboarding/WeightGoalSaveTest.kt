@@ -215,6 +215,8 @@ class WeightGoalSaveTest {
             assertTrue(repository.saveStep(weightAnswer(70.2)).getOrNull() != null)
             assertEquals(1, realWeights.observeAll().first().size)
 
+            // 같은 시각 기록끼리는 id 순서로 대표값을 고르므로, 바뀐 체중은 뒤 시각에 저장해 최신 기록이 되게 한다.
+            clock.advance(Duration.ofMinutes(1))
             assertTrue(repository.saveStep(weightAnswer(71.0)).getOrNull() != null)
             assertEquals(2, realWeights.observeAll().first().size)
             assertEquals(71.0, profile().currentWeightKg!!, 0.0)
