@@ -349,10 +349,18 @@ class CumulativeDistanceViewModelTest {
             runCurrent()
             model.onExit()
             // 떠나 있는 동안에도 카드는 남고, 다음 방문 첫 프레임이 지난 방문의 '등장 끝남'을 쓰지 않는다.
-            assertEquals(4_000.0, model.state.value.card?.totalMeters)
+            assertEquals(
+                4_000.0,
+                model.state.value.card
+                    ?.totalMeters,
+            )
             assertFalse(model.state.value.entryPlayed)
             model.onEnter()
-            assertEquals(4_000.0, model.state.value.card?.totalMeters)
+            assertEquals(
+                4_000.0,
+                model.state.value.card
+                    ?.totalMeters,
+            )
             assertFalse(model.state.value.failed)
             assertNull(model.state.value.runFromMeters)
             // 조회가 끝나기 전에 카드가 연출을 시작해도 이번 방문 것으로 기록된다.
