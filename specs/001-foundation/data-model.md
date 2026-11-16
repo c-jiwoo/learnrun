@@ -51,8 +51,7 @@ Room은 화면 조회의 기준이고 PostgreSQL은 계정 간 접근 통제와 
 | 필드 | 타입 | 규칙 |
 | --- | --- | --- |
 | experience, continuousRunAnswerMinutes | `NEW/PAST/CURRENT`?, Int? | 온보딩 전 null. `continuousRunAnswerMinutes`는 002 맞춤 질문 삭제(2026-11-16, S15P31E104-622)로 쓰지 않는다. 이전 값은 읽기만 하고 온보딩 완료 검사에 넣지 않는다. |
-| axis, targetDistanceMeters, goal | Axis?, Meters?, Goal? | 새로 저장하는 axis는 DURATION·DISTANCE다(2026-11-09). targetDistanceMeters는 예전 RECORD 프로필의 값이라 RECORD이면 >0 필수이고, 새 프로필에는 채우지 않는다.
- goal.axis는 axis와 같고 목표 기록의 거리도 일치한다. |
+| axis, targetDistanceMeters, goal | Axis?, Meters?, Goal? | 새로 저장하는 axis는 DURATION·DISTANCE다(2026-11-09). targetDistanceMeters는 예전 RECORD 프로필의 값이라 RECORD이면 >0 필수이고, 새 프로필에는 채우지 않는다. goal.axis는 axis와 같고 목표 기록의 거리도 일치한다. |
 | weeklyFrequency | Int? | 온보딩 완료 시 필수, 1~7(2026-11-03, 계약 1.4.0에서 2~5를 넓힘). |
 | currentWeightKg, birthYear | Kg?, Int? | 체중은 선택. 생년은 현재 연도 이하 양수이며 심박 계산용 선택값이다. 가입 나이 검증을 대체하지 않는다. |
 | defaultRunMode, defaultPhonePosition | RunMode, PhonePosition? | 러닝 방식 기본 PHONE. (1.1.0) 휴대폰 위치는 첫 사용자 null이고 출발에 성공하면 005가 채운다. |
