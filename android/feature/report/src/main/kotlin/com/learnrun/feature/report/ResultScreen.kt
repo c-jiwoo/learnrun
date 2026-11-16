@@ -284,6 +284,7 @@ fun ResultScreen(
                     slots = slots,
                     mode = mode,
                     modifier = screenModifier,
+                    measurement = slots.assessmentDetail,
                 )
                 return
             }
@@ -319,6 +320,8 @@ private fun ReadyContent(
     slots: ResultScreenSlots,
     mode: ResultScreenMode,
     modifier: Modifier,
+    // 측정 기록 상세면 판정 자리에 그릴 측정 결과. 있으면 판정·페이스 흐름·피로도·코치·체감 강도를 그리지 않는다.
+    measurement: (@Composable () -> Unit)? = null,
 ) {
     val spacing = LearnRunTheme.spacing
     val cardModifier = Modifier.padding(horizontal = spacing.screenHorizontal).fillMaxWidth()
@@ -339,7 +342,7 @@ private fun ReadyContent(
         Block(ResultBlock.HEADER, cardModifier) { KindCard(state) }
         Block(ResultBlock.SUMMARY, cardModifier) { SummaryBlock(state.summary) }
         // 측정 기록은 판정 대신 측정 결과를 두고, 측정에 없는 피로도·코치·체감 강도는 그리지 않는다.
-        val measurement = slots.assessmentDetail?.takeIf { state.hero?.kind == RunKind.ASSESSMENT }
+        // 측정 분기는 상태(Assessment)에서 정하므로 hero가 없는 예전 측정 기록도 판정 카드로 떨어지지 않는다.
         if (measurement != null) {
             Block(ResultBlock.VERDICT, cardModifier) { measurement() }
             Block(ResultBlock.ROUTE, cardModifier) { RouteBlock(state, slots) }

@@ -32,6 +32,7 @@ object MeasurementResultTestTags {
 fun MeasurementResultCard(
     measurement: MeasurementResult?,
     modifier: Modifier = Modifier,
+    loading: Boolean = false,
 ) {
     val spacing = LearnRunTheme.spacing
     LearnRunCard(
@@ -40,7 +41,8 @@ fun MeasurementResultCard(
     ) {
         if (measurement == null) {
             RecordsCardTitle("측정 결과")
-            RecordsMessage("측정 기록을 찾을 수 없어요")
+            // 첫 조회가 끝나기 전에는 "찾을 수 없어요" 대신 불러오는 중이라고 쓴다.
+            RecordsMessage(if (loading) "측정 결과를 불러오고 있어요" else "측정 기록을 찾을 수 없어요")
             return@LearnRunCard
         }
         val type = if (measurement.type == MeasurementType.FIRST) "첫 측정" else "재측정"

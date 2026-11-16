@@ -865,12 +865,14 @@ fun LearnRunNavHost(
                         val id = Id.parse(rawId).getOrNull()
                         if (signedIn && stageAccountId != null && id != null && records != null && resultSeen != null) {
                             // 003 측정 결과(버틴 시간·편한 페이스·체감 강도)는 report가 아니라 MeasurementResult에 저장된다.
-                            val measurement =
+                            // 첫 조회 전(null)과 "측정 기록 없음"을 나눠, 불러오는 동안 "찾을 수 없어요"가 깜박이지 않게 한다.
+                            val history =
                                 key(stageAccountId, id) {
                                     val historyFlow = remember(assessment) { assessment?.observeHistory() ?: flowOf(emptyList()) }
-                                    val history by historyFlow.collectAsStateWithLifecycle(initialValue = emptyList())
-                                    history.firstOrNull { it.runId == id }
+                                    val loaded by historyFlow.collectAsStateWithLifecycle(initialValue = null)
+                                    loaded
                                 }
+                            val measurement = history?.firstOrNull { it.runId == id }
                             val assessmentExertion = measurement?.perceivedExertion
                             val model =
                                 viewModel<RecordDetailViewModel>(recordsOwner, key = "record-detail-$id") {
@@ -920,7 +922,7 @@ fun LearnRunNavHost(
                                     rawId,
                                     { navController.popBackStack() },
                                     { navController.navigate(LearnRunRoutes.settingsItem(SettingsItem.CONSENT)) },
-                                    { MeasurementResultCard(measurement) },
+                                    { MeasurementResultCard(measurement, loading = history == null) },
                                 )
                             } else {
                                 oldDetail()

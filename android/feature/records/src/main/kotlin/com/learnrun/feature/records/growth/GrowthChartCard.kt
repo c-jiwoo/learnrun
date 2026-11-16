@@ -155,7 +155,7 @@ private fun GrowthChartPages(track: GrowthTrack) {
             xAxis =
                 ChartAxis(
                     range = xRange(shown.size),
-                    formatter = { shortDate(shown[nearestIndex(shown.size, it)].date()) },
+                    formatter = { dotDate(shown[nearestIndex(shown.size, it)].date()) },
                 ),
             yAxis =
                 ChartAxis(
@@ -334,7 +334,7 @@ private fun GrowthPointTooltip(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(spacing.xs),
     ) {
-        Text(shortDate(point.date()), style = typography.caption, color = colors.controlBorder)
+        Text(dotDate(point.date()), style = typography.caption, color = colors.controlBorder)
         Text(valueText, style = if (value != null) typography.numberSmall else typography.labelSmall, color = colors.onAccent)
         judgementTextRes(point.judgementState)?.let { res ->
             Text(

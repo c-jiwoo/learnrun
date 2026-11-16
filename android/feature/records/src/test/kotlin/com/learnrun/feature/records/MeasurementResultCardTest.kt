@@ -71,4 +71,12 @@ class MeasurementResultCardTest {
 
         compose.onNodeWithText("측정 기록을 찾을 수 없어요").assertExists()
     }
+
+    @Test
+    fun `측정 결과를 불러오는 동안에는 찾을 수 없다고 하지 않는다`() {
+        compose.setContent { LearnRunTheme { MeasurementResultCard(null, loading = true) } }
+
+        compose.onNodeWithText("측정 결과를 불러오고 있어요").assertExists()
+        compose.onAllNodesWithText("측정 기록을 찾을 수 없어요").assertCountEquals(0)
+    }
 }
