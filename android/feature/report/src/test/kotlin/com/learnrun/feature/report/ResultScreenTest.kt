@@ -359,7 +359,17 @@ class ResultScreenTest {
         composeRule.onNodeWithTag(ResultTestTags.block(ResultBlock.SUMMARY)).assertExists()
         composeRule.onNodeWithTag(ResultTestTags.block(ResultBlock.IMPROVEMENT)).assertDoesNotExist()
         composeRule.onNodeWithTag(ResultTestTags.SHARE_CARD).assertDoesNotExist()
+        // AI 피드백이 없으면 코치 카드에 그릴 것이 없어 카드째 빠진다(T157).
+        composeRule.onNodeWithTag(ResultTestTags.COACH).assertDoesNotExist()
         assertTrue(openedAssessments.isEmpty())
+    }
+
+    @Test
+    fun `기록 유지·도전은 AI 피드백이 없어도 고칠 점이 있는 코치 카드를 그린다`() {
+        show(ready(record()), ResultScreenSlots(), ResultScreenMode.DETAIL)
+        composeRule.waitForIdle()
+
+        composeRule.onNodeWithTag(ResultTestTags.COACH).assertExists()
     }
 
     @Test
