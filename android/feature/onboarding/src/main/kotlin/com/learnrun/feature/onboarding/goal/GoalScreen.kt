@@ -7,7 +7,6 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -17,7 +16,6 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.Text
@@ -267,9 +265,14 @@ internal fun GoalAxisInput(
         }
 
         Axis.DISTANCE, Axis.RECORD -> {
-            LearnRunCard(Modifier.fillMaxWidth()) {
-                Column(verticalArrangement = Arrangement.spacedBy(spacing.md)) {
+            // 시간 고정 카드와 같은 여백·간격으로 둔다. 칸 이름·칸·칩·안내는 sm, 두 칸 묶음 사이는 sm을 한 번 더 띄운다.
+            LearnRunCard(
+                Modifier.fillMaxWidth(),
+                contentPadding = PaddingValues(horizontal = spacing.lg, vertical = spacing.section),
+            ) {
+                Column(verticalArrangement = Arrangement.spacedBy(spacing.sm)) {
                     DistanceInput(state, actions)
+                    Spacer(Modifier.height(spacing.sm))
                     RecordTimeInput(state, actions)
                     GoalError(state)
                 }
@@ -653,33 +656,31 @@ private fun DistanceInput(
 ) {
     val missing = state.missingRequired() == GoalRequiredField.DISTANCE
     val required = GoalRequiredField.DISTANCE in state.requiredFields()
-    // 거리 프리셋은 입력 칸 바로 아래에 붙인다.
-    Column(verticalArrangement = Arrangement.spacedBy(LearnRunTheme.spacing.sm)) {
-        FieldHeader(R.string.onboarding_goal_distance_label, required = required)
-        NumberField(
-            value = state.distanceKm,
-            onChange = actions.changeDistance,
-            placeholder = R.string.onboarding_goal_distance_placeholder,
-            unit = R.string.onboarding_goal_distance_unit,
-            name = R.string.onboarding_goal_distance_label,
-            tag = GoalTestTags.DISTANCE_INPUT,
-            filter = DISTANCE_FILTER,
-            decimal = true,
-            isError = missing,
-            modifier = Modifier.fillMaxWidth().snapOnFocusLost(actions.snapDistance),
-        )
-        Row(
-            modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).selectableGroup(),
-            horizontalArrangement = Arrangement.spacedBy(LearnRunTheme.spacing.sm),
-        ) {
-            SHOWN_DISTANCE_PRESETS.forEach { meters ->
-                LearnRunChoiceChip(
-                    text = presetLabel(meters),
-                    selected = state.distanceKm == kmText(meters),
-                    onClick = { actions.choosePreset(meters) },
-                    modifier = Modifier.testTag(GoalTestTags.preset(meters)),
-                )
-            }
+    // 칸 이름·칸·거리 프리셋·안내를 부모 칸(간격 sm)에 차례로 둔다. 프리셋 네 개는 칸 폭을 나눠 채운다.
+    FieldHeader(R.string.onboarding_goal_distance_label, required = required)
+    NumberField(
+        value = state.distanceKm,
+        onChange = actions.changeDistance,
+        placeholder = R.string.onboarding_goal_distance_placeholder,
+        unit = R.string.onboarding_goal_distance_unit,
+        name = R.string.onboarding_goal_distance_label,
+        tag = GoalTestTags.DISTANCE_INPUT,
+        filter = DISTANCE_FILTER,
+        decimal = true,
+        isError = missing,
+        modifier = Modifier.fillMaxWidth().snapOnFocusLost(actions.snapDistance),
+    )
+    Row(
+        modifier = Modifier.fillMaxWidth().selectableGroup(),
+        horizontalArrangement = Arrangement.spacedBy(LearnRunTheme.spacing.sm),
+    ) {
+        SHOWN_DISTANCE_PRESETS.forEach { meters ->
+            LearnRunChoiceChip(
+                text = presetLabel(meters),
+                selected = state.distanceKm == kmText(meters),
+                onClick = { actions.choosePreset(meters) },
+                modifier = Modifier.weight(1f).testTag(GoalTestTags.preset(meters)),
+            )
         }
     }
     when {
@@ -696,22 +697,20 @@ private fun RecordTimeInput(
 ) {
     // 목표 기록은 분 단위로만 받는다. 저장돼 있던 초는 분을 고치면 지운다(FR-008).
     // 시간 고정의 목표 거리처럼 칸 이름 옆 "선택" 알약과 칸 안 단위로 그린다. 목표 기록은 필수가 되지 않는다.
-    Column(verticalArrangement = Arrangement.spacedBy(LearnRunTheme.spacing.sm)) {
-        FieldHeader(R.string.onboarding_goal_record_label, required = false)
-        NumberField(
-            value = state.recordMinutes,
-            onChange = {
-                actions.changeRecordMinutes(it)
-                actions.changeRecordSeconds("")
-            },
-            placeholder = R.string.onboarding_goal_record_placeholder,
-            unit = R.string.onboarding_goal_record_unit,
-            name = R.string.onboarding_goal_record_label,
-            tag = GoalTestTags.RECORD_MINUTES,
-            filter = RECORD_MINUTES_FILTER,
-            modifier = Modifier.fillMaxWidth(),
-        )
-    }
+    FieldHeader(R.string.onboarding_goal_record_label, required = false)
+    NumberField(
+        value = state.recordMinutes,
+        onChange = {
+            actions.changeRecordMinutes(it)
+            actions.changeRecordSeconds("")
+        },
+        placeholder = R.string.onboarding_goal_record_placeholder,
+        unit = R.string.onboarding_goal_record_unit,
+        name = R.string.onboarding_goal_record_label,
+        tag = GoalTestTags.RECORD_MINUTES,
+        filter = RECORD_MINUTES_FILTER,
+        modifier = Modifier.fillMaxWidth(),
+    )
     LegacyRecordSeconds(state)
 }
 

@@ -19,7 +19,8 @@ import com.learnrun.core.domain.watch.WatchSetupIssue
 import com.learnrun.feature.engagement.home.HomeEngagementBar
 import com.learnrun.feature.engagement.home.WeeklyGoalCard
 import com.learnrun.feature.engagement.onboarding.RunReminderPromptActions
-import com.learnrun.feature.engagement.onboarding.RunReminderPromptForm
+import com.learnrun.feature.engagement.onboarding.RunReminderPromptCard
+import com.learnrun.feature.engagement.onboarding.RunReminderPromptHeading
 import com.learnrun.feature.engagement.onboarding.RunReminderPromptUiState
 import com.learnrun.feature.engagement.settings.NotificationSettingsScreen
 import com.learnrun.feature.engagement.settings.NotificationSettingsUiState
@@ -125,7 +126,7 @@ private val bellTime = DateTimeFormatter.ofPattern("a h:mm", Locale.KOREAN)
 
 /**
  * 온보딩 마지막 단계 알림 안내(210:2). 진행 표시·뒤로·디오라마는 002 화면 틀 몫이라 첫 실행 틀로 대신 그리고,
- * 그 안에 012 [RunReminderPromptForm]·[RunReminderPromptActions]를 넣는다. [initial] 기본값은 처음 연 상태(꺼짐·요일 없음)다.
+ * 그 안에 012 [RunReminderPromptHeading]·[RunReminderPromptCard]·[RunReminderPromptActions]를 앱과 같은 칸에 넣는다. [initial] 기본값은 처음 연 상태(꺼짐·요일 없음)다.
  */
 internal fun reminderPromptState(
     name: String,
@@ -149,15 +150,19 @@ internal fun reminderPromptState(
             )
         },
         bottomBar = { RunReminderPromptActions(saving = false, onNext = {}, onSkip = {}) },
-    ) {
-        FirstRunReminderBell(text = if (state.enabled) bellTime.format(state.time) else null) {
-            RunReminderPromptForm(
+        bottomBarInScroll = true,
+        centered = {
+            RunReminderPromptCard(
                 state = state,
                 onEnabledChange = { state = state.copy(enabled = it, daysRequired = false) },
                 onTimeClick = {},
                 onDayToggle = { day -> state = state.copy(days = state.days.toggle(day), daysRequired = false) },
                 onEveryDay = { state = state.copy(days = (1..7).toSet(), daysRequired = false) },
             )
+        },
+    ) {
+        FirstRunReminderBell(text = if (state.enabled) bellTime.format(state.time) else null) {
+            RunReminderPromptHeading()
         }
     }
 }

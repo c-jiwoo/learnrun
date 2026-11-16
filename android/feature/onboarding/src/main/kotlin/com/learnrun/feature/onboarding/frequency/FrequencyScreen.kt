@@ -73,33 +73,46 @@ fun FrequencyScreen(
     modifier: Modifier = Modifier,
     onBack: (() -> Unit)? = null,
 ) {
-    val spacing = LearnRunTheme.spacing
     OnboardingFrame(
         step = OnboardingStep.WEEKLY_FREQUENCY,
         scene = FirstRunScene.FREQUENCY,
         modifier = modifier,
         onBack = onBack,
         bottomBar = { OnboardingNextButton(enabled = state.loaded && !state.saving, tag = FrequencyTestTags.NEXT, onClick = onNext) },
+        // 제목과 카드만 남은 화면이라 카드를 제목 아래 남는 공간 가운데에 둔다. 카드 아래가 다음 키까지 크게 비지 않게 한다.
+        centered = {
+            // 범위 안내는 두지 않는다(끝에 닿으면 −/+ 키가 막힌다). 숫자가 카드 가운데 오게 위아래 여백을 같게 둔다.
+            FrequencyCard(state, onDecrease, onIncrease)
+            if (state.saveFailed) {
+                OnboardingNotice(stringResource(R.string.onboarding_save_failed))
+            }
+        },
     ) {
         OnboardingHeading(title = stringResource(R.string.onboarding_frequency_title), modifier = Modifier.enterUp())
-        // 범위 안내는 두지 않는다(끝에 닿으면 −/+ 키가 막힌다). 숫자가 카드 가운데 오게 위아래 여백을 같게 둔다.
-        LearnRunCard(
-            Modifier.padding(top = spacing.lg).fillMaxWidth().enterUp(delayMillis = LearnRunTheme.motion.staggerMillis),
-            contentPadding = PaddingValues(horizontal = spacing.cardPadding, vertical = spacing.xxl),
-        ) {
-            FrequencyStepper(
-                count = state.count,
-                canDecrease = state.canDecrease,
-                canIncrease = state.canIncrease,
-                onDecrease = onDecrease,
-                onIncrease = onIncrease,
-                tags = FrequencyTestTags.stepper,
-                unit = stringResource(R.string.onboarding_frequency_times),
-            )
-        }
-        if (state.saveFailed) {
-            OnboardingNotice(stringResource(R.string.onboarding_save_failed))
-        }
+    }
+}
+
+/** 주간 빈도 −/+ 카드. */
+@Composable
+private fun FrequencyCard(
+    state: FrequencyUiState,
+    onDecrease: () -> Unit,
+    onIncrease: () -> Unit,
+) {
+    val spacing = LearnRunTheme.spacing
+    LearnRunCard(
+        Modifier.fillMaxWidth().enterUp(delayMillis = LearnRunTheme.motion.staggerMillis),
+        contentPadding = PaddingValues(horizontal = spacing.cardPadding, vertical = spacing.xxl),
+    ) {
+        FrequencyStepper(
+            count = state.count,
+            canDecrease = state.canDecrease,
+            canIncrease = state.canIncrease,
+            onDecrease = onDecrease,
+            onIncrease = onIncrease,
+            tags = FrequencyTestTags.stepper,
+            unit = stringResource(R.string.onboarding_frequency_times),
+        )
     }
 }
 

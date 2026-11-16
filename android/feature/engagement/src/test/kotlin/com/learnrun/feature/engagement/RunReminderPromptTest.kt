@@ -140,9 +140,10 @@ class RunReminderPromptTest {
                     onDone = { done++ },
                     onSkip = { skipped++ },
                     // 002 화면 틀 대역. 내용 아래에 버튼 칸을 둔다(실제 틀은 feature/onboarding `ReminderRoute`가 넘긴다).
-                    frame = { modifier, actions, content ->
+                    frame = { modifier, actions, content, centered ->
                         Column(modifier) {
                             content()
+                            centered()
                             actions()
                         }
                     },
