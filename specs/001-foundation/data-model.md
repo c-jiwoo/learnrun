@@ -6,7 +6,7 @@
 
 **1.1.0 개정(2026-10-19)**: 002~012 plan이 요청한 항목을 선택 필드로 더했다(minor). 기존 필드는 지우거나 이름을 바꾸지 않는다. 대체되는 `Report.splitPaceVariationSecPerKm`, `CheckIn.painArea`는 deprecated로 남기고 새 값은 `splitPaceCv`, `painAreas`에 쓴다. 1.0.0 payload에 없는 필드는 null·빈 목록으로 읽는다. 바뀐 곳은 표 안에 `(1.1.0)`으로 표시했고, 새 하위 타입은 17절에 모았다. 출시 전이라 Room은 1.1.0을 포함한 schema 1로 시작하고, 서버는 1.1.0 열을 별도 Flyway migration으로 더한다.
 
-**1.7.0 개정(2026-11-09, 늘리기 판정 근거)**: `FixedTimeDistanceMeasurement.gapDistanceMeters: Meters?`와 `Report.paceCollapsed: Boolean?`를 더한다. 모두 선택 필드이며 이전 클라이언트가 생략한 값과 기존 행은 null로 둔다. 계산·판정은 009가 맡고, 저장한 값을 재열람·다른 기기에서 다시 계산하지 않는다. Room·Flyway에 새 migration이 필요하다.
+**1.7.0 개정(2026-11-09, 늘리기 판정 근거)**: (2026-11-16 폐기, S15P31E104-622: 두 필드는 쓰지 않음(deprecated)이며 Room·Flyway·DTO에 만들지 않는다.) `FixedTimeDistanceMeasurement.gapDistanceMeters: Meters?`와 `Report.paceCollapsed: Boolean?`를 더한다. 모두 선택 필드이며 이전 클라이언트가 생략한 값과 기존 행은 null로 둔다. 계산·판정은 009가 맡고, 저장한 값을 재열람·다른 기기에서 다시 계산하지 않는다. Room·Flyway에 새 migration이 필요하다.
 
 **1.6.0 개정(2026-11-06, 스테이지 규칙 개편)**: 스테이지 축을 `DURATION`(시간 고정)·`DISTANCE`(거리 고정) 두 개로 줄이고 여정(`Journey`, 4-1절)을 더했다. 스테이지 상태·시작 조건에 `journeyId`·`journeyKind`를, 러닝 기록에 `maxContinuousDistanceMeters`와 고정 시간 안 거리(`FixedTimeDistanceMeasurement`, 8-1절)를 더했다. 스테이지 번호는 여정마다 1~30이고, 교체할 때 번호를 이어 붙이던 규칙은 없앴다. 사다리 추천·교체 예약의 `EASIER`·`KEEP`·`RESERVED`·`KEPT`·`NEXT_STAGE_RUN`은 새로 쓰지 않는다. 프로필 `Axis`는 그대로다. 배포 전 테스트 계정은 마지막으로 적용한 유효 측정값으로 새 첫 여정을 만들고, 러닝 기록·XP는 그대로 두며 따로 옮기지 않는다. 계산 규칙은 004의 여정 규칙이 정한다. 서버와 앱은 같이 배포하고 서버만 먼저 올려 두는 기간은 없다. 서버는 배포 첫날부터 더 쓰지 않는 값을 새 행에서 거절하고, 테스트 계정은 다음 조회 때 004 FR-043으로 첫 여정을 만든다(2026-11-06).
 
@@ -23,7 +23,7 @@
 | `JourneyKind` | (1.6.0) `EXTEND`(늘리기, `DURATION`), `REDUCE`(줄이기, `DISTANCE`), `HOLD`(버티기, 두 축 모두 가능). |
 | `Goal` | `{axis, durationMs?, distanceMeters?, targetTimeMs?, targetWeightKg?, periodWeeks?}`. 축에 맞는 값만 채운다. (1.1.0) RECORD는 distanceMeters 필수·targetTimeMs 선택, WEIGHT는 targetWeightKg·periodWeeks가 각각 선택이다. DURATION·DISTANCE는 해당 값 하나를 채운다. profile의 목표 값 자체는 선택이다. (1.6.0) DURATION은 durationMs(고정 시간)에 그 시간 안 목표 거리 distanceMeters를, DISTANCE는 distanceMeters(고정 거리)에 목표 기록 targetTimeMs를 선택으로 더 둘 수 있다. 스테이지 목표에서는 늘리기가 durationMs·distanceMeters, 줄이기가 distanceMeters·targetTimeMs를 모두 채우고, 버티기는 고정값 하나만 채운다. |
 | `PaceRange` | `{fastSecPerKm: Double, slowSecPerKm: Double}`, 0 < fast ≤ slow. |
-| `RunMode`, `PhonePosition` | `PHONE`, `PHONE_WATCH`, `WATCH`; `POCKET`, `ARMBAND`, `HAND`. |
+| `RunMode`, `PhonePosition` | `PHONE`, `PHONE_WATCH`, `WATCH`; `POCKET`, `ARMBAND`, `HAND`. `WATCH`(워치만)는 2026-11-16 삭제한 방식이라 이전 기록 읽기용으로만 남기고 새 러닝·`defaultRunMode`에는 쓰지 않는다(S15P31E104-622). |
 | 서버 메타데이터 | 동기화 엔티티에 `revision: Long`, `updatedAt: Instant`, `changeSeq: Long`. 서버가 발급하며 client 시각으로 덮어쓰지 않는다. |
 
 Room은 화면 조회의 기준이고 PostgreSQL은 계정 간 접근 통제와 다중 기기 복원의 원본이다. Room에서는 하위 표로 정규화하고 서버에서는 조회 키·상태는 열, 시작 snapshot·시계열은 검증된 JSONB로 저장한다. JSONB도 아래 타입과 OpenAPI 계약 검사를 통과해야 한다. 모든 목록에는 안정적인 순서 또는 sample id를 둔다.
@@ -50,13 +50,13 @@ Room은 화면 조회의 기준이고 PostgreSQL은 계정 간 접근 통제와 
 
 | 필드 | 타입 | 규칙 |
 | --- | --- | --- |
-| experience, continuousRunAnswerMinutes | `NEW/PAST/CURRENT`?, Int? | 온보딩 전 null. 답은 0 이상, 선택지·상한은 002가 확정한다. |
+| experience, continuousRunAnswerMinutes | `NEW/PAST/CURRENT`?, Int? | 온보딩 전 null. `continuousRunAnswerMinutes`는 002 맞춤 질문 삭제(2026-11-16, S15P31E104-622)로 쓰지 않는다. 이전 값은 읽기만 하고 온보딩 완료 검사에 넣지 않는다. |
 | axis, targetDistanceMeters, goal | Axis?, Meters?, Goal? | RECORD이면 targetDistanceMeters >0 필수. goal.axis는 axis와 같고 목표 기록의 거리도 일치한다. |
 | weeklyFrequency | Int? | 온보딩 완료 시 필수, 1~7(2026-11-03, 계약 1.4.0에서 2~5를 넓힘). |
 | currentWeightKg, birthYear | Kg?, Int? | 체중은 선택. 생년은 현재 연도 이하 양수이며 심박 계산용 선택값이다. 가입 나이 검증을 대체하지 않는다. |
 | defaultRunMode, defaultPhonePosition | RunMode, PhonePosition? | 러닝 방식 기본 PHONE. (1.1.0) 휴대폰 위치는 첫 사용자 null이고 출발에 성공하면 005가 채운다. |
 | notificationTime, notificationDays | LocalTime?, Set<Int> | ISO 요일 1~7, 중복 금지. 알림 선택 시 시간·요일을 함께 저장한다. 켜짐 여부는 012 소유다. |
-| watchConnected | Boolean | 초기 false. watchConnected는 사용자가 워치를 연결했는지 남긴 이력이며 현재 연결 상태(013 `WatchStatus`)를 대신하지 않는다. 013이 연결·해제 때 PATCH로 바꾼다. |
+| watchConnected | Boolean | (2026-11-16 쓰지 않음, S15P31E104-622: 013 FR-004 삭제. 다른 스펙이 읽지 않고 013은 기기 저장값으로 연결을 판단한다.) 초기 false. watchConnected는 사용자가 워치를 연결했는지 남긴 이력이며 현재 연결 상태(013 `WatchStatus`)를 대신하지 않는다. 013이 연결·해제 때 PATCH로 바꾼다. |
 | heightCm | Double? | (1.3.0) 신장(cm). 선택값이며 초기 null. 100~250, 0.1 단위(초안 값). 서버 열 `height_cm numeric(4,1)`. 범위 밖이나 소수 둘째 자리 값은 거절한다. |
 | sex | `MALE/FEMALE/UNSPECIFIED`? | (1.3.0) 성별. 선택값이며 초기 null. null은 아직 받지 않은 값, UNSPECIFIED는 "선택 안 함"을 고른 값이다. 체중은 기존 currentWeightKg(011 체중 기록)를 쓴다. |
 | weeklyReportNotificationReceive | Boolean | (1.5.0, 018) "주간 리포트 알림". 초기 true. 서버 열 `weekly_report_notification_receive boolean NOT NULL DEFAULT true`. 1.4.0 클라이언트가 PATCH에 넣지 않으면 유지한다. 기록 초기화 뒤 true로 돌아간다. 012 알림 설정과 서로 영향이 없다. |
@@ -125,7 +125,7 @@ Room은 화면 조회의 기준이고 PostgreSQL은 계정 간 접근 통제와 
 | pauses | List<Pause> | `{startedAt, endedAt:Instant?, kind:MANUAL}`. 시간 역전 금지. 종료 기록의 열린 pause는 endedAt으로 닫는다. 2026-11-06 자동 일시정지 제거로 `AUTO`는 없고 사용자가 직접 누른 일시정지만 남는다. |
 | checkIn, perceivedExertion | CheckIn?, Int? | 체감 1~5. 무효 측정의 체감은 null. |
 | inRangeTimeRatio, splitPaceVariationSecPerKm, passed | Double?, Double?, Boolean? | 비율 0~1, 변동 폭 ≥0. 러닝 통과는 009의 여정별 판정 규칙을 따른다. `splitPaceVariationSecPerKm`는 1.1.0부터 deprecated로 새로 쓰지 않는다(null). |
-| paceCollapsed | Boolean? | (1.7.0) report의 깊이 가드(009 FR-003)에 걸렸는지. `passed=null`인 미판정 report와 1.7.0 전 report는 null, 판정해 깊이 가드에 걸리지 않았으면 false다. true면 반드시 `passed=false`여야 하며 위반하면 422다. 결과 화면은 실패 이유를 추정하지 않고 이 값을 읽는다. |
+| paceCollapsed | Boolean? | (1.7.0, 쓰지 않음 deprecated 2026-11-16, 만들지 않음) report의 깊이 가드(009 FR-003)에 걸렸는지. `passed=null`인 미판정 report와 1.7.0 전 report는 null, 판정해 깊이 가드에 걸리지 않았으면 false다. true면 반드시 `passed=false`여야 하며 위반하면 422다. 결과 화면은 실패 이유를 추정하지 않고 이 값을 읽는다. |
 | splitPaceCv | Double? | (1.1.0) 1km GAP 구간 페이스 변동계수 0~1. 완주 구간 2개 미만이면 null. 통과에 쓰지 않는다. 009 작성. |
 | improvement, gapSource, elevationProfile | Improvement?, `DEM/DEVICE/NONE`?, ElevationProfile? | (1.1.0) 009 작성. 고칠 점 하나, gapSplits 확정값의 고도 출처(DEM 실패면 DEVICE로 006 값 유지), DEM 고도 프로필. 17절. |
 | stageRunRecognized, phonePosition | Boolean?, PhonePosition? | 인정 미확정 null. PHONE이면 위치 필수, 다른 방식은 null 가능. |
@@ -135,14 +135,14 @@ Room은 화면 조회의 기준이고 PostgreSQL은 계정 간 접근 통제와 
 | voiceLogs | List<VoiceLog> | `{at, phraseKey:String, text:String, triggerSignalId:Id?, metronomeRequested:Boolean, ruleVersion:String}`. 코치 검사 통과 문구만 사용. |
 | recommendation | Recommendation? | `{kind:MAINTENANCE/CHALLENGE/NONE, reason:String?, userChoice:String?, chosenAt:Instant?}`. 추천과 실제 선택을 분리해 보존한다. |
 | trackingEndReason | `USER/GOAL/SAFETY_LIMIT/STOP/APP_EXIT/PERMISSION_REVOKED/LOCATION_OFF/START_FAILED/PAUSE_TIMEOUT`? | 006의 종료·권한 회수·앱 종료 사유. 권한 회수 흔적을 보존한다. (1.1.0) 코드 목록을 고정했다. (1.2.0, 006) 일시정지를 오래 두어 자동 종료한 `PAUSE_TIMEOUT`(006 FR-032)을 더했다. 그 전 기록은 `USER`로 남아 있다. 진행 중 null. |
-| segments | List<TrackSegment> | (1.1.0) 신호 끊김·멈춤(판정 제외)·맞바람·앱 공백 구간(`SIGNAL_LOST/STOPPED_EXCLUDED/HEADWIND/APP_GAP`, 시작·끝 시각). 006만 쓰고 008·009는 읽기만 한다. 일시정지는 `pauses`에 두고 `Pause.kind`에 값을 더하지 않는다. 17절. |
+| segments | List<TrackSegment> | (1.1.0) 신호 끊김·멈춤(판정 제외)·맞바람·앱 공백 구간(`SIGNAL_LOST/STOPPED_EXCLUDED/HEADWIND/APP_GAP`, 시작·끝 시각). `HEADWIND`는 2026-11-16부터 새로 쓰지 않고 이전 기록 읽기용으로 남긴다(006 FR-035, S15P31E104-622). 006만 쓰고 008·009는 읽기만 한다. 일시정지는 `pauses`에 두고 `Pause.kind`에 값을 더하지 않는다. 17절. |
 | completed, goalCompletedAt | Boolean?, Instant? | (1.1.0) 006 FR-039 축별 완료 여부(측정은 null)와 목표를 처음 채운 시각. 종료 뒤 바뀌지 않는다. 004 인정·012 XP 조건이 읽는다. |
 | cadenceValid, trackingRuleVersion | Boolean?, String? | (1.1.0) 케이던스를 판정에 쓸 수 있는지, 006 추적 규칙 버전. |
 | fatigueEvaluation | FatigueEvaluation? | (1.1.0) 008 피로 판정 요약(판정 제외 사유·규칙 버전·디커플링·과강도 누적 시간). 17절. |
 | expiredAt | Instant? | PostgreSQL `runs.expired_at`(V28)만 있고 Room에는 저장하지 않는다. 시작 뒤 24시간 넘게 종료 tracking이 없으면 서버 배치가 쓴다. 행은 지우지 않고 종료 tracking을 받으면 null로 되돌린다. `GET /me/runs` `Run.expiredAt`으로 내보낸다. 16절. |
 | syncState | `PENDING/SYNCING/SYNCED/RETRY/CONFLICT` | Room 전용. 서버 반영 여부는 현재 localRevision의 ack 유무로 판단한다. 서버 응답 자체는 반영된 상태다. |
 
-report 저장(1.7.0): Room은 `RunEntity.kt`의 `RunReportColumns`에 nullable `runs.pace_collapsed` 열을 더한다. 별도 `run_report_details`가 아니라 공통 report를 담는 `runs`다. 서버는 `RunEntity.java`와 Flyway `V2__foundation_runs.sql`에서 확인한 `runs.report` JSONB의 `paceCollapsed` 키로 저장한다. 서버에 별도 `pace_collapsed` 열은 만들지 않는다. Room 새 migration·schema export가 필요하며 기존 행은 null로 둔다. 서버의 기존 JSON에 키가 없으면 null로 읽고 false로 채우지 않는다.
+report 저장(1.7.0, 2026-11-16 취소: 만들지 않는다): Room은 `RunEntity.kt`의 `RunReportColumns`에 nullable `runs.pace_collapsed` 열을 더한다. 별도 `run_report_details`가 아니라 공통 report를 담는 `runs`다. 서버는 `RunEntity.java`와 Flyway `V2__foundation_runs.sql`에서 확인한 `runs.report` JSONB의 `paceCollapsed` 키로 저장한다. 서버에 별도 `pace_collapsed` 열은 만들지 않는다. Room 새 migration·schema export가 필요하며 기존 행은 null로 둔다. 서버의 기존 JSON에 키가 없으면 null로 읽고 false로 채우지 않는다.
 
 ## 6. 러닝 기록 식별·시작 조건 — RunStartSnapshot / Judgement
 
@@ -184,9 +184,9 @@ report 저장(1.7.0): Room은 `RunEntity.kt`의 `RunReportColumns`에 nullable `
 
 저장: 양쪽 `run_fixed_time_distance_measurements`, PK/FK runId. 009가 보충한다. 8절과 짝을 이루는 값이다.
 
-필드: `runId:Id`, `fixedDurationMs:Long`, `distanceMeters:Meters`, `gapDistanceMeters:Meters?`(1.7.0), `reachedAt:Instant`, `calculatedAt:Instant`, `ruleVersion:String`. 시간 고정 늘리기 여정에서 출발부터 이동 시간(일시정지·멈춤 제외)이 고정 시간에 처음 닿은 시점까지 달린 거리다. fixedDurationMs는 시작 조건 목표의 durationMs와 같아야 한다. 이동 시간이 고정 시간에 닿지 못했거나 유효 자료가 없으면 행 전체가 없다. 총 거리·평균 페이스로 추정한 값으로 대체하지 않는다. 한 번 저장하면 재열람·다른 기기에서 다시 계산하지 않는다. "워치만" 기록은 휴대폰으로 넘어온 뒤 계산한다(013).
+필드: `runId:Id`, `fixedDurationMs:Long`, `distanceMeters:Meters`, `gapDistanceMeters:Meters?`(1.7.0, 쓰지 않음 deprecated 2026-11-16), `reachedAt:Instant`, `calculatedAt:Instant`, `ruleVersion:String`. 시간 고정 늘리기 여정에서 출발부터 이동 시간(일시정지·멈춤 제외)이 고정 시간에 처음 닿은 시점까지 달린 거리다. fixedDurationMs는 시작 조건 목표의 durationMs와 같아야 한다. 이동 시간이 고정 시간에 닿지 못했거나 유효 자료가 없으면 행 전체가 없다. 총 거리·평균 페이스로 추정한 값으로 대체하지 않는다. 한 번 저장하면 재열람·다른 기기에서 다시 계산하지 않는다. "워치만" 기록은 휴대폰으로 넘어온 뒤 계산한다(013).
 
-(1.7.0) `gapDistanceMeters`는 `distanceMeters`와 같은 구간(출발부터 이동 시간이 고정 시간에 닿을 때까지)의 경사 보정(GAP) 거리이며 0 이상이다. 고도 자료가 없어 GAP을 구하지 못하면 null이고 0으로 채우지 않는다. 009는 `gapDistanceMeters ?: distanceMeters`를 판정 거리로 쓴다. 한 번 저장하면 다시 계산하지 않는 규칙은 두 거리 모두 같다.
+(1.7.0, 2026-11-16 폐기: 쓰지 않고 만들지 않는다. 판정 거리는 `distanceMeters`다.) 이전 설계: `gapDistanceMeters`는 `distanceMeters`와 같은 구간(출발부터 이동 시간이 고정 시간에 닿을 때까지)의 경사 보정(GAP) 거리이며 0 이상이다. 고도 자료가 없어 GAP을 구하지 못하면 null이고 0으로 채우지 않는다. 009는 `gapDistanceMeters ?: distanceMeters`를 판정 거리로 쓴다. 한 번 저장하면 다시 계산하지 않는 규칙은 두 거리 모두 같다.
 
 저장 열(1.7.0): Room·PostgreSQL 모두 `run_fixed_time_distance_measurements.gap_distance_meters`를 nullable로 더한다. Room `RunSupplementEntities.kt`·`LearnRunMigrations.kt`에 새 migration과 schema export, 서버에는 새 Flyway migration이 필요하다. 기존 Room 23→24 migration과 Flyway `V45__contract_1_6_0_journey.sql`은 고치지 않는다. 기존 행은 null로 남기고 서버 열은 0 이상 제약을 둔다.
 
