@@ -9,26 +9,16 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
-import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
-import androidx.lifecycle.Lifecycle
-import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import androidx.lifecycle.repeatOnLifecycle
 import com.learnrun.core.designsystem.chart.ChartAxis
 import com.learnrun.core.designsystem.chart.ChartMarker
 import com.learnrun.core.designsystem.chart.ChartPoint
 import com.learnrun.core.designsystem.chart.LineChart
 import com.learnrun.core.designsystem.chart.LineChartSeries
-import com.learnrun.core.designsystem.component.LearnRunAlertDialog
 import com.learnrun.core.designsystem.component.LearnRunCard
 import com.learnrun.core.designsystem.component.LearnRunTextButton
 import com.learnrun.core.designsystem.component.LocalNavIslandInset
@@ -38,7 +28,6 @@ import com.learnrun.core.domain.records.WeightRecordSource
 import com.learnrun.feature.records.R
 import com.learnrun.feature.records.SINGLE_DATE_PADDING_DAYS
 import com.learnrun.feature.records.singleDateRange
-import kotlinx.coroutines.awaitCancellation
 import java.time.LocalDate
 import java.util.Locale
 
@@ -48,39 +37,9 @@ fun WeightRoute(
     onBack: () -> Unit,
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
-    val owner = LocalLifecycleOwner.current
-    LaunchedEffect(viewModel, owner) {
-        owner.lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) {
-            viewModel.setVisible(true)
-            try {
-                awaitCancellation()
-            } finally {
-                viewModel.setVisible(false)
-            }
-        }
-    }
-    WeightScreen(state, onBack, viewModel::toggleExpanded, viewModel::openInput, viewModel::retry, viewModel::retryNotice)
+    WeightScreen(state, onBack, viewModel::toggleExpanded, viewModel::openInput, viewModel::retry)
     state.input?.let {
         WeightInputDialog(it, viewModel::editDate, viewModel::editTime, viewModel::editKg, viewModel::save, viewModel::closeInput)
-    }
-    if (state.visible && state.expanded && state.notice != null) {
-        val candidate = checkNotNull(state.notice)
-        var laidOut by remember(candidate) { mutableStateOf(false) }
-        LaunchedEffect(candidate, owner, laidOut) {
-            if (laidOut) {
-                owner.lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) {
-                    withFrameNanos { }
-                    viewModel.noticeVisible(candidate)
-                }
-            }
-        }
-        LearnRunAlertDialog(
-            stringResource(R.string.weight_notice_title),
-            stringResource(R.string.weight_notice),
-            stringResource(R.string.weight_ok),
-            viewModel::dismissNotice,
-            modifier = Modifier.onGloballyPositioned { laidOut = true },
-        )
     }
 }
 
@@ -91,7 +50,6 @@ fun WeightScreen(
     onToggle: () -> Unit,
     onInput: () -> Unit,
     onRetry: () -> Unit,
-    onRetryNotice: () -> Unit,
 ) {
     Column(
         Modifier
@@ -177,10 +135,6 @@ fun WeightScreen(
                     } else {
                         comparison.lastWeekKg?.let { WeightText(stringResource(R.string.weight_last_week, number(it))) }
                         comparison.thisWeekKg?.let { WeightText(stringResource(R.string.weight_this_week, number(it))) }
-                    }
-                    if (state.noticeFailed) {
-                        WeightText(stringResource(R.string.weight_load_error))
-                        LearnRunTextButton(stringResource(R.string.weight_retry), onRetryNotice)
                     }
                 }
             }

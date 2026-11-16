@@ -213,7 +213,6 @@ internal class SampleFactory(
         return UserProfile(
             userId = owner,
             experience = Experience.PAST,
-            continuousRunAnswerMinutes = 10,
             axis = axis,
             targetDistanceMeters = if (axis == Axis.RECORD) goal.distanceMeters else null,
             goal = goal,
@@ -224,7 +223,6 @@ internal class SampleFactory(
             defaultPhonePosition = PhonePosition.POCKET,
             notificationTime = LocalTime.of(7, 0),
             notificationDays = setOf(1, 3, 5),
-            watchConnected = false,
         )
     }
 

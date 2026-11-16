@@ -47,7 +47,6 @@ import kotlinx.serialization.Serializable
 import kotlinx.serialization.UseSerializers
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
-import kotlinx.serialization.json.boolean
 import kotlinx.serialization.json.decodeFromJsonElement
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
@@ -153,7 +152,6 @@ class FakeFoundationApi(
         ProfileDto(
             userId = userId,
             fields = defaultProfileFields("러너"),
-            watchConnected = false,
             revision = 0,
             updatedAt = Instant.EPOCH,
         )
@@ -312,7 +310,7 @@ class FakeFoundationApi(
                     heightCm = kept.heightCm,
                     sex = kept.sex,
                 )
-            profile = profile.copy(fields = fields, watchConnected = false, revision = 0, updatedAt = now)
+            profile = profile.copy(fields = fields, revision = 0, updatedAt = now)
             foundation = FoundationStateDto(0, now, null)
             Response.success(DataResetReceiptDto(now))
         }
@@ -331,12 +329,10 @@ class FakeFoundationApi(
                 return@call error(409, "NICKNAME_TAKEN", field = "nickname")
             }
             val current = json.encodeToJsonElement(ProfileFieldsDto.serializer(), profile.fields).jsonObject
-            // 서버처럼 watchConnected는 fields가 아니라 Profile에 반영한다.
-            val watchConnected = body.fields[WATCH_CONNECTED]?.jsonPrimitive?.boolean ?: profile.watchConnected
-            val merged = json.decodeFromJsonElement<ProfileFieldsDto>(JsonObject(current + (body.fields - WATCH_CONNECTED)))
+            val merged = json.decodeFromJsonElement<ProfileFieldsDto>(JsonObject(current + body.fields))
             profileMutations += body.mutationId
             profile =
-                profile.copy(fields = merged, watchConnected = watchConnected, revision = profile.revision + 1, updatedAt = clock.now())
+                profile.copy(fields = merged, revision = profile.revision + 1, updatedAt = clock.now())
             user = user.copy(nickname = merged.nickname)
             Response.success(ProfileViewDto(user, profile))
         }
@@ -752,7 +748,6 @@ class FakeFoundationApi(
             ProfileFieldsDto(
                 nickname = nickname,
                 experience = null,
-                continuousRunAnswerMinutes = null,
                 axis = null,
                 targetDistanceMeters = null,
                 goal = null,
@@ -778,7 +773,6 @@ class FakeFoundationApi(
                 Endpoint.GET_FOUNDATION,
             )
         private const val MAX_BATCH = 100
-        private const val WATCH_CONNECTED = "watchConnected"
         private val JSON = "application/json".toMediaType()
         private val json = NetworkJson.json
     }

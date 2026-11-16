@@ -109,13 +109,12 @@ class TrackingOutputContractTest {
 
     private fun at(second: Long) = TrackReplaySource.DEFAULT_START.plusSeconds(second)
 
-    // 1.1.0 segment kind 4가지를 모두 싣는다. 끝나지 않은 구간(endedAt=null)과 수치가 없는 구간도 넣는다.
+    // 1.1.0 segment kind를 모두 싣는다(맞바람 HEADWIND는 저장하지 않는다). 끝나지 않은 구간(endedAt=null)도 넣는다.
     private val segments =
         listOf(
-            TrackSegment(0, TrackSegmentKind.SIGNAL_LOST, at(30), at(45), null, null, false),
-            TrackSegment(1, TrackSegmentKind.STOPPED_EXCLUDED, at(120), at(180), null, null, false),
-            TrackSegment(2, TrackSegmentKind.HEADWIND, at(300), at(340), 270.5, 6.25, true),
-            TrackSegment(3, TrackSegmentKind.APP_GAP, at(900), null, null, null, false),
+            TrackSegment(0, TrackSegmentKind.SIGNAL_LOST, at(30), at(45)),
+            TrackSegment(1, TrackSegmentKind.STOPPED_EXCLUDED, at(120), at(180)),
+            TrackSegment(2, TrackSegmentKind.APP_GAP, at(900), null),
         )
 
     @Test
@@ -159,10 +158,9 @@ class TrackingOutputContractTest {
             val wire = payload.getValue("segments").jsonArray.map { it.jsonObject }
             assertEquals(
                 listOf(
-                    WireSegment(0, "SIGNAL_LOST", "2026-10-20T06:00:30Z", "2026-10-20T06:00:45Z", null, null, false),
-                    WireSegment(1, "STOPPED_EXCLUDED", "2026-10-20T06:02:00Z", "2026-10-20T06:03:00Z", null, null, false),
-                    WireSegment(2, "HEADWIND", "2026-10-20T06:05:00Z", "2026-10-20T06:05:40Z", 270.5, 6.25, true),
-                    WireSegment(3, "APP_GAP", "2026-10-20T06:15:00Z", null, null, null, false),
+                    WireSegment(0, "SIGNAL_LOST", "2026-10-20T06:00:30Z", "2026-10-20T06:00:45Z"),
+                    WireSegment(1, "STOPPED_EXCLUDED", "2026-10-20T06:02:00Z", "2026-10-20T06:03:00Z"),
+                    WireSegment(2, "APP_GAP", "2026-10-20T06:15:00Z", null),
                 ),
                 wire.map { it.toWireSegment() },
             )
@@ -174,13 +172,10 @@ class TrackingOutputContractTest {
         val kind: String,
         val startedAt: String,
         val endedAt: String?,
-        val headingDegrees: Double?,
-        val headwindMps: Double?,
-        val announced: Boolean,
     )
 
     private fun JsonObject.toWireSegment(): WireSegment {
-        assertEquals(setOf("seq", "kind", "startedAt", "endedAt", "headingDegrees", "headwindMps", "announced"), keys)
+        assertEquals(setOf("seq", "kind", "startedAt", "endedAt"), keys)
 
         fun text(key: String) = getValue(key).takeUnless { it is JsonNull }?.jsonPrimitive?.content
         return WireSegment(
@@ -188,9 +183,6 @@ class TrackingOutputContractTest {
             kind = text("kind")!!,
             startedAt = text("startedAt")!!,
             endedAt = text("endedAt"),
-            headingDegrees = text("headingDegrees")?.toDouble(),
-            headwindMps = text("headwindMps")?.toDouble(),
-            announced = getValue("announced").jsonPrimitive.boolean,
         )
     }
 

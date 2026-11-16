@@ -20,12 +20,8 @@ class OnboardingProgressTransitionTest {
     private val startedAt = Instant.parse("2026-10-19T00:00:00Z")
     private val later = startedAt.plusSeconds(60)
 
-    // 맞춤 질문까지 저장했으면 답도 남아 있다.
     private fun progressAt(step: OnboardingStep?): OnboardingProgress =
-        OnboardingProgress.start(userId, startedAt).copy(
-            lastSavedStep = step,
-            runAnswerChoice = RunAnswerChoice.UNDER_5.takeIf { step != null && step >= OnboardingStep.RUN_ANSWER },
-        )
+        OnboardingProgress.start(userId, startedAt).copy(lastSavedStep = step)
 
     private fun DomainResult<*>.validationCode(): String? = (errorOrNull() as? DomainError.Validation)?.code
 
@@ -78,8 +74,7 @@ class OnboardingProgressTransitionTest {
 
         @Test
         fun `재진입하면 마지막으로 저장한 단계의 다음 단계를 보여 준다`() {
-            assertEquals(OnboardingStep.RUN_ANSWER, progressAt(OnboardingStep.EXPERIENCE).resumeStep())
-            assertEquals(OnboardingStep.GOAL, progressAt(OnboardingStep.RUN_ANSWER).resumeStep())
+            assertEquals(OnboardingStep.GOAL, progressAt(OnboardingStep.EXPERIENCE).resumeStep())
             assertEquals(OnboardingStep.WEEKLY_FREQUENCY, progressAt(OnboardingStep.GOAL).resumeStep())
             assertEquals(OnboardingStep.REMINDER, progressAt(OnboardingStep.WEEKLY_FREQUENCY).resumeStep())
         }
@@ -87,13 +82,6 @@ class OnboardingProgressTransitionTest {
         @Test
         fun `알림 단계까지 저장했으면 완료 처리만 남는다`() {
             assertEquals(OnboardingStep.COMPLETED, progressAt(OnboardingStep.REMINDER).resumeStep())
-        }
-
-        @Test
-        fun `경험을 바꿔 맞춤 질문 답이 지워졌으면 맞춤 질문부터 다시 보여 준다`() {
-            val cleared = progressAt(OnboardingStep.GOAL).copy(runAnswerChoice = null)
-
-            assertEquals(OnboardingStep.RUN_ANSWER, cleared.resumeStep())
         }
 
         @Test

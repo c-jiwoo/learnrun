@@ -38,10 +38,6 @@ class GpsFixMonitor
         @OptIn(ExperimentalCoroutinesApi::class)
         override fun observe(mode: RunMode): Flow<PreRunGpsReading> =
             flow {
-                if (mode == RunMode.WATCH) {
-                    emit(PreRunGpsReading(GpsStatus.NOT_USED))
-                    awaitCancellation()
-                }
                 permissions.refresh()
                 val evaluator = GpsReadinessEvaluator()
                 emitAll(

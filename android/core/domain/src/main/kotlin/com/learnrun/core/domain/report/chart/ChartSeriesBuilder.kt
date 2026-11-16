@@ -94,7 +94,7 @@ object ChartSeriesBuilder {
         )
     }
 
-    // 출발 ~ 종료. 워치만 기록처럼 샘플이 출발 시각보다 앞서면 그 시각부터다.
+    // 출발 ~ 종료. 예전 "워치만" 기록처럼 샘플이 출발 시각보다 앞서면 그 시각부터다.
     private fun timeAxis(
         tracking: Tracking,
         startedAt: Instant,
@@ -215,9 +215,6 @@ object ChartSeriesBuilder {
             .filter { it.kind == FatigueSignalKind.FATIGUE }
             .minByOrNull { it.startedAt }
             ?.let { bands += Band(BandKind.AFTER_FATIGUE, it.startedAt, axis.end) }
-        tracking.segments.filter { it.kind == TrackSegmentKind.HEADWIND }.forEach {
-            bands += Band(BandKind.HEADWIND, it.startedAt, it.endedAt ?: axis.end)
-        }
         tracking.pauses.forEach { bands += Band(BandKind.PAUSE, it.startedAt, it.endedAt ?: axis.end) }
         tracking.segments.filter { it.kind == TrackSegmentKind.STOPPED_EXCLUDED }.forEach {
             bands += Band(BandKind.PAUSE, it.startedAt, it.endedAt ?: axis.end)

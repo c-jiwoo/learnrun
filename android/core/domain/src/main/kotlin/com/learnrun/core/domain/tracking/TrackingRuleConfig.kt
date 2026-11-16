@@ -4,7 +4,6 @@ import com.learnrun.core.domain.weather.WindRules
 
 /**
  * 006 판정 규칙의 초안 값 묶음(research 17절). 값을 바꾸면 [version]을 올리고, 기록에는 이 버전을 남긴다(`trackingRuleVersion`).
- * 워치 단독 기록(013)도 같은 값을 쓴다.
  */
 data class TrackingRuleConfig(
     val version: String = "tracking-4",

@@ -72,6 +72,6 @@ interface RunSessionController {
 
     suspend fun recover(decision: RecoveryDecision): DomainResult<Unit>
 
-    /** 앱 실행 때 복구할 세션이 있으면 값. 013의 워치만 결과 화면보다 먼저 보여 준다. */
+    /** 앱 실행 때 복구할 세션이 있으면 값. */
     fun observeRecovery(): Flow<RecoveryPrompt?>
 }

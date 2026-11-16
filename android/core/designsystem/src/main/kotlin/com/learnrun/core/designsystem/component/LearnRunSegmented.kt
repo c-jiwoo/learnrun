@@ -165,12 +165,12 @@ fun LearnRunSegmented(
     }
 }
 
-@Preview(name = "주요 · 가운데 고름")
+@Preview(name = "주요 · 뒤 칸 고름")
 @Composable
 private fun LearnRunSegmentedPrimaryPreview() {
     PreviewScreen {
         LearnRunSegmented(
-            options = listOf("휴대폰", "휴대폰+워치", "워치만").map { LearnRunSegmentOption(it) },
+            options = listOf("휴대폰만", "휴대폰+워치").map { LearnRunSegmentOption(it) },
             selectedIndex = 1,
             onSelect = {},
             style = LearnRunSegmentStyle.PRIMARY,
@@ -202,8 +202,7 @@ private fun LearnRunSegmentedLockedPreview() {
             options =
                 listOf(
                     LearnRunSegmentOption("휴대폰만"),
-                    LearnRunSegmentOption("휴대폰+워치"),
-                    LearnRunSegmentOption("워치만", enabled = false, icon = R.drawable.ic_lucide_lock),
+                    LearnRunSegmentOption("휴대폰+워치", enabled = false, icon = R.drawable.ic_lucide_lock),
                 ),
             selectedIndex = 0,
             onSelect = {},

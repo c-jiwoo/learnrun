@@ -27,4 +27,4 @@
 
 ## 고정 시간 안 GAP 거리 (2026-11-09)
 
-001 계약 1.7.0의 `FixedTimeDistanceMeasurement.gapDistanceMeters?`는 실제 거리와 같은 구간(출발부터 일시정지·멈춤을 뺀 이동 시간이 고정 시간에 처음 닿을 때까지)의 경사 보정 거리다. 009 `FixedTimeDistanceMeasurer`가 페이스 판정에 쓰는 `FinalGap`의 점 사이 GAP 거리로 계산하고 끝점은 같은 비율로 보간한다. 출처는 DEM → 기기 고도 → 없음 순서이며 고도 자료가 없으면 null이다. 실제 거리에 적용하는 총 실제 거리 상한으로 GAP 거리를 잘라서는 안 된다. 두 거리는 종료 때 함께 저장하며 재열람·동기화 수신에서 다시 계산하지 않는다. 판정 거리는 `gapDistanceMeters ?: distanceMeters`다(FR-042·FR-043).
+(2026-11-16 폐기, S15P31E104-622: 경사 보정 거리 판정을 없애 아래 계산은 만들지 않는다. 늘리기 판정·표시는 실제 거리 `distanceMeters`만 쓴다. GAP 페이스는 FR-001 범위 안 비율 계산에 계속 쓴다.) 이전 설계: 001 계약 1.7.0의 `FixedTimeDistanceMeasurement.gapDistanceMeters?`는 실제 거리와 같은 구간(출발부터 일시정지·멈춤을 뺀 이동 시간이 고정 시간에 처음 닿을 때까지)의 경사 보정 거리다. 009 `FixedTimeDistanceMeasurer`가 페이스 판정에 쓰는 `FinalGap`의 점 사이 GAP 거리로 계산하고 끝점은 같은 비율로 보간한다. 출처는 DEM → 기기 고도 → 없음 순서이며 고도 자료가 없으면 null이다. 실제 거리에 적용하는 총 실제 거리 상한으로 GAP 거리를 잘라서는 안 된다. 두 거리는 종료 때 함께 저장하며 재열람·동기화 수신에서 다시 계산하지 않는다. 판정 거리는 `gapDistanceMeters ?: distanceMeters`다(FR-042·FR-043).

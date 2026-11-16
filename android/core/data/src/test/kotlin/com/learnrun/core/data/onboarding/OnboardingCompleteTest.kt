@@ -50,7 +50,6 @@ class OnboardingCompleteTest {
     private val complete =
         UserProfile.initial(RunFixtures.USER_ID).copy(
             experience = Experience.NEW,
-            continuousRunAnswerMinutes = 5,
             axis = Axis.DURATION,
             goal = Goal(Axis.DURATION, durationMs = Duration.ofMinutes(30).toMillis()),
             weeklyFrequency = 2,
@@ -127,14 +126,11 @@ class OnboardingCompleteTest {
         }
 
     @Test
-    fun `경험이나 맞춤 질문 답이 없으면 완료하지 않는다`() =
+    fun `경험이 없으면 완료하지 않는다`() =
         runTest {
             givenProfile(complete.copy(experience = null))
             givenReminderSaved()
             assertEquals(incomplete("experience"), repository.complete().errorOrNull())
-
-            givenProfile(complete.copy(continuousRunAnswerMinutes = null))
-            assertEquals(incomplete("continuousRunAnswerMinutes"), repository.complete().errorOrNull())
         }
 
     @Test

@@ -5,8 +5,6 @@
     <string name="prerun_section_check_in">오늘 몸 상태</string>
     <string name="prerun_section_run_mode">러닝 방식</string>
     <string name="prerun_start">러닝 시작</string>
-    <string name="prerun_send_to_watch">워치로 보내기</string>
-    <string name="prerun_watch_sent_home">홈으로</string>
     <string name="prerun_permission_required">위치 권한이 꺼져 있어요</string>
     <string name="prerun_location_off">위치가 꺼져 있어요</string>
     <string name="prerun_allow_location">켜기</string>
@@ -35,8 +33,6 @@
     <string name="start_gps_slow_tag">위치 신호가 약해요</string>
     <string name="start_gps_ready_tag">위치 잡힘</string>
     <string name="start_gps_unavailable">위치 꺼짐</string>
-    <string name="start_gps_watch">워치에서 위치를 잡아요</string>
     <string name="start_map_description">출발 지점 지도</string>
     <string name="start_map_tag_me">내 위치</string>
-    <string name="prerun_watch_battery_low">워치 배터리가 부족해요</string>
 </resources>

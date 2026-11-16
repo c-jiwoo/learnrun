@@ -207,5 +207,5 @@ class TargetDistanceMeasurerTest {
         kind: TrackSegmentKind,
         from: Double,
         to: Double,
-    ) = TrackSegment(0, kind, at(from), at(to), null, null, false)
+    ) = TrackSegment(0, kind, at(from), at(to))
 }

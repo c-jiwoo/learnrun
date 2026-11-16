@@ -47,7 +47,6 @@ import com.learnrun.core.fixtures.SampleRunGenerator
 import com.learnrun.core.fixtures.SampleScenario
 import com.learnrun.core.fixtures.fake.FixedClock
 import kotlinx.serialization.json.JsonNull
-import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.encodeToJsonElement
 import kotlinx.serialization.json.int
@@ -313,7 +312,7 @@ class DtoSerializationTest {
         assertTrue("goalCompletedAt" in tracking && "trackingRuleVersion" in tracking)
         assertFalse("intervals" in tracking || "intervalSummary" in tracking)
         assertEquals(
-            "HEADWIND",
+            "STOPPED_EXCLUDED",
             tracking["segments"]!!
                 .jsonArray[1]
                 .jsonObject["kind"]!!
@@ -454,15 +453,6 @@ class DtoSerializationTest {
         assertEquals(JsonNull, fields["currentWeightKg"])
         assertEquals(JsonPrimitive("달리미"), fields["nickname"])
         assertEquals(listOf(2, 4), fields["notificationDays"]!!.jsonArray.map { it.jsonPrimitive.int })
-    }
-
-    @Test
-    fun `워치 연결 여부는 fields의 watchConnected로 보낸다`() {
-        val dto = ProfilePatch(watchConnected = Patch.Set(true)).toPatchDto(UUID.fromString("bbbbbbbb-bbbb-4bbb-8bbb-000000000013"))
-        val fields = json.encodeToJsonElement(dto).jsonObject["fields"]!!.jsonObject
-
-        assertEquals(setOf("watchConnected"), fields.keys)
-        assertEquals(JsonPrimitive(true), fields["watchConnected"])
     }
 
     @Test
@@ -652,11 +642,11 @@ class DtoSerializationTest {
         {"user":{"id":"11111111-1111-4111-8111-111111111111","provider":"GOOGLE","nickname":"달리미","createdAt":"2026-10-01T00:00:00Z",
            "deletionRequestedAt":null,"status":"ACTIVE"},
          "profile":{"userId":"11111111-1111-4111-8111-111111111111",
-           "fields":{"nickname":"달리미","experience":"NEW","continuousRunAnswerMinutes":10,"axis":"RECORD","targetDistanceMeters":5000,
+           "fields":{"nickname":"달리미","experience":"NEW","axis":"RECORD","targetDistanceMeters":5000,
              "goal":{"axis":"RECORD","distanceMeters":5000},"weeklyFrequency":3,"currentWeightKg":null,"birthYear":1995,
              "defaultRunMode":"PHONE","defaultPhonePosition":$defaultPhonePosition,"notificationTime":"07:30:00",
              "notificationDays":[1,3,5],"friendNotificationPublic":false},
-           "watchConnected":false,"revision":4,"updatedAt":"2026-10-19T00:00:00Z"}}
+           "revision":4,"updatedAt":"2026-10-19T00:00:00Z"}}
         """.trimIndent()
 
     private val foundation =

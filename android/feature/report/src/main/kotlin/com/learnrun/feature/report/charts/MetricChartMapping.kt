@@ -134,6 +134,5 @@ internal fun BandKind.bandColor(): ChartBandColor =
         BandKind.TARGET_RANGE -> ChartBandColor.TARGET
         BandKind.FIRST_KM -> ChartBandColor.NEUTRAL
         BandKind.AFTER_FATIGUE -> ChartBandColor.FATIGUE
-        BandKind.HEADWIND -> ChartBandColor.CAUTION
         BandKind.PAUSE -> ChartBandColor.MUTED
     }

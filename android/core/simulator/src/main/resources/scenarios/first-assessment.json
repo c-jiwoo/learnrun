@@ -10,7 +10,7 @@
     "ruleVersions": {
       "tracking": "tracking-4"
     },
-    "initialDataHash": "f35df7dcc6c244742b5523f2fb7abdf163f3ad284de32b0342a9fc780b2ace8f"
+    "initialDataHash": "192dc3ddc297523f81ad5ebda548e6960e038124d34fd55f1f9d8dedc222c694"
   },
   "initialData": {
     "profile": {
@@ -27,7 +27,6 @@
         "fields": {
           "nickname": "러너",
           "experience": "CURRENT",
-          "continuousRunAnswerMinutes": null,
           "axis": "DURATION",
           "targetDistanceMeters": null,
           "goal": {
@@ -42,7 +41,6 @@
           "notificationTime": null,
           "notificationDays": []
         },
-        "watchConnected": false,
         "revision": 1,
         "updatedAt": "2026-10-13T07:00:00Z"
       }

@@ -11,7 +11,7 @@
       "fatigue": "fatigue-1.2.0",
       "tracking": "tracking-4"
     },
-    "initialDataHash": "116037ae6ae989ae65bc8794b836c8fa3c46cfc74c3ce69b33e4afddcacf3daa"
+    "initialDataHash": "27f3f89ba0ad6f9f3fc8a67f38fc993173bc0fcf2c380ff8d4dcd739e98cad38"
   },
   "initialData": {
     "profile": {
@@ -28,7 +28,6 @@
         "fields": {
           "nickname": "러너",
           "experience": "CURRENT",
-          "continuousRunAnswerMinutes": null,
           "axis": "DURATION",
           "targetDistanceMeters": null,
           "goal": {
@@ -43,7 +42,6 @@
           "notificationTime": null,
           "notificationDays": []
         },
-        "watchConnected": false,
         "revision": 1,
         "updatedAt": "2026-10-13T07:00:00Z"
       }

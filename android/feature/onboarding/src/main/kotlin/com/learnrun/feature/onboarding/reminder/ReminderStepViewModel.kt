@@ -71,7 +71,6 @@ class ReminderStepViewModel
             fun stepFor(field: String): OnboardingStep? =
                 when (field) {
                     "experience" -> OnboardingStep.EXPERIENCE
-                    "continuousRunAnswerMinutes" -> OnboardingStep.RUN_ANSWER
                     "axis", "targetDistanceMeters", "currentWeightKg" -> OnboardingStep.GOAL
                     "weeklyFrequency" -> OnboardingStep.WEEKLY_FREQUENCY
                     else -> null

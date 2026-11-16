@@ -48,7 +48,6 @@ internal data class TrackSpec(
     val gaps: List<TimelineGap> = emptyList(),
     // 이동 시간 기준 신호 끊김 구간. 이 안에서는 위치 표본을 남기지 않는다.
     val signalLost: List<LongRange> = emptyList(),
-    val headwind: LongRange? = null,
     val cadence: CadenceSource? = CadenceSource.PHONE,
     val heartRate: HeartRateSpec? = null,
     val withGap: Boolean = true,
@@ -160,20 +159,8 @@ internal class SampleTrack private constructor(
                     add(Triple(kind, start, start.plusMillis(gap.durationMs)))
                 }
                 spec.signalLost.forEach { add(Triple(TrackSegmentKind.SIGNAL_LOST, wall(it.first), wall(it.last))) }
-                spec.headwind?.let { add(Triple(TrackSegmentKind.HEADWIND, wall(it.first), wall(it.last))) }
             }.sortedBy { it.second }
-                .mapIndexed { seq, (kind, start, end) ->
-                    val headwind = kind == TrackSegmentKind.HEADWIND
-                    TrackSegment(
-                        seq = seq,
-                        kind = kind,
-                        startedAt = start,
-                        endedAt = end,
-                        headingDegrees = if (headwind) 270.0 else null,
-                        headwindMps = if (headwind) 3.2 else null,
-                        announced = headwind,
-                    )
-                }
+                .mapIndexed { seq, (kind, start, end) -> TrackSegment(seq = seq, kind = kind, startedAt = start, endedAt = end) }
         val completed = if (spec.inProgress) null else spec.completed
         val goalCompletedAt =
             spec.goalDistanceMeters

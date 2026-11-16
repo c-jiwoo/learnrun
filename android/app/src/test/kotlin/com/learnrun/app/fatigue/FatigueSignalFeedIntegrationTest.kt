@@ -27,7 +27,6 @@ import com.learnrun.feature.fatigue.FatigueFinalizerImpl
 import com.learnrun.feature.report.usecase.FinalizeOutcome
 import com.learnrun.feature.report.usecase.FinalizeRunResultUseCase
 import com.learnrun.feature.report.usecase.StageJudgementRequest
-import com.learnrun.feature.report.usecase.WatchReceiptStatus
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runCurrent
@@ -115,7 +114,6 @@ class FatigueSignalFeedIntegrationTest {
             val finalize =
                 FinalizeRunResultUseCase(
                     recording,
-                    WatchReceiptStatus { true },
                     elevation,
                     finalizer,
                     ReportJudgementEngine(clock, ReportRules()),

@@ -8,8 +8,6 @@ import com.learnrun.core.domain.watch.DeleteAccountData
 import com.learnrun.core.domain.watch.WatchCommandAck
 import com.learnrun.core.domain.watch.WatchCommandResult
 import com.learnrun.core.domain.watch.WatchMessage
-import com.learnrun.core.domain.watch.WatchPrepAck
-import com.learnrun.core.domain.watch.WatchPrepEnvelope
 import com.learnrun.core.domain.watch.WatchRunCommand
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableSharedFlow
@@ -23,7 +21,7 @@ import kotlinx.coroutines.flow.asStateFlow
  *
  * - 끊긴 동안 보내면 [DomainError.Offline]이고 아무 데도 남지 않는다. 재전송은 보내는 쪽 책임이다.
  * - [dropNextToWatch]로 정한 수만큼은 보낸 쪽에 성공을 돌려주지만 워치에 닿지 않는다(ACK timeout 재현).
- * - [autoAck]가 켜져 있으면 워치가 준비값·run 명령·계정 삭제마다 ACK를 phone에 보낸다.
+ * - [autoAck]가 켜져 있으면 워치가 run 명령·계정 삭제마다 ACK를 phone에 보낸다.
  *   이미 적용한 `(runId, commandSeq)` 명령은 DUPLICATE로 응답한다.
  * - 워치 쪽 검증은 흉내 내지 않는다. protocol version이 맞지 않거나 계약을 어긴 메시지도 받은 그대로 ACK한다.
  *   검증 실패를 REJECTED로 응답하는 동작은 US2 수신 adapter 테스트에서 필요할 때 더한다.
@@ -86,7 +84,6 @@ class FakeWatchDataLayer(
 
     private fun ackFor(message: WatchMessage): WatchMessage? =
         when (message) {
-            is WatchPrepEnvelope -> WatchPrepAck(message.snapshot.runId)
             is WatchRunCommand -> commandAck(message)
             is DeleteAccountData -> AccountDeletionAck(message.deletionRequestId)
             else -> null

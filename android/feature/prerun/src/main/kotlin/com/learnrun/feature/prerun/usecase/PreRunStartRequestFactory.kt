@@ -12,6 +12,7 @@ import com.learnrun.core.domain.model.run.RunKind
 import com.learnrun.core.domain.port.StartRequest
 import com.learnrun.core.domain.prerun.PainArea
 import com.learnrun.core.domain.prerun.PreRunValidator
+import com.learnrun.core.domain.prerun.RunModePolicy
 import com.learnrun.core.domain.prerun.model.GpsStatus
 import com.learnrun.core.domain.prerun.model.PreRunDraft
 import com.learnrun.core.domain.prerun.model.PreRunMode
@@ -28,25 +29,11 @@ import com.learnrun.core.domain.tracking.RunStartRequest
 class PreRunStartRequestFactory(
     private val resolve: ResolveRunSelection = ResolveRunSelection(),
 ) {
-    /** GPS와 PHONE 위치를 다시 검사한다. run 생성·id 발급·draft 삭제는 소비 측이 맡는다. */
+    /** GPS와 PHONE 위치를 다시 검사한다. run 생성·id 발급·draft 삭제는 소비 측이 맡는다. "워치만"은 만들지 않는다. */
     fun create(
         draft: PreRunDraft,
         state: PreRunState,
         profile: UserProfile,
-    ): DomainResult<RunStartRequest> = build(draft, state, profile, watchOnly = false)
-
-    /** 워치 전달 경로만 GPS 검사를 생략한다. 휴대폰 시작 경로에서는 WATCH를 계속 거부한다. */
-    fun createForWatch(
-        draft: PreRunDraft,
-        state: PreRunState,
-        profile: UserProfile,
-    ): DomainResult<RunStartRequest> = build(draft, state, profile, watchOnly = true)
-
-    private fun build(
-        draft: PreRunDraft,
-        state: PreRunState,
-        profile: UserProfile,
-        watchOnly: Boolean,
     ): DomainResult<RunStartRequest> {
         if (draft.userId != profile.userId) return validationFailure(ValidationCodes.MISMATCH, "userId")
         state.error?.let { return DomainResult.Failure(it) }
@@ -56,7 +43,7 @@ class PreRunStartRequestFactory(
             return validationFailure(ValidationCodes.NOT_ALLOWED, "screenMode")
         }
         val summary = state.runModeSummary
-        val mode = summary?.mode ?: draft.runMode ?: profile.defaultRunMode
+        val mode = summary?.mode ?: RunModePolicy.forNewRun(draft.runMode ?: profile.defaultRunMode)
         val position =
             if (mode !=
                 RunMode.PHONE
@@ -67,10 +54,9 @@ class PreRunStartRequestFactory(
             } else {
                 draft.phonePosition ?: profile.defaultPhonePosition
             }
-        if ((mode == RunMode.WATCH) != watchOnly) return validationFailure(ValidationCodes.NOT_ALLOWED, "mode")
-        if (watchOnly && assessment) return validationFailure(ValidationCodes.NOT_ALLOWED, "mode")
+        if (mode !in RunModePolicy.SELECTABLE) return validationFailure(ValidationCodes.NOT_ALLOWED, "mode")
         if (state.runModeOptions.any { it.mode == mode && !it.enabled }) return validationFailure(ValidationCodes.NOT_ALLOWED, "mode")
-        if (!watchOnly && state.gps != GpsStatus.READY) return validationFailure(ValidationCodes.NOT_ALLOWED, "gps")
+        if (state.gps != GpsStatus.READY) return validationFailure(ValidationCodes.NOT_ALLOWED, "gps")
         if (mode == RunMode.PHONE && position == null) return validationFailure(ValidationCodes.REQUIRED, "phonePosition")
         val weather = (state.weather as? WindForecast.Loaded)?.hours.orEmpty()
         if (assessment) {

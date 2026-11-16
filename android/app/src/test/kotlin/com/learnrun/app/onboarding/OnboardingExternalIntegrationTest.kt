@@ -42,7 +42,6 @@ import com.learnrun.core.domain.model.Goal
 import com.learnrun.core.domain.model.Id
 import com.learnrun.core.domain.onboarding.OnboardingStepInput
 import com.learnrun.core.domain.onboarding.ReminderOutcome
-import com.learnrun.core.domain.onboarding.RunAnswerChoice
 import com.learnrun.core.domain.port.Patch
 import com.learnrun.core.domain.port.ProfilePatch
 import com.learnrun.core.domain.port.SyncCoordinator
@@ -107,7 +106,6 @@ class OnboardingExternalIntegrationTest {
                 )
             listOf(
                 OnboardingStepInput.ExperienceAnswer(Experience.PAST),
-                OnboardingStepInput.RunAnswer(RunAnswerChoice.FROM_5_TO_10),
                 OnboardingStepInput.GoalAnswer(
                     Axis.DURATION,
                     ProfilePatch(axis = Patch.Set(Axis.DURATION), goal = Patch.Set(Goal(Axis.DURATION, durationMs = 1_800_000))),
@@ -260,8 +258,8 @@ class OnboardingExternalIntegrationTest {
         show()
         // 앱을 켤 때 온보딩으로 돌려도 안내 스낵바 없이 바로 건너뛰기를 누를 수 있다(S15P31E104-591).
         assertNoGateMessageAtLaunch()
-        // 012 알림 안내도 질문 1~4와 같은 002 화면 틀(진행 막대)에 들어간다(S15P31E104-627).
-        compose.onNodeWithText("질문 5 / 5").assertExists()
+        // 012 알림 안내도 질문 1~3과 같은 002 화면 틀(진행 막대)에 들어간다(S15P31E104-627).
+        compose.onNodeWithText("질문 4 / 4").assertExists()
         clickCta(RunReminderPromptTestTags.SKIP)
         awaitCompletion()
         runBlocking {

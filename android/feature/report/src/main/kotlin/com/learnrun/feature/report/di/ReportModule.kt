@@ -11,7 +11,6 @@ import com.learnrun.feature.report.usecase.LevelGuidanceUpdater
 import com.learnrun.feature.report.usecase.ReportLevelGuidanceUpdater
 import com.learnrun.feature.report.usecase.RunResultFinalizer
 import com.learnrun.feature.report.usecase.StageJudgementRequest
-import com.learnrun.feature.report.usecase.WatchReceiptStatus
 import dagger.Module
 import dagger.Provides
 import dagger.hilt.InstallIn
@@ -41,10 +40,6 @@ object ReportModule {
         )
 
     // 아래는 다른 spec 코드가 dev에 들어오기 전까지의 기본 바인딩이다. 들어오면 그 구현으로 바꾼다.
-
-    /** 013 전: "워치만" 기록은 전송이 끝난 뒤 저장되므로 수신 완료로 본다. */
-    @Provides
-    fun watchReceiptStatus(): WatchReceiptStatus = WatchReceiptStatus { true }
 
     /** 004 판정·승급이 반영된 뒤 009가 결과 수준 안내를 만든다. Room 감시와 겹쳐도 판정은 한 번만 적용한다. */
     @Provides
