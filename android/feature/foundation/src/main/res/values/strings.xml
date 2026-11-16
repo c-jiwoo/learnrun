@@ -222,7 +222,7 @@
     <!-- 위치 거절 (US2 AS3·AS4, FR-010, SC-004) -->
     <string name="permission_location_denied_title">위치가 없으면\n러닝을 기록할 수 없어요</string>
     <!-- 다시 묻지 않음으로 막혀 OS 설정에서만 허용할 수 있을 때 -->
-    <string name="permission_location_blocked_body">휴대폰 설정 &gt; 권한 &gt; 위치에서 허용해 주세요.</string>
+    <string name="permission_location_blocked_body">‘설정에서 허용하기’를 누르고 권한 &gt; 위치를 허용해 주세요.</string>
     <string name="permission_retry_location">위치 허용하기</string>
     <string name="permission_open_settings">설정에서 허용하기</string>
     <string name="permission_next">나중에</string>

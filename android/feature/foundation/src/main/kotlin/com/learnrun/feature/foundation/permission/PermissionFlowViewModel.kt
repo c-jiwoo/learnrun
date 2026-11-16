@@ -85,7 +85,7 @@ class PermissionFlowViewModel(
         val permission = provider.onActionResult(action, canAskAgain)
         val locationStep = action == PermissionAction.RequestForegroundLocation || action == PermissionAction.OpenAppSettings
         if (locationStep && permission.location == LocationPermission.NONE) {
-            moveTo(PermissionFlowStep.LOCATION_DENIED, locationBlocked = !permission.locationCanRequest)
+            moveTo(PermissionFlowStep.LOCATION_DENIED, locationBlocked = locationBlockedAfter(action, permission))
         } else {
             advance()
         }
@@ -113,9 +113,19 @@ class PermissionFlowViewModel(
         }
     }
 
+    /**
+     * 위치를 아직 못 받았을 때 OS가 더 묻지 않는 상태인지. OS 요청 결과는 provider가 받은 판정(locationCanRequest)을 따른다.
+     * 설정에서 돌아온 경우 provider는 "매번 묻기"로 바꿨을 수 있어 다시 물을 수 있다고 보지만, 여전히 거부면 설정 버튼을 그대로 둔다.
+     */
+    private fun locationBlockedAfter(
+        action: PermissionAction,
+        permission: PermissionState,
+    ): Boolean = action == PermissionAction.OpenAppSettings || !permission.locationCanRequest
+
+    // 막힘 표시는 위치 거부 단계에서만 뜻이 있어 단계를 바꿀 때마다 다시 정한다.
     private fun moveTo(
         step: PermissionFlowStep,
-        locationBlocked: Boolean = state.value.locationBlocked,
+        locationBlocked: Boolean = false,
     ) = state.update { it.copy(step = step, locationBlocked = locationBlocked) }
 
     private fun launch(action: PermissionAction) {

@@ -88,6 +88,7 @@ class PermissionFlowViewModelTest {
                 assertEquals(PermissionAction.OpenAppSettings, awaitItem())
                 viewModel.onActionResult(PermissionAction.OpenAppSettings, canAskAgain = null)
                 assertEquals(PermissionFlowStep.LOCATION_DENIED, step)
+                assertTrue(viewModel.uiState.value.locationBlocked)
 
                 viewModel.onNextFromDenied()
                 assertEquals(PermissionAction.RequestActivity, awaitItem())
@@ -113,6 +114,50 @@ class PermissionFlowViewModelTest {
 
                 assertEquals(PermissionFlowStep.BACKGROUND_LOCATION, step)
                 assertTrue(provider.refreshCount > 0)
+                // 거부 단계를 벗어나면 막힘 표시가 남지 않는다.
+                assertFalse(viewModel.uiState.value.locationBlocked)
+            }
+        }
+
+    @Test
+    fun `막힌 상태에서 설정에 갔다가 허용하지 않고 돌아오면 설정 버튼을 그대로 둔다`() =
+        runTest {
+            viewModel.launches.test {
+                viewModel.onContinue()
+                awaitItem()
+                viewModel.onActionResult(PermissionAction.RequestForegroundLocation, canAskAgain = false)
+                assertTrue(viewModel.uiState.value.locationBlocked)
+
+                viewModel.onOpenSettings()
+                assertEquals(PermissionAction.OpenAppSettings, awaitItem())
+                // provider는 설정에서 돌아오면 다시 물을 수 있다고 보지만 위치는 여전히 없다.
+                viewModel.onActionResult(PermissionAction.OpenAppSettings, canAskAgain = null)
+
+                assertEquals(PermissionFlowStep.LOCATION_DENIED, step)
+                assertTrue(
+                    viewModel.uiState.value.permission!!
+                        .locationCanRequest,
+                )
+                assertTrue(viewModel.uiState.value.locationBlocked)
+            }
+        }
+
+    @Test
+    fun `창을 닫아 다시 물을 수 있다는 결과면 막히지 않고 위치 허용 버튼을 둔다`() =
+        runTest {
+            viewModel.launches.test {
+                viewModel.onContinue()
+                awaitItem()
+                // 처음 요청 창을 바깥을 눌러 닫으면 launcher가 다시 물을 수 있다고 돌려준다(PermissionCanAskAgainTest).
+                viewModel.onActionResult(PermissionAction.RequestForegroundLocation, canAskAgain = true)
+                assertEquals(PermissionFlowStep.LOCATION_DENIED, step)
+                assertFalse(viewModel.uiState.value.locationBlocked)
+
+                // 다시 눌렀는데 창 없이 바로 거절되면 그때 막힘으로 바꾼다.
+                viewModel.onRetryLocation()
+                assertEquals(PermissionAction.RequestForegroundLocation, awaitItem())
+                viewModel.onActionResult(PermissionAction.RequestForegroundLocation, canAskAgain = false)
+                assertTrue(viewModel.uiState.value.locationBlocked)
             }
         }
 

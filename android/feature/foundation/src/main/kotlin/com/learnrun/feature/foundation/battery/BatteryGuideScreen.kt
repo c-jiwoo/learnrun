@@ -182,7 +182,6 @@ fun BatteryGuideScreen(
             title = stringResource(R.string.battery_guide_title),
             modifier = Modifier.enterUp(),
             titleStyle = LearnRunTheme.typography.headlineLarge,
-            messageStyle = LearnRunTheme.typography.bodySmall,
         )
         LearnRunCard(
             Modifier.fillMaxWidth().enterUp(delayMillis = stagger),

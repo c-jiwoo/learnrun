@@ -4,11 +4,8 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.material3.HorizontalDivider
-import androidx.compose.material3.LocalContentColor
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
@@ -37,48 +34,41 @@ fun FirstAssessmentGuideCard(
     plan: AssessmentPlan,
     modifier: Modifier = Modifier,
 ) {
+    val colors = LearnRunTheme.colors
+    val typography = LearnRunTheme.typography
     LearnRunCard(
         modifier = modifier.fillMaxWidth().testTag(FirstAssessmentGuideTestTags.CARD),
         contentPadding = PaddingValues(AssessmentDimens.cardPadding),
         verticalArrangement = Arrangement.spacedBy(AssessmentDimens.itemGap),
     ) {
-        // LearnRunCard는 글자색을 정하지 않아 Material Card가 주던 본문 색을 토큰으로 준다.
-        CompositionLocalProvider(LocalContentColor provides LearnRunTheme.colors.textPrimary) { GuideContent(plan) }
-    }
-}
-
-@Composable
-private fun GuideContent(plan: AssessmentPlan) {
-    val first = plan.type == MeasurementType.FIRST
-    Text(
-        text = stringResource(if (first) R.string.assessment_guide_title_first else R.string.assessment_guide_title_reassess),
-        style = MaterialTheme.typography.titleMedium,
-    )
-    // 러닝 경험과 관계없이 같은 측정이다(FR-001, 2026-11-09).
-    Text(text = stringResource(R.string.assessment_guide_comfortable), style = MaterialTheme.typography.bodyLarge)
-    HorizontalDivider()
-    Text(text = stringResource(R.string.assessment_guide_end_title), style = MaterialTheme.typography.labelLarge)
-    EndCondition(stringResource(R.string.assessment_guide_end_user))
-    EndCondition(stringResource(R.string.assessment_guide_end_stop))
-    plan.endTarget?.let { target ->
-        val value =
-            when (target) {
-                is EndTarget.Duration -> durationText(target.durationMs)
-                is EndTarget.Distance -> AssessmentFormat.goalDistance(target.distanceMeters)
-            }
-        EndCondition(stringResource(R.string.assessment_guide_end_goal, value, (AssessmentRules.MIN_MOVING_MS / 60_000).toInt()))
-    }
-    EndCondition(stringResource(R.string.assessment_guide_end_safety, (plan.safetyLimitMs / 60_000).toInt()))
-    if (first) {
+        val first = plan.type == MeasurementType.FIRST
         Text(
-            text = stringResource(R.string.assessment_guide_first),
-            style = MaterialTheme.typography.bodyMedium,
-            color = MaterialTheme.colorScheme.primary,
+            text = stringResource(if (first) R.string.assessment_guide_title_first else R.string.assessment_guide_title_reassess),
+            style = typography.title,
+            color = colors.textPrimary,
         )
+        // 러닝 경험과 관계없이 같은 측정이다(FR-001, 2026-11-09).
+        Text(text = stringResource(R.string.assessment_guide_comfortable), style = typography.body, color = colors.textPrimary)
+        HorizontalDivider(color = colors.line)
+        Text(text = stringResource(R.string.assessment_guide_end_title), style = typography.label, color = colors.textPrimary)
+        EndCondition(stringResource(R.string.assessment_guide_end_user))
+        EndCondition(stringResource(R.string.assessment_guide_end_stop))
+        plan.endTarget?.let { target ->
+            val value =
+                when (target) {
+                    is EndTarget.Duration -> durationText(target.durationMs)
+                    is EndTarget.Distance -> AssessmentFormat.goalDistance(target.distanceMeters)
+                }
+            EndCondition(stringResource(R.string.assessment_guide_end_goal, value, (AssessmentRules.MIN_MOVING_MS / 60_000).toInt()))
+        }
+        EndCondition(stringResource(R.string.assessment_guide_end_safety, (plan.safetyLimitMs / 60_000).toInt()))
+        if (first) {
+            Text(text = stringResource(R.string.assessment_guide_first), style = typography.bodySmall, color = colors.primaryText)
+        }
     }
 }
 
 @Composable
 private fun EndCondition(text: String) {
-    Text(text = "· $text", style = MaterialTheme.typography.bodyMedium)
+    Text(text = "· $text", style = LearnRunTheme.typography.bodySmall, color = LearnRunTheme.colors.textPrimary)
 }
