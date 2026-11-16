@@ -12,6 +12,7 @@ import com.learnrun.core.designsystem.theme.LearnRunTheme
 import com.learnrun.core.domain.assessment.AssessmentPlanFactory
 import com.learnrun.core.domain.assessment.model.AssessmentHudState
 import com.learnrun.core.domain.assessment.model.AssessmentPlan
+import com.learnrun.core.domain.assessment.model.EndTarget
 import com.learnrun.core.domain.assessment.model.Remaining
 import com.learnrun.core.domain.common.DomainResult
 import com.learnrun.core.domain.model.Axis
@@ -19,6 +20,7 @@ import com.learnrun.core.domain.model.Experience
 import com.learnrun.core.domain.model.Goal
 import com.learnrun.core.domain.model.Id
 import com.learnrun.core.domain.model.UserProfile
+import com.learnrun.core.domain.model.stage.MeasurementType
 import com.learnrun.feature.assessment.guide.FirstAssessmentGuideCard
 import com.learnrun.feature.assessment.hud.AssessmentHud
 import com.learnrun.feature.assessment.hud.AssessmentHudTestTags
@@ -107,6 +109,41 @@ class AssessmentEntryUiTest {
         composeRule.onNodeWithText("편한 속도로", substring = true).assertDoesNotExist()
         composeRule.onNodeWithText("목표 5km를 달리면").assertIsDisplayed()
         composeRule.onNodeWithText("90분", substring = true).assertIsDisplayed()
+    }
+
+    // S15P31E104-659 리뷰: 시간 목표 줄과 을/를(받침 있음 "분"·없음 "초"·"m"), 재측정 띠 없음.
+    @Test
+    fun guideCardForDurationGoalUsesEulAfterMinutes() {
+        val plan = plan(Experience.CURRENT, Axis.DURATION, goal = null).copy(endTarget = EndTarget.Duration(600_000))
+        composeRule.setContent { LearnRunTheme(darkTheme = false) { FirstAssessmentGuideCard(plan = plan) } }
+
+        composeRule.onNodeWithText("목표 10분을 채우면").assertIsDisplayed()
+        composeRule.onNodeWithText("10분를", substring = true).assertDoesNotExist()
+    }
+
+    @Test
+    fun guideCardForSecondsGoalUsesReul() {
+        val plan = plan(Experience.CURRENT, Axis.DURATION, goal = null).copy(endTarget = EndTarget.Duration(30_000))
+        composeRule.setContent { LearnRunTheme(darkTheme = false) { FirstAssessmentGuideCard(plan = plan) } }
+
+        composeRule.onNodeWithText("목표 30초를 채우면").assertIsDisplayed()
+    }
+
+    @Test
+    fun guideCardForMetersGoalUsesReul() {
+        val plan = plan(Experience.CURRENT, Axis.DISTANCE, goal = null).copy(endTarget = EndTarget.Distance(500.0))
+        composeRule.setContent { LearnRunTheme(darkTheme = false) { FirstAssessmentGuideCard(plan = plan) } }
+
+        composeRule.onNodeWithText("목표 500m를 달리면").assertIsDisplayed()
+    }
+
+    @Test
+    fun guideCardForReassessmentHasTitleButNoFirstNotice() {
+        val plan = plan(Experience.CURRENT, Axis.DURATION, goal = null).copy(type = MeasurementType.REASSESSMENT)
+        composeRule.setContent { LearnRunTheme(darkTheme = false) { FirstAssessmentGuideCard(plan = plan) } }
+
+        composeRule.onNodeWithText("측정은 이럴 때 끝나요").assertIsDisplayed()
+        composeRule.onNodeWithText("실력 측정을 해야 스테이지가 만들어져요").assertDoesNotExist()
     }
 
     @Test
