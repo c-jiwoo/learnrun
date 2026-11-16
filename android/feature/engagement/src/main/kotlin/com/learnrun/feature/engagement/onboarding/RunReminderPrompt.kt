@@ -124,7 +124,7 @@ fun RunReminderPrompt(
 
 /**
  * 알림 안내의 제목과 입력 카드. 002 화면 틀(첫 실행 틀)의 내용 칸에 그대로 넣을 수 있게 상태만 받는다.
- * 요일을 고르지 않았으면 카드 아래에 주의 띠를 붙이고, 그대로 켜고 "다음"을 누르면([RunReminderPromptUiState.daysRequired]) 요일 키를 강조한다.
+ * 켠 채 요일 없이 "다음"을 누르면([RunReminderPromptUiState.daysRequired]) 요일 키를 강조하고 카드 아래에 주의 띠를 붙인다.
  */
 @Composable
 fun RunReminderPromptForm(
@@ -140,10 +140,7 @@ fun RunReminderPromptForm(
     Column(modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(spacing.lg)) {
         FirstRunHeading(
             title = stringResource(R.string.engagement_prompt_title),
-            message = stringResource(R.string.engagement_prompt_body),
             titleStyle = LearnRunTheme.typography.headlineLarge,
-            // 시안 설명은 14sp다. 본문 굵기에 label 크기를 쓴다.
-            messageStyle = LearnRunTheme.typography.body.copy(fontSize = LearnRunTheme.typography.label.fontSize),
             // spec 제목은 한 줄이라 시안 두 줄 제목의 둘째 줄 자리에 오도록 위를 비운다.
             modifier = Modifier.padding(top = spacing.xxl + spacing.sm),
         )
@@ -152,7 +149,7 @@ fun RunReminderPromptForm(
             Modifier.fillMaxWidth().padding(top = spacing.sm),
             contentPadding = PaddingValues(start = spacing.lg, end = spacing.lg, top = spacing.xs, bottom = spacing.md),
         ) {
-            val switchLabel = stringResource(R.string.engagement_reminder_title)
+            val switchLabel = stringResource(R.string.engagement_prompt_switch)
             PromptRow(DesignR.drawable.ic_lucide_bell, switchLabel) {
                 LearnRunSwitch(
                     checked = state.enabled,
@@ -185,8 +182,8 @@ fun RunReminderPromptForm(
                 error = state.daysRequired,
                 modifier = Modifier.padding(top = spacing.md),
             )
-            // 요일을 고르기 전에도 미리 알려 둔다(시안 210:2). 요일 없이 "다음"을 누르면 요일 키에 주의 테두리가 더해진다.
-            if (state.days.isEmpty() || state.daysRequired) {
+            // 안내는 조작했을 때만 띄운다. 처음부터 띠를 두던 시안 210:2와 달리, 켠 채 요일 없이 "다음"을 눌렀을 때만 보인다.
+            if (state.daysRequired) {
                 WarningBand(stringResource(R.string.engagement_reminder_days_required), Modifier.padding(top = spacing.md))
             }
         }

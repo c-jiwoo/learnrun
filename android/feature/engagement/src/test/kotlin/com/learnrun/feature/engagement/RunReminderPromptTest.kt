@@ -44,6 +44,9 @@ class RunReminderPromptTest {
 
         composeRule.onNodeWithText("러닝 알림을 받을까요?").assertIsDisplayed()
         composeRule.onNodeWithText("오전 7:00").assertIsDisplayed()
+        // 스위치 이름은 제목과 겹치지 않게 "알림 받기"이고, 아무것도 안 했을 때는 요일 안내 띠가 없다.
+        composeRule.onNodeWithText("알림 받기").assertIsDisplayed()
+        composeRule.onNodeWithText("요일을 하루 이상 골라 주세요").assertDoesNotExist()
     }
 
     @Test
@@ -51,9 +54,11 @@ class RunReminderPromptTest {
         show()
 
         composeRule.onNodeWithTag(RunReminderPromptTestTags.TOGGLE).performClick()
+        // 켜기만 해서는 띠가 뜨지 않고 "다음"을 눌렀을 때 뜬다.
+        composeRule.onNodeWithText("요일을 하루 이상 골라 주세요").assertDoesNotExist()
         composeRule.onNodeWithTag(RunReminderPromptTestTags.NEXT).performClick()
 
-        composeRule.onNodeWithText("켜려면 요일을 하루 이상 골라 주세요").assertIsDisplayed()
+        composeRule.onNodeWithText("요일을 하루 이상 골라 주세요").assertIsDisplayed()
         assertEquals(0, repository.saves.size)
         assertEquals(0, permissionRequests)
         assertEquals(0, done)
@@ -105,7 +110,7 @@ class RunReminderPromptTest {
         composeRule.waitForIdle()
 
         assertEquals(0, done)
-        composeRule.onNodeWithText("저장하지 못했어요. 다시 해 주세요").assertIsDisplayed()
+        composeRule.onNodeWithText("저장하지 못했어요. 다시 눌러 주세요").assertIsDisplayed()
     }
 
     private fun show(permissionGranted: Boolean = true) {

@@ -28,7 +28,6 @@ import com.learnrun.core.designsystem.component.LearnRunSquareKey
 import com.learnrun.core.designsystem.component.diorama.FirstRunScene
 import com.learnrun.core.designsystem.component.enterUp
 import com.learnrun.core.designsystem.theme.LearnRunTheme
-import com.learnrun.core.domain.onboarding.OnboardingRules
 import com.learnrun.core.domain.onboarding.OnboardingStep
 import com.learnrun.feature.onboarding.OnboardingFrame
 import com.learnrun.feature.onboarding.OnboardingHeading
@@ -46,7 +45,7 @@ object FrequencyTestTags {
     val stepper = StepperTags(MINUS, COUNT, PLUS)
 }
 
-/** "일주일에 몇 번 달릴까요?" 단계(T050). 저장을 마치면 [onNext]로 알림 단계로 넘어간다. */
+/** "일주일에 몇 회 달릴까요?" 단계(T050). 저장을 마치면 [onNext]로 알림 단계로 넘어간다. */
 @Composable
 fun FrequencyRoute(
     viewModel: FrequencyViewModel,
@@ -75,9 +74,7 @@ fun FrequencyScreen(
     modifier: Modifier = Modifier,
     onBack: (() -> Unit)? = null,
 ) {
-    val colors = LearnRunTheme.colors
     val spacing = LearnRunTheme.spacing
-    val range = OnboardingRules.WEEKLY_FREQUENCY
     OnboardingFrame(
         step = OnboardingStep.WEEKLY_FREQUENCY,
         scene = FirstRunScene.FREQUENCY,
@@ -85,17 +82,13 @@ fun FrequencyScreen(
         onBack = onBack,
         bottomBar = { OnboardingNextButton(enabled = state.loaded && !state.saving, tag = FrequencyTestTags.NEXT, onClick = onNext) },
     ) {
-        OnboardingHeading(
-            title = stringResource(R.string.onboarding_frequency_title),
-            message = stringResource(R.string.onboarding_frequency_description),
-            modifier = Modifier.enterUp(),
-        )
+        OnboardingHeading(title = stringResource(R.string.onboarding_frequency_title), modifier = Modifier.enterUp())
+        // 범위 안내는 두지 않는다(끝에 닿으면 −/+ 키가 막힌다). 숫자가 카드 가운데 오게 위아래 여백을 같게 둔다.
         LearnRunCard(
             Modifier.padding(top = spacing.lg).fillMaxWidth().enterUp(delayMillis = LearnRunTheme.motion.staggerMillis),
-            contentPadding =
-                PaddingValues(start = spacing.cardPadding, end = spacing.cardPadding, top = spacing.xxl, bottom = spacing.cardPadding),
+            contentPadding = PaddingValues(horizontal = spacing.cardPadding, vertical = spacing.xxl),
         ) {
-            Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(spacing.lg)) {
+            Column(horizontalAlignment = Alignment.CenterHorizontally) {
                 FrequencyStepper(
                     count = state.count,
                     canDecrease = state.canDecrease,
@@ -104,11 +97,6 @@ fun FrequencyScreen(
                     onIncrease = onIncrease,
                     tags = FrequencyTestTags.stepper,
                     unit = stringResource(R.string.onboarding_frequency_times),
-                )
-                Text(
-                    text = stringResource(R.string.onboarding_frequency_range, range.first, range.last),
-                    style = LearnRunTheme.typography.caption,
-                    color = colors.textSecondary,
                 )
             }
         }
