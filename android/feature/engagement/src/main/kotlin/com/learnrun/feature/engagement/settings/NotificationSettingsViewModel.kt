@@ -11,6 +11,7 @@ import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
@@ -50,6 +51,8 @@ class NotificationSettingsViewModel
                     lastObserved = view
                     // 이전 저장의 관찰 값이 빠르게 연속해서 누른 최신 선택을 덮어쓰지 않게 한다.
                     if (requested?.let { it != SettingsChange(view.enabled, view.time, view.days) } == true) return@collect
+                    // 켜는 중에는 설정 행만 먼저 바뀐 중간 관찰값을 화면에 내보내지 않는다.
+                    if (_state.value.activationPending && requested != null) return@collect
                     applyObserved(view)
                 }
             }
@@ -63,7 +66,7 @@ class NotificationSettingsViewModel
                 return false
             }
             if (current.enabled == enabled) return false
-            _state.update { it.copy(enabled = enabled, daysRequired = false) }
+            _state.update { it.copy(enabled = enabled, daysRequired = false, activationPending = enabled && !current.enabled) }
             save(enabled, current.time, if (enabled) current.days else retainedDays)
             return enabled && !current.enabled
         }
@@ -82,7 +85,14 @@ class NotificationSettingsViewModel
         private fun selectDays(days: Set<Int>): Boolean {
             val current = _state.value
             val enabled = days.isNotEmpty()
-            _state.update { it.copy(enabled = enabled, days = if (enabled) days else retainedDays, daysRequired = false) }
+            _state.update {
+                it.copy(
+                    enabled = enabled,
+                    days = if (enabled) days else retainedDays,
+                    daysRequired = false,
+                    activationPending = enabled && (!current.enabled || current.activationPending),
+                )
+            }
             save(enabled, current.time, if (enabled) days else retainedDays)
             return enabled && !current.enabled
         }
@@ -120,8 +130,15 @@ class NotificationSettingsViewModel
                 saveMutex.withLock {
                     val result = repository.save(change.enabled, change.time, change.days)
                     if (requested === change) {
+                        // save는 재예약까지 기다린다. 기존 수집기의 중간 값 대신 새 조회로 완성된 화면 정보를 읽는다.
+                        val observed =
+                            if (result is DomainResult.Success && _state.value.activationPending) {
+                                repository.observe().first()
+                            } else {
+                                lastObserved
+                            }
+                        if (requested !== change) return@withLock
                         requested = null
-                        val observed = lastObserved
                         if (result is DomainResult.Failure) {
                             if (observed != null) {
                                 applyObserved(observed)
@@ -131,6 +148,7 @@ class NotificationSettingsViewModel
                             }
                         } else if (observed != null && change == SettingsChange(observed.enabled, observed.time, observed.days)) {
                             // 같은 값은 재방출되지 않으므로 요청과 일치하는 관찰값에서 안내를 복원한다.
+                            lastObserved = observed
                             applyObserved(observed)
                         }
                         _state.update { it.copy(saveFailed = result is DomainResult.Failure) }
@@ -150,6 +168,7 @@ class NotificationSettingsViewModel
                     blockedReason = view.blockedReason,
                     exactAllowed = view.exactAlarmAllowed,
                     preview = view.preview,
+                    activationPending = false,
                 )
             }
         }

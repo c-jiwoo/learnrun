@@ -19,11 +19,13 @@ import com.learnrun.core.domain.common.DomainResult
 import com.learnrun.core.domain.engagement.NotificationSettingsRepository
 import com.learnrun.core.domain.engagement.NotificationSettingsView
 import com.learnrun.core.domain.engagement.ReminderBlockedReason
+import com.learnrun.core.domain.engagement.ReminderPreview
 import com.learnrun.core.domain.engagement.ReminderScheduler
 import com.learnrun.core.domain.engagement.RescheduleReason
 import com.learnrun.feature.engagement.settings.NotificationSettingsRoute
 import com.learnrun.feature.engagement.settings.NotificationSettingsTestTags
 import com.learnrun.feature.engagement.settings.NotificationSettingsViewModel
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.flow.MutableStateFlow
 import org.junit.Assert.assertEquals
 import org.junit.Rule
@@ -32,6 +34,7 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 import java.time.LocalTime
+import java.time.ZonedDateTime
 
 /** 실제 route의 요일·매일 콜백이 OS 권한 요청으로 연결되는지 확인한다. */
 @RunWith(RobolectricTestRunner::class)
@@ -39,6 +42,7 @@ import java.time.LocalTime
 class NotificationSettingsRouteTest {
     @get:Rule val compose = createAndroidComposeRule<ComponentActivity>()
     private var permissionRequests = 0
+    private var saveGate: CompletableDeferred<Unit>? = null
 
     @Test
     fun `요일 선택은 자동으로 켜고 추가 요일 선택은 권한을 다시 묻지 않는다`() {
@@ -79,6 +83,25 @@ class NotificationSettingsRouteTest {
         compose.runOnIdle { assertEquals(1, permissionRequests) }
     }
 
+    @Test
+    fun `재예약 완료 시 스위치와 다음 예정과 미리보기를 함께 보이고 끌 때 함께 숨긴다`() {
+        val gate = CompletableDeferred<Unit>()
+        saveGate = gate
+        show(granted = true)
+        compose.onNodeWithTag(NotificationSettingsTestTags.day(2)).performClick()
+        compose.onNodeWithTag(NotificationSettingsTestTags.TOGGLE).assertIsOff()
+        compose.onNodeWithTag(NotificationSettingsTestTags.NEXT).assertDoesNotExist()
+        compose.onNodeWithTag(NotificationSettingsTestTags.PREVIEW).assertDoesNotExist()
+        compose.runOnIdle { gate.complete(Unit) }
+        compose.onNodeWithTag(NotificationSettingsTestTags.TOGGLE).assertIsOn()
+        compose.onNodeWithTag(NotificationSettingsTestTags.NEXT).assertExists()
+        compose.onNodeWithTag(NotificationSettingsTestTags.PREVIEW).assertExists()
+        compose.onNodeWithTag(NotificationSettingsTestTags.TOGGLE).performClick()
+        compose.onNodeWithTag(NotificationSettingsTestTags.TOGGLE).assertIsOff()
+        compose.onNodeWithTag(NotificationSettingsTestTags.NEXT).assertDoesNotExist()
+        compose.onNodeWithTag(NotificationSettingsTestTags.PREVIEW).assertDoesNotExist()
+    }
+
     private fun show(granted: Boolean) {
         val repository =
             object : NotificationSettingsRepository {
@@ -98,6 +121,15 @@ class NotificationSettingsRouteTest {
                             days = days,
                             blockedReason = if (granted) null else ReminderBlockedReason.NO_PERMISSION,
                         )
+                    saveGate?.await()
+                    if (enabled && granted) {
+                        val nextAt = ZonedDateTime.parse("2026-11-17T19:00:00+09:00[Asia/Seoul]")
+                        view.value =
+                            view.value.copy(
+                                nextAt = nextAt,
+                                preview = ReminderPreview(nextAt.toLocalDate(), nextAt.toLocalTime(), "달리러 가요", null),
+                            )
+                    }
                     return DomainResult.Success(Unit)
                 }
 

@@ -15,9 +15,12 @@ import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.flow.emitAll
 import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.StandardTestDispatcher
+import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.runCurrent
@@ -327,6 +330,56 @@ class NotificationSettingsViewModelTest {
             assertEquals(LocalTime.of(20, 0), model.state.value.time)
         }
 
+    @Test
+    fun `켜는 중간 관찰값은 숨기고 재예약 완료 정보로 한 번에 활성화한다`() =
+        runTest(dispatcher) {
+            val gate = CompletableDeferred<Unit>()
+            val nextAt = ZonedDateTime.parse("2026-11-17T19:00:00+09:00[Asia/Seoul]")
+            val preview = ReminderPreview(nextAt.toLocalDate(), nextAt.toLocalTime(), "달리러 가요", null)
+            repository.view.value = view(enabled = false, days = setOf(2), time = nextAt.toLocalTime())
+            repository.afterWriteGate = gate
+            repository.completedView =
+                view(enabled = true, days = setOf(2), time = nextAt.toLocalTime()).copy(nextAt = nextAt, preview = preview)
+            val model = NotificationSettingsViewModel(repository, scheduler)
+            val visibleEnabledStates = mutableListOf<NotificationSettingsUiState>()
+            backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) {
+                model.state.collect { if (it.enabled && !it.activationPending) visibleEnabledStates += it }
+            }
+            runCurrent()
+            assertTrue(model.setEnabled(true))
+            runCurrent()
+            assertTrue(repository.view.value.enabled)
+            assertTrue(model.state.value.activationPending)
+            assertTrue(visibleEnabledStates.isEmpty())
+            gate.complete(Unit)
+            advanceUntilIdle()
+            assertFalse(model.state.value.activationPending)
+            assertEquals(nextAt, model.state.value.nextAt)
+            assertEquals(preview, model.state.value.preview)
+            assertTrue(visibleEnabledStates.isNotEmpty())
+            assertTrue(visibleEnabledStates.all { it.nextAt == nextAt && it.preview == preview })
+        }
+
+    @Test
+    fun `활성화를 기다리다 끄면 이전 저장 완료가 다시 켜지 않게 한다`() =
+        runTest(dispatcher) {
+            val gate = CompletableDeferred<Unit>()
+            repository.view.value = view(enabled = false, days = setOf(2), time = LocalTime.of(19, 0))
+            repository.firstSaveGate = gate
+            val model = NotificationSettingsViewModel(repository, scheduler)
+            runCurrent()
+            model.setEnabled(true)
+            runCurrent()
+            model.setEnabled(false)
+            assertFalse(model.state.value.enabled)
+            assertFalse(model.state.value.activationPending)
+            gate.complete(Unit)
+            advanceUntilIdle()
+            assertFalse(model.state.value.enabled)
+            assertFalse(model.state.value.activationPending)
+            assertEquals(listOf(true, false), repository.saves.map { it.enabled })
+        }
+
     private data class Saved(
         val enabled: Boolean,
         val time: LocalTime?,
@@ -340,6 +393,8 @@ class NotificationSettingsViewModelTest {
         var firstObservationGate: CompletableDeferred<Unit>? = null
         var fail = false
         var publishAfterSave = true
+        var afterWriteGate: CompletableDeferred<Unit>? = null
+        var completedView: NotificationSettingsView? = null
 
         override fun observe() =
             flow {
@@ -356,6 +411,8 @@ class NotificationSettingsViewModelTest {
             if (saves.size == 1) firstSaveGate?.await()
             if (fail) return DomainResult.Failure(DomainError.Unavailable())
             if (publishAfterSave) view.value = view.value.copy(enabled = enabled, time = time, days = days)
+            afterWriteGate?.await()
+            completedView?.let { view.value = it }
             return DomainResult.Success(Unit)
         }
 

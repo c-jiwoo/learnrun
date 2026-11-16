@@ -41,7 +41,8 @@ fun NotificationSettingsRoute(
     LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { viewModel.resume() }
 
     NotificationSettingsScreen(
-        state = state,
+        // 켜짐에 필요한 예정·미리보기가 준비되면 시계·요일·스위치와 같은 프레임에 반영한다.
+        state = state.copy(enabled = state.enabled && !state.activationPending),
         onEnabledChange = { enabled ->
             requestPermissionOnEnable(viewModel.setEnabled(enabled))
         },

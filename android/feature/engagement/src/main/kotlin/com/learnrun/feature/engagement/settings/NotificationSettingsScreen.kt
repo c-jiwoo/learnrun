@@ -55,6 +55,7 @@ object NotificationSettingsTestTags {
 /**
  * 알림 설정 화면 상태. [time]은 저장 전에도 선택기에 보이는 값이고 초깃값은 07:00이다(FR-020).
  * [daysRequired]는 요일 없이 켜려 했을 때 안내다(FR-021).
+ * [activationPending]이면 선택은 저장 중이고, route는 다음 예정·미리보기가 준비될 때까지 꺼짐 화면을 유지한다.
  */
 data class NotificationSettingsUiState(
     val enabled: Boolean,
@@ -66,6 +67,7 @@ data class NotificationSettingsUiState(
     val preview: ReminderPreview?,
     val daysRequired: Boolean,
     val saveFailed: Boolean = false,
+    val activationPending: Boolean = false,
 ) {
     companion object {
         val DEFAULT_TIME: LocalTime = LocalTime.of(7, 0)
