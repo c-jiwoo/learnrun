@@ -23,12 +23,13 @@ import com.learnrun.app.R
 import com.learnrun.core.designsystem.component.LearnRunTextButton
 import com.learnrun.core.designsystem.theme.LearnRunSpacing
 import com.learnrun.feature.onboarding.onboardingGraph
+import com.learnrun.feature.onboarding.reminder.ReminderContent
 import kotlinx.coroutines.launch
 
 /** 002 온보딩 graph 등록 모양(`onboardingGraph(navController, reminderContent, onCompleted)`). */
 typealias OnboardingGraph = NavGraphBuilder.(
     navController: NavController,
-    reminderContent: @Composable (onDone: () -> Unit, onSkip: () -> Unit) -> Unit,
+    reminderContent: ReminderContent,
     onCompleted: () -> Unit,
 ) -> Unit
 

@@ -157,6 +157,7 @@ internal fun reminderPromptState(
                 onTimeClick = {},
                 onDayToggle = { day -> state = state.copy(days = state.days.toggle(day), daysRequired = false) },
                 onEveryDay = { state = state.copy(days = (1..7).toSet(), daysRequired = false) },
+                alignToDesign = false,
             )
         }
     }

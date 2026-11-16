@@ -1,6 +1,7 @@
 package com.learnrun.app.navigation
 
 import androidx.activity.ComponentActivity
+import androidx.compose.foundation.layout.Column
 import androidx.compose.material3.Button
 import androidx.compose.material3.Text
 import androidx.compose.runtime.State
@@ -49,7 +50,7 @@ class OnboardingGateNavigationTest {
     private val fakeGraph: OnboardingGraph = { _, reminderContent, onCompleted ->
         navigation(startDestination = OnboardingRoutes.RESUME, route = OnboardingRoutes.GRAPH) {
             composable(OnboardingRoutes.RESUME) {
-                reminderContent({}, { skipped = true })
+                reminderContent({}, { skipped = true }, { _, content -> Column(content = content) })
                 Button(onClick = onCompleted, modifier = Modifier.testTag(COMPLETE)) { Text("완료") }
             }
         }
@@ -77,7 +78,7 @@ class OnboardingGateNavigationTest {
                     onboardingGraph = graph,
                     todayRunPlanReader = reader,
                     // 이 테스트는 gate만 검증한다. 실제 012 연결은 OnboardingExternalIntegrationTest에서 검증한다.
-                    onboardingReminder = { _, onSkip -> ReminderPlaceholder(onSkip = onSkip) },
+                    onboardingReminder = { _, onSkip, _ -> ReminderPlaceholder(onSkip = onSkip) },
                 )
             }
         }

@@ -192,11 +192,11 @@ class OnboardingExternalIntegrationTest {
                     navController = nav,
                     onboardingCompleted = completed,
                     onboardingGraph = graph,
-                    onboardingReminder = { done, skip ->
+                    onboardingReminder = { done, skip, frame ->
                         RunReminderPrompt(prompt, done, skip, requestNotificationPermission = { result ->
                             permissionRequests++
                             result(permissionGranted)
-                        })
+                        }, frame = frame)
                     },
                 )
             }
@@ -205,12 +205,12 @@ class OnboardingExternalIntegrationTest {
 
     private fun click(tag: String) = compose.onNodeWithTag(tag).performScrollTo().performClick()
 
-    // 다음·건너뛰기는 스크롤 영역 밖 하단에 고정된 CTA라 스크롤 없이 터치한다.
+    // 다음·건너뛰기는 002 화면 틀의 내용 끝에 붙는 CTA라 스크롤해서 터치한다(S15P31E104-627).
     // 로그인 상태로 시작하면 온보딩 게이트가 STAGE에서 온보딩으로 보낸다. 앱을 켤 때는 이어 하기라 "온보딩을 마쳐요"를
     // 띄우지 않는다(S15P31E104-591).
     // 건너뛰기 링크 폭이 4px로 잡히는 건 Robolectric 글꼴에 한글 글리프 폭이 거의 0이라서이고(다른 한글 텍스트도 같다), 터치는 중앙을 눌러 상관없다.
     private fun clickCta(tag: String) {
-        compose.onNodeWithTag(tag).performClick()
+        compose.onNodeWithTag(tag).performScrollTo().performClick()
     }
 
     private fun assertNoGateMessageAtLaunch() {
@@ -260,6 +260,8 @@ class OnboardingExternalIntegrationTest {
         show()
         // 앱을 켤 때 온보딩으로 돌려도 안내 스낵바 없이 바로 건너뛰기를 누를 수 있다(S15P31E104-591).
         assertNoGateMessageAtLaunch()
+        // 012 알림 안내도 질문 1~4와 같은 002 화면 틀(진행 막대)에 들어간다(S15P31E104-627).
+        compose.onNodeWithText("질문 5 / 5").assertExists()
         clickCta(RunReminderPromptTestTags.SKIP)
         awaitCompletion()
         runBlocking {

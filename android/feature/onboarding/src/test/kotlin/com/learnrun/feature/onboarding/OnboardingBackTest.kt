@@ -3,6 +3,7 @@ package com.learnrun.feature.onboarding
 import androidx.compose.material3.Text
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.navigation.NavHostController
 import androidx.navigation.compose.NavHost
@@ -79,17 +80,25 @@ class OnboardingBackTest {
     }
 
     @Test
-    fun `알림 단계는 012 화면 위에 뒤로 키를 그린다`() {
+    fun `알림 단계는 012 화면을 질문과 같은 틀에 넣어 진행 막대와 뒤로 키를 그린다`() {
         val clock = FixedClock(OnboardingFixtures.STARTED_AT, ZoneId.of("Asia/Seoul"))
         val profiles = InMemoryProfileRepository(OnboardingFixtures.USER_ID, clock, SeededIdGenerator(1))
         val viewModel = ReminderStepViewModel(FakeOnboardingRepository(profiles))
         var backs = 0
         compose.setContent {
             LearnRunTheme(darkTheme = false) {
-                ReminderRoute(viewModel, reminderContent = { _, _ -> Text("012") }, onCompleted = {}, onBack = { backs++ })
+                ReminderRoute(
+                    viewModel,
+                    reminderContent = { _, _, frame -> frame({ Text("다음") }) { Text("012") } },
+                    onCompleted = {},
+                    onBack = { backs++ },
+                )
             }
         }
 
+        // 질문 1~4처럼 마지막 단계도 "질문 5 / 5"를 보인다(S15P31E104-627).
+        compose.onNodeWithText("질문 5 / 5").assertExists()
+        compose.onNodeWithText("012").assertExists()
         compose.onNodeWithTag(OnboardingTestTags.BACK).performClick()
 
         assertEquals(1, backs)
