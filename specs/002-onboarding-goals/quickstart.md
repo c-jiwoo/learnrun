@@ -64,7 +64,7 @@ cd ../server
 
 | # | 대상 | 절차 | 기대 결과 |
 | --- | --- | --- | --- |
-| 3-1 | AS1·2, FR-015 | NEW·PAST / CURRENT로 진입 | 기본값 2 / 3, "일주일에 몇 번 달릴지 정해요" 설명 |
+| 3-1 | AS1·2, FR-015 | NEW·PAST / CURRENT로 진입 | 기본값 2 / 3, 제목 "일주일에 몇 회 달릴까요?"만 있고 설명·범위 안내 없음(2026-11-16) |
 | 3-2 | AS3, FR-014 | 2에서 −, 5에서 + | 값 유지, 버튼 비활성 |
 | 3-3 | AS4, FR-016 | 4로 저장 | 프로필 `weeklyFrequency=4`, 알림 안내로 이동. 요일 자동 지정 없음 |
 | 3-4 | AS5 | 012 `RunReminderPrompt`에서 건너뛰기 | `NotificationSettingsRepository.save` 호출 0회, `reminderOutcome=SKIPPED`, `completedAt` 기록. 다음 화면이 001 권한 설명 → 배터리 안내 → 005 측정 모드 시작 화면(첫 측정 안내 카드) 순서 |
