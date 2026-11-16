@@ -92,7 +92,7 @@ class GoalChangeReservationPolicyTest extends EmbeddedPostgresSpringTest {
             "goal.durationMs"),
         Arguments.of(
             Map.of(
-                "axis", "DISTANCE", "goal", Map.of("axis", "DISTANCE", "distanceMeters", 5300.0)),
+                "axis", "DISTANCE", "goal", Map.of("axis", "DISTANCE", "distanceMeters", 5250.0)),
             "DISTANCE_STEP_MISMATCH",
             "goal.distanceMeters"),
         Arguments.of(
@@ -100,9 +100,9 @@ class GoalChangeReservationPolicyTest extends EmbeddedPostgresSpringTest {
                 "axis",
                 "RECORD",
                 "targetDistanceMeters",
-                5300.0,
+                5250.0,
                 "goal",
-                Map.of("axis", "RECORD", "distanceMeters", 5300.0)),
+                Map.of("axis", "RECORD", "distanceMeters", 5250.0)),
             "DISTANCE_STEP_MISMATCH",
             "targetDistanceMeters"),
         Arguments.of(

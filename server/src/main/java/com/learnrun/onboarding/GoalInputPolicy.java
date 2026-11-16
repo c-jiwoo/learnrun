@@ -39,7 +39,7 @@ public class GoalInputPolicy {
       Set.of(1_000.0, 3_000.0, 5_000.0, 10_000.0, 21_097.5, 42_195.0);
   private static final double DISTANCE_MIN_METERS = 1_000.0;
   private static final double DISTANCE_MAX_METERS = 42_195.0;
-  private static final double DISTANCE_STEP_METERS = 500.0;
+  private static final double DISTANCE_STEP_METERS = 100.0;
   private static final int TARGET_TIME_MAX_SEC_PER_KM = 900;
   private static final double WEIGHT_MIN_KG = 30.0;
   private static final double WEIGHT_MAX_KG = 200.0;
@@ -86,7 +86,7 @@ public class GoalInputPolicy {
     return null;
   }
 
-  /** 프리셋은 그대로 받고, 직접 입력은 범위 안의 0.5km 배수만 받는다. 반올림하지 않는다. */
+  /** 프리셋은 그대로 받고, 직접 입력은 범위 안의 0.1km 배수만 받는다. 반올림하지 않는다. */
   @Nullable
   private static GoalViolation distance(@Nullable Double meters, String field) {
     if (meters == null || DISTANCE_PRESETS_METERS.contains(meters)) {
