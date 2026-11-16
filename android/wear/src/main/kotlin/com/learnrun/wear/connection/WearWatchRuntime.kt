@@ -130,7 +130,6 @@ class WearWatchRuntime private constructor(
                 phoneWatchDisplay.clearFailure()
                 prepRevision.update { it + 1 }
             },
-            onStartAckDelivered = phoneWatchDisplay::startAckDelivered,
             onDeleteAccount = deletion::handle,
             onAccountState = { runController.onAccountState(it.ownerId) },
             onPrepCancel = { runController.cancelPrep(it.runId) },
