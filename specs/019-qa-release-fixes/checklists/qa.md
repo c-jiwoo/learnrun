@@ -1,6 +1,6 @@
 # QA 지적사항 처리 기록: 019 출시 기준 QA
 
-- 원본: 2026-11-13 외부 QA 지적 27건 + 사용자 추가 1건
+- 원본: 2026-11-13 외부 QA 지적과 사용자 추가 지적을 합친 27건(QA-01~QA-27. 사용자 추가는 QA-25 날씨·QA-26 닉네임 중복·QA-27 휠 피커, 2026-11-16 개정: 이전에는 "27건 + 사용자 추가 1건"으로 적었다)
 - 상태 값: `대기` → `진행` → `처리`(검증까지 끝) / `보류`(사유 필수)
 - 검증 칸에는 기기(Z플립3 SM-F711N, 에뮬레이터 learnrun_s25plus 등)·방법·날짜를 적는다.
 
@@ -38,32 +38,32 @@
 
 ## 하단 탭 없는 화면 목록 (FR-010)
 
-2026-11-13 `LearnRunNavHost.kt`의 `NO_BOTTOM_BAR`와 `hidesBottomBar`(`settings/*`) 기준으로 확인했다. "시스템 뒤로가기 목적지"는 고친 뒤 기준이고, 지금 동작이 다르면 괄호에 적었다. 뒤에 쌓인 화면이 없으면 `popBackOrStageHome()`으로 홈에 간다(T007).
+2026-11-13 `LearnRunNavHost.kt`의 `NO_BOTTOM_BAR`와 `hidesBottomBar`(`settings/*`) 기준으로 확인했다. 2026-11-16에 U3(T021~T023) 반영 뒤 상태로 고쳤다. 뒤에 쌓인 화면이 없으면 `popBackOrStageHome()`으로 홈에 간다(T007).
 
 | 화면 | 화면 안 버튼 | 시스템 뒤로가기 목적지 | 상태 |
 | --- | --- | --- | --- |
 | 가입 LOGIN 단계(`signup`) | 없음 | 앱 종료 | 예외: 앱 첫 화면이라 돌아갈 곳이 없다 |
-| 가입 NICKNAME·BIRTH_DATE·CONSENT 단계(`signup`) | `SignupTopBar` 뒤로(앞 단계) | 앞 단계(지금은 `BackHandler`가 없어 앱 종료) | U3에서 추가(T022, `BackHandler`만) |
+| 가입 NICKNAME·BIRTH_DATE·CONSENT 단계(`signup`) | `SignupTopBar` 뒤로(앞 단계) | 앞 단계(`BackHandler`) | 있음(T022) |
 | 온보딩 RESUME(`onboarding/resume`) | 없음 | — | 예외: 이어 갈 단계를 고르는 동안만 보이는 로딩 화면이다 |
-| 온보딩 EXPERIENCE(`onboarding/experience`) | 없음 | 홈(뒤에 화면 없음, 지금은 앱 종료) | U3에서 추가(T022) |
+| 온보딩 EXPERIENCE(`onboarding/experience`) | 없음 | 앱 종료 | 예외: 홈으로 보내도 온보딩 게이트가 되돌리므로 가입 LOGIN처럼 둔다(T022) |
 | 온보딩 RUN_ANSWER·GOAL·WEEKLY_FREQUENCY | `OnboardingFrame` 뒤로 | 앞 단계 | 있음 |
-| 온보딩 REMINDER(`onboarding/reminder`) | 없음(앱은 012 `RunReminderPrompt`를 넣어 `ReminderScreen`의 뒤로 키가 빠진다) | 앞 단계 | U3에서 추가(T022) |
-| 권한 안내 첫 흐름(`permission`) | 없음(`PermissionFlowRoute`에 `onBack`을 안 넘김) | 홈(뒤에 화면 없음, 지금은 앱 종료) | U3에서 추가(T022) |
-| 배터리 안내 첫 흐름(`battery-guide`) | 없음(`onBack`을 안 넘김) | 홈(뒤에 화면 없음, 지금은 앱 종료) | U3에서 추가(T022) |
+| 온보딩 REMINDER(`onboarding/reminder`) | 002 화면 틀 뒤로(012 `RunReminderPrompt`를 틀 안에 그림) | 앞 단계 | 있음(T022) |
+| 권한 안내 첫 흐름(`permission`) | `PermissionFlowRoute` 뒤로(`onBack`) | 홈(뒤에 화면 없음) | 있음(T022) |
+| 배터리 안내 첫 흐름(`battery-guide`) | `BatteryGuideRoute` 뒤로(`onBack`) | 홈(뒤에 화면 없음) | 있음(T022) |
 | 첫 측정 준비(`run-start/assessment/first`)·재측정 준비(`run-start/assessment/reassessment`) | `PreRunHeader` 뒤로·홈 | 이전 화면, 없으면 홈(`BackHandler`) | 있음 |
 | 스테이지 달리기 준비(`run-start/stage`) | `PreRunHeader` 뒤로·홈 | 이전 화면, 없으면 홈(`BackHandler`) | 있음 |
 | 다음 목표 정하기(`stage/next-goal`) | `LearnRunSettingsPage` 뒤로 | 이전 화면 | 있음 |
 | 달리는 중(`run`) | 없음 | 일시정지·종료 버튼으로만 나간다 | 예외: 러닝 중 실수로 나가면 기록이 끊긴다 |
-| 첫 측정 결과(`assessment/result/{runId}`, 유효·무효) | 없음(`onClose`를 안 넘김) | 홈(지금은 뒤에 화면이 없어 애니메이션만, QA-12) | U3에서 추가(T021) |
-| 재측정 단계(`assessment/level/{runId}`) | 없음 | 홈 | U3에서 추가(T021) |
+| 실력 측정 결과(처음 잰 경우, `assessment/result/{runId}`, 유효·무효) | 닫기 키(`onClose`) | 홈(`BackHandler`, QA-12) | 있음(T021) |
+| 실력 측정 단계 안내(다시 잰 경우, `assessment/level/{runId}`) | 닫기 키(`onClose`) | 홈(`BackHandler`) | 있음(T021) |
 | 설정 > 프로필(`settings/profile`) | `LearnRunSettingsPage` 뒤로 | 설정 | 있음 |
 | 설정 > 운동 목표·주간 빈도(`settings/goal`, `settings/weekly-frequency`) | `LearnRunSettingsPage` 뒤로 | 설정 | 있음 |
 | 설정 > 달리기 알림(`settings/notification`) | `LearnRunSettingsPage` 뒤로 | 설정 | 있음 |
 | 설정 > 워치·Health Connect(`settings/watch`) | `LearnRunSettingsPage` 뒤로 | 설정 | 있음 |
 | 설정 > 권한(`settings/permission`) | `LearnRunSettingsPage` 뒤로 | 설정 | 있음 |
-| 설정 > 배터리 안내(`settings/battery`) | 없음(`onBack`을 안 넘김) | 설정 | U3에서 추가(T022) |
+| 설정 > 배터리 안내(`settings/battery`) | `BatteryGuideRoute` 뒤로(`onBack`) | 설정 | 있음(T022) |
 | 설정 > 동의 관리(`settings/consent`) | `LearnRunSettingsPage` 뒤로 | 설정 | 있음 |
-| 설정 > 개인정보 처리방침(`settings/privacy-policy`) | 없음(`DestinationPlaceholder`로 떨어짐) | 설정 | U3에서 추가(T023) |
+| 설정 > 개인정보 처리방침(`settings/privacy-policy`) | `LearnRunSettingsPage` 뒤로 | 설정 | 있음(T023, QA-21) |
 | 자리 표시 화면(`DestinationPlaceholder`, 저장소가 없을 때) | `LearnRunTopBar` 뒤로 | 이전 화면, 없으면 홈 | 있음 |
 
 - research R7 목록에 없던 두 곳을 더 찾았다. 온보딩 REMINDER는 앱이 012 화면을 넣으면서 뒤로 키가 빠졌고, 가입 뒤쪽 단계는 화면 안 버튼은 있지만 시스템 뒤로가기가 앞 단계로 가지 않는다. 둘 다 T022에서 같이 고친다.

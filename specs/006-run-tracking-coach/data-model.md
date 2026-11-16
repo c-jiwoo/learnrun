@@ -14,7 +14,7 @@
 | state, pauseKind | 아래 상태, `MANUAL`? | PAUSED일 때만 pauseKind 필수(2026-11-06 자동 일시정지 제거로 `AUTO`는 없다). 종료 저장이 실패하면 FINISHING으로 남아 다음 실행 때 다시 확정한다. |
 | startedAt, startElapsedNanos, bootCount | Instant, Long, Int | 시각 변환 기준(research 3절). |
 | lastCheckpointAt, lastCheckpointElapsedNanos | Instant, Long | 10초마다 갱신. 복구 공백 계산에 쓴다. |
-| elapsedMs, movingMs | DurationMs | 0 ≤ moving ≤ elapsed. 일시정지와 `APP_GAP`은 moving에서 뺀다. `STOPPED_EXCLUDED`는 elapsed·moving 모두에 남고 판정에서만 빠진다. |
+| elapsedMs, movingMs | DurationMs | 0 ≤ moving ≤ elapsed. 일시정지와 `APP_GAP`은 moving에서 뺀다. `STOPPED_EXCLUDED`는 elapsed에만 남고 moving에서는 뺀다(FR-031, `RunEngine`의 `movingMs`는 멈춘 동안 늘지 않음). 판정에서도 빠진다. |
 | distanceMeters | Meters | 채택 점 거리 합. 신호 불량 구간은 메우지 않는다. |
 | currentContinuousMs, maxContinuousMovingMs | DurationMs, DurationMs? | 시간 축 스테이지 러닝만 값이 있다(FR-038). |
 | currentContinuousDistanceMeters, maxContinuousDistanceMeters | Meters? | 거리 버티기 여정의 현재·최장 연속 거리. 이동이 확인된 거리만 저장하며 멈춤·재개 판정 대기 중 거리는 저장하지 않는다. 일시정지·멈춤·일반 러닝 앱 공백에서 현재 구간을 끝내며 최장은 보존한다. 001이 만든 Room 24 컬럼을 사용한다. |
@@ -34,7 +34,6 @@
 PREPARING ──첫 위치 수신·FGS 시작──▶ RUNNING
 PREPARING ──FGS 시작 실패──────────▶ FINISHING(START_FAILED)
 RUNNING ──수동 일시정지──▶ PAUSED(MANUAL) ──재개──▶ RUNNING
-RUNNING ──멈춤 5초(자동 켜짐)──▶ PAUSED(AUTO) ──이동 3초──▶ RUNNING
 RUNNING|PAUSED ──종료 길게 누르기──▶ FINISHING(USER)
 PAUSED ──알림 뒤 30분 더 무반응(일시정지 총 60분)──▶ FINISHING(PAUSE_TIMEOUT, endedAt=일시정지 시작)
 RUNNING ──003 목표·안전 상한·멈춤 20초──▶ FINISHING(GOAL|SAFETY_LIMIT|STOP)
@@ -102,7 +101,7 @@ FINISHING ──tracking 확정·outbox 추가──▶ (행 삭제) ──▶ 0
 | `routePoints` | 수신한 모든 점(정확도 나쁜 점 포함). 거리 계산에서 뺀 점도 `accuracyMeters`로 알 수 있다. 버린 점(시간 역전·속도 초과)은 저장하지 않는다. |
 | `splits`, `gapSplits` | 1km + 마지막 잔여. `gapSplits`는 기기 고도로 계산한 잠정값이고 009가 DEM 고도로 같은 `GapCalculator`를 불러 덮어쓸 수 있다. GAP 계산 불가(고도 없음)면 `gapSplits=[]`. |
 | `cadenceSamples`, `stepCount` | 5초 간격. 권한·센서 없음은 `[]`·null. 워치 끊김 구간과 무효 판정에서 빼는 구간(일시정지·멈춤·신호 불량)은 비운다. 이어 달리기 때 남은 표본만으로 무효 판정을 다시 세운다. |
-| `pauses` | AUTO·MANUAL. 열린 pause는 종료 때 닫는다. |
+| `pauses` | `MANUAL`만 쓴다(2026-11-06 자동 일시정지 제거, 저장돼 있던 `AUTO`는 001에서 `MANUAL`로 옮겼다). 열린 pause는 종료 때 닫는다. |
 | `weather` | 005가 시작 때 넣은 값. 006은 읽기만 한다. |
 | `heartRateSamples` | 휴대폰+워치에서 013 실시간 값(`WATCH_LIVE`). 휴대폰만은 null. |
 | `voiceLogs` | 실제 재생한 발화만. 008 발화도 같은 큐를 거쳐 여기 남는다. |

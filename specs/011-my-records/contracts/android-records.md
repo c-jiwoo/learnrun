@@ -50,7 +50,7 @@
 | --- | --- | --- |
 | 주별 완료 수와 그 주의 주간 빈도 N 관찰 (`observeWeeklyGuide(week: LocalDate)`) | 004 | 이번 주 N/M. 012와 같은 값. 011이 다시 세지 않는다. |
 | run별 기록 카드 종류·원본 열기 (`observeCards(runIds): Flow<Map<Id, CardKind>>`) | 009 | 앨범 칸 종류, 카드 원본 화면 이동. |
-| 지표 그래프 화면 destination (`ReportRoutes.metrics(runId)`) | 009 | 상세 "그래프 보기". app `LearnRunNavHost`가 009 `reportGraph`의 지표 화면을 열고 뒤로 가면 같은 상세로 돌아온다. |
+| ~~지표 그래프 화면 destination (`ReportRoutes.metrics(runId)`)~~ | 009 | (2026-11-16 폐기: 상세는 009 상세 모드이고 별도 지표 그래프 진입이 없다, spec FR-003·의존 표) ~~상세 "그래프 보기". app `LearnRunNavHost`가 009 `reportGraph`의 지표 화면을 열고 뒤로 가면 같은 상세로 돌아온다.~~ |
 | 체감 강도 후속 수정 (`updatePerceivedExertion(runId, value)`) | 009 | 상세 입력. report 영역 보충만 하고 판정·승급·사다리 선택을 바꾸지 않는다. 측정이면 003 흐름 이어 가기 신호를 돌려준다. |
 | 측정 결과의 미완료 사다리 선택 이어 가기 destination | 003 | 기록 상세의 "측정 결과에서 이어 하기". 기록 탭의 빈 화면에서는 안내하지 않는다(DEC-011-11). |
 | 기록 줄이기 예상 기록 (`MeasurementResult.estimatedTargetTimeMs`, 001 계약 1.1.0) | 003이 측정 때 저장 | 예상 점 표시. 011은 다시 계산하지 않는다(research §8). |
