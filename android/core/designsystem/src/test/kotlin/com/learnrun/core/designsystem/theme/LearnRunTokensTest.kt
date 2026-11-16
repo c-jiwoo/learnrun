@@ -2,6 +2,8 @@ package com.learnrun.core.designsystem.theme
 
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.text.font.FontListFontFamily
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.LineBreak
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertTrue
@@ -89,5 +91,55 @@ class LearnRunTokensTest {
         for (style in body + heading) assertEquals(LineBreak.WordBreak.Phrase, style.lineBreak.wordBreak, "$style")
         for (style in body) assertEquals(LineBreak.Strategy.HighQuality, style.lineBreak.strategy, "$style")
         for (style in heading) assertEquals(LineBreak.Heading, style.lineBreak, "$style")
+    }
+
+    @Test
+    fun `로고 brand 말고 모든 글자 토큰은 Noto Sans KR이고 역할마다 크기가 한 단계씩 줄어든다`() {
+        val t = DioramaTypography
+        val all =
+            listOf(
+                t.countdown,
+                t.display,
+                t.headlineLarge,
+                t.headline,
+                t.headlineSmall,
+                t.title,
+                t.body,
+                t.bodySmall,
+                t.label,
+                t.labelSmall,
+                t.caption,
+                t.micro,
+                t.numberHero,
+                t.numberBig,
+                t.numberLarge,
+                t.numberTitle,
+                t.numberCard,
+                t.numberMedium,
+                t.numberStat,
+                t.numberSmall,
+            )
+        for (style in all) assertEquals(NotoSansKrFamily, style.fontFamily, "$style")
+        assertEquals(FredokaFamily, t.brand.fontFamily)
+
+        val text = listOf(t.display, t.headlineLarge, t.headline, t.headlineSmall, t.title, t.body, t.bodySmall, t.caption, t.micro)
+        text.zipWithNext { big, small -> assertTrue(big.fontSize.value > small.fontSize.value, "$big > $small") }
+        val numbers =
+            listOf(t.numberHero, t.numberBig, t.numberLarge, t.numberTitle, t.numberCard, t.numberMedium, t.numberStat, t.numberSmall)
+        numbers.zipWithNext { big, small -> assertTrue(big.fontSize.value > small.fontSize.value, "$big > $small") }
+
+        val headings = listOf(t.display, t.headlineLarge, t.headline, t.headlineSmall)
+        for (style in headings + t.title + t.label + t.labelSmall + t.micro) assertEquals(FontWeight.Bold, style.fontWeight, "$style")
+        for (style in listOf(t.body, t.bodySmall, t.caption)) assertEquals(FontWeight.Medium, style.fontWeight, "$style")
+        for (style in numbers + t.countdown) assertEquals(FontWeight.ExtraBold, style.fontWeight, "$style")
+        // 한글 제목 윗부분이 잘리지 않게 제목 줄 높이는 글자 크기의 1.25배 이상이다.
+        for (style in headings) assertTrue(style.lineHeight.value >= style.fontSize.value * 1.25f, "$style")
+    }
+
+    @Test
+    fun `글꼴 묶음에 토큰이 쓰는 굵기가 모두 들어 있다`() {
+        val declared = (NotoSansKrFamily as FontListFontFamily).fonts.map { it.weight }.toSet()
+        val used = listOf(FontWeight.Normal, FontWeight.Medium, FontWeight.SemiBold, FontWeight.Bold, FontWeight.ExtraBold)
+        assertTrue(declared.containsAll(used), "$declared")
     }
 }
