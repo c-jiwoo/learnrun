@@ -282,3 +282,11 @@ SM-S926N에 수정이 포함된 `serverDebug` APK를 기존 앱 데이터 유지
 - `:feature:engagement:testDebugUnitTest --tests '*NotificationSettings*' --tests '*RunReminderPromptTest'`: 32개 통과(ViewModel 15, 화면 8, route 3, 온보딩 6). 재진입·빠른 끄기/켜기·선택 요일 및 미선택 요일의 첫 탭·저장 실패 복구·권한 거절 안내를 검증했다.
 - `:core:designsystem:ktlintFormat`, `:feature:engagement:ktlintFormat`, `:feature:engagement:lintDebug` 성공. `git diff --check` 통과.
 - DB·API·알림 발송 정책은 바꾸지 않았다. Figma 원본은 MCP 접근 거부로 확인하지 못해 기존 공용 컴포넌트·토큰을 재사용했다. 실기기 설치·화면 확인은 아직 수행하지 않았다.
+
+
+### 2026-11-16 — S15P31E104-570 후속: 저장 중 깜빡임 제거(T096)
+
+- 원인: ViewModel이 저장 요청마다 `nextAt`·`preview`를 비워 다음 알림과 미리보기 카드가 제거됐다가 재예약 관찰값으로 복원됐다.
+- 변경: 켜진 상태의 요일·시간 변경에서는 기존 안내를 유지하고 관찰된 새 값으로 교체한다. 알림을 끄면 즉시 숨긴다. 예약·저장·실패 복구 정책은 유지한다.
+- 설정·온보딩 회귀 테스트 34개(ViewModel 17, 화면 8, route 3, 온보딩 6) 통과. 지연 저장 중 기존 안내 유지, 새 예정 교체, 끄기 즉시 숨김 테스트를 추가했다. `ktlintFormat`·`lintDebug`·`assembleServerDebug` 성공.
+- SM-S926N(R5CWC3CX53H)에 동일 서명의 serverDebug APK를 `install -r`로 업데이트하고 앱 실행 성공을 확인했다(09:53 KST). 첫 설치 시각은 유지됐다. 실제 터치 시 깜빡임 개선 여부는 사용자 확인이 남아 있다.

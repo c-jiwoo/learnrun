@@ -108,7 +108,14 @@ class NotificationSettingsViewModel
             val change = SettingsChange(enabled, time.takeIf { days.isNotEmpty() }, days)
             requested = change
             retainedDays = days
-            _state.update { it.copy(saveFailed = false, nextAt = null, preview = null) }
+            // 재예약 중에도 기존 안내를 유지해 카드가 사라졌다 나타나는 것을 막는다. 끌 때는 즉시 숨긴다.
+            _state.update {
+                it.copy(
+                    saveFailed = false,
+                    nextAt = if (enabled) it.nextAt else null,
+                    preview = if (enabled) it.preview else null,
+                )
+            }
             viewModelScope.launch {
                 saveMutex.withLock {
                     val result = repository.save(change.enabled, change.time, change.days)

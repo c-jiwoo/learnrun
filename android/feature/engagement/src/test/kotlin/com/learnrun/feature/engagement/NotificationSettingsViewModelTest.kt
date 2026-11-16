@@ -244,6 +244,54 @@ class NotificationSettingsViewModelTest {
         }
 
     @Test
+    fun `요일 저장과 재예약을 기다리는 동안 기존 안내를 유지하고 새 예정으로 교체한다`() =
+        runTest(dispatcher) {
+            val gate = CompletableDeferred<Unit>()
+            repository.firstSaveGate = gate
+            val nextAt = ZonedDateTime.parse("2026-11-17T19:00:00+09:00[Asia/Seoul]")
+            val preview = ReminderPreview(nextAt.toLocalDate(), nextAt.toLocalTime(), "달리러 가요", null)
+            repository.view.value =
+                view(enabled = true, days = setOf(2, 4), time = nextAt.toLocalTime()).copy(nextAt = nextAt, preview = preview)
+            val model = NotificationSettingsViewModel(repository, scheduler)
+            runCurrent()
+            model.toggleDay(2)
+            runCurrent()
+            assertEquals(setOf(4), model.state.value.days)
+            assertEquals(nextAt, model.state.value.nextAt)
+            assertEquals(preview, model.state.value.preview)
+            gate.complete(Unit)
+            advanceUntilIdle()
+            val updatedAt = nextAt.plusDays(2)
+            val updatedPreview = preview.copy(fireDate = updatedAt.toLocalDate())
+            repository.view.value = repository.view.value.copy(nextAt = updatedAt, preview = updatedPreview)
+            advanceUntilIdle()
+            assertEquals(updatedAt, model.state.value.nextAt)
+            assertEquals(updatedPreview, model.state.value.preview)
+        }
+
+    @Test
+    fun `알림을 끄면 저장을 기다리지 않고 예정과 미리보기를 숨긴다`() =
+        runTest(dispatcher) {
+            val gate = CompletableDeferred<Unit>()
+            repository.firstSaveGate = gate
+            val nextAt = ZonedDateTime.parse("2026-11-17T19:00:00+09:00[Asia/Seoul]")
+            repository.view.value =
+                view(enabled = true, days = setOf(2), time = nextAt.toLocalTime()).copy(
+                    nextAt = nextAt,
+                    preview = ReminderPreview(nextAt.toLocalDate(), nextAt.toLocalTime(), "달리러 가요", null),
+                )
+            val model = NotificationSettingsViewModel(repository, scheduler)
+            runCurrent()
+            model.setEnabled(false)
+            runCurrent()
+            assertFalse(model.state.value.enabled)
+            assertEquals(null, model.state.value.nextAt)
+            assertEquals(null, model.state.value.preview)
+            gate.complete(Unit)
+            advanceUntilIdle()
+        }
+
+    @Test
     fun `첫 관찰 전에 저장이 실패하면 초기 상태로 복구하고 실패를 알린다`() =
         runTest(dispatcher) {
             val gate = CompletableDeferred<Unit>()
