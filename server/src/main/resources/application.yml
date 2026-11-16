@@ -75,6 +75,8 @@ learnrun:
     jenkins-url: ${LEARNRUN_ADMIN_JENKINS_URL:http://k15e104:8081/jenkins/}
     # 서버 이미지 빌드 때 Dockerfile이 넣는다. 로컬 실행은 unknown이다.
     build-commit: ${LEARNRUN_BUILD_COMMIT:unknown}
+    # S15P31E104-623 QA용 러닝 기록 넣기. 지금은 개발 서버 하나가 QA 서버라 켜 둔다. 운영 서버를 따로 띄우면 false로 둔다.
+    qa-runs-enabled: ${LEARNRUN_ADMIN_QA_RUNS_ENABLED:true}
   # 001 T179: 시작 뒤 이 시간이 지나도 종료되지 않은 run을 만료로 표시한다(행은 두고 expired_at만 쓴다). 매시 실행.
   run-expiry:
     after: 24h
