@@ -9,14 +9,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.AnnotatedString
-import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.TextStyle
-import androidx.compose.ui.text.buildAnnotatedString
-import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.withStyle
 import com.learnrun.core.designsystem.component.diorama.StageNodeState
-import com.learnrun.core.designsystem.theme.LearnRunTheme
 import com.learnrun.core.domain.model.Axis
 import com.learnrun.core.domain.model.Goal
 import com.learnrun.core.domain.model.PaceRange
@@ -249,23 +243,11 @@ internal fun hasFinalConsonant(word: String): Boolean {
 }
 
 /**
- * 숫자 글꼴(Manrope) 줄에 한글(단계·분)이 섞이면 대체 글꼴 높이만큼 줄이 커진다. 레이아웃 높이를 [style] 줄 높이로 고정하고
- * 글자는 그 가운데에 그린다.
+ * 숫자 줄의 레이아웃 높이를 [style] 줄 높이로 고정하고 글자는 그 가운데에 그린다. 배너 숫자 칸 높이가 글자 내용과 관계없이
+ * 같게 유지된다.
  */
 @Composable
 internal fun Modifier.numberLine(style: TextStyle): Modifier {
     val height = with(LocalDensity.current) { style.lineHeight.toDp() }
     return height(height).wrapContentHeight(unbounded = true)
-}
-
-/**
- * 숫자 글꼴 줄의 한글(단계·분)을 본문 한글 글꼴의 굵은 글자로 바꾼다. Manrope에는 한글이 없어 대체 글꼴의 보통 굵기로 그려지는데,
- * 시안은 숫자처럼 굵다.
- */
-@Composable
-internal fun numberText(text: String): AnnotatedString {
-    val hangul = SpanStyle(fontFamily = LearnRunTheme.typography.label.fontFamily, fontWeight = FontWeight.ExtraBold)
-    return buildAnnotatedString {
-        text.forEach { c -> if (c in '가'..'힣') withStyle(hangul) { append(c) } else append(c) }
-    }
 }

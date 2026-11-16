@@ -768,7 +768,7 @@ private fun BannerStat(
     Column {
         Text(text = label, color = LearnRunTheme.colors.textSecondary, style = LearnRunTheme.typography.micro, modifier = labelModifier)
         val style = LearnRunTheme.typography.numberMedium
-        Text(text = numberText(value), color = valueColor, style = style, maxLines = 1, modifier = valueModifier.numberLine(style))
+        Text(text = value, color = valueColor, style = style, maxLines = 1, modifier = valueModifier.numberLine(style))
     }
 }
 
