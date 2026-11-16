@@ -57,20 +57,17 @@ import com.learnrun.core.designsystem.component.rememberStaggeredEntrance
 import com.learnrun.core.designsystem.component.staggeredEnter
 import com.learnrun.core.designsystem.theme.LearnRunTheme
 import com.learnrun.core.domain.model.Id
-import com.learnrun.core.domain.model.run.RunKind
 import com.learnrun.core.domain.records.AlbumDayCell
 import com.learnrun.core.domain.records.RecordListItem
 import com.learnrun.core.domain.stage.model.StageReadiness
 import com.learnrun.feature.records.R
 import com.learnrun.feature.records.album.AlbumThumbnail
-import com.learnrun.feature.records.assessmentText
 import com.learnrun.feature.records.distance.CumulativeDistanceCard
 import com.learnrun.feature.records.distance.CumulativeDistanceLifecycle
 import com.learnrun.feature.records.distance.CumulativeDistanceState
 import com.learnrun.feature.records.distance.CumulativeDistanceViewModel
 import com.learnrun.feature.records.distanceText
 import com.learnrun.feature.records.durationText
-import com.learnrun.feature.records.journeyStageText
 import com.learnrun.feature.records.kindText
 import com.learnrun.feature.records.recordIcon
 import com.learnrun.feature.records.recordStartedAtText
@@ -339,17 +336,13 @@ private fun RecordRow(
                 Text(kindText(item.kind), style = LearnRunTheme.typography.title, color = colors.textPrimary)
                 // 판정 배지는 종류 제목 옆에 붙인다. 서버 미반영 배지는 상세 머리에만 둔다(DEC-011-14).
                 item.verdict?.let { RecordBadge(stringResource(verdictTextRes(it)), verdictTone(it)) }
+                // 무효 측정도 판정처럼 제목 옆 배지로만 알린다. 사유는 상세에서 보인다.
+                if (item.assessment?.valid == false) {
+                    RecordBadge(stringResource(R.string.record_assessment_invalid), LearnRunStatusPillTone.GRAY)
+                }
                 if (item.isNewResult) RecordBadge("새 결과", LearnRunStatusPillTone.VIOLET)
             }
-            // 측정은 스테이지 기록이 아니라 번호를 붙이지 않는다. 기록 유지·도전은 여정 종류와 함께 보인다(FR-014).
-            if (item.kind != RunKind.ASSESSMENT) {
-                item.stageNumber?.let {
-                    Text(journeyStageText(item.journeyKind, it), style = LearnRunTheme.typography.caption, color = colors.textSecondary)
-                }
-            }
-            item.assessment?.let(::assessmentText)?.let {
-                Text(it, style = LearnRunTheme.typography.caption, color = colors.textSecondary)
-            }
+            // 여정·스테이지 줄은 두지 않는다. 지금 여정은 기록 탭 위쪽에, 그 기록의 스테이지는 상세에 있다.
         }
         Text(
             "${distanceText(item.distanceMeters)} · ${durationText(item.movingMs)}",

@@ -803,7 +803,7 @@ class RecordsListDetailTest {
     }
 
     @Test
-    fun `JOURNEY_LIST 최근 러닝은 여정 종류가 붙은 스테이지 번호를 보이고 측정에는 붙이지 않는다`() {
+    fun `JOURNEY_LIST 최근 러닝은 여정·스테이지 줄을 두지 않고 무효 측정은 제목 옆 배지로만 알린다`() {
         val base = listItem(detailOf(fixture(RecordsScenario.DETAIL_EQUALS))).copy(isNewResult = false, notUploaded = false)
         val rows =
             listOf(
@@ -815,6 +815,13 @@ class RecordsListDetailTest {
                     journeyKind = null,
                     stageNumber = 2,
                     verdict = null,
+                    assessment =
+                        com.learnrun.core.domain.records.RecordAssessment(
+                            type = com.learnrun.core.domain.model.stage.MeasurementType.FIRST,
+                            valid = false,
+                            invalidReason = "SHORT_MOVING_TIME",
+                            ladderChoice = null,
+                        ),
                 ),
             )
         compose.setContent {
@@ -827,9 +834,9 @@ class RecordsListDetailTest {
             }
         }
         compose.onNodeWithTag("records_home").performScrollToNode(hasTestTag("record_${rows.last().runId}"))
-        compose.onNodeWithText("늘리기 여정 스테이지 3", useUnmergedTree = true).assertExists()
-        compose.onNodeWithText("줄이기 여정 스테이지 1", useUnmergedTree = true).assertExists()
-        compose.onNodeWithText("스테이지 2", substring = true, useUnmergedTree = true).assertDoesNotExist()
+        compose.onNodeWithText("스테이지", substring = true, useUnmergedTree = true).assertDoesNotExist()
+        compose.onNodeWithText("무효", useUnmergedTree = true).assertExists()
+        compose.onNodeWithText("달린 시간", substring = true, useUnmergedTree = true).assertDoesNotExist()
     }
 
     @Test
@@ -855,7 +862,7 @@ class RecordsListDetailTest {
     }
 
     @Test
-    fun `LEGACY_JOURNEY 최근 러닝의 1_6_0 전 기록은 여정 종류 없이 스테이지 번호만 보인다`() {
+    fun `LEGACY_JOURNEY 최근 러닝의 1_6_0 전 기록도 스테이지 줄이 없다`() {
         val base = listItem(detailOf(fixture(RecordsScenario.DETAIL_EQUALS))).copy(isNewResult = false, notUploaded = false)
         val row = base.copy(runId = Id(java.util.UUID(0, 41)), kind = RunKind.MAINTENANCE, journeyKind = null, stageNumber = 4)
         compose.setContent {
@@ -868,8 +875,7 @@ class RecordsListDetailTest {
             }
         }
         compose.onNodeWithTag("records_home").performScrollToNode(hasTestTag("record_${row.runId}"))
-        compose.onNodeWithText("스테이지 4", useUnmergedTree = true).assertExists()
-        compose.onNodeWithText("여정", substring = true, useUnmergedTree = true).assertDoesNotExist()
+        compose.onNodeWithText("스테이지", substring = true, useUnmergedTree = true).assertDoesNotExist()
     }
 
     @Test
