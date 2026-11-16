@@ -88,11 +88,12 @@ import com.learnrun.core.designsystem.R as DesignR
 /**
  * 다른 spec이 채우는 상세 화면 자리(2026-11-06). feature 모듈은 서로를 모르니 app이 넘긴다. 비어 있으면 그 카드는 빠진다.
  * - [routeMap]: 009 경로 지도. "달린 경로" 카드 안에 그린다. 경로가 없을 때의 안내는 지도가 맡는다.
+ *   상세가 이미 만든 판정 그래프([RecordDetail.paceChart])를 넘겨 지도가 같은 판정 기준으로 선 색을 칠한다.
  * - [fatigue]: 008 피로도 카드. 저장된 판정이 없는 기록이면 아무것도 그리지 않는다.
  * - [recordCard]: 009 오늘의 한 장 자동 카드 미리보기. [onShareCard]는 아래 "인증하기" 키로 카메라를 연다(009 T141).
  */
 class RecordDetailSlots(
-    val routeMap: (@Composable (runId: Id, modifier: Modifier) -> Unit)? = null,
+    val routeMap: (@Composable (runId: Id, paceChart: PaceJudgementChart?, modifier: Modifier) -> Unit)? = null,
     val fatigue: (@Composable (runId: Id) -> Unit)? = null,
     val recordCard: (@Composable () -> Unit)? = null,
     val onShareCard: (() -> Unit)? = null,
@@ -150,7 +151,7 @@ fun RecordDetailScreen(
     slots: RecordDetailSlots = RecordDetailSlots(),
 ) {
     val detail = state.detail
-    val stage = detail?.startConditions?.let { it.selectedStageNumber ?: it.currentStageNumber }
+    val stage = detail?.let(::titleStageNumber)
     val spacing = LearnRunTheme.spacing
     Column(
         modifier =
@@ -277,7 +278,9 @@ private fun DetailContent(
     slots.routeMap?.let { routeMap ->
         LearnRunCard(Modifier.fillMaxWidth().testTag(RecordDetailTestTags.ROUTE), verticalArrangement = Arrangement.spacedBy(spacing.md)) {
             RecordsCardTitle("달린 경로", trailing = distanceText(detail.distanceMeters))
-            Box(Modifier.fillMaxWidth().clip(LearnRunTheme.shapes.inset)) { routeMap(detail.runId, Modifier.fillMaxWidth()) }
+            Box(
+                Modifier.fillMaxWidth().clip(LearnRunTheme.shapes.inset),
+            ) { routeMap(detail.runId, detail.paceChart, Modifier.fillMaxWidth()) }
         }
     }
     LearnRunCard(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(spacing.md)) {
@@ -366,7 +369,7 @@ private fun HeaderCard(detail: RecordDetail) {
     val start = detail.startConditions
     val spacing = LearnRunTheme.spacing
     val colors = LearnRunTheme.colors
-    val stage = start.selectedStageNumber ?: start.currentStageNumber
+    val stage = titleStageNumber(detail)
     LearnRunCard(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(spacing.xs)) {
         Text(
             "${recordStartedAtText(detail.startedAt, start.zoneId)} · ${recordsZone(stage).name} 지형",
@@ -609,8 +612,6 @@ private fun PaceJudgementChart.toFlowModel(): PaceFlowChartModel =
         points = points.map { ChartPoint(it.minute, it.paceSecPerKm) },
         fastSecPerKm = fastSecPerKm,
         slowSecPerKm = slowSecPerKm,
-        startExcludedUntilMinute = startExcludedUntilMinute,
-        trend = trend?.let { PaceFlowChartModel.Trend(it.startMinute, it.startPaceSecPerKm, it.endMinute, it.endPaceSecPerKm) },
         smoothingMinutes = smoothingMinutes,
     )
 
@@ -625,3 +626,12 @@ private fun endReasonText(reason: TrackingEndReason): Int =
         TrackingEndReason.SAFETY_LIMIT -> DesignR.string.run_end_safety
         TrackingEndReason.START_FAILED -> DesignR.string.run_end_start_failed
     }
+
+/**
+ * 제목·지형에 쓰는 스테이지. 기록 도전은 선택 스테이지에 당시 현재 스테이지가 들어 있어(004 SelectionPolicy) 도전 대상 스테이지를 쓴다.
+ * 결과 화면과 같은 번호다(S15P31E104-595, QA 5차 F65). "당시 현재 · 선택 · 도전 대상" 줄은 저장값 그대로 보인다.
+ */
+internal fun titleStageNumber(detail: RecordDetail): Int? {
+    val start = detail.startConditions
+    return start.challengeStageNumber?.takeIf { detail.kind == RunKind.CHALLENGE } ?: start.selectedStageNumber ?: start.currentStageNumber
+}

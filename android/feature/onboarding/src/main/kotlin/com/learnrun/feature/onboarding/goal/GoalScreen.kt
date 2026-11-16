@@ -24,9 +24,14 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.composed
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.KeyboardType
@@ -37,11 +42,13 @@ import com.learnrun.core.designsystem.component.LearnRunCard
 import com.learnrun.core.designsystem.component.LearnRunChoiceCard
 import com.learnrun.core.designsystem.component.LearnRunChoiceChip
 import com.learnrun.core.designsystem.component.LearnRunIconTile
+import com.learnrun.core.designsystem.component.LearnRunRequirementTag
 import com.learnrun.core.designsystem.component.LearnRunTextField
 import com.learnrun.core.designsystem.component.diorama.FirstRunScene
 import com.learnrun.core.designsystem.component.enterUp
 import com.learnrun.core.designsystem.theme.IconTileColors
 import com.learnrun.core.designsystem.theme.LearnRunTheme
+import com.learnrun.core.domain.input.TextInputFilter
 import com.learnrun.core.domain.model.Axis
 import com.learnrun.core.domain.onboarding.GoalInputValidator
 import com.learnrun.core.domain.onboarding.GoalValidationCode
@@ -65,6 +72,9 @@ object GoalTestTags {
     const val ERROR = "onboarding_goal_error"
     const val RECORD_SUGGESTION = "onboarding_goal_record_suggestion"
     const val RECORD_LEGACY = "onboarding_goal_record_legacy"
+    const val REQUIRED = "onboarding_goal_required"
+    const val OPTIONAL = "onboarding_goal_optional"
+    const val MISSING = "onboarding_goal_missing"
 
     fun axis(axis: Axis) = "onboarding_goal_axis_${axis.name}"
 
@@ -109,6 +119,9 @@ class GoalActions(
     val submit: () -> Unit,
     // 시간 고정의 최종 목표 거리. 온보딩과 설정(T182)이 넘긴다.
     val changeTargetDistance: (String) -> Unit = {},
+    // 칸에서 초점이 빠질 때 단위를 맞춘다(019 research R19).
+    val snapDuration: () -> Unit = {},
+    val snapDistance: () -> Unit = {},
 )
 
 @Composable
@@ -125,7 +138,14 @@ fun GoalScreen(
         scene = FirstRunScene.GOAL,
         modifier = modifier,
         onBack = onBack,
-        bottomBar = { OnboardingNextButton(enabled = state.loaded && !state.saving, tag = GoalTestTags.NEXT, onClick = actions.submit) },
+        // 필수 칸(최종 목표를 넣었을 때의 고정값)이 비어 있을 때만 잠근다. 그 칸에는 "필수"와 이유가 보인다.
+        bottomBar = {
+            OnboardingNextButton(
+                enabled = state.loaded && !state.saving && state.missingRequired() == null,
+                tag = GoalTestTags.NEXT,
+                onClick = actions.submit,
+            )
+        },
     ) {
         OnboardingHeading(title = stringResource(R.string.onboarding_goal_title), modifier = Modifier.enterUp())
         OnboardingGoalAxes(
@@ -188,6 +208,11 @@ internal fun GoalAxisInput(
                         unit = R.string.onboarding_goal_duration_unit,
                         help = R.string.onboarding_goal_duration_help,
                         tag = GoalTestTags.DURATION_INPUT,
+                        filter = DURATION_FILTER,
+                        required = GoalRequiredField.DURATION in state.requiredFields(),
+                        missing = state.missingRequired() == GoalRequiredField.DURATION,
+                        missingText = R.string.onboarding_goal_error_fixed_duration_required,
+                        onFocusLost = actions.snapDuration,
                     )
                     Spacer(Modifier.height(spacing.sm))
                     OnboardingOptionalField(
@@ -199,6 +224,7 @@ internal fun GoalAxisInput(
                         help = R.string.onboarding_goal_target_distance_help,
                         tag = GoalTestTags.TARGET_DISTANCE,
                         decimal = true,
+                        filter = TARGET_DISTANCE_FILTER,
                     )
                     GoalError(state)
                 }
@@ -294,7 +320,11 @@ private fun OnboardingAxisCard(
     }
 }
 
-/** 시간 고정 입력 한 칸(Figma 208): "고정 시간 · 선택" 머리, 칸 안 단위, 아래 도움말. 고정 시간과 목표 거리가 같이 쓴다. */
+/**
+ * 시간 고정 입력 한 칸(Figma 208): "고정 시간 · 선택" 머리, 칸 안 단위, 아래 도움말. 고정 시간과 목표 거리가 같이 쓴다.
+ * [required]면 머리 알약이 "필수"로 바뀌고, [missing]이면 도움말 대신 [missingText]를 주의 색으로 보인다(019 FR-005).
+ * [filter]는 입력 순간 범위·자릿수를 막고, [onFocusLost]는 초점이 빠질 때 단위를 맞춘다.
+ */
 @Composable
 private fun OnboardingOptionalField(
     @StringRes title: Int,
@@ -304,38 +334,71 @@ private fun OnboardingOptionalField(
     @StringRes unit: Int,
     @StringRes help: Int,
     tag: String,
+    filter: TextInputFilter,
     decimal: Boolean = false,
+    required: Boolean = false,
+    missing: Boolean = false,
+    @StringRes missingText: Int? = null,
+    onFocusLost: () -> Unit = {},
 ) {
-    val colors = LearnRunTheme.colors
-    Row(verticalAlignment = Alignment.CenterVertically) {
-        Text(
-            text = stringResource(title),
-            style = LearnRunTheme.typography.label,
-            color = colors.textPrimary,
-            modifier = Modifier.weight(1f),
-        )
-        Text(
-            text = stringResource(R.string.onboarding_goal_optional),
-            style = LearnRunTheme.typography.micro,
-            color = colors.textSecondary,
-            modifier =
-                Modifier
-                    .clip(LearnRunTheme.shapes.pill)
-                    .background(colors.surfaceSunken)
-                    .padding(horizontal = LearnRunTheme.spacing.sm, vertical = LearnRunTheme.spacing.xxs),
-        )
-    }
+    FieldHeader(title, required)
     LearnRunTextField(
         value = value,
         onValueChange = onChange,
         placeholder = stringResource(placeholder),
         suffix = stringResource(unit),
+        isError = missing,
+        inputFilter = filter,
         keyboardOptions = KeyboardOptions(keyboardType = if (decimal) KeyboardType.Decimal else KeyboardType.Number),
-        modifier = Modifier.fillMaxWidth().testTag(tag),
+        modifier = Modifier.fillMaxWidth().snapOnFocusLost(onFocusLost).testTag(tag),
         minHeight = LearnRunTheme.sizes.touchTarget,
     )
-    Hint(help)
+    if (missing && missingText != null) MissingText(missingText) else Hint(help)
 }
+
+/** 칸 이름과 "필수/선택" 알약. */
+@Composable
+private fun FieldHeader(
+    @StringRes title: Int,
+    required: Boolean,
+) {
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Text(
+            text = stringResource(title),
+            style = LearnRunTheme.typography.label,
+            color = LearnRunTheme.colors.textPrimary,
+            modifier = Modifier.weight(1f),
+        )
+        LearnRunRequirementTag(
+            text = stringResource(if (required) R.string.onboarding_goal_required else R.string.onboarding_goal_optional),
+            required = required,
+            compact = true,
+            modifier = Modifier.testTag(if (required) GoalTestTags.REQUIRED else GoalTestTags.OPTIONAL),
+        )
+    }
+}
+
+@Composable
+private fun MissingText(
+    @StringRes text: Int,
+) {
+    Text(
+        text = stringResource(text),
+        style = LearnRunTheme.typography.caption,
+        color = LearnRunTheme.colors.cautionText,
+        modifier = Modifier.testTag(GoalTestTags.MISSING),
+    )
+}
+
+/** 칸에 초점이 있다가 빠질 때 한 번 [onFocusLost]를 부른다. 처음 그릴 때(초점 없음)는 부르지 않는다. */
+private fun Modifier.snapOnFocusLost(onFocusLost: () -> Unit): Modifier =
+    composed {
+        var focused by remember { mutableStateOf(false) }
+        onFocusChanged { state ->
+            if (focused && !state.isFocused) onFocusLost()
+            focused = state.isFocused
+        }
+    }
 
 @Composable
 internal fun GoalError(state: GoalUiState) {
@@ -354,16 +417,19 @@ private fun DistanceInput(
     state: GoalUiState,
     actions: GoalActions,
 ) {
+    val missing = state.missingRequired() == GoalRequiredField.DISTANCE
     // 거리 프리셋은 입력 칸 바로 아래에 붙인다.
     Column(verticalArrangement = Arrangement.spacedBy(LearnRunTheme.spacing.sm)) {
+        FieldHeader(R.string.onboarding_goal_distance_label, required = GoalRequiredField.DISTANCE in state.requiredFields())
         NumberField(
             value = state.distanceKm,
             onChange = actions.changeDistance,
-            label = R.string.onboarding_goal_distance_label,
             placeholder = R.string.onboarding_goal_distance_placeholder,
             tag = GoalTestTags.DISTANCE_INPUT,
+            filter = DISTANCE_FILTER,
             decimal = true,
-            modifier = Modifier.fillMaxWidth(),
+            isError = missing,
+            modifier = Modifier.fillMaxWidth().snapOnFocusLost(actions.snapDistance),
         )
         Row(
             modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).selectableGroup(),
@@ -379,7 +445,7 @@ private fun DistanceInput(
             }
         }
     }
-    Hint(R.string.onboarding_goal_distance_hint)
+    if (missing) MissingText(R.string.onboarding_goal_error_fixed_distance_required) else Hint(R.string.onboarding_goal_distance_hint)
 }
 
 @Composable
@@ -397,6 +463,7 @@ private fun RecordTimeInput(
         label = R.string.onboarding_goal_record_label,
         placeholder = R.string.onboarding_goal_record_placeholder,
         tag = GoalTestTags.RECORD_MINUTES,
+        filter = RECORD_MINUTES_FILTER,
         modifier = Modifier.fillMaxWidth(),
     )
     Hint(R.string.onboarding_goal_record_hint)
@@ -416,17 +483,21 @@ private fun RecordTimeInput(
 private fun NumberField(
     value: String,
     onChange: (String) -> Unit,
-    @StringRes label: Int,
     tag: String,
+    filter: TextInputFilter,
     modifier: Modifier = Modifier,
+    @StringRes label: Int? = null,
     @StringRes placeholder: Int? = null,
     decimal: Boolean = false,
+    isError: Boolean = false,
 ) {
     LearnRunTextField(
         value = value,
         onValueChange = onChange,
-        label = stringResource(label),
+        label = label?.let { stringResource(it) },
         placeholder = placeholder?.let { stringResource(it) },
+        isError = isError,
+        inputFilter = filter,
         keyboardOptions = KeyboardOptions(keyboardType = if (decimal) KeyboardType.Decimal else KeyboardType.Number),
         modifier = modifier.testTag(tag),
     )

@@ -45,6 +45,13 @@ import java.util.UUID
 
 // openapi.yaml 1.1.0 인증·계정·프로필·동의 DTO. 토큰이 든 DTO는 toString에 값을 남기지 않는다.
 
+/** 001 계약 1.8.0 `GET /nicknames/availability`. reason은 TAKEN·INVALID이고 쓸 수 있으면 null이다. */
+@Serializable
+data class NicknameAvailabilityDto(
+    val available: Boolean,
+    val reason: String? = null,
+)
+
 @Serializable
 data class AuthChallengeDto(
     val challengeId: UUID,
@@ -139,6 +146,10 @@ data class UserDto(
     @OptIn(ExperimentalSerializationApi::class)
     @EncodeDefault(NEVER)
     val dataResetAt: Instant? = null,
+    // 001 1.8.0(019 FR-019). 본인 프로필 사진 주소. 이전 서버 응답에는 없다.
+    @OptIn(ExperimentalSerializationApi::class)
+    @EncodeDefault(NEVER)
+    val avatarUrl: String? = null,
 )
 
 @Serializable
@@ -171,6 +182,12 @@ data class ProfileDto(
     val watchConnected: Boolean,
     val revision: Long,
     val updatedAt: Instant,
+)
+
+/** `PUT /me/avatar` 응답(001 1.8.0). */
+@Serializable
+data class AvatarSavedDto(
+    val avatarUrl: String,
 )
 
 @Serializable
@@ -310,6 +327,7 @@ internal fun WireScope.user(
             status = code<UserStatus>(dto.status, "status"),
             purgeAt = purgeAt,
             accountHint = accountHint,
+            avatarUrl = dto.avatarUrl,
         ).validate(),
     )
 

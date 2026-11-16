@@ -165,7 +165,7 @@ class AdminDashboardIntegrationTest extends AdminApiTest {
         """
         INSERT INTO users (id, provider, provider_subject, nickname, created_at, status, deletion_requested_at,
             purge_at, age_verified_at, age_verified_on, account_hint)
-        VALUES (?, 'GOOGLE', ?, '러너', now(), ?, ?, ?, now(), CURRENT_DATE, '0123456789abcdef')
+        VALUES (?, 'GOOGLE', ?, '러너' || left(md5(random()::text), 8), now(), ?, ?, ?, now(), CURRENT_DATE, '0123456789abcdef')
         """,
         id,
         "google-" + id,

@@ -70,6 +70,18 @@ class AssessmentResultViewModelTest {
         assertEquals(emptyList<Any>(), repository.savedValid)
     }
 
+    // S15P31E104-588: 같은 날 다른 측정이 측정 XP를 받았으면 결과 화면이 "+10 XP"를 보이지 않게 넘긴다.
+    @Test
+    fun `측정 XP가 없는 측정이면 결과 상태에 그대로 넘긴다`() {
+        repository.outcome =
+            DomainResult.Success(AssessmentOutcome(runId, MeasurementType.FIRST, computation(), null, earnsXp = false))
+        val vm = AssessmentResultViewModel(repository, runId)
+
+        val state = vm.state.value as AssessmentResultUiState.Valid
+        assertEquals(true, state.firstMeasurement)
+        assertEquals(false, state.earnsXp)
+    }
+
     @Test
     fun `체감 강도를 고르고 다음을 누르면 저장하고 제안 화면으로 보낸다`() {
         repository.outcome = DomainResult.Success(AssessmentOutcome(runId, MeasurementType.FIRST, computation(), null))

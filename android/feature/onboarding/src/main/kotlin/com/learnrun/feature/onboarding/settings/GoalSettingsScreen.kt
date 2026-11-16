@@ -79,6 +79,7 @@ import com.learnrun.feature.onboarding.goal.GoalUiState
 import com.learnrun.feature.onboarding.goal.fixedGoalAxis
 import com.learnrun.feature.onboarding.goal.kmText
 import com.learnrun.feature.onboarding.goal.label
+import com.learnrun.feature.onboarding.goal.missingRequired
 import java.math.BigDecimal
 import java.time.DayOfWeek
 import java.time.LocalDate
@@ -154,6 +155,8 @@ fun GoalSettingsRoute(
                 changeRecordSeconds = viewModel::changeRecordSeconds,
                 submit = viewModel::submit,
                 changeTargetDistance = viewModel::changeTargetDistance,
+                snapDuration = viewModel::snapDuration,
+                snapDistance = viewModel::snapDistance,
             ),
         onUseSuggestion = viewModel::useRecordSuggestion,
         onDecrease = viewModel::decrease,
@@ -230,7 +233,8 @@ fun GoalSettingsScreen(
             LearnRunKeycapButton(
                 text = stringResource(R.string.settings_goal_save),
                 onClick = goalActions.submit,
-                enabled = !state.saving,
+                // 필수 칸(최종 목표를 넣었을 때의 고정값)이 비면 잠근다. 칸에 "필수"와 이유가 보인다(019 FR-005).
+                enabled = !state.saving && state.goal.missingRequired() == null,
                 modifier = Modifier.testTag(GoalSettingsTestTags.SAVE),
             )
         },

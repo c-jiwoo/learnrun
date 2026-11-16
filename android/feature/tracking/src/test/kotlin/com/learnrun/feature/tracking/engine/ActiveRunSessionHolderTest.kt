@@ -1,6 +1,7 @@
 package com.learnrun.feature.tracking.engine
 
 import com.learnrun.core.domain.model.Id
+import com.learnrun.core.domain.model.run.RunKind
 import com.learnrun.core.domain.tracking.LiveRoute
 import com.learnrun.core.domain.tracking.LiveRoutePoint
 import com.learnrun.core.domain.tracking.LiveRouteReader
@@ -17,7 +18,9 @@ import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertNull
+import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
 import java.util.UUID
 
@@ -121,5 +124,21 @@ class ActiveRunSessionHolderTest {
 
         holder.markFinished(other)
         assertEquals(other, holder.finishedRun.value)
+    }
+
+    // 019 FR-013: 측정 run은 종료를 알릴 때 kind를 같이 남겨, snapshot이 비워진 뒤에도 측정 결과로 바로 보낼 수 있다.
+    @Test
+    fun `측정으로 알린 run은 결과로 보내기 전까지 측정 run으로 남는다`() {
+        val holder = ActiveRunSessionHolder()
+        val assessment = Id(UUID.fromString("00000000-0000-4000-8000-000000000019"))
+        val maintenance = Id(UUID.fromString("00000000-0000-4000-8000-000000000020"))
+
+        holder.markFinished(assessment, RunKind.ASSESSMENT)
+        holder.markFinished(maintenance, RunKind.MAINTENANCE)
+
+        assertTrue(holder.isFinishedAssessment(assessment))
+        assertFalse(holder.isFinishedAssessment(maintenance))
+        holder.consumeFinished(assessment)
+        assertFalse(holder.isFinishedAssessment(assessment))
     }
 }

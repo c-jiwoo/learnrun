@@ -19,6 +19,7 @@ import com.learnrun.core.domain.model.Axis
 import com.learnrun.core.domain.model.Goal
 import com.learnrun.core.domain.model.PaceRange
 import com.learnrun.core.domain.model.stage.JourneyKind
+import com.learnrun.core.domain.stage.JourneyGoalSteps
 import com.learnrun.feature.assessment.recommend.LadderRecommendScreen
 import com.learnrun.feature.assessment.recommend.LadderRecommendTestTags
 import com.learnrun.feature.assessment.recommend.LadderRecommendUiState
@@ -68,6 +69,26 @@ class FirstLadderFlowTest {
         listOf("거뜬해요", "괜찮아요", "적당해요", "힘들어요", "한계예요").forEach {
             composeRule.onNodeWithText(it, substring = true).performScrollTo().assertIsDisplayed()
         }
+        composeRule.onNodeWithText("+10 XP").assertExists()
+    }
+
+    // S15P31E104-588: 같은 날 다른 측정이 측정 XP를 받았으면 적립되지 않는 "+10 XP"를 보이지 않는다.
+    @Test
+    fun resultHidesXpWhenMeasurementEarnsNone() {
+        composeRule.setContent {
+            LearnRunTheme(darkTheme = false) {
+                AssessmentResultScreen(
+                    state = valid.copy(earnsXp = false),
+                    onExertionSelected = {},
+                    onNext = {},
+                    onRetry = {},
+                    onRetrySave = {},
+                )
+            }
+        }
+
+        composeRule.onNodeWithText("20:00").assertIsDisplayed()
+        composeRule.onNodeWithText("+10 XP").assertDoesNotExist()
     }
 
     @Test
@@ -184,5 +205,58 @@ class FirstLadderFlowTest {
         composeRule.onNodeWithText("쉬지 않고 5분").performScrollTo().performClick()
 
         assertEquals(five, picked)
+    }
+
+    // S15P31E104-614: 넣은 최종 목표가 1단계보다 쉬워 바꿨으면 조절기 위 경고 자리에 이유를 한 줄로 보인다.
+    @Test
+    fun recommendShowsEasierNoticeWhenFinalGoalIsEasierThanFirstStage() {
+        val extend = { meters: Double -> Goal(Axis.DURATION, durationMs = 20 * 60_000L, distanceMeters = meters) }
+        setJourneyGoal(JourneyKind.EXTEND, first = extend(1_800.0), final = extend(1_500.0), candidate = extend(2_300.0), easier = true)
+
+        composeRule.onNodeWithText("1단계보다 쉬워서 2.3km로 맞췄어요").performScrollTo().assertIsDisplayed()
+        composeRule.onNodeWithText("닿기 어려워요", substring = true).assertDoesNotExist()
+    }
+
+    @Test
+    fun recommendShowsEasierNoticeWithRecordForReduce() {
+        val reduce = { minutes: Long -> Goal(Axis.DISTANCE, distanceMeters = 5_000.0, targetTimeMs = minutes * 60_000L) }
+        setJourneyGoal(JourneyKind.REDUCE, first = reduce(30), final = reduce(32), candidate = reduce(27), easier = true)
+
+        composeRule.onNodeWithText("1단계보다 쉬워서 27분으로 맞췄어요").performScrollTo().assertIsDisplayed()
+    }
+
+    @Test
+    fun recommendHidesEasierNoticeOtherwise() {
+        val extend = { meters: Double -> Goal(Axis.DURATION, durationMs = 20 * 60_000L, distanceMeters = meters) }
+        setJourneyGoal(JourneyKind.EXTEND, first = extend(1_800.0), final = extend(2_300.0), candidate = extend(2_300.0), easier = false)
+
+        composeRule.onNodeWithTag(LadderRecommendTestTags.INTERMEDIATE).performScrollTo().assertIsDisplayed()
+        composeRule.onNodeWithText("1단계보다 쉬워서", substring = true).assertDoesNotExist()
+    }
+
+    private fun setJourneyGoal(
+        kind: JourneyKind,
+        first: Goal,
+        final: Goal,
+        candidate: Goal,
+        easier: Boolean,
+    ) {
+        val state =
+            LadderRecommendUiState.Ready(
+                kind = kind,
+                firstGoal = first,
+                reason = "이유",
+                pace = PaceRange(405.0, 435.0),
+                intermediateOptions = listOf(candidate),
+                selectedIntermediate = candidate,
+                finalGoal = final,
+                reassessment = false,
+                applyAxis = first.axis,
+                applyGoal = final,
+                choosing = false,
+                easierNotice = easier,
+                goalSteps = JourneyGoalSteps.of(kind, candidate, null, final),
+            )
+        composeRule.setContent { LearnRunTheme(darkTheme = false) { LadderRecommendScreen(state = state, onStart = {}) } }
     }
 }

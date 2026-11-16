@@ -90,7 +90,7 @@ class WeeklyReportLateNoticeTest {
     private fun show(report: WeeklyReport) {
         compose.setContent {
             LearnRunTheme(darkTheme = false) {
-                WeeklyReportDetailScreen(WeeklyReportDetailState(report, loaded = true), {}, {})
+                WeeklyReportDetailScreen(WeeklyReportDetailState(report, loaded = true), {}, {}, {})
             }
         }
     }

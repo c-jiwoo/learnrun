@@ -46,32 +46,47 @@ class ReportPhraseRuleTest {
     }
 
     @Test
-    fun `검사 대상에 판정 줄·고르기·짧은 기록·측정 안 됨·카드 문구가 모두 들어 있다`() {
-        // 판정 줄과 RECORD 기록 자리(FR-003·FR-008·FR-036)
+    fun `검사 대상에 판정 카드·페이스 흐름·짧은 기록·측정 안 됨·설명 창·카드 문구가 모두 들어 있다`() {
+        // 판정 카드(FR-003·FR-008·FR-036, 2026-11-16 목표 거리·목표 시간·후반 페이스 줄)
         listOf(
             "report_verdict_passed",
             "report_verdict_failed",
             "report_verdict_pending",
             "report_ratio_line",
             "report_record_calculating",
-            "report_record_not_reached",
-            "report_duration_goal_achieved",
-            "report_duration_goal_missed",
+            "report_pace_collapse_label",
+            "report_fail_reason",
+            "report_check_goal_distance",
+            "report_check_goal_time",
+            "report_check_completed",
+            "report_check_distance_short",
+            "report_check_duration_short",
+            "report_check_unmeasured_distance",
+            "report_check_unmeasured_duration",
+            "report_ratio_line_failed",
+            "report_check_time_within",
+            "report_check_time_over",
+            "report_check_distance_at_least",
+            "report_check_distance_lack",
+            "report_check_late_kept",
+            "report_check_late_slowed",
         ).forEach { assertTrue(it in strings, it) }
-        // 구간 페이스 고르기(FR-002)
+        // 페이스 흐름 한 줄과 피로도 카드
         listOf(
-            "report_split_evenness_label",
-            "report_split_evenness_value",
-            "report_split_evenness_even",
-            "report_split_evenness_normal",
-            "report_split_evenness_uneven",
+            "report_flow_kept",
+            "report_flow_late",
+            "report_flow_distance_short",
+            "report_flow_time_over",
+            "report_fatigue_watch_needed",
         ).forEach { assertTrue(it in strings, it) }
+        // i 버튼 설명 창
+        assertTrue(strings.keys.count { it.startsWith("report_info_") } >= 17)
         // 카드(FR-029~FR-032)
         assertTrue(strings.keys.count { it.startsWith("report_card_") } >= 10)
 
         assertEquals("판정 중", strings["report_verdict_pending"])
         assertEquals("측정 안 됨", strings["report_summary_not_measured"])
-        assertEquals("저장할까요?", strings["report_short_question"])
+        assertEquals("이 러닝을 저장할까요?", strings["report_short_question"])
         assertTrue(strings.getValue("report_short_kept").contains("판정 없이 보관"))
         // 고칠 점·추천은 strings.xml이 아니라 ReportPhrases에 있다.
         assertTrue(ReportPhrases.SCREEN.keys.containsAll(listOf(ReportPhrases.FIX_VARIATION, ReportPhrases.RECOMMEND_CHALLENGE)))

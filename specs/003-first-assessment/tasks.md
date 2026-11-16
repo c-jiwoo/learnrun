@@ -244,6 +244,14 @@ Epic: S15P31E104-96
 
 ---
 
+## 측정을 10분 전에 끝낼 때 확인 (S15P31E104-575)
+
+- [x] T228 [US1] 측정 HUD의 "더 이상 못 뛰겠어요"는 이동 10분 전이면 "지금 끝내면 무효예요"와 남은 이동 시간을 보여 주는 확인 창(계속 달리기·끝내기)을 띄우고, 10분을 넘긴 뒤에는 바로 끝낸다(FR-005). 화면 테스트 포함 (android/feature/assessment/src/main/kotlin/com/learnrun/feature/assessment/hud/AssessmentHud.kt)
+
+## 무효 결과 설명 문단 정리 (S15P31E104-576)
+
+- [x] T229 [US3] 무효 측정 결과에서 제목 아래 설명 문단("10분은 달려야 실력을 잴 수 있어요…" 등 사유별 5개)을 빼고, 제목 다음에 바로 "다시 잴 때는" 카드가 오게 한다. 모든 무효 사유에 같다(FR-017 개정) (`android/feature/assessment/src/main/kotlin/com/learnrun/feature/assessment/result/InvalidResultScreen.kt`, `android/feature/assessment/src/main/res/values/strings.xml`, `android/feature/assessment/src/test/kotlin/com/learnrun/feature/assessment/InvalidAndReassessFlowTest.kt`) (S15P31E104-576)
+
 ## Dependencies & Execution Order
 
 ### Phase Dependencies

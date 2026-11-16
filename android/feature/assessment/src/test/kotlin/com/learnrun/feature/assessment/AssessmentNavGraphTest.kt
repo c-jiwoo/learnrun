@@ -1,5 +1,7 @@
 package com.learnrun.feature.assessment
 
+import androidx.activity.OnBackPressedDispatcher
+import androidx.activity.compose.LocalOnBackPressedDispatcherOwner
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.createComposeRule
@@ -14,6 +16,7 @@ import com.learnrun.core.designsystem.theme.LearnRunTheme
 import com.learnrun.core.domain.assessment.AssessmentOutcome
 import com.learnrun.core.domain.assessment.LadderProposal
 import com.learnrun.core.domain.assessment.PendingAssessment
+import com.learnrun.core.domain.assessment.model.InvalidReason
 import com.learnrun.core.domain.assessment.model.MeasurementComputation
 import com.learnrun.core.domain.assessment.model.ReassessmentOutcome
 import com.learnrun.core.domain.common.DomainResult
@@ -33,6 +36,7 @@ import com.learnrun.feature.assessment.locked.StageLockedContent
 import com.learnrun.feature.assessment.locked.StageLockedTestTags
 import com.learnrun.feature.assessment.recommend.LadderRecommendTestTags
 import com.learnrun.feature.assessment.result.AssessmentResultTestTags
+import com.learnrun.feature.assessment.result.InvalidResultTestTags
 import org.junit.Assert.assertEquals
 import org.junit.Rule
 import org.junit.Test
@@ -170,14 +174,75 @@ class AssessmentNavGraphTest {
         assertEquals(listOf(measurementId), handed)
     }
 
+    // 019 FR-011: 첫 측정 결과는 닫기 키와 시스템 뒤로가기 모두 onClose(앱은 홈)로 간다. 첫 실행 흐름에서는 뒤에 화면이 없다.
+    @Test
+    fun resultCloseKeyAndSystemBackGoToOnClose() {
+        repository.outcome = DomainResult.Success(AssessmentOutcome(runId, MeasurementType.FIRST, computation(), null))
+        var closed = 0
+        setGraph(onFinished = {}, onClose = { closed++ })
+
+        composeRule.onNodeWithTag(AssessmentResultTestTags.CLOSE).assertIsDisplayed().performClick()
+        composeRule.waitForIdle()
+        assertEquals(1, closed)
+
+        composeRule.runOnUiThread { backDispatcher.onBackPressed() }
+        composeRule.waitForIdle()
+        assertEquals(2, closed)
+    }
+
+    @Test
+    fun invalidResultSystemBackGoesToOnClose() {
+        repository.outcome =
+            DomainResult.Success(
+                AssessmentOutcome(
+                    runId,
+                    MeasurementType.FIRST,
+                    computation().copy(valid = false, invalidReason = InvalidReason.SHORT_MOVING_TIME),
+                    null,
+                ),
+            )
+        var closed = 0
+        setGraph(onFinished = {}, onClose = { closed++ })
+
+        composeRule.onNodeWithTag(InvalidResultTestTags.CLOSE).assertIsDisplayed()
+        composeRule.runOnUiThread { backDispatcher.onBackPressed() }
+        composeRule.waitForIdle()
+        assertEquals(1, closed)
+    }
+
+    @Test
+    fun levelCloseKeyAndSystemBackGoToOnClose() {
+        repository.outcome = DomainResult.Success(AssessmentOutcome(runId, MeasurementType.REASSESSMENT, computation(), null))
+        repository.saveValidResult = DomainResult.Success(null)
+        repository.reassessmentOutcomes.value = mapOf(runId to ReassessmentOutcome.Level(7))
+        var closed = 0
+        setGraph(onFinished = {}, onClose = { closed++ })
+
+        composeRule.onNodeWithText("적당해요", substring = true).performScrollTo().performClick()
+        composeRule.onNodeWithTag(AssessmentResultTestTags.NEXT).performScrollTo().performClick()
+        composeRule.onNodeWithTag(ReassessmentLevelTestTags.CLOSE).assertIsDisplayed().performClick()
+        composeRule.waitForIdle()
+        assertEquals(1, closed)
+
+        composeRule.runOnUiThread { backDispatcher.onBackPressed() }
+        composeRule.waitForIdle()
+        assertEquals(2, closed)
+    }
+
     @Test
     fun levelRouteIsRegistered() {
         assertEquals("assessment/level/$runId", AssessmentRoutes.level(runId))
         assertEquals("assessment/level/{runId}", AssessmentRoutes.LEVEL)
     }
 
-    private fun setGraph(onFinished: () -> Unit) {
+    private lateinit var backDispatcher: OnBackPressedDispatcher
+
+    private fun setGraph(
+        onFinished: () -> Unit,
+        onClose: (() -> Unit)? = null,
+    ) {
         composeRule.setContent {
+            backDispatcher = requireNotNull(LocalOnBackPressedDispatcherOwner.current).onBackPressedDispatcher
             val nav = rememberNavController()
             LearnRunTheme(darkTheme = false) {
                 NavHost(navController = nav, startDestination = START) {
@@ -190,6 +255,7 @@ class AssessmentNavGraphTest {
                                 toMeasurementStart = {},
                                 onFinished = onFinished,
                                 toLevel = { nav.navigate(AssessmentRoutes.level(it)) },
+                                onClose = onClose,
                             ),
                     )
                 }

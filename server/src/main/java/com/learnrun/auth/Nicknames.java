@@ -5,20 +5,26 @@ import java.text.Normalizer;
 import java.util.Map;
 import java.util.regex.Pattern;
 
-/** 닉네임 규칙(data-model 1절, FR-002): 공백 정리·NFC 정규화 뒤 Unicode 문자 2~12자. */
+/**
+ * 닉네임 규칙(001 FR-002, 019 FR-002): 양끝 공백을 지우고 NFC로 맞춘 뒤 한글(완성형)·영문·숫자 2~12자. 겹침은 소문자로 바꾼 값({@code
+ * users.nickname_key})으로 판단한다.
+ */
 public final class Nicknames {
   public static final int MIN_LENGTH = 2;
   public static final int MAX_LENGTH = 12;
-  private static final Pattern WHITESPACE = Pattern.compile("\\s+");
+  private static final Pattern ALLOWED = Pattern.compile("[가-힣A-Za-z0-9]+");
 
   private Nicknames() {}
 
+  /** 규칙에 맞는 닉네임을 돌려준다. 맞지 않으면 {@link ValidationException}(field=nickname). */
   public static String normalize(String raw) {
-    String normalized =
-        Normalizer.normalize(WHITESPACE.matcher(trim(raw)).replaceAll(" "), Normalizer.Form.NFC);
+    String normalized = Normalizer.normalize(trim(raw), Normalizer.Form.NFC);
     int length = normalized.codePointCount(0, normalized.length());
     if (length < MIN_LENGTH || length > MAX_LENGTH) {
       throw new ValidationException("닉네임은 2~12자로 입력해 주세요.", Map.of("field", "nickname"));
+    }
+    if (!ALLOWED.matcher(normalized).matches()) {
+      throw new ValidationException("닉네임은 한글·영문·숫자만 쓸 수 있어요.", Map.of("field", "nickname"));
     }
     return normalized;
   }

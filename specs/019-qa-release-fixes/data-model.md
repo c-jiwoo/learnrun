@@ -2,18 +2,19 @@
 
 ## 서버 (PostgreSQL, Flyway)
 
-마이그레이션 번호는 phase 머지 순서대로 다음 빈 번호를 쓴다. 아래 번호는 2026-11-13 기준 예상(V49가 최신)이다.
+마이그레이션 번호는 phase 머지 순서대로 다음 빈 번호를 쓴다. 2026-11-13 U5 기준으로 V50 운영자 푸시(U8), V51 친구 표 삭제(dev, S15P31E104-550), V52 닉네임(U1), V53 체중 진입 지점, V54 프로필 사진(U5)이다.
 
-### V50 닉네임 규칙 (US1)
+### V52 닉네임 규칙 (US1)
 
 | 표 | 바뀌는 것 |
 | --- | --- |
 | `users` | `nickname_key text NOT NULL` 추가 = `lower(normalize(nickname, NFC))`. 기존 행은 R3 규칙으로 정리한 뒤 채운다. `UNIQUE (nickname_key)`. `CHECK (nickname ~ '^[가-힣A-Za-z0-9]{2,12}$')` |
 
 - 정리 순서: 허용 밖 글자 삭제 → 2자 미만이면 `러너` → `created_at`, `id` 순서로 겹치는 두 번째부터 뒤에 `2`, `3`…을 붙이고 12자를 넘으면 앞을 자른다.
+- 바뀐 닉네임은 `nickname_migration_v52_backup`(`user_id` PK·FK `users(id) ON DELETE CASCADE`, `old_nickname`, `new_nickname`, `changed_at`)에 남긴다. 문의가 오면 이전 닉네임을 찾아볼 수 있게 하려는 것이고, 데이터 초기화 대상이 아니며 탈퇴로 계정이 지워지면 함께 지워진다. 겹침 확인 루프가 행마다 전수 스캔하지 않도록 `lower(nickname)` 임시 인덱스를 썼다가 지운다.
 - 가입·프로필 수정은 `Nicknames.normalize()`가 글자 규칙을 검사하고, 유일 인덱스 위반을 409 `NICKNAME_TAKEN`으로 바꾼다.
 
-### V51 프로필 사진 (US5)
+### V54 프로필 사진 (US5)
 
 | 컬럼 | 타입 | 설명 |
 | --- | --- | --- |
@@ -24,15 +25,17 @@
 | `updated_at` | timestamptz NOT NULL | |
 
 - 데이터 초기화(`AccountResetService.USER_TABLES`)에 넣지 않는다.
-- 사진 주소는 `UserView`·`ProfileView`·친구 항목에 `avatarUrl: string|null`(`/api/v1/users/{id}/avatar?v={etag}`)로 붙인다.
+- 사진 주소는 `UserView`(`ProfileView.user`)에 `avatarUrl: string|null`(`/api/v1/me/avatar?v={etag}`)로 붙인다. 본인만 본다.
+- ~~친구 항목에 `avatarUrl`~~: 보류(친구 기능 제거, 팀 결정 2026-11-13).
+- 사진을 바꾸거나 지우면 `user_profiles.revision`을 올리고 change log에 PROFILE을 남긴다. 계정 행이 지워지면 cascade로 지운다.
 
-### V52 체중 진입 지점 (US5)
+### V53 체중 진입 지점 (US5)
 
 | 표 | 바뀌는 것 |
 | --- | --- |
 | `weight_records` | `entry_point` CHECK에 `PROFILE` 추가 |
 
-### V53 운영자 감사 종류 (US8)
+### V50 운영자 감사 종류 (US8)
 
 | 표 | 바뀌는 것 |
 | --- | --- |
@@ -42,7 +45,7 @@
 
 ### Room
 
-- 27 → 28: `user_profile`(또는 현재 사용자 캐시 표)에 `avatar_url text` 추가, 친구 캐시 표(`friends`, `friend_requests`)에 `avatar_url text` 추가. AutoMigration.
+- 28 → 29: `users`에 `avatar_url text`(nullable) 추가. AutoMigration(27 → 28은 dev의 친구 표 삭제). ~~친구 캐시 표(`friends`, `friend_requests`)에 `avatar_url text` 추가~~: 보류(친구 기능 제거, 2026-11-13).
 - `weather_cache`는 이미 `fetchedAt`이 있어 바꾸지 않는다.
 
 ### 도메인 모델
@@ -54,8 +57,9 @@
 | `WindForecast.Loaded` | `fetchedAt: Instant`, `stale: Boolean` |
 | `RunSessionSnapshot` | `stoppedForMs: Long` (첫 측정 남은 초 표시용). `movingMs`는 멈춤 동안 늘지 않는다 |
 | `ProfileBodyForm` | `weightKg: String` 추가(저장은 011 체중 기록) |
-| `Friend`·`FriendRequestItem` | `avatarUrl: String?` |
-| `AddFriendState` | `alreadySent: Boolean` (보낸 요청 코드면 버튼 잠금) |
+| `User` | `avatarUrl: String?`(본인 사진 주소) |
+| ~~`Friend`·`FriendRequestItem`~~ | ~~`avatarUrl: String?`~~ 보류(친구 기능 제거, 2026-11-13) |
+| ~~`AddFriendState`~~ | ~~`alreadySent: Boolean`~~ 보류(친구 기능 제거, 2026-11-13) |
 
 ### 입력 필터 (`core/domain` `InputFilters`)
 

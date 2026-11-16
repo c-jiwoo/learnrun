@@ -30,13 +30,21 @@ class BatterySettingsLauncherTest {
     }
 
     @Test
-    fun `배터리 최적화 화면이 SecurityException을 던지면 앱 정보로 넘어간다`() {
+    fun `배터리 최적화는 런런 앱 정보를 먼저 연다`() {
+        val context = RecordingContext(emptyMap())
+
+        assertTrue(openSettings(context, BatterySettingsTarget.BATTERY_OPTIMIZATION))
+        assertEquals(listOf(Settings.ACTION_APPLICATION_DETAILS_SETTINGS), context.tried)
+    }
+
+    @Test
+    fun `앱 정보가 SecurityException을 던지면 배터리 최적화 목록으로 넘어간다`() {
         val context =
-            RecordingContext(mapOf(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS to { SecurityException("blocked") }))
+            RecordingContext(mapOf(Settings.ACTION_APPLICATION_DETAILS_SETTINGS to { SecurityException("blocked") }))
 
         assertTrue(openSettings(context, BatterySettingsTarget.BATTERY_OPTIMIZATION))
         assertEquals(
-            listOf(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS, Settings.ACTION_APPLICATION_DETAILS_SETTINGS),
+            listOf(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS),
             context.tried,
         )
     }

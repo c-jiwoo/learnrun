@@ -31,10 +31,13 @@ import com.learnrun.core.designsystem.chart.LineChartSeries
 import com.learnrun.core.designsystem.component.LearnRunAlertDialog
 import com.learnrun.core.designsystem.component.LearnRunCard
 import com.learnrun.core.designsystem.component.LearnRunTextButton
+import com.learnrun.core.designsystem.component.LocalNavIslandInset
 import com.learnrun.core.designsystem.theme.LearnRunTheme
 import com.learnrun.core.domain.records.WeightComparisonState
 import com.learnrun.core.domain.records.WeightRecordSource
 import com.learnrun.feature.records.R
+import com.learnrun.feature.records.SINGLE_DATE_PADDING_DAYS
+import com.learnrun.feature.records.singleDateRange
 import kotlinx.coroutines.awaitCancellation
 import java.time.LocalDate
 import java.util.Locale
@@ -95,7 +98,9 @@ fun WeightScreen(
             .fillMaxSize()
             .background(LearnRunTheme.colors.screen)
             .verticalScroll(rememberScrollState())
-            .padding(LearnRunTheme.spacing.screenHorizontal),
+            .padding(LearnRunTheme.spacing.screenHorizontal)
+            // 하단 메뉴 아일랜드가 본문 위에 떠 있으므로 마지막 내용이 아일랜드에 가리지 않게 그 높이만큼 더 띄운다.
+            .padding(bottom = LocalNavIslandInset.current),
         verticalArrangement = Arrangement.spacedBy(LearnRunTheme.spacing.md),
     ) {
         LearnRunTextButton(stringResource(R.string.album_back), onBack)
@@ -144,25 +149,25 @@ fun WeightScreen(
                         val manual = stringResource(R.string.weight_manual)
                         val health = stringResource(R.string.weight_health)
                         WeightText(stringResource(R.string.weight_legend))
+                        val chartPoints =
+                            trend.points.map { point ->
+                                ChartPoint(
+                                    point.localDate.toEpochDay().toDouble(),
+                                    point.weightKg,
+                                    "${point.localDate} ${if (point.source == WeightRecordSource.MANUAL) manual else health}",
+                                    if (point.source == WeightRecordSource.MANUAL) ChartMarker.CIRCLE else ChartMarker.SQUARE,
+                                )
+                            }
                         LineChart(
-                            series =
-                                listOf(
-                                    LineChartSeries(
-                                        "daily-weight",
-                                        stringResource(R.string.weight_trend),
-                                        trend.points.map { point ->
-                                            ChartPoint(
-                                                point.localDate.toEpochDay().toDouble(),
-                                                point.weightKg,
-                                                "${point.localDate} ${if (point.source == WeightRecordSource.MANUAL) manual else health}",
-                                                if (point.source == WeightRecordSource.MANUAL) ChartMarker.CIRCLE else ChartMarker.SQUARE,
-                                            )
-                                        },
-                                    ),
-                                ),
+                            series = listOf(LineChartSeries("daily-weight", stringResource(R.string.weight_trend), chartPoints)),
                             contentDescription = stringResource(R.string.weight_trend),
                             modifier = Modifier.testTag("weight_chart"),
-                            xAxis = ChartAxis(formatter = { LocalDate.ofEpochDay(it.toLong()).toString() }),
+                            xAxis =
+                                ChartAxis(
+                                    // 날짜가 하루뿐이면 앞뒤 3일만 보인다(S15P31E104-572).
+                                    range = singleDateRange(chartPoints.map { it.x }, SINGLE_DATE_PADDING_DAYS.toDouble()),
+                                    formatter = { LocalDate.ofEpochDay(it.toLong()).toString() },
+                                ),
                             yAxis = ChartAxis(formatter = { "${number(it)} kg" }),
                         )
                     }

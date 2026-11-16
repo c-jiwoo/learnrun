@@ -1,8 +1,9 @@
 package com.learnrun.feature.report
 
 import androidx.activity.ComponentActivity
-import androidx.compose.ui.test.assertTextContains
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
+import androidx.compose.ui.test.hasAnyAncestor
+import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
@@ -27,7 +28,7 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 
-// T108: 판정 창 규칙(FR-001·FR-003, 2026-11-04)을 실제 판정 엔진으로 계산해 결과 화면에 보이는지 본다.
+// T108·T146: 판정 창 규칙(FR-001·FR-003, 2026-11-04)을 실제 판정 엔진으로 계산해 판정 카드·페이스 흐름 카드에 보이는지 본다.
 // 7:30 목표(범위 7:15~7:45)로 30분 달린 기록이다.
 @RunWith(AndroidJUnit4::class)
 class PaceJudgementScreenTest {
@@ -58,46 +59,39 @@ class PaceJudgementScreenTest {
     }
 
     @Test
-    fun `완만하게_처진_러닝은_통과이고_후반_페이스_줄이_없다`() {
+    fun `완만하게_처진_러닝은_통과이고_후반_페이스_줄은_지킨_것으로_보인다`() {
         show(judged { m -> 438.0 + 28.0 * m / 30 })
 
-        composeRule.onNodeWithText("목표 페이스를 지킨 시간 100% · 기준 70%").assertExists()
+        composeRule.onNodeWithText("목표 페이스 유지 100% · 70% 이상").assertExists()
         composeRule.onNodeWithText("통과").assertExists()
-        composeRule.onNodeWithText("후반 페이스").assertDoesNotExist()
+        composeRule.onNodeWithTag(ResultTestTags.check(JudgeCheckKind.LATE_PACE)).performScrollTo().assertExists()
+        composeRule.onNodeWithText("/km보다 느려지지 않았어요", substring = true).assertExists()
+        composeRule.onNodeWithTag(ResultTestTags.FAIL_REASON).assertDoesNotExist()
     }
 
     @Test
-    fun `후반에_크게_꺾인_러닝은_비율이_기준을_넘어도_실패이고_후반_페이스_줄을_보인다`() {
+    fun `후반에_크게_꺾인_러닝은_비율이_기준을_넘어도_실패이고_후반_페이스가_실패_이유다`() {
         show(judged { m -> if (m < 20) 445.0 else 445.0 + (m - 20) * 7.5 })
 
         composeRule.onNodeWithText("후반 페이스").performScrollTo().assertExists()
-        composeRule.onNodeWithText("후반에 목표보다 크게 느려졌어요").assertExists()
+        composeRule.onNodeWithText("페이스가 기준보다 느려졌어요", substring = true).assertExists()
+        composeRule
+            .onNode(hasTestTag(ResultTestTags.FAIL_REASON) and hasAnyAncestor(hasTestTag(ResultTestTags.check(JudgeCheckKind.LATE_PACE))))
+            .assertExists()
+        composeRule.onNodeWithText("후반 페이스가 기준보다 느려졌어요").assertExists()
         composeRule.onNodeWithText("통과").assertDoesNotExist()
     }
 
     @Test
-    fun `판정_그래프는_판정_줄_아래_경로_지도_위에_추세_요약과_함께_보인다`() {
+    fun `판정_그래프는_판정_카드_아래_경로_지도_위에_한_줄_요약과_함께_보인다`() {
         show(judged { m -> 438.0 + 28.0 * m / 30 })
 
-        val header = composeRule.onNodeWithTag(ResultTestTags.block(ResultBlock.HEADER)).getUnclippedBoundsInRoot()
+        val verdict = composeRule.onNodeWithTag(ResultTestTags.block(ResultBlock.VERDICT)).getUnclippedBoundsInRoot()
         val flow = composeRule.onNodeWithTag(ResultTestTags.block(ResultBlock.PACE_FLOW)).getUnclippedBoundsInRoot()
         val route = composeRule.onNodeWithTag(ResultTestTags.block(ResultBlock.ROUTE)).getUnclippedBoundsInRoot()
-        assertTrue(header.top < flow.top && flow.top < route.top)
+        assertTrue(verdict.top < flow.top && flow.top < route.top)
         composeRule.onNodeWithText("페이스 흐름").assertExists()
         composeRule.onNodeWithTag(PaceFlowChartTestTags.CHART, useUnmergedTree = true).assertExists()
-        composeRule
-            .onNodeWithTag(PaceFlowChartTestTags.SUMMARY, useUnmergedTree = true)
-            .assertTextContains("후반으로 갈수록", substring = true)
-            .assertTextContains("느려졌어요", substring = true)
-        composeRule.onNodeWithText("판정에서 뺀 출발 구간").assertExists()
-    }
-
-    @Test
-    fun `고르게_달린_러닝은_고르게_달렸다고_요약한다`() {
-        show(judged { 447.0 })
-
-        composeRule
-            .onNodeWithTag(PaceFlowChartTestTags.SUMMARY, useUnmergedTree = true)
-            .assertTextContains("처음부터 끝까지 고르게 달렸어요", substring = true)
+        composeRule.onNodeWithText("목표 페이스를 100% 유지했어요").assertExists()
     }
 }

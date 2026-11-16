@@ -26,6 +26,7 @@ import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.setMain
 import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
@@ -134,6 +135,64 @@ class LadderRecommendViewModelTest {
         assertEquals(listOf(reservationId to extend(5_500.0)), repository.started)
     }
 
+    // S15P31E104-614: 넣은 최종 목표가 1단계보다 쉬워 닿을 수 있는 후보로 바꿨으면 그 안내를 켜고, 닿지 않음 안내와 구분한다.
+    @Test
+    fun `늘리기 최종 목표가 1단계 거리보다 짧으면 쉬워서 바꿈 안내만 켠다`() {
+        val extend = { meters: Double -> Goal(Axis.DURATION, durationMs = 1_200_000, distanceMeters = meters) }
+        val proposal = journeyProposal(JourneyKind.EXTEND, first = extend(1_800.0), final = extend(1_500.0), candidate = extend(2_300.0))
+        repository.proposals.value = mapOf(reservationId to proposal)
+        val vm = LadderRecommendViewModel(repository, reservationId)
+
+        val state = vm.state.value as LadderRecommendUiState.Ready
+        assertTrue(state.easierNotice)
+        assertFalse(state.unreachableNotice)
+        assertEquals(extend(2_300.0), state.selectedIntermediate)
+    }
+
+    @Test
+    fun `늘리기 최종 목표가 닿지 않으면 닿지 않음 안내만 켠다`() {
+        val extend = { meters: Double -> Goal(Axis.DURATION, durationMs = 1_200_000, distanceMeters = meters) }
+        val proposal = journeyProposal(JourneyKind.EXTEND, first = extend(1_800.0), final = extend(8_000.0), candidate = extend(2_300.0))
+        repository.proposals.value = mapOf(reservationId to proposal)
+        val vm = LadderRecommendViewModel(repository, reservationId)
+
+        val state = vm.state.value as LadderRecommendUiState.Ready
+        assertTrue(state.unreachableNotice)
+        assertFalse(state.easierNotice)
+    }
+
+    @Test
+    fun `줄이기 목표 기록이 1단계 기록보다 느리면 쉬워서 바꿈 안내만 켠다`() {
+        val reduce = { ms: Long -> Goal(Axis.DISTANCE, distanceMeters = 5_000.0, targetTimeMs = ms) }
+        val proposal =
+            journeyProposal(JourneyKind.REDUCE, first = reduce(1_800_000), final = reduce(1_920_000), candidate = reduce(1_620_000))
+        repository.proposals.value = mapOf(reservationId to proposal)
+        val vm = LadderRecommendViewModel(repository, reservationId)
+
+        val state = vm.state.value as LadderRecommendUiState.Ready
+        assertTrue(state.easierNotice)
+        assertFalse(state.unreachableNotice)
+        assertEquals(reduce(1_620_000), state.selectedIntermediate)
+    }
+
+    @Test
+    fun `줄이기 목표 기록이 1단계와 같아도 쉬워서 바꿈이고 닿는 목표면 두 안내 모두 끈다`() {
+        val reduce = { ms: Long -> Goal(Axis.DISTANCE, distanceMeters = 5_000.0, targetTimeMs = ms) }
+        val sameProposal =
+            journeyProposal(JourneyKind.REDUCE, first = reduce(1_800_000), final = reduce(1_800_000), candidate = reduce(1_620_000))
+        repository.proposals.value = mapOf(reservationId to sameProposal)
+        val same = LadderRecommendViewModel(repository, reservationId).state.value as LadderRecommendUiState.Ready
+        assertTrue(same.easierNotice)
+        assertFalse(same.unreachableNotice)
+
+        val ownProposal =
+            journeyProposal(JourneyKind.REDUCE, first = reduce(1_800_000), final = reduce(1_680_000), candidate = reduce(1_680_000))
+        repository.proposals.value = mapOf(reservationId to ownProposal)
+        val own = LadderRecommendViewModel(repository, reservationId).state.value as LadderRecommendUiState.Ready
+        assertFalse(own.easierNotice)
+        assertFalse(own.unreachableNotice)
+    }
+
     @Test
     fun `이미 시작하거나 취소된 제안은 시작할 수 없다`() {
         repository.proposals.value =
@@ -200,6 +259,20 @@ class LadderRecommendViewModelTest {
             )
         return LadderProposal(reservation, measurement, recommendation, currentStage = null)
     }
+
+    // 늘리기·줄이기 제안. 1단계 목표·넣은 최종 목표·후보(004가 고른 기본값) 하나를 둔다.
+    private fun journeyProposal(
+        kind: JourneyKind,
+        first: Goal,
+        final: Goal,
+        candidate: Goal,
+    ): LadderProposal =
+        proposal(listOf(candidate)).let {
+            it.copy(
+                reservation = it.reservation.copy(recommendedFirstGoal = first, journeyKind = kind),
+                recommendation = it.recommendation!!.copy(kind = kind, firstGoal = first, finalTarget = final),
+            )
+        }
 
     private fun id(n: Int) = Id(UUID.fromString("dddddddd-dddd-4ddd-8ddd-%012d".format(n)))
 }

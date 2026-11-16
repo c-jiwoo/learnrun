@@ -66,9 +66,9 @@ import com.learnrun.feature.feedback.AiFeedbackConsentNotice
 import com.learnrun.feature.foundation.consent.ConsentSettingsRoute
 import com.learnrun.feature.foundation.consent.ReconsentGate
 import com.learnrun.feature.report.ResultRoute
+import com.learnrun.feature.report.ResultScreenMode
 import com.learnrun.feature.report.ResultScreenSlots
 import com.learnrun.feature.report.UpdatePerceivedExertionUseCase
-import com.learnrun.feature.report.card.RecordCardHost
 import com.learnrun.feature.report.charts.MetricDetailRoute
 import com.learnrun.feature.stage.home.HomeProgress
 import com.learnrun.feature.stage.usecase.MarkLowerStageSuggested
@@ -197,8 +197,11 @@ class MainActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        // 디오라마 바탕은 다크 모드에서도 밝아서 내비게이션 버튼은 항상 어둡게 그린다.
-        enableEdgeToEdge(navigationBarStyle = SystemBarStyle.light(Color.TRANSPARENT, Color.TRANSPARENT))
+        // 앱은 라이트로 고정이라(S15P31E104-578) 기기 다크 모드에서도 상태바 아이콘과 내비게이션 버튼을 어둡게 그린다.
+        enableEdgeToEdge(
+            statusBarStyle = SystemBarStyle.light(Color.TRANSPARENT, Color.TRANSPARENT),
+            navigationBarStyle = SystemBarStyle.light(Color.TRANSPARENT, Color.TRANSPARENT),
+        )
         // 3버튼 내비게이션에 시스템이 덮는 회색 막을 끈다. 탭 화면 바탕이 하단 메뉴 아일랜드 아래 내비게이션 바까지 그대로 이어진다.
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) window.isNavigationBarContrastEnforced = false
         // 재생성(회전·다크모드 전환·프로세스 복원) 때는 같은 intent가 다시 오므로 처음 만들 때만 읽는다.
@@ -261,12 +264,13 @@ class MainActivity : ComponentActivity() {
                                 resultSeen = resultSeen.orElse(null),
                                 recordsWeekly = recordsWeekly,
                                 updateRecordRpe = { runId, level -> updateRecordRpe(runId, level) },
-                                runScreen = { onFinished, onDiscarded ->
+                                runScreen = { onFinished, onDiscarded, onAssessmentFinished ->
                                     RunRoute(
                                         viewModel = hiltViewModel(),
                                         onFinished = { onFinished(it.toString()) },
                                         onDiscarded = onDiscarded,
                                         assessmentSlot = { state, onStop -> AssessmentHud(state = state, onStop = onStop) },
+                                        onAssessmentFinished = { onAssessmentFinished(it.toString()) },
                                     )
                                 },
                                 resultScreen = { _, onClose, onOpenAssessment, onOpenDetails, onOpenConsentSettings ->
@@ -275,10 +279,8 @@ class MainActivity : ComponentActivity() {
                                         viewModel = hiltViewModel(),
                                         onClose = onClose,
                                         onOpenAssessment = onOpenAssessment,
-                                        // "자세히 보기"는 지표 그래프 route(009 T067)로 연결한다.
                                         slots =
                                             ResultScreenSlots(
-                                                onOpenDetails = onOpenDetails,
                                                 aiFeedbackConsentNotice = {
                                                     AiFeedbackConsentNotice(onOpenConsentSettings)
                                                 },
@@ -287,14 +289,28 @@ class MainActivity : ComponentActivity() {
                                         recordCard = hiltViewModel(),
                                     )
                                 },
+                                // 011 기록 상세. 기록 유지·기록 도전은 결과 화면을 기록 상세 모드로 그린다(009 US6). runId는 같은 nav 인자 이름이다.
+                                recordResultScreen = { _, onBack, onOpenConsentSettings, assessmentDetail ->
+                                    ResultRoute(
+                                        viewModel = hiltViewModel(),
+                                        onClose = onBack,
+                                        onOpenAssessment = {},
+                                        slots =
+                                            ResultScreenSlots(
+                                                aiFeedbackConsentNotice = { AiFeedbackConsentNotice(onOpenConsentSettings) },
+                                                assessmentDetail = assessmentDetail,
+                                            ),
+                                        recordCard = hiltViewModel(),
+                                        mode = ResultScreenMode.DETAIL,
+                                    )
+                                },
                                 // 009 지표 그래프. runId는 nav 인자라 hiltViewModel의 SavedStateHandle로 들어간다.
                                 metricsScreen = { _, onBack -> MetricDetailRoute(viewModel = hiltViewModel(), onBack = onBack) },
                                 assessmentRouteMap = { runId, mapModifier -> RecordedRouteMap(runs, runId, mapModifier) },
-                                // 011 기록 상세가 결과 화면과 같이 보이는 경로 지도·피로도·오늘의 한 장(2026-11-06).
-                                detailRouteMap = { runId, mapModifier -> RecordedRouteMap(runs, runId, mapModifier) },
+                                // 011 기록 상세가 결과 화면과 같이 보이는 경로 지도·피로도(2026-11-06).
+                                detailRouteMap = { runId, paceChart, mapModifier -> RecordedRouteMap(runs, runId, mapModifier, paceChart) },
                                 detailFatigue = { runId -> RecordFatigueCard(runs, runId) },
-                                // 상세 nav 항목의 runId 인자가 결과 화면과 같은 이름이라 hiltViewModel이 그 기록의 카드를 만든다.
-                                detailRecordCard = { _, content -> RecordCardHost(viewModel = hiltViewModel(), content = content) },
+                                // 기록 상세에는 자동 기록 카드·오늘의 한 장·인증하기 영역을 두지 않는다(2026-11-13 사용자 결정). 카드는 결과 화면에서 만든다.
                                 voiceGuidance = voiceGuidance,
                                 homeTopBar = { HomeEngagementBarRoute(viewModel = hiltViewModel()) },
                                 homeProgress = {
@@ -323,6 +339,14 @@ class MainActivity : ComponentActivity() {
                                     )
                                 },
                                 watchSettings = { onBack -> WatchSettingsDestination(watchSettings, onBack) },
+                                // 워치 방식이 측정 권한 때문에 잠겼으면 그 자리에서 워치 앱을 열어 권한을 묻는다(S15P31E104-597).
+                                // 워치 node를 모르거나 열지 못하면 false를 돌려 설정 워치 항목으로 보낸다.
+                                requestWatchPermission = {
+                                    val node =
+                                        watchSettings.connection.currentState.watch
+                                            ?.nodeId
+                                    node != null && watchSettings.remote.openApp(node)
+                                },
                                 settingsSummary = {
                                     val settings: SettingsSummaryViewModel = hiltViewModel()
                                     settings.summary.collectAsStateWithLifecycle().value
@@ -334,6 +358,11 @@ class MainActivity : ComponentActivity() {
                                 onboardingCompleted = onboardingCompleted,
                                 openWeeklyReportSignal = openWeeklyReportSignal.collectAsStateWithLifecycle().value,
                                 onWeeklyReportSignalHandled = { openWeeklyReportSignal.value = null },
+                                accountDeletedNotice =
+                                    foundation.auth.accountDeletedNotice
+                                        .collectAsStateWithLifecycle()
+                                        .value,
+                                onAccountDeletedNoticeShown = foundation.auth::onAccountDeletedNoticeShown,
                             )
                         }
                     }

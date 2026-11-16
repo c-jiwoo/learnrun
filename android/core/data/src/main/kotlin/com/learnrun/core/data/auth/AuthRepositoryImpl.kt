@@ -13,11 +13,14 @@ import com.learnrun.core.data.repository.observeAccount
 import com.learnrun.core.data.sync.InitialRestore
 import com.learnrun.core.data.sync.SyncCoordinatorImpl
 import com.learnrun.core.data.sync.SyncScheduler
+import com.learnrun.core.domain.common.Clock
 import com.learnrun.core.domain.common.DomainError
 import com.learnrun.core.domain.common.DomainResult
+import com.learnrun.core.domain.common.SystemClock
 import com.learnrun.core.domain.common.ValidationCodes
 import com.learnrun.core.domain.common.validationFailure
 import com.learnrun.core.domain.model.Id
+import com.learnrun.core.domain.model.NicknameViolation
 import com.learnrun.core.domain.model.User
 import com.learnrun.core.domain.model.consent.ConsentKind
 import com.learnrun.core.domain.port.AuthRepository
@@ -44,6 +47,7 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import java.time.Duration
 import java.time.Instant
 import java.util.UUID
 import java.util.logging.Logger
@@ -87,6 +91,8 @@ class AuthRepositoryImpl(
     private val logoutHooks: List<LogoutHook> = emptyList(),
     // 기록 초기화 진행 중 표시와 계정별 마지막 초기화 시각(US7).
     private val resetMarkers: DataResetMarkers = InMemoryDataResetMarkers(),
+    // 보관한 challenge가 만료됐는지 볼 때 쓴다.
+    private val clock: Clock = SystemClock,
 ) : AuthRepository,
     StoredAccountOpener {
     private val mutex = Mutex()
@@ -100,7 +106,18 @@ class AuthRepositoryImpl(
 
     val restoreStatus: StateFlow<RestoreStatus> = restoreState.asStateFlow()
 
-    // 마지막으로 받은 Google token과 그 nonce를 발급한 challenge. 서버가 한 번 쓰면 버린다고 보고 로그인 시도마다 새로 받는다.
+    // 탈퇴를 마쳤는데 화면이 아직 알리지 않았으면 true다. 탈퇴 화면은 세션이 사라지면서 닫히므로 app이 가입 화면에서 한 번 알린다.
+    private val deletionNotice = MutableStateFlow(false)
+
+    /** 탈퇴를 마친 순간에만 true가 된다. 화면은 안내를 띄우기 직전에 [onAccountDeletedNoticeShown]으로 내린다. */
+    val accountDeletedNotice: StateFlow<Boolean> = deletionNotice.asStateFlow()
+
+    fun onAccountDeletedNoticeShown() {
+        deletionNotice.value = false
+    }
+
+    // 마지막으로 받은 Google token과 그 nonce를 발급한 challenge. 409 SIGNUP_REQUIRED면 서버 트랜잭션이 롤백돼 challenge가
+    // 소모되지 않으므로 남겨 두고 가입 확정 때 다시 쓴다(019 FR-014). 그 밖의 응답을 받으면 버린다.
     @Volatile
     private var pending: PendingChallenge? = null
 
@@ -130,7 +147,8 @@ class AuthRepositoryImpl(
             .distinctUntilChanged()
 
     /**
-     * challenge를 받고 그 nonce로 Google ID token을 받는다. 화면은 로그인과 가입 확정 때마다 새로 부른다.
+     * challenge를 받고 그 nonce로 Google ID token을 받는다. 화면은 로그인할 때 부르고, 가입 확정 때는 로그인에서 받은 credential을
+     * 다시 쓴다. 보관한 challenge가 없거나 만료됐으면 [signIn]이 Validation(REQUIRED, [CHALLENGE_FIELD])를 주고, 그때만 다시 부른다.
      * 계정 선택을 닫으면 Conflict([GOOGLE_CANCELLED]), 기기에 Google 계정이 없으면 Conflict([GOOGLE_NO_ACCOUNT])다.
      */
     suspend fun requestGoogleCredential(): DomainResult<GoogleCredential> {
@@ -250,7 +268,12 @@ class AuthRepositoryImpl(
         return mutex.withLock {
             val challenge =
                 pending?.takeIf { it.idToken == credential.idToken }
-                    ?: return@withLock validationFailure(ValidationCodes.REQUIRED, "challengeId")
+                    ?: return@withLock validationFailure(ValidationCodes.REQUIRED, CHALLENGE_FIELD)
+            // 만료 직전 challenge는 보내 봐야 401이다. 서버에 보내지 않고 화면이 새 credential을 받게 한다.
+            if (!clock.now().isBefore(challenge.expiresAt.minus(CHALLENGE_MARGIN))) {
+                pending = null
+                return@withLock validationFailure(ValidationCodes.REQUIRED, CHALLENGE_FIELD)
+            }
             val signupDto =
                 signup?.let { input ->
                     // SC-009: AI 피드백 동의가 없으면 서버에 보내지 않는다. 서버도 같은 이유로 422를 준다.
@@ -258,14 +281,18 @@ class AuthRepositoryImpl(
                         return@withLock DomainResult.Failure(DomainError.ConsentRequired(ConsentKind.AI_FEEDBACK))
                     }
                     val nickname = User.normalizeNickname(input.nickname)
-                    if (nickname.codePointCount(0, nickname.length) !in User.NICKNAME_LENGTH) {
-                        return@withLock validationFailure(ValidationCodes.OUT_OF_RANGE, "nickname")
+                    when (User.nicknameViolation(nickname)) {
+                        NicknameViolation.LENGTH -> return@withLock validationFailure(ValidationCodes.OUT_OF_RANGE, "nickname")
+                        NicknameViolation.CHARSET -> return@withLock validationFailure(ValidationCodes.INVALID_FORMAT, "nickname")
+                        null -> Unit
                     }
                     input.copy(nickname = nickname).toDto()
                 }
             val result = apiCall { api.signInGoogle(GoogleSignInDto(challenge.challengeId, credential.idToken, signupDto)) }
-            // 서버에 닿은 challenge는 다시 쓰지 않는다. 가입 확정 때는 화면이 새 credential을 받는다.
-            pending = null
+            // 서버는 성공하면 challenge를 소모한다. 신규 계정(409 SIGNUP_REQUIRED)이면 롤백돼 그대로 남으므로 가입 확정 때 다시 쓴다.
+            // 네트워크 오류·429·5xx도 서버가 challenge를 소모하지 않았다고 보고 남긴다. 재시도에서 계정 선택 창을 다시 띄우지 않는다.
+            // 실제로는 소모됐다면 재시도가 401을 받고, 화면이 그때 credential을 새로 받는다.
+            if (!result.keepsChallenge()) pending = null
             val pair =
                 when (result) {
                     is DomainResult.Failure -> return@withLock DomainResult.Failure(signInError(result.error))
@@ -278,6 +305,8 @@ class AuthRepositoryImpl(
                 }
             // 인증이 필요한 복원 요청보다 먼저 토큰을 둔다.
             tokenStore.save(StoredTokens(pair.accessToken, pair.refreshToken, session.userId, session.accountHint))
+            // 이전 계정의 탈퇴 안내를 아직 띄우지 못했으면 새 로그인 뒤에 띄우지 않는다.
+            deletionNotice.value = false
             // 다른 기기에서 기록을 초기화했으면(FR-034) 잠가 둔 이 계정 DB·outbox는 초기화 전 기록이다. 열기 전에 지운다.
             val resetAt = pair.dataResetAt
             val staleAfterReset = resetAt != null && resetMarkers.knownResetAt(session.userId) != resetAt
@@ -348,6 +377,7 @@ class AuthRepositoryImpl(
             }
             runDeletionHooks(userId)
             tokenStore.clear()
+            deletionNotice.value = true
             restoreState.value = RestoreStatus.Idle
             credentials.clearCredentialState()
             DomainResult.Success(receipt)
@@ -424,6 +454,13 @@ class AuthRepositoryImpl(
         }
     }
 
+    private fun DomainResult<*>.keepsChallenge(): Boolean {
+        val error = (this as? DomainResult.Failure)?.error ?: return false
+        return (error is DomainError.Conflict && error.code == SIGNUP_REQUIRED) ||
+            error == DomainError.Offline ||
+            error is DomainError.Unavailable
+    }
+
     private fun signInError(error: DomainError): DomainError {
         val consentMissing = error is DomainError.Validation && error.code == CONSENT_REQUIRED
         return if (consentMissing) DomainError.ConsentRequired(ConsentKind.AI_FEEDBACK) else error
@@ -442,6 +479,12 @@ class AuthRepositoryImpl(
 
         // openapi signInGoogle: 신규 계정을 signup 없이 보내면 409.
         const val SIGNUP_REQUIRED = "SIGNUP_REQUIRED"
+
+        // 보관한 challenge가 없거나 만료됐을 때 Validation(REQUIRED, field)의 field. 화면은 이 값을 보고 credential을 새로 받는다.
+        const val CHALLENGE_FIELD = "challengeId"
+
+        // 요청이 서버에 닿는 동안 만료되지 않게 만료 30초 전부터는 쓰지 않는다. 서버 challenge TTL은 10분이다.
+        private val CHALLENGE_MARGIN: Duration = Duration.ofSeconds(30)
         const val CONSENT_REQUIRED = "CONSENT_REQUIRED"
         const val GOOGLE_CANCELLED = "GOOGLE_CANCELLED"
         const val GOOGLE_NO_ACCOUNT = "GOOGLE_NO_ACCOUNT"

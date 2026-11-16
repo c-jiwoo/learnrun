@@ -75,8 +75,11 @@ import com.learnrun.core.domain.tracking.gap.GapPoint
 import com.learnrun.core.domain.tracking.gap.LiveGapWindow
 import com.learnrun.core.domain.watch.WatchStatus
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
 import java.time.Duration
 import java.time.Instant
 import kotlin.math.ceil
@@ -199,6 +202,9 @@ class RunEngine(
     private var publishedCurrent: LiveRouteCurrent? = null
 
     private var lastFix: LocationFix? = null
+
+    // 신호 불량이 열린 순간의 움직인 시간. 끊긴 동안 지도 말풍선에 고정해 보인다(S15P31E104-602).
+    private var signalLostAtMovingMs: Long? = null
     private var lastMotion: MotionDetector.Result? = null
     private var emaSpeed: Double? = null
     private var baroOffset: Double? = null
@@ -601,8 +607,11 @@ class RunEngine(
         }
     }
 
+    // 신호 불량 동안은 멈춤·재개를 새로 판정하지 않는다. 달리던 중이면 이동 시간도 그대로 센다(S15P31E104-602).
     private fun freshSpeed(nowNanos: Long): Double? =
-        lastFix?.takeIf { nowNanos - it.elapsedRealtimeNanos <= FRESH_FIX_NANOS }?.let(config::reliableSpeedMps)
+        lastFix
+            ?.takeIf { !filter.signalLost && nowNanos - it.elapsedRealtimeNanos <= FRESH_FIX_NANOS }
+            ?.let(config::motionSpeedMps)
 
     private fun onMoving(
         atNanos: Long,
@@ -692,10 +701,12 @@ class RunEngine(
                 interruptPace()
                 breakHeadwind(wallAt(event.sinceNanos))
                 openSegment(TrackSegmentKind.SIGNAL_LOST, wallAt(event.sinceNanos))
+                signalLostAtMovingMs = movingMs
                 emitAndDecide(RunEvent.SignalLost)
             }
 
             is LocationFilter.SignalEvent.Recovered -> {
+                signalLostAtMovingMs = null
                 closeSegment(TrackSegmentKind.SIGNAL_LOST, wallAt(event.atNanos))
                 emitAndDecide(RunEvent.SignalRecovered)
             }
@@ -834,11 +845,19 @@ class RunEngine(
         if (result is DomainResult.Success) {
             finished = true
             emit(RunEvent.Finished(context.runId))
-            // 시작 실패는 시작한 쪽이 실패로 받는다. 결과 화면으로 보내지 않는다.
-            if (reason != FinishReason.START_FAILED) {
-                if (discardIfTooShort(tracking)) holder.markDiscarded(context.runId) else holder.markFinished(context.runId)
+            // finished가 서면 runner 루프가 끝나며 자식 코루틴을 취소한다. 위치가 꺼져 자식에서 끝낸 경우에도
+            // 짧은 기록 지우기와 세션 정리가 끊기지 않게 한다(S15P31E104-582).
+            withContext(NonCancellable) {
+                // 시작 실패는 시작한 쪽이 실패로 받는다. 결과 화면으로 보내지 않는다.
+                if (reason != FinishReason.START_FAILED) {
+                    if (discardIfTooShort(tracking)) {
+                        holder.markDiscarded(context.runId)
+                    } else {
+                        holder.markFinished(context.runId, context.kind)
+                    }
+                }
+                holder.clear()
             }
-            holder.clear()
         } else if (result is DomainResult.Failure) {
             finishSaveError = result.error
             publish(sampleAt(now()))
@@ -855,7 +874,8 @@ class RunEngine(
         if (!ShortRunPolicy.shouldDiscard(context.kind, tracking)) return false
         val outcome =
             try {
-                discard(context.runId)
+                // 시간이 넘으면 지우지 못한 것으로 보고 결과 화면에서 저장 여부를 묻는다. 트랜잭션은 취소되며 되돌려진다.
+                withTimeoutOrNull(DISCARD_TIMEOUT_MS) { discard(context.runId) }
             } catch (e: CancellationException) {
                 throw e
             } catch (_: Exception) {
@@ -1311,6 +1331,7 @@ class RunEngine(
                 stoppedForMs = stoppedForMs(lastTickNanos),
                 pausedForMs = pausedAt?.let { Duration.between(it, wallAt(lastTickNanos)).toMillis().coerceAtLeast(0) } ?: 0,
                 signalLost = filter.signalLost,
+                signalLostAtMovingMs = signalLostAtMovingMs?.takeIf { filter.signalLost },
                 elapsedMs = elapsedMs,
                 movingMs = movingMs,
                 distanceMeters = distanceMeters,
@@ -1517,6 +1538,9 @@ class RunEngine(
         const val NANOS_PER_MS = 1_000_000L
         const val SECOND_MS = 1_000L
         const val FRESH_FIX_NANOS = 2_000_000_000L
+
+        // 짧은 기록 지우기는 취소되지 않는 구간에서 돈다. 멈춰도 결과 화면으로 넘어가게 기다림에 상한을 둔다.
+        const val DISCARD_TIMEOUT_MS = 10_000L
 
         // 맞바람·배터리 안내 우선순위(contracts/voice-guidance.md).
         const val LOW_PRIORITY = 4

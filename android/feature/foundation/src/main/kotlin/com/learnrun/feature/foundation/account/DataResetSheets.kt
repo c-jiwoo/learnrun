@@ -45,7 +45,9 @@ private val deletedItems =
         R.string.account_reset_deleted_profile,
     )
 
-private val keptItems = listOf(R.string.account_reset_kept_account, R.string.account_reset_kept_consent)
+// 신체 정보·프로필 사진은 가입 때만 받아 온보딩에서 다시 묻지 않으므로 남긴다(FR-031, S15P31E104-615).
+private val keptItems =
+    listOf(R.string.account_reset_kept_account, R.string.account_reset_kept_body, R.string.account_reset_kept_consent)
 
 private val finalFacts =
     listOf(R.string.account_reset_fact_undo, R.string.account_reset_fact_devices, R.string.account_reset_fact_onboarding)

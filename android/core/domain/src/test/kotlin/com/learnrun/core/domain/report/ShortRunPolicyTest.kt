@@ -58,6 +58,15 @@ class ShortRunPolicyTest {
         assertFalse(ShortRunPolicy.shouldDiscard(RunKind.MAINTENANCE, ended(0.0, 0, reason = TrackingEndReason.START_FAILED)))
     }
 
+    // S15P31E104-575: 종료 확인 카드가 쓰는 판단은 끝난 기록의 shouldDiscard와 같은 기준이다.
+    @Test
+    fun `목표 전에 지금 끝내면 지우는지는 shouldDiscard와 같은 기준이다`() {
+        assertTrue(ShortRunPolicy.discardsBeforeGoal(RunKind.MAINTENANCE, 179_999))
+        assertTrue(ShortRunPolicy.discardsBeforeGoal(RunKind.CHALLENGE, 30_000))
+        assertFalse(ShortRunPolicy.discardsBeforeGoal(RunKind.MAINTENANCE, 180_000))
+        assertFalse(ShortRunPolicy.discardsBeforeGoal(RunKind.ASSESSMENT, 30_000))
+    }
+
     @Test
     fun `거리 500m 미만이면 이동 시간이 길어도 보류한다`() {
         assertTrue(ShortRunPolicy.shouldHold(RunKind.MAINTENANCE, ended(499.9, 600_000)))

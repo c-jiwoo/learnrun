@@ -113,9 +113,11 @@ class WeightRecordRepositoryTest {
         }
 
     @Test
-    fun `WEIGHT_ENTRY accepts only three manual entrypoints and distinct originals`() =
+    fun `WEIGHT_ENTRY accepts only four manual entrypoints and distinct originals`() =
         runTest {
-            for (entry in listOf(WeightEntryPoint.ONBOARDING, WeightEntryPoint.GOAL_CHANGE, WeightEntryPoint.RECORDS)) {
+            val manualEntries =
+                listOf(WeightEntryPoint.ONBOARDING, WeightEntryPoint.GOAL_CHANGE, WeightEntryPoint.RECORDS, WeightEntryPoint.PROFILE)
+            for (entry in manualEntries) {
                 val saved = repository.addManual(manual(70.2), entry).getOrNull()!!
                 assertEquals(entry, saved.entryPoint)
                 assertEquals(WeightRecordSource.MANUAL, saved.source)
@@ -127,10 +129,10 @@ class WeightRecordRepositoryTest {
             assertTrue((result as DomainResult.Failure).error is DomainError.Validation)
             assertEquals(before, account.outbox())
             val records = repository.observeAll().first()
-            assertEquals(3, records.size)
-            assertEquals(3, records.map { it.id }.toSet().size)
+            assertEquals(4, records.size)
+            assertEquals(4, records.map { it.id }.toSet().size)
             assertEquals(1, before.count { it.kind == OutboxKind.PROFILE })
-            assertEquals(3, before.count { it.kind == OutboxKind.WEIGHT })
+            assertEquals(4, before.count { it.kind == OutboxKind.WEIGHT })
         }
 
     @Test

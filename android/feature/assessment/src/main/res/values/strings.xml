@@ -27,6 +27,13 @@
     <string name="assessment_hud_remaining_safety">안전 상한까지 %1$s 남았어요</string>
     <string name="assessment_hud_remaining_minimum">목표에 닿았어요. %1$d분까지 %2$s 더 달려요</string>
     <string name="assessment_hud_stop">더 이상 못 뛰겠어요</string>
+    <!-- 이동 10분 전에 "더 이상 못 뛰겠어요"를 눌렀을 때 확인(S15P31E104-575). %1$s: 남은 이동 시간 -->
+    <string name="assessment_hud_stop_confirm_title">지금 끝내면 무효예요</string>
+    <string name="assessment_hud_stop_confirm_body">%1$s만 더 달리면 측정이 인정돼요. 걸어도 괜찮아요.</string>
+    <!-- %1$d: 최소 거리(m). 이동 10분은 채웠지만 거리가 모자랄 때 -->
+    <string name="assessment_hud_stop_confirm_distance">%1$dm는 달려야 측정이 인정돼요. 조금만 더 달려 봐요.</string>
+    <string name="assessment_hud_stop_confirm_continue">계속 달리기</string>
+    <string name="assessment_hud_stop_confirm_end">끝내기</string>
 
     <!-- 004 스테이지 홈 잠금(FR-016) -->
     <string name="assessment_locked_message">첫 측정 후 내 수준과 목표에 맞게 스테이지를 구성합니다</string>
@@ -130,6 +137,8 @@
     <string name="assessment_recommend_goal_title">내 목표</string>
     <!-- %1$s 넣은 목표 값(25분, 8km), %2$s 은/는 -->
     <string name="assessment_recommend_goal_unreachable">넣은 목표 %1$s%2$s 이번 여정에서 닿기 어려워요</string>
+    <!-- 넣은 목표가 1단계보다 쉬워 바꿨을 때(S15P31E104-614). %1$s 맞춘 값(2km, 28분), %2$s 으로/로 -->
+    <string name="assessment_recommend_goal_easier">1단계보다 쉬워서 %1$s%2$s 맞췄어요</string>
     <string name="assessment_recommend_goal_input_label">직접 넣기</string>
     <string name="assessment_recommend_goal_range_minutes">%1$s~%2$s분 사이로 넣어 주세요</string>
     <string name="assessment_recommend_goal_range_km">%1$s~%2$skm 사이로 넣어 주세요</string>
@@ -147,11 +156,6 @@
     <!-- 무효 측정 설명과 다시 잴 때 팁(217) -->
     <string name="assessment_invalid_jumps">위치가 튄 곳 %1$d번</string>
     <string name="assessment_invalid_map_jumps">지도 위 측정 기록. 강변 물가 길을 따라 달렸는데 위치가 %1$d번 강 건너와 주택가로 튀어 있어요</string>
-    <string name="assessment_invalid_detail_poor_gps">위치가 자주 튀어서 거리와 페이스를 믿기 어려워요. 이 기록으로는 시작 스테이지를 정하지 않아요.</string>
-    <string name="assessment_invalid_detail_short_time">10분은 달려야 실력을 잴 수 있어요. 이 기록으로는 시작 스테이지를 정하지 않아요.</string>
-    <string name="assessment_invalid_detail_short_distance">300m는 달려야 실력을 잴 수 있어요. 이 기록으로는 시작 스테이지를 정하지 않아요.</string>
-    <string name="assessment_invalid_detail_permission">위치를 받지 못해 거리와 페이스를 잴 수 없었어요. 이 기록으로는 시작 스테이지를 정하지 않아요.</string>
-    <string name="assessment_invalid_detail_unknown">기록이 모자라 실력을 잴 수 없었어요. 이 기록으로는 시작 스테이지를 정하지 않아요.</string>
     <string name="assessment_invalid_tips_title">다시 잴 때는 이렇게 해 보세요</string>
     <string name="assessment_invalid_tip_gps_fix">GPS를 찾았다는 표시가 뜬 뒤 출발해요</string>
     <string name="assessment_invalid_tip_phone_close">휴대폰은 가방보다 몸에 가까이 두세요</string>

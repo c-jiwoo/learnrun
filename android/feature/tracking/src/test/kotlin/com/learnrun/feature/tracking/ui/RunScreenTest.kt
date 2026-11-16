@@ -428,12 +428,16 @@ class RunScreenTest {
 
     private val timeAxis = running.copy(remaining = Remaining.Time(10 * 60_000L), continuousGoalMs = 18 * 60_000L)
 
+    // 워밍업 3분(009 FR-006)을 넘겨 끝내도 저장되는 이동 시간.
+    private val savedMovingMs = 8 * 60_000L
+
     @Test
     fun `늘리기 유지 종료 안내는 시간 조건만 말한다`() {
         showEndConfirm(
             timeAxis.copy(
                 journeyKind = com.learnrun.core.domain.model.stage.JourneyKind.EXTEND,
                 goalDistanceMeters = 3970.0,
+                movingMs = savedMovingMs,
             ),
         )
         compose.onNodeWithText("18분을 채워야 완료돼요.", substring = true).assertExists()
@@ -464,6 +468,7 @@ class RunScreenTest {
                 kind = RunKind.CHALLENGE,
                 journeyKind = com.learnrun.core.domain.model.stage.JourneyKind.EXTEND,
                 goalDistanceMeters = 3970.0,
+                movingMs = savedMovingMs,
             ),
         )
         compose.onNodeWithText("18분을 채우고 그 안에 3.97km를 달려야 승급해요.", substring = true).assertExists()
@@ -479,6 +484,7 @@ class RunScreenTest {
                 continuousGoalMs = null,
                 goalDistanceMeters = 3000.0,
                 maxContinuousDistanceMeters = 1500.0,
+                movingMs = savedMovingMs,
             ),
         )
         compose.onNodeWithText("3.00km를 한 번에 이어 달려야 완료돼요.", substring = true).assertExists()
@@ -495,6 +501,7 @@ class RunScreenTest {
                 remaining = Remaining.Distance(2000.0),
                 continuousGoalMs = null,
                 goalDistanceMeters = 3000.0,
+                movingMs = savedMovingMs,
             ),
         )
         compose.onNodeWithText("이번 기록 도전으로는 승급하지 않아요.", substring = true).assertExists()
@@ -503,7 +510,7 @@ class RunScreenTest {
 
     @Test
     fun `기록 유지 종료 확인은 미완료와 기록 유지 연속 조건을 말하고 승급 문구를 쓰지 않는다`() {
-        showEndConfirm(timeAxis.copy(kind = RunKind.MAINTENANCE))
+        showEndConfirm(timeAxis.copy(kind = RunKind.MAINTENANCE, movingMs = savedMovingMs))
 
         compose.onNodeWithText("지금 끝내면 미완료로 저장돼요. 기록 유지는 18분을 한 번에 이어 달려야 완료돼요.").assertExists()
         compose.onNodeWithText("승급", substring = true).assertDoesNotExist()
@@ -512,14 +519,35 @@ class RunScreenTest {
 
     @Test
     fun `기록 도전 종료 확인은 실패와 승급 연속 조건을 말한다`() {
-        showEndConfirm(timeAxis.copy(kind = RunKind.CHALLENGE))
+        showEndConfirm(timeAxis.copy(kind = RunKind.CHALLENGE, movingMs = savedMovingMs))
 
         compose.onNodeWithText("지금 끝내면 실패로 저장돼요. 기록 도전은 18분을 한 번에 이어 달려야 승급해요.").assertExists()
     }
 
+    // S15P31E104-575: 이동 3분 미만은 끝내도 저장하지 않으므로(009 FR-006) "미완료·실패로 저장돼요"라고 하지 않는다.
+    @Test
+    fun `이동 3분 미만이면 종료 확인은 기록이 저장되지 않는다고 말한다`() {
+        showEndConfirm(timeAxis.copy(kind = RunKind.MAINTENANCE, movingMs = 20_000))
+
+        compose.onNodeWithText("지금 끝내면 이 기록은 저장되지 않아요").assertExists()
+        compose.onNodeWithText("저장돼요", substring = true).assertDoesNotExist()
+        // 규칙 숫자(3분)는 문구에 넣지 않는다.
+        compose.onNodeWithText("3분", substring = true).assertDoesNotExist()
+        // 저장하지 않는 기록이라 완료 조건을 붙이지 않는다.
+        compose.onNodeWithText("이어 달려야", substring = true).assertDoesNotExist()
+    }
+
+    @Test
+    fun `이동 3분 미만 기록 도전 종료 확인은 승급 조건을 붙이지 않는다`() {
+        showEndConfirm(running.copy(kind = RunKind.CHALLENGE, remaining = Remaining.Distance(2_000.0), movingMs = 20_000))
+
+        compose.onNodeWithText("지금 끝내면 이 기록은 저장되지 않아요").assertExists()
+        compose.onNodeWithText("승급", substring = true).assertDoesNotExist()
+    }
+
     @Test
     fun `거리 축 종료 확인은 연속 시간 조건과 최고 연속 칸을 보여 주지 않는다`() {
-        showEndConfirm(running.copy(kind = RunKind.MAINTENANCE, remaining = Remaining.Distance(2_000.0)))
+        showEndConfirm(running.copy(kind = RunKind.MAINTENANCE, remaining = Remaining.Distance(2_000.0), movingMs = savedMovingMs))
         compose.onNodeWithText("지금 끝내면 미완료로 저장돼요.").assertExists()
         compose.onNodeWithText("최고 연속").assertDoesNotExist()
         compose.onNodeWithText("이어 달려야", substring = true).assertDoesNotExist()
@@ -527,7 +555,7 @@ class RunScreenTest {
 
     @Test
     fun `거리 축 기록 도전 종료 확인은 승급하지 않는다고만 말한다`() {
-        showEndConfirm(running.copy(kind = RunKind.CHALLENGE, remaining = Remaining.Distance(2_000.0)))
+        showEndConfirm(running.copy(kind = RunKind.CHALLENGE, remaining = Remaining.Distance(2_000.0), movingMs = savedMovingMs))
         compose.onNodeWithText("지금 끝내면 실패로 저장돼요. 이번 기록 도전으로는 승급하지 않아요.").assertExists()
         compose.onNodeWithText("최고 연속").assertDoesNotExist()
     }
@@ -577,7 +605,7 @@ class RunScreenTest {
             ),
         )
         compose.onNodeWithText("다시 달리면 기록을 이어 가요. 18분을 채워야 완료돼요.").assertExists()
-        compose.onNodeWithText("다시 달리면 이어서 세요").assertExists()
+        compose.onNodeWithText("다시 달리면 이어서 세어요").assertExists()
         compose.onNodeWithText("다시 달리면 새 구간이에요").assertDoesNotExist()
         compose.onNodeWithText("0분부터 다시", substring = true).assertDoesNotExist()
         compose.onNodeWithText("여기서 끝나요", substring = true).assertDoesNotExist()
@@ -593,7 +621,7 @@ class RunScreenTest {
         compose.onNodeWithText("18초 뒤 러닝이 끝나요").assertExists()
         compose
             .onNodeWithText(
-                "30초 넘게 멈추면 러닝이 자동으로 끝나요. 그 전에 다시 달리면 이어서 세요. 18분을 한 번에 이어 달려야 완료돼요.",
+                "30초 넘게 멈추면 러닝이 자동으로 끝나요. 그 전에 다시 달리면 이어서 세어요. 18분을 한 번에 이어 달려야 완료돼요.",
             ).assertExists()
         compose.onNodeWithText("0분부터 다시", substring = true).assertDoesNotExist()
 
@@ -653,6 +681,20 @@ class RunScreenTest {
         compose.onNodeWithTag(RunScreenTags.REMAINING).assertTextEquals("01:01")
         compose.onAllNodesWithText("움직인 시간").assertCountEquals(2)
         compose.onAllNodesWithText("01:35", substring = true).assertCountEquals(0)
+    }
+
+    // S15P31E104-602: GPS가 끊기면 거리는 메우지 않아 거리 칸에 "멈춤"을 붙인다. 움직인 시간은 계속 는다.
+    @Test
+    fun `GPS가 끊기면 거리 칸은 거리 · 멈춤이고 움직인 시간은 계속 보인다`() {
+        show(RunUiState(untimed.copy(signalLost = true, movingMs = 100_000, signalLostAtMovingMs = 61_000)))
+
+        compose.onAllNodesWithText("거리 · 멈춤").assertCountEquals(1)
+        compose.onNodeWithTag(RunScreenTags.DISTANCE).assertTextEquals("1.23 km")
+        compose.onNodeWithTag(RunScreenTags.REMAINING).assertTextEquals("01:40")
+
+        show(RunUiState(untimed.copy(movingMs = 101_000)))
+        compose.onAllNodesWithText("거리 · 멈춤").assertCountEquals(0)
+        compose.onAllNodesWithText("거리").assertCountEquals(1)
     }
 
     @Test

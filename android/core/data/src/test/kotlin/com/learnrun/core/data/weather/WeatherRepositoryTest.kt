@@ -185,6 +185,32 @@ class WeatherRepositoryTest {
         }
 
     @Test
+    fun `위치 권한이 없다가 생기면 화면을 다시 열지 않아도 날씨를 받는다`() =
+        runTest {
+            var granted = false
+            val guarded =
+                object : LocationUpdates by locations {
+                    override fun fixes(): Flow<LocationFix> = fixes {}
+
+                    override fun fixes(onRegistered: () -> Unit): Flow<LocationFix> =
+                        flow {
+                            if (!granted) throw SecurityException("no location permission")
+                            emitAll(locations.fixes(onRegistered))
+                        }
+                }
+
+            WeatherRepositoryImpl(account.databases, guarded, api, clock) { online }.forecasts().test {
+                assertEquals(WindForecast.Loading, awaitItem())
+                assertEquals(WindForecast.Unavailable, awaitItem())
+
+                granted = true
+                sendFix(accuracy = 150.0)
+
+                assertEquals(loaded(fetchedAt = now), awaitItem())
+            }
+        }
+
+    @Test
     fun `요청이 실패하면 1분 뒤 다음 fix에서 정확도와 상관없이 다시 묻는다`() =
         runTest {
             api.status = 503

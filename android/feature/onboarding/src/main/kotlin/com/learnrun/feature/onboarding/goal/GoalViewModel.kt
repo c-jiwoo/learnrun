@@ -3,6 +3,8 @@ package com.learnrun.feature.onboarding.goal
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.learnrun.core.domain.common.DomainResult
+import com.learnrun.core.domain.input.InputFilters
+import com.learnrun.core.domain.input.TextInputFilter
 import com.learnrun.core.domain.model.Axis
 import com.learnrun.core.domain.model.Experience
 import com.learnrun.core.domain.model.UserProfile
@@ -97,6 +99,12 @@ class GoalViewModel
 
         fun changeRecordSeconds(text: String) = edit { it.withRecordSeconds(text) }
 
+        /** 시간 칸에서 초점이 빠지면 5분 단위·10~120분으로 맞춘다(019 research R19). */
+        fun snapDuration() = edit { it.withSnappedDuration() }
+
+        /** 거리 칸에서 초점이 빠지면 0.5km 단위·1~42.195km로 맞춘다. 프리셋 값은 그대로 둔다. */
+        fun snapDistance() = edit { it.withSnappedDistance() }
+
         fun submit() {
             val current = _state.value
             val axis = current.axis?.fixedGoalAxis() ?: return
@@ -128,41 +136,83 @@ class GoalViewModel
         }
     }
 
-// 온보딩 목표 단계와 설정(US5)이 같이 쓰는 입력 변경.
-// 분은 120분·풀코스 목표 기록(최대 632분)을 넘는 값만 막으면 되므로 세 자리, 초는 두 자리다.
-// 거리는 하프 "21.0975"까지 받으려고 일곱 글자다. 자릿수를 막아 Long 곱셈이 넘치지 않게 한다.
-private const val MINUTES_DIGITS = 3
-private const val SECONDS_DIGITS = 2
-private const val DISTANCE_CHARS = 7
-
-// 시간 고정 목표 거리는 0.1km 단위라 소수 한 자리까지만 받는다(FR-029). 정수부는 세 자리면 충분하다.
-private const val TARGET_DISTANCE_INT_DIGITS = 3
+// 온보딩 목표 단계와 설정(US5)이 같이 쓰는 입력 변경. 화면 칸과 같은 필터(019 FR-001, data-model "입력 필터")로 넘치는 값을 버린다.
+// 시간은 120분까지, 목표 기록 분은 풀코스 1km당 15분(632분)까지, 초는 59까지다.
+// 거리는 하프 "21.0975"까지 받으려고 소수 네 자리, 42.195km까지다. 시간 고정 목표 거리는 0.1km 단위라 소수 한 자리다(FR-029).
+private const val RECORD_MINUTES_MAX = 632
+private const val DISTANCE_MAX_KM = 42.195
+private const val DISTANCE_FRACTION_DIGITS = 4
+private const val TARGET_DISTANCE_MAX_KM = 99.9
 private const val TARGET_DISTANCE_FRACTION_DIGITS = 1
+
+internal val DURATION_FILTER: TextInputFilter = InputFilters.intRange(OnboardingRules.DURATION_MINUTES.last)
+internal val DISTANCE_FILTER: TextInputFilter = InputFilters.decimalRange(DISTANCE_MAX_KM, DISTANCE_FRACTION_DIGITS)
+internal val TARGET_DISTANCE_FILTER: TextInputFilter = InputFilters.decimalRange(TARGET_DISTANCE_MAX_KM, TARGET_DISTANCE_FRACTION_DIGITS)
+internal val RECORD_MINUTES_FILTER: TextInputFilter = InputFilters.intRange(RECORD_MINUTES_MAX)
+internal val RECORD_SECONDS_FILTER: TextInputFilter = InputFilters.minute
 
 internal fun GoalUiState.withAxis(axis: Axis): GoalUiState = copy(axis = axis)
 
-internal fun GoalUiState.withDuration(text: String): GoalUiState = copy(durationMinutes = text.filter(Char::isDigit).take(MINUTES_DIGITS))
+internal fun GoalUiState.withDuration(text: String): GoalUiState =
+    copy(
+        durationMinutes =
+            DURATION_FILTER(durationMinutes, text) ?: durationMinutes,
+    )
 
-internal fun GoalUiState.withDistance(text: String): GoalUiState = copy(distanceKm = decimalText(text).take(DISTANCE_CHARS))
+internal fun GoalUiState.withDistance(text: String): GoalUiState = copy(distanceKm = DISTANCE_FILTER(distanceKm, text) ?: distanceKm)
 
-internal fun GoalUiState.withTargetDistance(text: String): GoalUiState {
-    val decimal = decimalText(text)
-    val dot = decimal.indexOf('.')
-    val kept =
-        if (dot < 0) {
-            decimal.take(TARGET_DISTANCE_INT_DIGITS)
-        } else {
-            decimal.substring(0, dot).take(TARGET_DISTANCE_INT_DIGITS) + "." +
-                decimal.substring(dot + 1).take(TARGET_DISTANCE_FRACTION_DIGITS)
-        }
-    return copy(targetDistanceKm = kept)
-}
+internal fun GoalUiState.withTargetDistance(text: String): GoalUiState =
+    copy(targetDistanceKm = TARGET_DISTANCE_FILTER(targetDistanceKm, text) ?: targetDistanceKm)
 
 internal fun GoalUiState.withRecordMinutes(text: String): GoalUiState =
-    copy(recordMinutes = text.filter(Char::isDigit).take(MINUTES_DIGITS))
+    copy(recordMinutes = RECORD_MINUTES_FILTER(recordMinutes, text) ?: recordMinutes)
 
 internal fun GoalUiState.withRecordSeconds(text: String): GoalUiState =
-    copy(recordSeconds = text.filter(Char::isDigit).take(SECONDS_DIGITS))
+    copy(recordSeconds = RECORD_SECONDS_FILTER(recordSeconds, text) ?: recordSeconds)
+
+/** 시간을 가장 가까운 5분 단위로 맞추고 10~120분 안에 넣는다. 비었거나 숫자가 아니면 그대로 둔다. */
+internal fun GoalUiState.withSnappedDuration(): GoalUiState {
+    val minutes = durationMinutes.toIntOrNull() ?: return this
+    val step = OnboardingRules.DURATION_STEP_MINUTES
+    val snapped = ((minutes + step / 2) / step * step).coerceIn(OnboardingRules.DURATION_MINUTES)
+    return copy(durationMinutes = snapped.toString())
+}
+
+/** 거리를 가장 가까운 0.5km로 맞추고 1~42.195km 안에 넣는다. 하프·풀처럼 프리셋과 같은 값은 그대로 둔다. */
+internal fun GoalUiState.withSnappedDistance(): GoalUiState {
+    val meters = distanceKm.toBigDecimalOrNull()?.movePointRight(3)?.toDouble() ?: return this
+    if (meters in OnboardingRules.DISTANCE_PRESETS_METERS) return this
+    val step = OnboardingRules.DISTANCE_STEP_METERS
+    val range = OnboardingRules.DISTANCE_RANGE_METERS
+    val snapped = (Math.round(meters / step) * step).coerceIn(range.start, range.endInclusive)
+    return copy(distanceKm = kmText(snapped))
+}
+
+/** 목표 화면에서 빠진 필수 칸. 최종 목표를 넣으면 고정값이 필수가 된다(002 FR-005, 019 FR-005). */
+enum class GoalRequiredField {
+    DURATION,
+    DISTANCE,
+}
+
+/**
+ * 지금 채워야 하는 필수 칸. 시간 고정은 목표 거리를 넣었을 때 고정 시간, 거리 고정은 목표 기록을 넣었을 때 고정 거리가 필수다.
+ * 화면은 이 칸에 처음부터 "필수"를 붙이고, 빠져 있으면 다음 버튼을 잠근다(019 research R19).
+ */
+internal fun GoalUiState.requiredFields(): Set<GoalRequiredField> =
+    when (axis?.fixedGoalAxis()) {
+        Axis.DURATION -> setOfNotNull(GoalRequiredField.DURATION.takeIf { targetDistanceKm.isNotBlank() })
+        Axis.DISTANCE -> setOfNotNull(GoalRequiredField.DISTANCE.takeIf { recordMinutes.isNotBlank() || recordSeconds.isNotBlank() })
+        else -> emptySet()
+    }
+
+/** 필수 칸 중 비어 있는 칸. 하나라도 있으면 다음 버튼을 잠근다. */
+internal fun GoalUiState.missingRequired(): GoalRequiredField? =
+    requiredFields().firstOrNull { field ->
+        when (field) {
+            GoalRequiredField.DURATION -> durationMinutes.isBlank()
+            GoalRequiredField.DISTANCE -> distanceKm.isBlank()
+        }
+    }
 
 /** 목표 기록 칸을 [ms]로 채운다(US5 예상 기록 추천을 고를 때). */
 internal fun GoalUiState.withRecordTime(ms: Long): GoalUiState {
@@ -385,10 +435,3 @@ internal fun kmText(meters: Double): String =
         .movePointLeft(3)
         .stripTrailingZeros()
         .toPlainString()
-
-// 숫자와 소수점 하나만 남긴다.
-private fun decimalText(text: String): String {
-    val kept = text.filter { it.isDigit() || it == '.' }
-    val dot = kept.indexOf('.')
-    return if (dot < 0) kept else kept.substring(0, dot + 1) + kept.substring(dot + 1).replace(".", "")
-}

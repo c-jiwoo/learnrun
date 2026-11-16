@@ -79,6 +79,9 @@ data class TrackingRuleConfig(
     /** 페이스·멈춤 판정에 쓸 수 있는 속도. 없거나 정확도 추정이 [maxSpeedAccuracyMps]를 넘으면 null이다. 정확도를 주지 않는 기기는 속도를 그대로 쓴다. */
     fun reliableSpeedMps(fix: LocationFix): Double? = fix.speedMps?.takeIf { (fix.speedAccuracyMps ?: 0.0) <= maxSpeedAccuracyMps }
 
+    /** 멈춤·재개 판정에 쓸 속도. 위치 정확도가 [maxAccuracyMeters]를 넘는 점은 속도도 믿지 않는다(S15P31E104-602). */
+    fun motionSpeedMps(fix: LocationFix): Double? = reliableSpeedMps(fix)?.takeIf { fix.accuracyMeters <= maxAccuracyMeters }
+
     companion object {
         val DEFAULT = TrackingRuleConfig()
     }

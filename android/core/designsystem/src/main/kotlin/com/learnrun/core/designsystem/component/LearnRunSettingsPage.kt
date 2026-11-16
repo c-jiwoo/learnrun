@@ -2,8 +2,10 @@ package com.learnrun.core.designsystem.component
 
 import androidx.annotation.DrawableRes
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
@@ -36,10 +38,15 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Canvas
+import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.Paint
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
@@ -282,12 +289,17 @@ fun LearnRunPill(
 /**
  * 이니셜 아바타. 주요 그라데이션 원 키캡에 첫 글자를 쓴다. 장식이라 이름은 옆 글자로 따로 알린다.
  * [compact]면 목록 행에 넣는 작은 크기(`avatarSmall`)로, 퍼지는 그림자 없이 lip만 둔다.
+ * [image]가 있으면(019 프로필 사진) 같은 원 키캡 안을 사진으로 채우고 첫 글자는 그리지 않는다.
+ * [onClick]이 있으면 원 안을 누르는 버튼이 되고 [onClickLabel]을 읽어 준다.
  */
 @Composable
 fun LearnRunAvatar(
     initial: String,
     modifier: Modifier = Modifier,
     compact: Boolean = false,
+    image: ImageBitmap? = null,
+    onClick: (() -> Unit)? = null,
+    onClickLabel: String? = null,
 ) {
     val colors = LearnRunTheme.colors
     val shape = LearnRunTheme.shapes.circle
@@ -297,14 +309,26 @@ fun LearnRunAvatar(
                 .size(if (compact) LearnRunTheme.sizes.avatarSmall else LearnRunTheme.sizes.avatar)
                 .keycap(shape, colors.primaryLip, if (compact) LearnRunTheme.elevation.iconKey else LearnRunTheme.elevation.primary)
                 .clip(shape)
-                .background(colors.primary.brush()),
+                .then(
+                    if (onClick !=
+                        null
+                    ) {
+                        Modifier.clickable(role = Role.Button, onClickLabel = onClickLabel, onClick = onClick)
+                    } else {
+                        Modifier
+                    },
+                ).background(colors.primary.brush()),
         contentAlignment = Alignment.Center,
     ) {
-        Text(
-            text = initial,
-            style = if (compact) LearnRunTheme.typography.headlineSmall else LearnRunTheme.typography.display,
-            color = colors.onAccent,
-        )
+        if (image != null) {
+            Image(bitmap = image, contentDescription = null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
+        } else {
+            Text(
+                text = initial,
+                style = if (compact) LearnRunTheme.typography.headlineSmall else LearnRunTheme.typography.display,
+                color = colors.onAccent,
+            )
+        }
     }
 }
 
@@ -440,6 +464,7 @@ private fun LearnRunSettingsPartsPreview() {
     PreviewScreen {
         Row(horizontalArrangement = Arrangement.spacedBy(LearnRunTheme.spacing.sm), verticalAlignment = Alignment.CenterVertically) {
             LearnRunAvatar("지")
+            LearnRunAvatar("지", image = previewAvatarImage())
             LearnRunPill("강변 · 5단계", tone = LearnRunPillTone.INVERSE)
             LearnRunPill("직접 입력 · 10월 18일", tone = LearnRunPillTone.INFO)
             LearnRunPill("필수", small = true)
@@ -448,6 +473,22 @@ private fun LearnRunSettingsPartsPreview() {
         LearnRunCautionButton("휴대폰 설정에서 허용하기", onClick = {}, compact = true)
     }
 }
+
+// 미리보기용 사진. 두 색으로 칠한 작은 비트맵이다.
+@Composable
+private fun previewAvatarImage(): ImageBitmap {
+    val colors = LearnRunTheme.colors
+    return remember(colors) {
+        ImageBitmap(PREVIEW_AVATAR_PX, PREVIEW_AVATAR_PX).also { bitmap ->
+            val canvas = Canvas(bitmap)
+            val size = PREVIEW_AVATAR_PX.toFloat()
+            canvas.drawRect(0f, 0f, size, size, Paint().apply { color = colors.warningBackground })
+            canvas.drawCircle(Offset(size / 2, size), size / 2, Paint().apply { color = colors.success })
+        }
+    }
+}
+
+private const val PREVIEW_AVATAR_PX = 64
 
 @Preview(name = "선택 키 · 고름/안 고름/오류")
 @Composable

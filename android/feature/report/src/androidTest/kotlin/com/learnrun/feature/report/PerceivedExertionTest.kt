@@ -7,7 +7,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsNotSelected
-import androidx.compose.ui.test.assertIsSelected
+import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithTag
@@ -27,7 +27,7 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 
-// T048: 체감 강도 토끼 표정 5단계(FR-014~015). "힘들어요" → 4 저장·강조, 다른 표정으로 변경, 고르지 않고 닫기 → null, 측정 기록은 블록 없음.
+// T048·T148: 체감 강도 5단계(FR-014~015). 한 번 고르면 바꿀 수 없어 고른 값만 보인다(2026-11-16).
 // 같은 내용을 test/PerceivedExertionTest.kt에서 Robolectric으로 돌린다.
 @RunWith(AndroidJUnit4::class)
 class PerceivedExertionTest {
@@ -62,7 +62,7 @@ class PerceivedExertionTest {
     private fun option(level: Int) = composeRule.onNodeWithTag(PerceivedExertionTestTags.option(level))
 
     @Test
-    fun `힘들어요를_누르면_4를_저장하고_그_표정만_강조한다`() {
+    fun `힘들어요를_누르면_4를_저장하고_키_대신_고른_값만_보인다`() {
         show(ready())
 
         composeRule.onNodeWithText("얼마나 힘들었나요?").assertExists()
@@ -72,20 +72,18 @@ class PerceivedExertionTest {
         composeRule.onNodeWithText("힘들어요").performScrollTo().performClick()
 
         assertEquals(listOf(4), saved)
-        option(4).assertIsSelected()
-        (listOf(1, 2, 3, 5)).forEach { option(it).assertIsNotSelected() }
+        composeRule.onNodeWithTag(PerceivedExertionTestTags.CHOSEN).assertTextEquals("4 · 힘들어요")
+        (1..5).forEach { option(it).assertDoesNotExist() }
     }
 
     @Test
-    fun `이미_고른_값에서_다른_표정을_누르면_새_값으로_바뀐다`() {
-        show(ready(record(report = report(perceivedExertion = 4))))
-        option(4).assertIsSelected()
+    fun `이미_고른_기록은_고른_값만_보이고_다시_고를_키가_없다`() {
+        show(ready(record(report = report(perceivedExertion = 3))))
 
-        option(2).performScrollTo().performClick()
-
-        assertEquals(listOf(2), saved)
-        option(2).assertIsSelected()
-        option(4).assertIsNotSelected()
+        composeRule.onNodeWithTag(PerceivedExertionTestTags.CHOSEN).performScrollTo().assertTextEquals("3 · 적당해요")
+        composeRule.onAllNodesWithText("얼마나 힘들었나요?").assertCountEquals(0)
+        (1..5).forEach { option(it).assertDoesNotExist() }
+        assertTrue(saved.isEmpty())
     }
 
     @Test

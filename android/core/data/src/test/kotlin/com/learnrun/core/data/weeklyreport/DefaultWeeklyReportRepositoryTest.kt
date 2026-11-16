@@ -9,6 +9,7 @@ import com.learnrun.core.domain.port.SyncStatus
 import com.learnrun.core.domain.weeklyreport.WeeklyAi
 import com.learnrun.core.domain.weeklyreport.WeeklyPickRole
 import com.learnrun.core.domain.weeklyreport.WeeklyReportListItem
+import com.learnrun.core.domain.weeklyreport.WeeklyReportRefresh
 import com.learnrun.core.fixtures.fake.FixedClock
 import com.learnrun.core.fixtures.fake.SeededIdGenerator
 import kotlinx.coroutines.CoroutineScope
@@ -233,12 +234,19 @@ class DefaultWeeklyReportRepositoryTest {
     @Test
     fun `단건 조회가 404면 아무것도 저장하지 않는다`() =
         runTest {
-            repository.refresh(WEEK_1)
+            assertEquals(WeeklyReportRefresh.MISSING, repository.refresh(WEEK_1))
             assertNull(repository.observe(WEEK_1).first())
 
             api.single[WEEK_1] = view(WEEK_1)
-            repository.refresh(WEEK_1)
+            assertEquals(WeeklyReportRefresh.FOUND, repository.refresh(WEEK_1))
             assertEquals(WEEK_1, repository.observe(WEEK_1).first()!!.weekStart)
+        }
+
+    @Test
+    fun `404가 아닌 4xx는 없음이 아니라 다시 시도할 수 있는 실패다`() =
+        runTest {
+            api.missingStatus = 400
+            assertEquals(WeeklyReportRefresh.FAILED, repository.refresh(WEEK_1))
         }
 
     @Test
@@ -315,6 +323,9 @@ class DefaultWeeklyReportRepositoryTest {
         val single = mutableMapOf<LocalDate, WeeklyReportViewDto>()
         val cursors = mutableListOf<String?>()
 
+        /** 없을 때 돌려줄 상태 코드. 기본은 서버의 404 WEEKLY_REPORT_NOT_FOUND다. */
+        var missingStatus = 404
+
         override suspend fun listWeeklyReportChanges(
             cursor: String?,
             limit: Int,
@@ -325,8 +336,8 @@ class DefaultWeeklyReportRepositoryTest {
 
         override suspend fun getWeeklyReport(weekStart: LocalDate): Response<WeeklyReportViewDto> =
             single[weekStart]?.let { Response.success(it) } ?: Response.error(
-                404,
-                """{"error":{"code":"WEEKLY_REPORT_NOT_FOUND","message":"없어요","traceId":"t"}}"""
+                missingStatus,
+                """{"error":{"code":"${if (missingStatus == 404) "WEEKLY_REPORT_NOT_FOUND" else "BAD_REQUEST"}","message":"없어요","traceId":"t"}}"""
                     .toResponseBody("application/json".toMediaType()),
             )
 

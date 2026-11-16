@@ -314,6 +314,25 @@ Epic: S15P31E104-180
 
 - [x] T142 [US1] 결과·기록 상세에 이동 시간, 총 소요 시간, 근거가 있는 멈춤·일시정지, 목표·인정량·저장된 달성 여부와 종료 사유를 공통 표시한다. 러닝·워치·공유 카드의 elapsed 명칭을 총 소요 시간으로 맞추고 중첩 구간·앱 공백·옛 기록·목표 달성과 통과 판정 분리를 테스트한다. (`android/core/domain/`, `android/core/data/`, `android/core/designsystem/`, `android/feature/report/`, `android/feature/records/`, `android/feature/tracking/`, `android/wear/`) (S15P31E104-543)
 
+## Phase 10: User Story 6 - 결과 화면과 기록 상세에서 같은 내용을 같은 순서로 본다 (Priority: P1) (S15P31E104-616)
+
+**Goal**: 결과 화면과 기록 상세(기록 유지·기록 도전)를 같은 화면으로 합친다. 판정 카드는 목표 거리·목표 시간·후반 페이스 세 줄, 페이스 흐름은 3분·5분 평균 선, 경로는 판정 기준 페이스 색으로 보인다. 계산 설명은 i 버튼 설명 창으로 옮긴다(2026-11-16 결정).
+
+**Independent Test**: 같은 기록을 러닝 결과와 기록 상세에서 열어 카드 종류·순서·값이 같은지, 늘리기·줄이기 통과·실패 기록에서 판정 줄과 실패 이유가 맞는지 확인한다.
+
+- [x] T143 [US6] 경로를 판정 기준 페이스(3분 평균) 색으로 칠한다: `InRangeRatioCalculator.tone`·`PaceJudgementChart.spans`·`toneAt`, `RouteMapData.sections`, `RouteCanvas`·`KakaoRouteMap` 색 구간과 `RoutePaceLegend`, 결과 화면·기록 상세 지도에 같은 판정 그래프를 넘긴다. km 숫자 표시는 뺀다 (`android/core/domain/src/main/kotlin/com/learnrun/core/domain/report/judge/`, `android/core/designsystem/src/main/kotlin/com/learnrun/core/designsystem/route/`, `android/feature/report/src/main/kotlin/com/learnrun/feature/report/route/`, `android/app/src/main/kotlin/com/learnrun/app/map/RecordedRouteMap.kt`)
+- [x] T144 [US6] 판정 그래프에 5분 평균 선과 유지 기준·후반 페이스 기준 점선을 더하고 추세선·추세 요약·범례·출발 구간 띠를 뺀다. 후반 페이스 기준을 처음 넘은 분을 함께 계산한다 (T109 변경) (`android/core/domain/src/main/kotlin/com/learnrun/core/domain/report/judge/PaceJudgementChart.kt`, `android/core/designsystem/src/main/kotlin/com/learnrun/core/designsystem/chart/PaceFlowChart.kt`)
+- [x] T145 [P] [US6] 카드 제목 오른쪽 i 버튼과 아래에서 올라오는 설명 창을 공용 컴포넌트로 만들고 상태별 `@Preview`를 붙인다 (`android/core/designsystem/src/main/kotlin/com/learnrun/core/designsystem/component/LearnRunInfoSheet.kt`)
+- [x] T146 [US6] 결과 상태를 새 판정 카드에 맞춘다: 목표 거리·목표 시간·후반 페이스 줄과 실패 이유(완주 → 목표 페이스 유지 → 후반 페이스 → 목표 기준), 페이스 흐름 한 줄 요약, 피로도 심박수·케이던스 시계열, 기록 카드에서 총 시간·멈춤·체중 출처를 뺀다 (`android/feature/report/src/main/kotlin/com/learnrun/feature/report/ResultUiState.kt`)
+- [x] T147 [US6] 결과 화면을 새 순서로 다시 배치한다: 기록 종류 카드(날짜·XP 배지) → 기록 → 판정 → 페이스 흐름 → 달린 경로 → 피로도 → 코치 → 체감 강도 → 오늘의 한 장 → 공유하기. 디오라마 머리·큰 제목·자세히 보기·비교 대상 축하를 빼고, 판정·페이스 흐름·피로도 카드에 i 버튼 설명 창을 단다 (`android/feature/report/src/main/kotlin/com/learnrun/feature/report/ResultScreen.kt`, `android/feature/report/src/main/kotlin/com/learnrun/feature/report/ResultParts.kt`, `android/feature/report/src/main/kotlin/com/learnrun/feature/report/sections/ResultSections.kt`, `android/feature/report/src/main/res/values/strings.xml`)
+- [x] T148 [US6] 체감 강도는 한 번 고르면 바꿀 수 없게 하고, 고른 뒤에는 "3 · 적당해요"처럼 값만 보인다. 결과 화면에서 고르지 않았으면 기록 상세에서 한 번 고를 수 있다 (T052 변경) (`android/feature/report/src/main/kotlin/com/learnrun/feature/report/PerceivedExertionPicker.kt`, `android/feature/report/src/main/kotlin/com/learnrun/feature/report/UpdatePerceivedExertionUseCase.kt`)
+- [x] T149 [US6] 기록 상세에서 기록 유지·기록 도전 기록을 열면 결과 화면을 기록 상세 모드(뒤로 키, 저장 질문 없음)로 그린다. 측정 기록은 지금 011 상세를 그대로 쓴다 (`android/feature/report/src/main/kotlin/com/learnrun/feature/report/ResultScreen.kt`, `android/app/src/main/kotlin/com/learnrun/app/navigation/LearnRunNavHost.kt`, `android/app/src/main/kotlin/com/learnrun/app/MainActivity.kt`)
+- [x] T150 [US6] 결과 화면·기록 상세 테스트를 새 구성에 맞추고 에뮬레이터에서 늘리기·줄이기 통과·실패·짧은 러닝을 확인한다 (`android/feature/report/src/test/`, `android/feature/records/src/test/`, `android/app/src/test/`)
+
+**Checkpoint**: 같은 기록을 두 화면에서 열면 같은 카드가 같은 순서로 보인다.
+
+---
+
 ## Dependencies & Execution Order
 
 ### Phase 의존성

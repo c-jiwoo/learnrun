@@ -9,10 +9,16 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
+import com.learnrun.core.designsystem.component.LearnRunButtonDialog
 import com.learnrun.core.designsystem.component.LearnRunPrimaryButton
 import com.learnrun.core.designsystem.component.LearnRunTag
 import com.learnrun.core.designsystem.component.LearnRunTagTone
@@ -30,6 +36,7 @@ object AssessmentHudTestTags {
     const val HUD = "assessment_hud"
     const val STOP = "assessment_hud_stop"
     const val STOPPED = "assessment_hud_stopped"
+    const val STOP_CONFIRM = "assessment_hud_stop_confirm"
 }
 
 /**
@@ -86,11 +93,37 @@ fun AssessmentHud(
                 },
             style = MaterialTheme.typography.titleMedium,
         )
+        // 지금 끝내면 무효(이동 10분·거리 300m 미만, FR-009)라면 바로 끝내지 않고 한 번 묻는다. 기준을 채웠으면 지금처럼 바로 끝낸다(S15P31E104-575).
+        var confirmStop by rememberSaveable { mutableStateOf(false) }
+        val invalidNow = state.wouldBeInvalid
+        // 묻는 동안 기준을 채우면 "무효예요"가 틀린 말이 되므로 창을 닫는다. 다시 누르면 바로 끝난다.
+        LaunchedEffect(invalidNow) { if (!invalidNow) confirmStop = false }
         LearnRunPrimaryButton(
             text = stringResource(R.string.assessment_hud_stop),
-            onClick = onStop,
+            onClick = { if (invalidNow) confirmStop = true else onStop() },
             modifier = Modifier.heightIn(min = AssessmentDimens.primaryButtonHeight).testTag(AssessmentHudTestTags.STOP),
         )
+        if (confirmStop) {
+            val shortByMs = state.movingShortByMs
+            // 버튼은 "더 이상 못 뛰겠어요"와 같은 감싼 버튼이다. 계속 달리기가 주 버튼이고 뒤로가기·바깥 탭도 계속 달리기다.
+            LearnRunButtonDialog(
+                title = stringResource(R.string.assessment_hud_stop_confirm_title),
+                message =
+                    if (shortByMs > 0) {
+                        stringResource(R.string.assessment_hud_stop_confirm_body, durationText(shortByMs))
+                    } else {
+                        stringResource(R.string.assessment_hud_stop_confirm_distance, AssessmentRules.MIN_DISTANCE_METERS.toInt())
+                    },
+                primaryText = stringResource(R.string.assessment_hud_stop_confirm_continue),
+                onPrimary = { confirmStop = false },
+                secondaryText = stringResource(R.string.assessment_hud_stop_confirm_end),
+                onSecondary = {
+                    confirmStop = false
+                    onStop()
+                },
+                modifier = Modifier.testTag(AssessmentHudTestTags.STOP_CONFIRM),
+            )
+        }
     }
 }
 

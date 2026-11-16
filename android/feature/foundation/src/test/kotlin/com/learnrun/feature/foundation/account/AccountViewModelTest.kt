@@ -12,7 +12,9 @@ import com.learnrun.core.domain.port.DeletionChallenge
 import com.learnrun.core.domain.port.DeletionReceipt
 import com.learnrun.core.domain.port.GoalChangeInput
 import com.learnrun.core.domain.port.GoogleCredential
+import com.learnrun.core.domain.port.NicknameAvailability
 import com.learnrun.core.domain.port.Patch
+import com.learnrun.core.domain.port.ProfileAvatarRepository
 import com.learnrun.core.domain.port.ProfilePatch
 import com.learnrun.core.domain.port.ProfileRepository
 import com.learnrun.core.domain.port.Session
@@ -35,6 +37,7 @@ import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.setMain
 import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertNull
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.BeforeEach
@@ -96,8 +99,55 @@ class AccountViewModelTest {
 
         vm.onNicknameChange("  새   이름 ")
         vm.saveNickname()
-        assertEquals(listOf(ProfilePatch(nickname = Patch.Set("새 이름"))), profiles.patches)
+        assertEquals(NicknameError.CHARSET, vm.state.value.nicknameError)
+        assertTrue(profiles.patches.isEmpty())
+
+        vm.onNicknameChange("  새이름 ")
+        vm.saveNickname()
+        assertEquals(listOf(ProfilePatch(nickname = Patch.Set("새이름"))), profiles.patches)
         assertTrue(vm.state.value.nicknameSaved)
+    }
+
+    @Test
+    fun `다른 사람이 쓰는 닉네임은 저장하지 않고, 지금 내 닉네임은 묻지 않는다`() {
+        account.value = AccountSnapshot(nickname = "Runner01")
+        val asked = mutableListOf<String>()
+        val vm =
+            AccountViewModel(auth, profiles, sync, account, nicknames = { nickname ->
+                asked += nickname
+                DomainResult.Success(NicknameAvailability.TAKEN)
+            })
+
+        vm.onNicknameChange("러너02")
+        vm.saveNickname()
+        assertEquals(NicknameError.TAKEN, vm.state.value.nicknameError)
+        assertTrue(profiles.patches.isEmpty())
+
+        // 대소문자만 바꾼 내 닉네임은 서버에 묻지 않고 저장한다.
+        vm.onNicknameChange("RUNNER01")
+        vm.saveNickname()
+        assertEquals(listOf("러너02"), asked)
+        assertEquals(listOf(ProfilePatch(nickname = Patch.Set("RUNNER01"))), profiles.patches)
+    }
+
+    @Test
+    fun `닉네임 중복을 확인하지 못하면 저장하지 않고 연결 뒤 다시 하라고 알린다`() {
+        account.value = AccountSnapshot(nickname = "러너01")
+        var result: DomainResult<NicknameAvailability> = DomainResult.Failure(DomainError.Offline)
+        val vm = AccountViewModel(auth, profiles, sync, account, nicknames = { result })
+
+        vm.onNicknameChange("러너02")
+        vm.saveNickname()
+        assertEquals(AccountProblem.NICKNAME_UNCHECKED, vm.state.value.problem)
+        assertTrue(profiles.patches.isEmpty())
+        assertFalse(vm.state.value.nicknameSaved)
+
+        // 연결되면 다시 확인하고 저장한다.
+        vm.dismissProblem()
+        result = DomainResult.Success(NicknameAvailability.AVAILABLE)
+        vm.saveNickname()
+        assertEquals(listOf(ProfilePatch(nickname = Patch.Set("러너02"))), profiles.patches)
+        assertNull(vm.state.value.problem)
     }
 
     private val bodySaves = mutableListOf<ProfileBodyChange>()
@@ -159,6 +209,101 @@ class AccountViewModelTest {
             vm.state.value.bodyErrors
                 .isEmpty(),
         )
+    }
+
+    @Test
+    fun `체중을 휠로 바꿔 저장하면 새 체중 기록 한 건만 남긴다`() {
+        account.value = savedBody.copy(weightKg = 70.0)
+        val vm = bodyViewModel()
+        assertEquals("70.0", vm.state.value.body.weightKg)
+
+        vm.onWeightChange("72.5")
+        vm.saveBody()
+
+        assertEquals(listOf(ProfileBodyChange(weightKg = 72.5)), bodySaves)
+        assertTrue(vm.state.value.bodySaved)
+    }
+
+    @Test
+    fun `Health Connect 체중은 0_1kg로 보이고 그대로 두면 다시 기록하지 않는다`() {
+        account.value = savedBody.copy(weightKg = 70.1234)
+        val vm = bodyViewModel()
+        assertEquals("70.1", vm.state.value.body.weightKg)
+
+        vm.onWeightChange("70.1")
+        vm.onSexChange(Sex.MALE)
+        vm.saveBody()
+
+        assertEquals(listOf(ProfileBodyChange(sex = Patch.Set(Sex.MALE))), bodySaves)
+    }
+
+    @Test
+    fun `범위 밖 체중은 저장하지 않고 오류를 보인다`() {
+        account.value = savedBody
+        val vm = bodyViewModel()
+
+        vm.onWeightChange("201")
+        vm.saveBody()
+
+        assertEquals(setOf(BodyError.WEIGHT), vm.state.value.bodyErrors)
+        assertTrue(bodySaves.isEmpty())
+    }
+
+    private val avatars = FakeAvatars()
+
+    private fun avatarViewModel() = AccountViewModel(auth, profiles, sync, account, avatars = avatars)
+
+    @Test
+    fun `사진 주소가 있으면 사진을 받아 보이고 지우면 첫 글자로 돌아간다`() {
+        val vm = avatarViewModel()
+        assertEquals(1, avatars.refreshes)
+        assertNull(vm.state.value.avatar)
+
+        account.value = AccountSnapshot(nickname = "러너", avatarUrl = "/api/v1/me/avatar?v=1")
+        assertEquals(
+            "/api/v1/me/avatar?v=1",
+            vm.state.value.avatar
+                ?.url,
+        )
+
+        account.value = AccountSnapshot(nickname = "러너")
+        assertNull(vm.state.value.avatar)
+    }
+
+    @Test
+    fun `사진 올리기에 실패하면 이유를 알리고 이전 사진을 둔다`() {
+        account.value = AccountSnapshot(nickname = "러너", avatarUrl = "/api/v1/me/avatar?v=1")
+        val vm = avatarViewModel()
+        vm.openAvatarMenu()
+
+        avatars.uploadResult = DomainResult.Failure(DomainError.Offline)
+        vm.uploadAvatar(byteArrayOf(1))
+        assertEquals(AvatarProblem.OFFLINE, vm.state.value.avatarProblem)
+        assertTrue(!vm.state.value.avatarMenu)
+        assertEquals(
+            "/api/v1/me/avatar?v=1",
+            vm.state.value.avatar
+                ?.url,
+        )
+
+        avatars.uploadResult = DomainResult.Failure(DomainError.Validation(ProfileAvatarRepository.TOO_LARGE))
+        vm.uploadAvatar(byteArrayOf(1))
+        assertEquals(AvatarProblem.TOO_LARGE, vm.state.value.avatarProblem)
+
+        avatars.uploadResult = DomainResult.Success(Unit)
+        vm.uploadAvatar(byteArrayOf(2))
+        assertNull(vm.state.value.avatarProblem)
+        assertEquals(3, avatars.uploads)
+    }
+
+    @Test
+    fun `열 수 없는 사진은 올리지 않고 알린다`() {
+        val vm = avatarViewModel()
+
+        vm.onAvatarUnreadable()
+
+        assertEquals(AvatarProblem.UNREADABLE, vm.state.value.avatarProblem)
+        assertEquals(0, avatars.uploads)
     }
 
     @Test
@@ -433,5 +578,25 @@ class AccountViewModelTest {
 
     private companion object {
         val USER_ID = Id(UUID.fromString("11111111-1111-4111-8111-111111111111"))
+    }
+}
+
+private class FakeAvatars : ProfileAvatarRepository {
+    var refreshes = 0
+    var uploads = 0
+    var uploadResult: DomainResult<Unit> = DomainResult.Success(Unit)
+
+    override suspend fun image(url: String): ByteArray = url.toByteArray()
+
+    override suspend fun upload(jpeg: ByteArray): DomainResult<Unit> {
+        uploads++
+        return uploadResult
+    }
+
+    override suspend fun delete(): DomainResult<Unit> = DomainResult.Success(Unit)
+
+    override suspend fun refresh(): DomainResult<Unit> {
+        refreshes++
+        return DomainResult.Success(Unit)
     }
 }

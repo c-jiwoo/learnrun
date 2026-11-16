@@ -37,10 +37,12 @@ import com.learnrun.core.designsystem.component.LearnRunTextField
 import com.learnrun.core.designsystem.component.LearnRunTextLink
 import com.learnrun.core.designsystem.format.topicParticle
 import com.learnrun.core.designsystem.theme.LearnRunTheme
+import com.learnrun.core.domain.input.InputFilters
 import com.learnrun.core.domain.model.Axis
 import com.learnrun.core.domain.model.Goal
 import com.learnrun.core.domain.model.PaceRange
 import com.learnrun.core.domain.model.stage.JourneyKind
+import com.learnrun.core.domain.onboarding.OnboardingRules
 import com.learnrun.core.domain.stage.JourneyGoalRange
 import com.learnrun.core.domain.stage.JourneyGoalSteps
 import com.learnrun.core.domain.stage.JourneyGoalUnit
@@ -309,7 +311,9 @@ private fun GoalInputs(
             suffix = stringResource(if (duration) R.string.next_goal_unit_minutes else R.string.next_goal_unit_km),
             errorText =
                 stringResource(R.string.next_goal_fixed_invalid).takeIf { state.inputError == NextGoalInputError.FIXED_INVALID },
-            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+            // 입력 순간 범위를 막는다(019 FR-001). 시간 120분, 거리 42.195km(소수 넷째 자리, 하프 21.0975)까지다.
+            inputFilter = if (duration) FIXED_MINUTES_FILTER else FIXED_KM_FILTER,
+            keyboardOptions = KeyboardOptions(keyboardType = if (duration) KeyboardType.Number else KeyboardType.Decimal),
             modifier = Modifier.testTag("next_goal_fixed"),
         )
     }
@@ -507,3 +511,6 @@ private fun NextGoalLongBreakPreview() {
 private fun NextGoalOutOfRangePreview() {
     NextGoalPreviewFrame(NextGoalUiState(loading = false, fixedText = "200", error = NextGoalError.OUT_OF_RANGE))
 }
+
+private val FIXED_MINUTES_FILTER = InputFilters.intRange(OnboardingRules.DURATION_MINUTES.last)
+private val FIXED_KM_FILTER = InputFilters.decimalRange(OnboardingRules.DISTANCE_RANGE_METERS.endInclusive / 1_000.0, 4)

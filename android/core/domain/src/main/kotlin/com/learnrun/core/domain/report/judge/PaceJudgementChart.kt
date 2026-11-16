@@ -4,10 +4,10 @@ import com.learnrun.core.domain.model.run.ElevationProfile
 import com.learnrun.core.domain.model.run.RunKind
 import com.learnrun.core.domain.model.run.RunStartSnapshot
 import com.learnrun.core.domain.model.run.Tracking
-import com.learnrun.core.domain.report.MinutePace
 import com.learnrun.core.domain.report.MinutePaceSeries
 import com.learnrun.core.domain.report.ReportRules
 import com.learnrun.core.domain.report.gap.FinalGapResolver
+import java.time.Instant
 
 /**
  * 판정 그래프(spec FR-041, T109). 판정과 같은 1분 창·이동 평균으로 "왜 이런 판정이 나왔는지"를 보여 준다.
@@ -15,12 +15,15 @@ import com.learnrun.core.domain.report.gap.FinalGapResolver
  * 같은 기록이면 같은 그림이다. 확정된 판정 값은 바꾸지 않는다.
  *
  * @property points 창마다 판정에 쓴 이동 평균 페이스. [Point.judged]가 false면 출발 구간이라 판정에서 뺀 창이다.
+ *   [Point.longPaceSecPerKm]은 깊이 가드에 쓴 긴 이동 평균(5분)이다.
  *   이동 시간이 [MIN_POINT_MS]보다 짧은 창(러닝 끝 몇 초 등)은 페이스가 크게 튀어 점에서 뺀다. 판정 값에는 그대로 들어간다.
  * @property smoothingMinutes 선의 이동 평균 길이(분). 새 규칙은 3, 옛 규칙 기록은 1이다. 범례 이름에 쓴다.
  * @property startExcludedUntilMinute 출발 구간이 끝나는 이동 시간(분). 빼지 않았으면 null.
  * @property collapseLimitSecPerKm 깊이 가드 경계. 5분 평균이 이보다 느려지면 실패다.
- * @property trend 판정 구간 추세선. 판정 구간이 [MIN_TREND_WINDOWS]분보다 짧으면 null.
  * @property collapsed 깊이 가드에 걸렸는지. 판정 결과와 같다.
+ * @property collapseStartMinute 판정 구간에서 5분 평균이 [collapseLimitSecPerKm]을 처음 넘은 창의 이동 시간(분). 넘지 않았으면 null.
+ * @property spans 판정 창마다 실제 시각 범위와 목표 범위 대비 상태. 경로 지도가 같은 기준으로 선 색을 칠한다.
+ *   [points]와 달리 짧은 창도 판정에 들어가므로 뺀 창 없이 모두 담는다.
  */
 data class PaceJudgementChart(
     val points: List<Point>,
@@ -30,34 +33,43 @@ data class PaceJudgementChart(
     val slowLimitSecPerKm: Double,
     val collapseLimitSecPerKm: Double,
     val startExcludedUntilMinute: Double?,
-    val trend: Trend?,
     val collapsed: Boolean,
+    val collapseStartMinute: Double? = null,
+    val spans: List<Span> = emptyList(),
 ) {
+    /** [startAt]부터 [endAt]까지 달린 판정 창 하나. [tone]이 null이면 출발 구간이라 판정에서 뺀 창이다. */
+    data class Span(
+        val startAt: Instant,
+        val endAt: Instant,
+        val tone: PaceTone?,
+    )
+
+    /** [at]이 들어 있는 창의 상태. 어느 창에도 없거나(일시정지 등) 판정에서 뺀 창이면 null이다. */
+    fun toneAt(at: Instant): PaceTone? {
+        var low = 0
+        var high = spans.lastIndex
+        while (low <= high) {
+            val mid = (low + high) ushr 1
+            val span = spans[mid]
+            when {
+                at.isBefore(span.startAt) -> high = mid - 1
+                at.isAfter(span.endAt) -> low = mid + 1
+                else -> return span.tone
+            }
+        }
+        return null
+    }
+
     data class Point(
         val minute: Double,
         val paceSecPerKm: Double,
         val judged: Boolean,
+        val longPaceSecPerKm: Double? = null,
     )
-
-    /**
-     * 판정 구간 속도에 맞춘 직선(Theil–Sen, 튀는 창에 덜 끌린다)의 시작·끝 페이스.
-     * [slowdownRatio]는 끝 속도가 시작보다 느려진 비율이다. 0.06이면 6% 느려졌고, 음수면 빨라졌다.
-     */
-    data class Trend(
-        val startMinute: Double,
-        val startPaceSecPerKm: Double,
-        val endMinute: Double,
-        val endPaceSecPerKm: Double,
-    ) {
-        val slowdownRatio: Double get() = 1 - startPaceSecPerKm / endPaceSecPerKm
-    }
 
     companion object {
         /** 그래프를 그리는 최소 창 수. 이보다 짧은 기록은 선 하나로 흐름을 말하기 어렵다. */
         const val MIN_WINDOWS = 3
-
-        /** 추세선을 그리는 최소 판정 창 수(분). */
-        const val MIN_TREND_WINDOWS = 10
 
         /** 그래프 점으로 그리는 창의 최소 이동 시간. 이보다 짧은 창은 GPS 몇 점으로 페이스를 내서 크게 튄다. */
         const val MIN_POINT_MS = 30_000L
@@ -94,7 +106,7 @@ object PaceJudgementChartBuilder {
                     val mid = (elapsedMs + item.window.movingMs / 2.0) / MS_PER_MINUTE
                     elapsedMs += item.window.movingMs
                     if (!item.judged) excludedUntil = elapsedMs / MS_PER_MINUTE
-                    PaceJudgementChart.Point(mid, item.smoothedPaceSecPerKm, item.judged) to item
+                    PaceJudgementChart.Point(mid, item.smoothedPaceSecPerKm, item.judged, item.longSmoothedPaceSecPerKm) to item
                 }.filter { (_, item) -> item.window.movingMs >= PaceJudgementChart.MIN_POINT_MS }
         if (placed.size < PaceJudgementChart.MIN_WINDOWS) return null
         val points = placed.map { it.first }
@@ -107,8 +119,21 @@ object PaceJudgementChartBuilder {
             slowLimitSecPerKm = target.slowSecPerKm + windowRules.slowToleranceSecPerKm,
             collapseLimitSecPerKm = collapseLimit,
             startExcludedUntilMinute = excludedUntil,
-            trend = trendOf(placed.filter { (_, item) -> item.judged }.map { (point, item) -> point.minute to item.window }),
             collapsed = series.filter { it.judged }.any { it.longSmoothedPaceSecPerKm > collapseLimit },
+            collapseStartMinute =
+                placed
+                    .firstOrNull { (_, item) ->
+                        item.judged && item.longSmoothedPaceSecPerKm > collapseLimit
+                    }?.first
+                    ?.minute,
+            spans =
+                series.map {
+                    PaceJudgementChart.Span(
+                        it.window.startAt,
+                        it.window.endAt,
+                        InRangeRatioCalculator.tone(it, target, windowRules),
+                    )
+                },
         )
     }
 
@@ -129,30 +154,6 @@ object PaceJudgementChartBuilder {
             ?.groupValues
             ?.drop(1)
             ?.map(String::toInt)
-
-    // 1분 창 속도(m/s)에 Theil–Sen 직선을 맞춘다. 페이스가 아니라 속도로 맞춰야 느린 쪽 잡음에 덜 휘둘린다.
-    private fun trendOf(windows: List<Pair<Double, MinutePace>>): PaceJudgementChart.Trend? {
-        if (windows.size < PaceJudgementChart.MIN_TREND_WINDOWS) return null
-        val xs = windows.map { it.first }
-        val ys = windows.map { (_, w) -> 1_000.0 / w.paceSecPerKm!! }
-        val slopes =
-            buildList {
-                for (i in xs.indices) for (j in i + 1 until xs.size) if (xs[j] != xs[i]) add((ys[j] - ys[i]) / (xs[j] - xs[i]))
-            }
-        if (slopes.isEmpty()) return null
-        val slope = slopes.median()
-        val intercept = xs.indices.map { ys[it] - slope * xs[it] }.median()
-        val startSpeed = intercept + slope * xs.first()
-        val endSpeed = intercept + slope * xs.last()
-        if (startSpeed <= 0 || endSpeed <= 0) return null
-        return PaceJudgementChart.Trend(xs.first(), 1_000.0 / startSpeed, xs.last(), 1_000.0 / endSpeed)
-    }
-
-    private fun List<Double>.median(): Double {
-        val sorted = sorted()
-        val mid = sorted.size / 2
-        return if (sorted.size % 2 == 1) sorted[mid] else (sorted[mid - 1] + sorted[mid]) / 2
-    }
 
     private const val MS_PER_MINUTE = 60_000.0
 }

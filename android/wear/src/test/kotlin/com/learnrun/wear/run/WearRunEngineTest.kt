@@ -182,6 +182,43 @@ class WearRunEngineTest {
         assertTrue(error <= 0.03, "거리 오차 ${error * 100}%")
     }
 
+    // S15P31E104-602: 끊긴 앞뒤의 선 점이나 정확도 나쁜 점의 속도 0으로 공백까지 멈춤을 확정하지 않는다(휴대폰과 같다).
+    @Test
+    fun `끊긴 앞뒤의 선 점과 정확도 나쁜 점으로는 멈춤 구간을 만들지 않는다`() {
+        val clean =
+            TrackReplaySource.legs(
+                ReplayStream.SIGNAL_WAIT_30S,
+                listOf(
+                    TrackReplaySource.Leg(60, 2.5, 90.0),
+                    TrackReplaySource.Leg(41, 0.0, 90.0, spm = 0.0),
+                    TrackReplaySource.Leg(30, 0.0, 90.0),
+                    TrackReplaySource.Leg(60, 2.5, 90.0),
+                ),
+                jitterMeters = 1.0,
+            )
+        // 61~99초는 위치가 없고, 101~130초는 정확도 40m에 속도 0인 점만 온다.
+        val track =
+            ReplayTrack(
+                stream = clean.stream,
+                durationMs = clean.durationMs,
+                fixes =
+                    clean.fixes
+                        .filterNot { it.elapsedRealtimeNanos / second in 61L..99L }
+                        .map { if (it.elapsedRealtimeNanos / second in 101L..130L) it.copy(accuracyMeters = 40.0) else it },
+                steps = clean.steps,
+                pressure = clean.pressure,
+                weather = clean.weather,
+                expectedDistanceMeters = clean.expectedDistanceMeters,
+            )
+        val engine = engine()
+
+        engine.replay(track)
+        val tracking = engine.finish((track.durationMs / 1_000) * second, FinishReason.USER)
+
+        assertTrue(tracking.segments.none { it.kind == TrackSegmentKind.STOPPED_EXCLUDED })
+        assertEquals(tracking.elapsedMs, tracking.movingMs)
+    }
+
     @Test
     fun `빠름이 10초 이어지면 빠름 진동, 범위로 돌아와 10초 머물면 범위 안 진동을 낸다`() {
         val track = load(ReplayStream.SPRINT_THEN_EASY)

@@ -32,6 +32,7 @@ sealed interface LadderRecommendUiState {
      * [goalInputRange]가 있으면 후보 대신 범위 안 값을 [directInput]으로 넣을 수 있다. 유효한 값이면 [selectedIntermediate]가 그 값이고,
      * 범위 밖이면 [directInputError]가 있고 [selectedIntermediate]는 null이라 "시작"을 막는다.
      * [unreachableNotice]는 늘리기·줄이기에서 넣은 최종 목표가 이번 여정에서 닿지 않아 후보와 다를 때다.
+     * [easierNotice]는 넣은 최종 목표가 1단계보다 어렵지 않아 닿을 수 있는 후보로 바꿨을 때다(S15P31E104-614). 두 안내는 함께 켜지지 않는다.
      * [reassessment]면 새 여정 제안이고 [applyAxis]·[applyGoal]을 함께 보여 준다(FR-019).
      */
     data class Ready(
@@ -52,6 +53,7 @@ sealed interface LadderRecommendUiState {
         val directInput: String = "",
         val directInputError: JourneyGoalInputError? = null,
         val unreachableNotice: Boolean = false,
+        val easierNotice: Boolean = false,
         // 늘리기·줄이기 여정 목표 +/− 조절기 값(004 FR-010, 2026-11-10). 있으면 후보·직접 입력 대신 이 값 중에서 고른다.
         val goalSteps: JourneyGoalSteps? = null,
     ) : LadderRecommendUiState {
@@ -186,6 +188,7 @@ class LadderRecommendViewModel(
                 choosing = false,
                 goalInputRange = range,
                 unreachableNotice = recommendation?.let { unreachable(it.kind, it.finalTarget, default) } == true,
+                easierNotice = recommendation?.let { easierThanFirst(it.kind, it.finalTarget, it.firstGoal, default) } == true,
                 goalSteps = steps,
             )
         // 넣던 직접 입력은 새 범위로 다시 검사한다.
@@ -234,6 +237,36 @@ class LadderRecommendViewModel(
                 val target = finalTarget.targetTimeMs ?: return false
                 val reachable = candidate.targetTimeMs ?: return false
                 target < reachable
+            }
+
+            JourneyKind.HOLD -> {
+                false
+            }
+        }
+    }
+
+    /**
+     * 늘리기·줄이기에서 넣은 최종 목표가 1단계보다 어렵지 않아 004가 닿을 수 있는 후보로 바꿨으면 true다(S15P31E104-614).
+     * 늘리기는 목표 거리가 1단계 거리 이하, 줄이기는 목표 기록이 1단계 기록 이상일 때다. 후보가 넣은 값과 같으면 false다.
+     */
+    private fun easierThanFirst(
+        kind: JourneyKind,
+        finalTarget: Goal?,
+        first: Goal,
+        candidate: Goal?,
+    ): Boolean {
+        if (finalTarget == null || candidate == null) return false
+        return when (kind) {
+            JourneyKind.EXTEND -> {
+                val target = finalTarget.distanceMeters ?: return false
+                val firstDistance = first.distanceMeters ?: return false
+                target <= firstDistance && candidate.distanceMeters != target
+            }
+
+            JourneyKind.REDUCE -> {
+                val target = finalTarget.targetTimeMs ?: return false
+                val firstRecord = first.targetTimeMs ?: return false
+                target >= firstRecord && candidate.targetTimeMs != target
             }
 
             JourneyKind.HOLD -> {

@@ -30,6 +30,8 @@
     <string name="run_pause">일시정지</string>
     <string name="run_resume">다시 달리기</string>
     <string name="run_finish_hold">길게 눌러 종료</string>
+    <!-- 종료 키를 짧게 눌렀을 때 키 위에 잠깐 띄우는 안내(S15P31E104-575). -->
+    <string name="run_finish_hold_hint">길게 눌러 끝내요</string>
     <string name="run_distance">거리</string>
     <string name="run_pace_target">목표</string>
     <string name="run_pace_range">%1$s~%2$s</string>
@@ -91,9 +93,12 @@
     <string name="run_end_body_emphasis">실패</string>
     <string name="run_end_body_emphasis_maintenance">미완료</string>
     <string name="run_end_body_suffix">로 저장돼요.</string>
+    <!-- 이동 시간이 워밍업에 못 미치면 저장하지 않으므로(009 FR-006) 미완료·실패 저장 문구 대신 쓴다. 규칙 숫자는 넣지 않는다(S15P31E104-575). -->
+    <string name="run_end_body_discard">지금 끝내면 이 기록은 저장되지 않아요</string>
     <string name="run_end_body_assessment">지금 끝내면 여기까지 잰 값으로 측정이 끝나요. 이동 시간 %1$d분, 거리 %2$dm를 못 채우면 무효라 다시 재야 해요.</string>
     <string name="run_end_status_assessment">확인하는 동안에도 기록은 이어져요.</string>
-    <string name="run_end_goal">목표 %1$s</string>
+    <!-- designsystem의 run_end_goal(종료 사유)과 이름이 겹치면 앱에서 한쪽 값이 덮인다(S15P31E104-581). -->
+    <string name="run_end_confirm_goal">목표 %1$s</string>
     <string name="run_end_left">%1$s만 더 이어 달리면 돼요</string>
     <string name="run_end_status">확인하는 동안에도 기록은 이어져요. 목표 전에 끝내면 이번 XP는 없어요.</string>
     <string name="run_end_hold">길게 눌러 종료</string>
@@ -146,9 +151,9 @@
     <string name="run_paused_resume_title">잠깐 멈췄어요</string>
     <!-- 버티기 쉬는 시간 제한(006 FR-044). 멈춤·일시정지가 30초 이어지면 자동으로 끝난다. -->
     <string name="run_paused_rest_title">%1$d초 뒤 러닝이 끝나요</string>
-    <string name="run_paused_rest_notice">30초 넘게 멈추면 러닝이 자동으로 끝나요. 그 전에 다시 달리면 이어서 세요.</string>
+    <string name="run_paused_rest_notice">30초 넘게 멈추면 러닝이 자동으로 끝나요. 그 전에 다시 달리면 이어서 세어요.</string>
     <string name="run_stopped_rest">멈췄어요 · %1$d초 뒤 종료</string>
-    <string name="run_streak_continues">다시 달리면 이어서 세요</string>
+    <string name="run_streak_continues">다시 달리면 이어서 세어요</string>
     <string name="run_distance_value">%1$skm</string>
     <string name="run_object_eul">%1$s을</string>
     <string name="run_object_reul">%1$s를</string>

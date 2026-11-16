@@ -65,6 +65,7 @@ import com.learnrun.core.designsystem.component.LearnRunSecondaryButton
 import com.learnrun.core.designsystem.component.LearnRunStatusPill
 import com.learnrun.core.designsystem.component.LearnRunStatusPillTone
 import com.learnrun.core.designsystem.component.LearnRunTopBar
+import com.learnrun.core.designsystem.component.LocalNavIslandInset
 import com.learnrun.core.designsystem.component.diorama.Island
 import com.learnrun.core.designsystem.component.diorama.IslandDetail
 import com.learnrun.core.designsystem.component.diorama.MiniIslandTile
@@ -174,7 +175,13 @@ fun AlbumScreen(
                 // 위에 붙는 달 카드가 상태바 밑으로 들어가지 않게 목록 전체를 상태바 아래에서 시작한다.
                 .statusBarsPadding()
                 .testTag("album_list"),
-        contentPadding = PaddingValues(start = spacing.screenHorizontal, end = spacing.screenHorizontal, bottom = spacing.xxl),
+        // 하단 메뉴 아일랜드가 본문 위에 떠 있으므로 마지막 내용이 아일랜드에 가리지 않게 그 높이만큼 더 띄운다.
+        contentPadding =
+            PaddingValues(
+                start = spacing.screenHorizontal,
+                end = spacing.screenHorizontal,
+                bottom = spacing.xxl + LocalNavIslandInset.current,
+            ),
         verticalArrangement = Arrangement.spacedBy(spacing.md),
     ) {
         item {
@@ -303,7 +310,6 @@ private fun AlbumCell(
     val colors = LearnRunTheme.colors
     val spacing = LearnRunTheme.spacing
     val shape = LearnRunTheme.shapes.iconTile
-    val photo = rememberCellPhoto(cell.photoPath)
     val label =
         stringResource(
             R.string.album_cell_label,
@@ -341,28 +347,9 @@ private fun AlbumCell(
                 .aspectRatio(CELL_RATIO)
                 .keycap(shape, colors.cardLip, LearnRunTheme.elevation.option)
                 .then(if (cell.isToday) Modifier.border(LearnRunTheme.sizes.selectionBorder, colors.primary.mid, shape) else Modifier)
-                .clip(shape)
-                .background(LearnRunTheme.zones.forStage(cell.stageNumber).skyBrush()),
+                .clip(shape),
         ) {
-            if (photo != null) {
-                Image(
-                    bitmap = photo,
-                    contentDescription = null,
-                    contentScale = ContentScale.Crop,
-                    modifier = Modifier.fillMaxSize().testTag("album_photo_${cell.localDate}"),
-                )
-            } else {
-                Island(
-                    stage = cell.stageNumber,
-                    detail = IslandDetail.FULL,
-                    modifier =
-                        Modifier
-                            .fillMaxWidth(ISLAND_WIDTH_FRACTION)
-                            .aspectRatio(ISLAND_RATIO)
-                            .align(BiasAlignment(0f, ISLAND_BIAS_Y))
-                            .testTag("album_island_${cell.localDate}"),
-                )
-            }
+            AlbumThumbnail(cell, Modifier.fillMaxSize())
             LearnRunStatusPill(
                 stringResource(R.string.album_cell_date, cell.localDate.monthValue, cell.localDate.dayOfMonth),
                 Modifier.align(Alignment.TopStart).padding(spacing.xs),
@@ -381,6 +368,39 @@ private val thumbnails =
             value: ImageBitmap,
         ): Int = value.width * value.height * BYTES_PER_PIXEL
     }
+
+/**
+ * 앨범 칸 그림. 그날 스테이지 하늘 위에 사진 카드의 사진만 담은 이미지를, 없으면 스테이지 섬을 고정 자리·크기로 그린다.
+ * 러닝 앨범 칸과 기록 탭 앨범 카드가 같이 쓴다.
+ */
+@Composable
+internal fun AlbumThumbnail(
+    cell: AlbumDayCell,
+    modifier: Modifier = Modifier,
+) {
+    val photo = rememberCellPhoto(cell.photoPath)
+    Box(modifier.background(LearnRunTheme.zones.forStage(cell.stageNumber).skyBrush())) {
+        if (photo != null) {
+            Image(
+                bitmap = photo,
+                contentDescription = null,
+                contentScale = ContentScale.Crop,
+                modifier = Modifier.fillMaxSize().testTag("album_photo_${cell.localDate}"),
+            )
+        } else {
+            Island(
+                stage = cell.stageNumber,
+                detail = IslandDetail.FULL,
+                modifier =
+                    Modifier
+                        .fillMaxWidth(ISLAND_WIDTH_FRACTION)
+                        .aspectRatio(ISLAND_RATIO)
+                        .align(BiasAlignment(0f, ISLAND_BIAS_Y))
+                        .testTag("album_island_${cell.localDate}"),
+            )
+        }
+    }
+}
 
 /** 칸 사진. 파일이 없거나 읽지 못하면 null이라 섬을 그린다. 원본보다 줄여 읽는다. */
 @Composable

@@ -61,8 +61,10 @@
 | `LearnRunStepProgress` | 첫 실행 진행 막대와 단계 수 알약 | 있음 |
 | `LearnRunChoiceCard` / `LearnRunChoiceRow` / `LearnRunRadioMark` / `LearnRunCheckBox` / `LearnRunChoiceChip` | 하나만 고르는 선택 카드·줄, 라디오·체크 표시, 작은 선택 칩 | 있음 |
 | `LearnRunTextField` | 한 줄 입력 칸: 쉴 때 오목, 초점이면 테두리·lip·바깥 링 | 있음 |
-| `LearnRunWheelPicker` / `LearnRunNumberWheelSheet` | 위아래로 굴려 고르는 휠(한 열), 정수·소수 두 열 휠과 단위를 담은 하단 시트(키·몸무게·체중 기록) | 만들 것 |
-| `LearnRunTimeWheel` / `LearnRunTimeInputSheet` | 오전/오후·시·분 세 열 휠, "휠 / 직접 입력" 탭이 있는 알림 시간 시트 | 만들 것 |
+| `LearnRunWheelPicker` / `LearnRunNumberWheel` / `LearnRunNumberWheelSheet` / `LearnRunNumberWheelModalSheet` | 위아래로 굴려 고르는 휠(한 열), 정수·소수 두 열 휠과 단위를 담은 하단 시트(키·몸무게·체중 기록). 화면 맨 위 레이어를 둘 수 없는 곳(스크롤 화면, 대화 창 위)은 창 위에 띄우는 Modal 시트를 쓴다 | 있음 |
+| `LearnRunDateWheel` / `LearnRunDateWheelModalSheet` | 연·월·일 세 열 휠과 창 위 시트(011 체중 기록 날짜). 범위 밖 날짜는 열에 나오지 않고, 미래를 막을 때는 끝을 오늘로 준다 | 있음 |
+| `LearnRunPickerField` | 직접 치지 않고 눌러서 휠·선택기 시트를 여는 칸. 쉬고 있는 `LearnRunTextField`와 같은 면·테두리, 값이 없으면 placeholder를 `textDisabled`로 | 있음 |
+| `LearnRunTimeWheel` / `LearnRunTimeInputPanel` / `LearnRunTimeInputSheet` / `LearnRunTimeInputModalSheet` | 오전/오후·시·분 세 열 휠, "휠 / 직접 입력" 탭이 있는 알림 시간 시트. 직접 입력 필터는 쓰는 쪽이 `InputFilters.hour12`·`minute`를 넘긴다 | 있음 |
 | `JourneyGoalPicker` | 여정 목표 고르기(003 측정 결과, 004 다음 목표 정하기, 002 설정 목표). 제목·설명·경고 한 줄(있을 때만), `LearnRunChoiceRow` 후보 줄(늘리기·줄이기는 하나, 버티기는 이정표 여러 개), 아래 `LearnRunTextField` 직접 입력 칸(기록·시간 분, 거리 0.1km)과 범위 안내 `caption` | 있음 |
 | `LearnRunSquareKey` | 아이콘만 있는 네모 키캡(주간 빈도 −/+) | 있음 |
 | `LearnRunIconTile` | 그라데이션 아이콘 타일(권한·배터리 안내) | 있음 |
@@ -78,7 +80,7 @@
 - 크기·간격·반경은 dp, 글자 크기는 sp로 쓴다.
 - `MaterialTheme`에도 같은 색과 글꼴을 연결해 두었다. 공용 컴포넌트 내부에서 Material을 쓸 때도 같은 테마를 따른다.
 - Android Studio에서 `LearnRunThemeCatalog.kt`의 색·지형·글자 프리뷰를 확인한다.
-- 다크 모드는 디자인 전이다. 어두운 모드에서는 Material 색만 임시 팔레트로 바뀌고 커스텀 토큰은 디오라마 값을 유지한다.
+- 다크 모드는 디자인 전이다. 출시 버전은 기기 다크 모드와 관계없이 라이트로 고정한다(2026-11-13, S15P31E104-578). `LearnRunTheme`의 `darkTheme` 기본값은 `false`이고, 상태바·내비게이션 바 아이콘도 어둡게 고정한다. 임시 다크 팔레트(Material 색만 바뀌고 커스텀 토큰은 디오라마 값 유지)는 `darkTheme = true`로 프리뷰할 때만 쓴다.
 
 ```kotlin
 LearnRunTheme {
@@ -443,6 +445,7 @@ LearnRunTheme {
 | `routeLine` | 4 |
 | `routeMarker` | 12 |
 | `chartHeight` | 200 |
+| `chartCompactHeight` | 120 |
 | `chartStroke` | 2 |
 | `chartMarker` | 8 |
 | `recordScene` | 230 |
@@ -470,7 +473,7 @@ LearnRunTheme {
 | `CAUTION` | `warningBackground` | 맞바람 안내 구간 |
 | `FATIGUE` | `paceFast.background` | 피로 시작 이후 |
 
-`avatar`는 설정 프로필 카드·프로필 화면의 이니셜 아바타다. `avatarSmall`은 친구 목록·요청 행처럼 목록 행 앞에 두는 작은 이니셜 아바타다. 설정 하위 화면 머리 소품은 권한 소품까지 모두 높이 `settingsHeader` 칸 가운데에 `settingsObject` 크기로 세우고, 탈퇴 시트의 휴지통은 `settingsObjectLarge`로 그리고 그 칸 높이는 `settingsObjectSmall`에 `spacing.xxs`를 더한다.
+`avatar`는 설정 프로필 카드·프로필 화면의 이니셜 아바타다. 프로필 사진이 있으면(019) 같은 원 키캡 안을 사진으로 가운데 맞춰 채우고(Crop) 첫 글자는 그리지 않는다. 사진은 본인 화면(설정 프로필 카드·프로필)에만 보인다. `avatarSmall`은 친구 목록·요청 행처럼 목록 행 앞에 두는 작은 이니셜 아바타다. 설정 하위 화면 머리 소품은 권한 소품까지 모두 높이 `settingsHeader` 칸 가운데에 `settingsObject` 크기로 세우고, 탈퇴 시트의 휴지통은 `settingsObjectLarge`로 그리고 그 칸 높이는 `settingsObjectSmall`에 `spacing.xxs`를 더한다.
 
 휠 피커(`LearnRunWheelPicker`)는 한 줄 높이 `wheelRow`에 보이는 줄 5개(가운데가 선택 줄)라 열 높이가 `wheelRow`의 다섯 배다. 선택 줄은 `surfaceSunken` 바탕·`shapes.inset`으로 열 뒤에 깔고, 위아래 두 줄은 `surface`에서 투명으로 가는 세로 그라데이션으로 흐리게 덮는다. 선택 줄 글자는 `typography.title`·`textPrimary`, 나머지 줄은 `typography.body`·`textSecondary`다. 열 사이 간격은 `spacing.sm`, 단위 글자는 `typography.label`·`textSecondary`로 열 오른쪽에 둔다. 손을 떼면 가장 가까운 줄에 맞춰 멈춘다(snap). 접근성 서비스에는 지금 값과 늘리기·줄이기 동작을 준다.
 
@@ -577,7 +580,11 @@ tailnet 전용 어드민 웹(`web/app/(console)/admin`)은 Figma 시안 없이 �
 
 ### 판정 그래프 (S15P31E104-434)
 
-결과 화면 판정 줄 아래와 기록 상세의 "페이스 흐름" 카드(`PaceFlowChart`)는 `LearnRunCard` 안에 제목(`typography.label`·`textPrimary`), 추세 한 줄 요약(`typography.body`·`textPrimary`, 어절 단위 줄바꿈), 선 차트(`sizes.chartHeight`), 범례를 `spacing.sm` 간격으로 쌓는다. 3분 평균 페이스는 `ChartColor.PRIMARY` 곡선, 추세선은 `ChartColor.NEUTRAL` 직선이다. 목표 페이스 범위는 `ChartBandColor.TARGET` 가로 띠, 판정에서 뺀 출발 구간은 `ChartBandColor.NEUTRAL` 세로 띠다. 세로축은 페이스라 작은 값이 위다. 선 범례는 `sizes.icon` 폭에 `sizes.chartStroke` 두께 막대, 띠 범례는 `ChartBandLegendItem`을 쓴다. 새 토큰은 없다.
+결과 화면·기록 상세의 "페이스 흐름" 카드(`PaceFlowChart`, 2026-11-16 변경)는 `LearnRunCard` 안에 제목 줄(`LearnRunInfoCardTitle`), 한 줄 요약(`typography.body`·`textPrimary`), 선 차트(`sizes.chartHeight`)를 `spacing.sm` 간격으로 쌓는다. 3분 평균 페이스는 `ChartColor.PRIMARY`, 5분 평균 페이스는 `ChartColor.SECONDARY` 곡선이다. 목표 페이스 범위는 `ChartBandColor.TARGET` 가로 띠, 유지 기준은 `paceSlow.line`, 후반 페이스 기준은 `cautionText` 가로 점선(두께 `sizes.chartStroke`, 점선 길이 `spacing.sm`, 간격 `spacing.xs`)이다. 세로축은 페이스라 작은 값이 위다. 범례와 판정 제외 구간 띠는 카드에 그리지 않고, 범례(`PaceFlowLegend`)는 i 버튼 설명 창 맨 위에 둔다. 선 범례는 `sizes.icon` 폭에 `sizes.chartStroke` 두께 막대(기준선은 같은 두께의 짧은 막대 세 개), 띠 범례는 `ChartBandLegendItem`을 쓴다.
+
+카드 제목 오른쪽 i 버튼(`LearnRunInfoButton`)은 `LearnRunSmallRoundIconButton`(`ic_lucide_info`, `surfaceTint`, lip 없음)이고, 누르면 `LearnRunInfoSheet`(`LearnRunModalSheet`)가 올라와 제목(`typography.headline`), 선택 머리(범례 등), 항목(`typography.body`·`textStrong`, 앞 점은 `textSecondary`) 사이를 `spacing.md`로 쌓고 맨 아래에 `spacing.xl` 띄워 보조 키캡 "닫기"를 둔다.
+
+결과 화면·기록 상세의 피로도 카드는 워치를 찬 러닝이면 심박수(`ChartColor.CAUTION`)와 케이던스(`ChartColor.PRIMARY`) 선 차트를 `sizes.chartCompactHeight` 높이로 위아래에 둔다. 차트 위 머리 줄은 이름(`typography.label`·`textPrimary`)과 평균·최고 값(`typography.caption`·`textSecondary`)이다.
 
 ### 그래프 측정 공백·정지 표현 (S15P31E104-386)
 

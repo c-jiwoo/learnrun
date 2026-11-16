@@ -8,14 +8,22 @@ import com.learnrun.core.domain.model.Sex
 import com.learnrun.core.domain.model.User
 import com.learnrun.core.domain.port.AuthRepository
 import com.learnrun.core.domain.port.DeletionChallenge
+import com.learnrun.core.domain.port.NicknameAvailability
+import com.learnrun.core.domain.port.NicknameChecker
 import com.learnrun.core.domain.port.Patch
+import com.learnrun.core.domain.port.ProfileAvatarRepository
 import com.learnrun.core.domain.port.ProfilePatch
 import com.learnrun.core.domain.port.ProfileRepository
 import com.learnrun.core.domain.port.SyncCoordinator
 import com.learnrun.core.domain.port.UnsyncedPolicy
 import com.learnrun.feature.foundation.signup.BodyError
+import com.learnrun.feature.foundation.signup.NicknameAvailabilityTracker
+import com.learnrun.feature.foundation.signup.NicknameCheck
 import com.learnrun.feature.foundation.signup.NicknameError
 import com.learnrun.feature.foundation.signup.bodyNumberText
+import com.learnrun.feature.foundation.signup.toNicknameError
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -47,6 +55,9 @@ enum class DataResetStep {
 
 enum class AccountProblem {
     OFFLINE,
+
+    /** 닉네임이 겹치는지 서버에 확인하지 못했다(오프라인·서버 오류). 겹칠 수 있어 저장하지 않는다(019 FR-002). */
+    NICKNAME_UNCHECKED,
     SERVER_UNAVAILABLE,
     UNKNOWN,
 }
@@ -54,14 +65,35 @@ enum class AccountProblem {
 /**
  * 프로필 화면이 보여 주는 지금 계정 값. app이 계정 DB·스테이지·프로필에서 만들어 넘긴다.
  * 아직 읽지 못했거나 기록이 없으면 null이고, 화면은 그 자리를 비워 둔다. 로그인 이메일은 앱에 저장하지 않아 보여 주지 않는다.
- * 체중은 기록 > 칼로리·체중에서만 다뤄 프로필에는 두지 않는다(2026-11-06).
+ * [weightKg]는 프로필 현재 체중(011 체중 기록의 최신 일별 대표값)이다. 2026-11-06에 뺐다가 019 FR-018로 다시 둔다.
  */
 data class AccountSnapshot(
     val nickname: String? = null,
     val stage: Int? = null,
     val heightCm: Double? = null,
     val sex: Sex? = null,
+    val weightKg: Double? = null,
+    // 본인 프로필 사진 주소(019 FR-019). 사진이 없으면 null.
+    val avatarUrl: String? = null,
 )
+
+/** 프로필 사진 실패 안내(019 FR-019 AS5). 어느 경우든 이전 사진은 그대로다. */
+enum class AvatarProblem {
+    OFFLINE,
+    TOO_LARGE,
+    UNREADABLE,
+    FAILED,
+}
+
+/** 받은 프로필 사진. 같은 주소면 같은 사진이라 [url]로만 비교한다. */
+class AvatarImage(
+    val url: String,
+    val bytes: ByteArray,
+) {
+    override fun equals(other: Any?): Boolean = other is AvatarImage && other.url == url
+
+    override fun hashCode(): Int = url.hashCode()
+}
 
 data class AccountUiState(
     val account: AccountSnapshot = AccountSnapshot(),
@@ -69,11 +101,19 @@ data class AccountUiState(
     val busy: Boolean = false,
     val nickname: String = "",
     val nicknameError: NicknameError? = null,
+    // 입력을 멈춘 뒤 받은 중복 확인 결과와 "한글·영문·숫자만" 안내(019 FR-002·003). 가입 화면과 같다.
+    val nicknameCheck: NicknameCheck? = null,
+    val nicknameCharsetHint: Boolean = false,
     val nicknameSaved: Boolean = false,
-    // 개인 정보(키·성별) 입력 칸. 저장 전에는 화면 안 상태다.
+    // 개인 정보(체중·키·성별) 입력 칸. 저장 전에는 화면 안 상태다.
     val body: ProfileBodyForm = ProfileBodyForm(),
     val bodyErrors: Set<BodyError> = emptySet(),
     val bodySaved: Boolean = false,
+    // 프로필 사진(019 FR-019). 사진이 없거나 아직 받지 못했으면 null이고 화면은 첫 글자 아바타를 그린다.
+    val avatar: AvatarImage? = null,
+    val avatarMenu: Boolean = false,
+    val avatarBusy: Boolean = false,
+    val avatarProblem: AvatarProblem? = null,
     val logoutDialog: LogoutDialog? = null,
     val deletionStep: DeletionStep? = null,
     // 두 번째 삭제 확인의 "모두 지워진다는 걸 확인했어요". 체크해야 삭제 키가 켜진다.
@@ -96,10 +136,17 @@ class AccountViewModel(
     private val profiles: ProfileRepository,
     sync: SyncCoordinator,
     account: Flow<AccountSnapshot>,
+    // 끝 인자는 개인 정보 저장이라 뒤따르는 람다로 넘길 수 있게 중복 확인을 앞에 둔다.
+    nicknames: NicknameChecker = NicknameChecker { DomainResult.Success(NicknameAvailability.AVAILABLE) },
+    private val avatars: ProfileAvatarRepository = NoAvatars,
     private val bodyWriter: ProfileBodyWriter = ProfileBodyWriter { DomainResult.Success(Unit) },
 ) : ViewModel() {
     private val mutableState = MutableStateFlow(AccountUiState())
     val state: StateFlow<AccountUiState> = mutableState.asStateFlow()
+
+    private val nicknameTracker =
+        NicknameAvailabilityTracker(viewModelScope, nicknames) { check -> mutableState.update { it.copy(nicknameCheck = check) } }
+    private var charsetHintJob: Job? = null
 
     // 첫 확인 뒤 서버가 준 일회성 확인 토큰. 두 번째 확인에서만 쓴다.
     private var deletionChallenge: DeletionChallenge? = null
@@ -110,6 +157,8 @@ class AccountViewModel(
 
     // 개인 정보 칸도 고치기 시작하면 저장된 값이 다시 와도 입력을 덮지 않는다.
     private var bodyEdited = false
+
+    private var avatarLoad: Job? = null
 
     init {
         viewModelScope.launch {
@@ -125,26 +174,127 @@ class AccountViewModel(
                         body = if (bodyEdited) it.body else snapshot.bodyForm(),
                     )
                 }
+                showAvatar(snapshot.avatarUrl)
+            }
+        }
+        // 다른 기기에서 바꾼 사진도 보이게 프로필 화면을 열 때 사진 주소를 다시 받는다. 실패하면 저장된 주소를 그대로 쓴다.
+        viewModelScope.launch { avatars.refresh() }
+    }
+
+    private fun showAvatar(url: String?) {
+        if (url == null) {
+            avatarLoad?.cancel()
+            mutableState.update { it.copy(avatar = null) }
+            return
+        }
+        if (state.value.avatar?.url == url) return
+        avatarLoad?.cancel()
+        avatarLoad =
+            viewModelScope.launch {
+                val bytes = avatars.image(url) ?: return@launch
+                mutableState.update { it.copy(avatar = AvatarImage(url, bytes)) }
+            }
+    }
+
+    fun openAvatarMenu() = mutableState.update { it.copy(avatarMenu = true, avatarProblem = null) }
+
+    fun dismissAvatarMenu() = mutableState.update { it.copy(avatarMenu = false) }
+
+    /** 기기에서 정사각형 JPEG로 줄인 사진을 올린다. 실패하면 이유를 알리고 이전 사진을 그대로 둔다. */
+    fun uploadAvatar(jpeg: ByteArray) = avatarAction { avatars.upload(jpeg) }
+
+    fun deleteAvatar() = avatarAction { avatars.delete() }
+
+    /** 고른 사진을 열거나 줄이지 못했다(지원하지 않는 형식 등). */
+    fun onAvatarUnreadable() = mutableState.update { it.copy(avatarMenu = false, avatarProblem = AvatarProblem.UNREADABLE) }
+
+    fun dismissAvatarProblem() = mutableState.update { it.copy(avatarProblem = null) }
+
+    private fun avatarAction(block: suspend () -> DomainResult<Unit>) {
+        if (state.value.avatarBusy) return
+        mutableState.update { it.copy(avatarBusy = true, avatarMenu = false, avatarProblem = null) }
+        viewModelScope.launch {
+            val result = block()
+            mutableState.update {
+                it.copy(avatarBusy = false, avatarProblem = (result as? DomainResult.Failure)?.error?.let(::avatarProblemOf))
             }
         }
     }
 
+    private fun avatarProblemOf(error: DomainError): AvatarProblem =
+        when {
+            error == DomainError.Offline -> AvatarProblem.OFFLINE
+            error is DomainError.Validation && error.code == ProfileAvatarRepository.TOO_LARGE -> AvatarProblem.TOO_LARGE
+            error is DomainError.Validation && error.code == ProfileAvatarRepository.WRONG_TYPE -> AvatarProblem.UNREADABLE
+            else -> AvatarProblem.FAILED
+        }
+
     fun onNicknameChange(value: String) {
         nicknameEdited = true
         mutableState.update { it.copy(nickname = value, nicknameError = null, nicknameSaved = false) }
+        // 지금 쓰는 닉네임(대소문자만 다른 것 포함)은 내 것이라 묻지 않는다.
+        nicknameTracker.onChange(value) {
+            it.equals(
+                state.value.account.nickname
+                    .orEmpty(),
+                ignoreCase = true,
+            )
+        }
     }
 
+    /** 닉네임 칸 필터가 허용하지 않는 글자를 버렸다. 안내를 잠깐 보여 준다. */
+    fun onNicknameCharsRejected() {
+        charsetHintJob?.cancel()
+        mutableState.update { it.copy(nicknameCharsetHint = true) }
+        charsetHintJob =
+            viewModelScope.launch {
+                delay(NicknameAvailabilityTracker.CHARSET_HINT_MS)
+                mutableState.update { it.copy(nicknameCharsetHint = false) }
+            }
+    }
+
+    /**
+     * 글자 규칙을 보고 서버에 중복을 물은 뒤 저장한다. 프로필 변경은 outbox로 나중에 보내므로 겹침은 저장 전에 막는다(019 FR-002·003).
+     * 확인하지 못하면(오프라인 등) 저장하지 않는다. outbox로 보낸 뒤 409가 나면 되돌릴 방법이 없어서다.
+     */
     fun saveNickname() {
         val normalized = User.normalizeNickname(state.value.nickname)
-        if (normalized.codePointCount(0, normalized.length) !in User.NICKNAME_LENGTH) {
-            mutableState.update { it.copy(nicknameError = NicknameError.LENGTH) }
+        User.nicknameViolation(normalized)?.let { violation ->
+            mutableState.update { it.copy(nicknameError = violation.toNicknameError()) }
             return
         }
+        val mine =
+            normalized.equals(
+                state.value.account.nickname
+                    .orEmpty(),
+                ignoreCase = true,
+            )
         launchAction {
+            val availability = if (mine) NicknameAvailability.AVAILABLE else nicknameTracker.confirm(normalized)
+            when (availability) {
+                NicknameAvailability.TAKEN -> {
+                    mutableState.update { it.copy(nicknameError = NicknameError.TAKEN, nicknameCheck = NicknameCheck.TAKEN) }
+                    return@launchAction
+                }
+
+                NicknameAvailability.INVALID -> {
+                    mutableState.update { it.copy(nicknameError = NicknameError.CHARSET) }
+                    return@launchAction
+                }
+
+                null -> {
+                    mutableState.update { it.copy(problem = AccountProblem.NICKNAME_UNCHECKED) }
+                    return@launchAction
+                }
+
+                NicknameAvailability.AVAILABLE -> {
+                    Unit
+                }
+            }
             when (val result = profiles.patch(ProfilePatch(nickname = Patch.Set(normalized)))) {
                 is DomainResult.Success -> {
                     nicknameEdited = false
-                    mutableState.update { it.copy(nickname = normalized, nicknameSaved = true) }
+                    mutableState.update { it.copy(nickname = normalized, nicknameSaved = true, nicknameCheck = null) }
                 }
 
                 is DomainResult.Failure -> {
@@ -155,6 +305,8 @@ class AccountViewModel(
     }
 
     fun onHeightChange(value: String) = editBody(BodyError.HEIGHT) { it.copy(heightCm = bodyNumberText(value)) }
+
+    fun onWeightChange(value: String) = editBody(BodyError.WEIGHT) { it.copy(weightKg = bodyNumberText(value)) }
 
     /** 고른 성별을 다시 누르면 선택을 지운다. 가입 화면과 같다. */
     fun onSexChange(value: Sex) = editBody(null) { it.copy(sex = value.takeIf { sex -> sex != it.sex }) }
@@ -313,7 +465,8 @@ class AccountViewModel(
 
     private fun onNicknameFailed(error: DomainError) {
         if (error is DomainError.Validation) {
-            mutableState.update { it.copy(nicknameError = NicknameError.LENGTH) }
+            val violation = User.nicknameViolation(state.value.nickname)
+            mutableState.update { it.copy(nicknameError = violation?.toNicknameError() ?: NicknameError.LENGTH) }
         } else {
             mutableState.update { it.copy(problem = problemOf(error)) }
         }
@@ -337,4 +490,15 @@ class AccountViewModel(
             is DomainError.Unavailable -> AccountProblem.SERVER_UNAVAILABLE
             else -> AccountProblem.UNKNOWN
         }
+}
+
+// 사진 저장소를 넘기지 않은 화면(미리보기·데모)은 사진 없이 첫 글자 아바타만 쓴다.
+private object NoAvatars : ProfileAvatarRepository {
+    override suspend fun image(url: String): ByteArray? = null
+
+    override suspend fun upload(jpeg: ByteArray): DomainResult<Unit> = DomainResult.Failure(DomainError.Offline)
+
+    override suspend fun delete(): DomainResult<Unit> = DomainResult.Failure(DomainError.Offline)
+
+    override suspend fun refresh(): DomainResult<Unit> = DomainResult.Success(Unit)
 }
