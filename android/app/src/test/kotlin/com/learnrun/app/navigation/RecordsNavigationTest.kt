@@ -18,6 +18,7 @@ import com.learnrun.feature.assessment.AssessmentRoutes
 import com.learnrun.feature.records.navigation.RecordsDestinations
 import com.learnrun.feature.records.navigation.recordsGraph
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotEquals
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -116,8 +117,9 @@ class RecordsNavigationTest {
         }
     }
 
+    // S15P31E104-619: 다른 탭에 다녀오면 저장한 하위 화면을 되살리지 않고 기록 탭 첫 화면을 새로 연다.
     @Test
-    fun `switching tabs restores records detail argument and back stack`() {
+    fun `switching tabs opens records list instead of restoring detail`() {
         setShell()
         openRecordsTab()
         navigate(RecordsDestinations.detail("run-123"))
@@ -127,19 +129,15 @@ class RecordsNavigationTest {
         composeRule.onNodeWithTag(NavigationTestTags.tab(TopLevelDestination.SETTINGS)).assertIsSelected()
         openRecordsTab()
 
-        assertRoute(RecordsDestinations.DETAIL)
-        composeRule.runOnIdle {
-            assertEquals("run-123", navController.currentBackStackEntry?.arguments?.getString(RecordsDestinations.RUN_ID))
-        }
-        assertRecordsSelected()
-        back()
         assertRoute(RecordsDestinations.LIST)
+        composeRule.onNodeWithTag(NavigationTestTags.RECORDS_HOME).assertIsDisplayed()
+        assertRecordsSelected()
         back()
         assertRoute(LearnRunRoutes.STAGE)
     }
 
     @Test
-    fun `switching through stage restores album month`() {
+    fun `switching through stage opens records list instead of restoring album`() {
         setShell()
         openRecordsTab()
         navigate(RecordsDestinations.album(YearMonth.of(2025, 12)))
@@ -148,11 +146,23 @@ class RecordsNavigationTest {
         assertRoute(LearnRunRoutes.STAGE)
         openRecordsTab()
 
-        assertRoute(RecordsDestinations.ALBUM)
-        composeRule.runOnIdle {
-            assertEquals("2025-12", navController.currentBackStackEntry?.arguments?.getString(RecordsDestinations.MONTH))
-        }
+        assertRoute(RecordsDestinations.LIST)
         assertRecordsSelected()
+    }
+
+    @Test
+    fun `switching tabs opens a new records list entry`() {
+        setShell()
+        openRecordsTab()
+        val listEntryId = composeRule.runOnIdle { navController.currentBackStackEntry?.id }
+
+        composeRule.onNodeWithTag(NavigationTestTags.tab(TopLevelDestination.SETTINGS)).performClick()
+        composeRule.waitForIdle()
+        openRecordsTab()
+
+        // 새 entry라 목록 스크롤도 맨 위에서 시작한다.
+        assertRoute(RecordsDestinations.LIST)
+        composeRule.runOnIdle { assertNotEquals(listEntryId, navController.currentBackStackEntry?.id) }
     }
 
     @Test
@@ -220,10 +230,10 @@ class RecordsNavigationTest {
         composeRule.mainClock.advanceTimeBy(FRAMES_MILLIS)
         assertRoute(LearnRunRoutes.STAGE)
 
-        // 메뉴가 다 들어온 뒤에는 평소처럼 기록 탭이 저장된 성장세를 되살린다.
+        // 메뉴가 다 들어온 뒤에는 평소처럼 기록 탭 첫 화면을 연다(S15P31E104-619).
         composeRule.mainClock.autoAdvance = true
         openRecordsTab()
-        assertRoute(RecordsDestinations.GROWTH)
+        assertRoute(RecordsDestinations.LIST)
         assertRecordsSelected()
     }
 

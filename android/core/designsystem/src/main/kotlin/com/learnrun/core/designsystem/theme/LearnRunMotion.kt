@@ -36,6 +36,8 @@ data class LearnRunMotion(
     val medium: MotionToken = MotionToken(durationMillis = 250, easing = StandardEasing),
     /** 키캡 눌림(lip 줄어듦, 축소). */
     val press: MotionToken = MotionToken(durationMillis = 100, easing = StandardEasing),
+    /** 지금 탭을 다시 눌러 목록을 맨 위로 올림. */
+    val scrollToTop: MotionToken = MotionToken(durationMillis = 450, easing = StandardEasing),
     val pressScale: Float = 0.97f,
     val enterOffset: Dp = 24.dp,
     val staggerMillis: Int = 60,
