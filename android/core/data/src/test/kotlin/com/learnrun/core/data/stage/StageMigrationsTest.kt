@@ -90,7 +90,7 @@ class StageMigrationsTest {
                 }
                 val database = provider.open(userId)
                 val ladder = requireNotNull(database.stageLadderDao().get("legacy-ladder"))
-                assertEquals(29, database.openHelper.readableDatabase.version)
+                assertEquals(30, database.openHelper.readableDatabase.version)
                 assertEquals(7L, ladder.revision)
                 assertEquals(1200000L, ladder.firstStageGoal.durationMs)
                 assertNull(ladder.profileChangeId)
@@ -140,7 +140,7 @@ class StageMigrationsTest {
                     )
                 }
                 val database = provider.open(userId)
-                assertEquals(29, database.openHelper.readableDatabase.version)
+                assertEquals(30, database.openHelper.readableDatabase.version)
 
                 // stage-1.x 행은 여정 열이 모두 null인 채로 도메인 값이 된다.
                 val legacy = requireNotNull(database.stageLadderDao().get(legacyId.toString())).toDomain()
@@ -252,7 +252,7 @@ class StageMigrationsTest {
                 // 실제 앱 builder를 통과해야 migration 누락과 Room의 entity 불일치를 함께 잡는다.
                 val database = provider.open(userId)
                 val migrated = database.openHelper.writableDatabase
-                assertEquals(29, migrated.version)
+                assertEquals(30, migrated.version)
                 assertEquals(before, snapshots(migrated, oldVersion))
                 val emptyTables =
                     buildList {

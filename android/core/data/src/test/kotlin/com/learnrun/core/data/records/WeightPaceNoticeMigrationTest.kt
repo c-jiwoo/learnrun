@@ -17,7 +17,6 @@ import com.learnrun.core.domain.records.ManualWeightInput
 import com.learnrun.core.domain.records.WeightEntryPoint
 import com.learnrun.core.fixtures.fake.FixedClock
 import com.learnrun.core.fixtures.fake.SeededIdGenerator
-import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
 import org.json.JSONObject
 import org.junit.Assert.assertEquals
@@ -87,26 +86,10 @@ class WeightPaceNoticeMigrationTest {
                         snapshot(old, tables, columns)
                     }
                 val db = provider.open(userId)
-                assertEquals(29, db.openHelper.writableDatabase.version)
+                assertEquals(30, db.openHelper.writableDatabase.version)
                 assertEquals(before, snapshot(db.openHelper.readableDatabase, tables, columns))
-                assertTrue(snapshot(db.openHelper.readableDatabase, listOf("weight_pace_notices")).values.single().isEmpty())
-                db.weightPaceNoticeDao().insert(
-                    WeightPaceNoticeEntity(
-                        userId.toString(),
-                        java.time.LocalDate.of(2026, 10, 19),
-                        java.time.Instant.ofEpochMilli(1792368000000),
-                        1.5,
-                    ),
-                )
                 provider.lock()
                 assertEquals(before, snapshot(provider.open(userId).openHelper.writableDatabase, tables, columns))
-                assertTrue(
-                    provider
-                        .require()
-                        .weightPaceNoticeDao()
-                        .observeShown(userId.toString(), java.time.LocalDate.of(2026, 10, 19))
-                        .first(),
-                )
             } finally {
                 provider.delete(userId)
             }
@@ -231,7 +214,7 @@ class WeightPaceNoticeMigrationTest {
         }
 }
 
-// 22(007 인터벌 제거)·28(014 친구 제거)에서 지운 표.
+// 22(007 인터벌 제거)·28(014 친구 제거)·30(011 주간 감량 속도 안내 제거)에서 지운 표.
 private val REMOVED_TABLES =
     setOf(
         "run_intervals",
@@ -242,6 +225,7 @@ private val REMOVED_TABLES =
         "friend_requests",
         "friend_blocks",
         "friend_sync_state",
+        "weight_pace_notices",
     )
 
 // 22(runs.intervals_present)·23(user_profiles.auto_pause·runs.auto_pause·run_sessions.auto_pause_enabled)·28(user_profiles 친구 열)에서 지운 열.

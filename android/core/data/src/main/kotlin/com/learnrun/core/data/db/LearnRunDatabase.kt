@@ -76,8 +76,6 @@ import com.learnrun.core.data.records.RunCadenceSummaryDao
 import com.learnrun.core.data.records.RunCadenceSummaryEntity
 import com.learnrun.core.data.records.RunResultViewDao
 import com.learnrun.core.data.records.RunResultViewEntity
-import com.learnrun.core.data.records.WeightPaceNoticeDao
-import com.learnrun.core.data.records.WeightPaceNoticeEntity
 import com.learnrun.core.data.records.WeightRecordDao
 import com.learnrun.core.data.records.WeightRecordEntity
 import com.learnrun.core.data.report.RecordCardDao
@@ -131,9 +129,10 @@ import com.learnrun.core.data.weeklyreport.WeeklyReportEntity
  * - 27: 018 T131 feedback_results에 첫 측정 배치 요약 표시 placement 열 추가(기본 0, AutoMigration).
  * - 28: 014 친구 기능 제거. 친구 캐시 표와 user_profiles의 친구 알림 열을 지운다(AutoMigration + [FriendsRemovalMigrationSpec]).
  * - 29: 019 FR-019 users에 본인 프로필 사진 주소 avatar_url 열 추가(nullable 열만 늘어 AutoMigration).
+ * - 30: 011 주간 감량 속도 안내 제거. weight_pace_notices 표를 지운다(AutoMigration + [WeightPaceNoticeRemovalMigrationSpec]).
  */
 @Database(
-    version = 29,
+    version = 30,
     exportSchema = true,
     views = [CompletedRecordView::class],
     autoMigrations = [
@@ -157,6 +156,7 @@ import com.learnrun.core.data.weeklyreport.WeeklyReportEntity
         AutoMigration(from = 26, to = 27),
         AutoMigration(from = 27, to = 28, spec = FriendsRemovalMigrationSpec::class),
         AutoMigration(from = 28, to = 29),
+        AutoMigration(from = 29, to = 30, spec = WeightPaceNoticeRemovalMigrationSpec::class),
     ],
     entities = [
         UserEntity::class,
@@ -202,7 +202,6 @@ import com.learnrun.core.data.weeklyreport.WeeklyReportEntity
         RecordCardEntity::class,
         RunCadenceSummaryEntity::class,
         WeightRecordEntity::class,
-        WeightPaceNoticeEntity::class,
         RunResultViewEntity::class,
         RunCompletionOriginEntity::class,
         XpAwardEntity::class,
@@ -282,8 +281,6 @@ abstract class LearnRunDatabase : RoomDatabase() {
     abstract fun completedRecordsDao(): CompletedRecordsDao
 
     abstract fun runCadenceSummaryDao(): RunCadenceSummaryDao
-
-    abstract fun weightPaceNoticeDao(): WeightPaceNoticeDao
 
     abstract fun weightRecordDao(): WeightRecordDao
 
