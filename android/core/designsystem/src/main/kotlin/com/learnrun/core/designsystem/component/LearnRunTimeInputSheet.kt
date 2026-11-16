@@ -4,23 +4,40 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.input.TextFieldValue
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Preview
 import com.learnrun.core.designsystem.R
 import com.learnrun.core.designsystem.theme.LearnRunTheme
@@ -30,10 +47,6 @@ object LearnRunTimeInputTestTags {
     const val MERIDIEM_WHEEL = "learnrun_time_meridiem_wheel"
     const val HOUR_WHEEL = "learnrun_time_hour_wheel"
     const val MINUTE_WHEEL = "learnrun_time_minute_wheel"
-    const val TAB_WHEEL = "learnrun_time_tab_wheel"
-    const val TAB_TYPING = "learnrun_time_tab_typing"
-    const val MERIDIEM_AM = "learnrun_time_am"
-    const val MERIDIEM_PM = "learnrun_time_pm"
     const val HOUR_FIELD = "learnrun_time_hour_field"
     const val MINUTE_FIELD = "learnrun_time_minute_field"
     const val CONFIRM = "learnrun_time_confirm"
@@ -52,6 +65,19 @@ fun LearnRunTimeWheel(
     onTimeChange: (LocalTime) -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    TimeWheelRow(time, onTimeChange, modifier = modifier)
+}
+
+@Composable
+private fun TimeWheelRow(
+    time: LocalTime,
+    onTimeChange: (LocalTime) -> Unit,
+    onHourClick: (() -> Unit)? = null,
+    onMinuteClick: (() -> Unit)? = null,
+    hourEditor: (@Composable () -> Unit)? = null,
+    minuteEditor: (@Composable () -> Unit)? = null,
+    modifier: Modifier = Modifier,
+) {
     val meridiems = listOf(stringResource(R.string.time_am), stringResource(R.string.time_pm))
     val pm = time.hour >= 12
     val hour12 = time.hour.toHour12()
@@ -63,33 +89,35 @@ fun LearnRunTimeWheel(
             modifier = Modifier.weight(1f).testTag(LearnRunTimeInputTestTags.MERIDIEM_WHEEL),
             label = stringResource(R.string.time_meridiem_label),
         )
-        LearnRunWheelPicker(
-            items = HOURS_12,
-            selectedIndex = hour12 - 1,
-            onSelect = { index -> onTimeChange(time.withHour(to24(index + 1, pm))) },
-            modifier = Modifier.weight(1f).testTag(LearnRunTimeInputTestTags.HOUR_WHEEL),
-            label = stringResource(R.string.time_hour_label),
-        )
+        Box(Modifier.weight(1f), contentAlignment = Alignment.Center) {
+            LearnRunWheelPicker(
+                items = HOURS_12,
+                selectedIndex = hour12 - 1,
+                onSelect = { index -> onTimeChange(time.withHour(to24(index + 1, pm))) },
+                modifier = Modifier.fillMaxWidth().testTag(LearnRunTimeInputTestTags.HOUR_WHEEL),
+                label = stringResource(R.string.time_hour_label),
+                onSelectedClick = onHourClick,
+            )
+            hourEditor?.invoke()
+        }
         Text(text = ":", style = LearnRunTheme.typography.title, color = LearnRunTheme.colors.textPrimary)
-        LearnRunWheelPicker(
-            items = MINUTES,
-            selectedIndex = time.minute,
-            onSelect = { index -> onTimeChange(time.withMinute(index)) },
-            modifier = Modifier.weight(1f).testTag(LearnRunTimeInputTestTags.MINUTE_WHEEL),
-            label = stringResource(R.string.time_minute_label),
-        )
+        Box(Modifier.weight(1f), contentAlignment = Alignment.Center) {
+            LearnRunWheelPicker(
+                items = MINUTES,
+                selectedIndex = time.minute,
+                onSelect = { index -> onTimeChange(time.withMinute(index)) },
+                modifier = Modifier.fillMaxWidth().testTag(LearnRunTimeInputTestTags.MINUTE_WHEEL),
+                label = stringResource(R.string.time_minute_label),
+                onSelectedClick = onMinuteClick,
+            )
+            minuteEditor?.invoke()
+        }
     }
 }
 
 /**
- * 알림 시간 고르기 내용(제목·"휠 / 직접 입력" 탭·확인). 시트 안에 넣어 쓰고, 시트는 [LearnRunTimeInputSheet]나
- * [LearnRunTimeInputModalSheet]를 쓰면 된다. 확인을 눌러야 [onConfirm]으로 시각이 나간다.
- *
- * 직접 입력은 오전/오후 선택과 시·분 두 칸이다. 시 칸은 1~12, 분 칸은 00~59 밖의 숫자를 입력하는 순간 막는다.
- * 막는 규칙은 [hourFilter]·[minuteFilter]로 받는다. designsystem은 domain을 보지 않으므로 쓰는 쪽이
- * `core/domain`의 `InputFilters.hour12`·`InputFilters.minute`를 넘긴다.
- * 시가 비었거나 0이면 확인을 잠근다. 탭을 바꾸면 지금 값을 다른 탭으로 옮긴다(직접 입력이 덜 찼으면 휠은 이전 값 그대로).
- * [startWithTyping]이면 직접 입력 탭으로 연다.
+ * 시간 휠의 선택된 시·분을 누르면 같은 자리에서 직접 입력한다. 확인해야 [onConfirm]으로 시각이 나간다.
+ * [hourFilter]·[minuteFilter]에는 domain의 시간 입력 필터를 넘긴다. 시가 비었거나 0이면 확인을 잠근다.
  */
 @Composable
 fun LearnRunTimeInputPanel(
@@ -100,106 +128,143 @@ fun LearnRunTimeInputPanel(
     minuteFilter: (old: String, new: String) -> String?,
     modifier: Modifier = Modifier,
     confirmText: String = stringResource(R.string.number_wheel_confirm),
-    startWithTyping: Boolean = false,
 ) {
-    val spacing = LearnRunTheme.spacing
-    var tab by rememberSaveable { mutableIntStateOf(if (startWithTyping) 1 else 0) }
     var minuteOfDay by rememberSaveable { mutableIntStateOf(initial.hour * 60 + initial.minute) }
     val time = LocalTime.of(minuteOfDay / 60, minuteOfDay % 60)
-    var typedPm by rememberSaveable { mutableStateOf(time.hour >= 12) }
-    var typedHour by rememberSaveable { mutableStateOf(time.hour.toHour12().toString()) }
-    var typedMinute by rememberSaveable { mutableStateOf(time.minute.toString().padStart(2, '0')) }
-    val typed = typedTime(typedHour, typedMinute, typedPm)
-
-    Column(modifier = modifier, verticalArrangement = Arrangement.spacedBy(spacing.lg)) {
+    var hour by rememberSaveable { mutableStateOf(initial.hour.toHour12().toString()) }
+    var minute by rememberSaveable { mutableStateOf(initial.minute.toString().padStart(2, '0')) }
+    var editing by rememberSaveable { mutableStateOf<String?>(null) }
+    val focus = LocalFocusManager.current
+    val result = typedTime(hour, minute, time.hour >= 12)
+    // 편집을 떠날 때 미완성인 시는 마지막 유효한 휠 값으로 복구한다. 숨겨진 빈 값이 확인을 막지 않게 한다.
+    val commitInput = {
+        val committed =
+            typedTime(hour, minute, time.hour >= 12)
+                ?: typedTime(time.hour.toHour12().toString(), minute, time.hour >= 12)
+                ?: time
+        minuteOfDay = committed.hour * 60 + committed.minute
+        hour = committed.hour.toHour12().toString()
+        minute = committed.minute.toString().padStart(2, '0')
+    }
+    val edit: (String) -> Unit = { target ->
+        if (editing != target) commitInput()
+        editing = target
+    }
+    val finish = {
+        commitInput()
+        editing = null
+        focus.clearFocus()
+    }
+    Column(modifier = modifier, verticalArrangement = Arrangement.spacedBy(LearnRunTheme.spacing.lg)) {
         Text(text = title, style = LearnRunTheme.typography.headlineSmall, color = LearnRunTheme.colors.textPrimary)
-        LearnRunSegmented(
-            options =
-                listOf(
-                    LearnRunSegmentOption(stringResource(R.string.time_tab_wheel), testTag = LearnRunTimeInputTestTags.TAB_WHEEL),
-                    LearnRunSegmentOption(stringResource(R.string.time_tab_typing), testTag = LearnRunTimeInputTestTags.TAB_TYPING),
-                ),
-            selectedIndex = tab,
-            onSelect = { next ->
-                if (next == tab) return@LearnRunSegmented
-                if (next == 1) {
-                    typedPm = time.hour >= 12
-                    typedHour = time.hour.toHour12().toString()
-                    typedMinute = time.minute.toString().padStart(2, '0')
-                } else if (typed != null) {
-                    minuteOfDay = typed.hour * 60 + typed.minute
-                }
-                tab = next
+        TimeWheelRow(
+            time = time,
+            onTimeChange = {
+                minuteOfDay = it.hour * 60 + it.minute
+                hour = it.hour.toHour12().toString()
+                minute = it.minute.toString().padStart(2, '0')
+                editing = null
+                focus.clearFocus()
             },
+            onHourClick = { edit(LearnRunTimeInputTestTags.HOUR_FIELD) },
+            onMinuteClick = { edit(LearnRunTimeInputTestTags.MINUTE_FIELD) },
+            hourEditor =
+                if (editing == LearnRunTimeInputTestTags.HOUR_FIELD) {
+                    {
+                        InlineTimeField(
+                            value = hour,
+                            onValueChange = {
+                                hour = it
+                                typedTime(it, minute, time.hour >= 12)?.let { next -> minuteOfDay = next.hour * 60 + next.minute }
+                            },
+                            filter = hourFilter,
+                            tag = LearnRunTimeInputTestTags.HOUR_FIELD,
+                            label = stringResource(R.string.time_hour_label),
+                            imeAction = ImeAction.Next,
+                            onImeAction = { edit(LearnRunTimeInputTestTags.MINUTE_FIELD) },
+                        )
+                    }
+                } else {
+                    null
+                },
+            minuteEditor =
+                if (editing == LearnRunTimeInputTestTags.MINUTE_FIELD) {
+                    {
+                        InlineTimeField(
+                            value = minute,
+                            onValueChange = {
+                                minute = it
+                                typedTime(hour, it, time.hour >= 12)?.let { next -> minuteOfDay = next.hour * 60 + next.minute }
+                            },
+                            filter = minuteFilter,
+                            tag = LearnRunTimeInputTestTags.MINUTE_FIELD,
+                            label = stringResource(R.string.time_minute_label),
+                            imeAction = ImeAction.Done,
+                            onImeAction = finish,
+                        )
+                    }
+                } else {
+                    null
+                },
         )
-        if (tab == 0) {
-            LearnRunTimeWheel(time = time, onTimeChange = { minuteOfDay = it.hour * 60 + it.minute })
-        } else {
-            TimeTypingRow(
-                pm = typedPm,
-                onPmChange = { typedPm = it },
-                hour = typedHour,
-                onHourChange = { typedHour = it },
-                minute = typedMinute,
-                onMinuteChange = { typedMinute = it },
-                hourFilter = hourFilter,
-                minuteFilter = minuteFilter,
-            )
-        }
-        val result = if (tab == 0) time else typed
         LearnRunKeycapButton(
             text = confirmText,
-            onClick = { result?.let(onConfirm) },
+            onClick = {
+                result?.let {
+                    focus.clearFocus()
+                    onConfirm(it)
+                }
+            },
             enabled = result != null,
             modifier = Modifier.fillMaxWidth().testTag(LearnRunTimeInputTestTags.CONFIRM),
         )
     }
 }
 
+/** 휠 선택 줄과 같은 크기로 입력하며, 처음에는 기존 숫자를 선택해 바로 덮어쓸 수 있다. */
 @Composable
-private fun TimeTypingRow(
-    pm: Boolean,
-    onPmChange: (Boolean) -> Unit,
-    hour: String,
-    onHourChange: (String) -> Unit,
-    minute: String,
-    onMinuteChange: (String) -> Unit,
-    hourFilter: (old: String, new: String) -> String?,
-    minuteFilter: (old: String, new: String) -> String?,
+private fun InlineTimeField(
+    value: String,
+    onValueChange: (String) -> Unit,
+    filter: (String, String) -> String?,
+    tag: String,
+    label: String,
+    imeAction: ImeAction,
+    onImeAction: () -> Unit,
 ) {
-    val spacing = LearnRunTheme.spacing
-    Column(verticalArrangement = Arrangement.spacedBy(spacing.md)) {
-        LearnRunSegmented(
-            options =
-                listOf(
-                    LearnRunSegmentOption(stringResource(R.string.time_am), testTag = LearnRunTimeInputTestTags.MERIDIEM_AM),
-                    LearnRunSegmentOption(stringResource(R.string.time_pm), testTag = LearnRunTimeInputTestTags.MERIDIEM_PM),
-                ),
-            selectedIndex = if (pm) 1 else 0,
-            onSelect = { onPmChange(it == 1) },
-        )
-        Row(horizontalArrangement = Arrangement.spacedBy(spacing.sm), verticalAlignment = Alignment.CenterVertically) {
-            LearnRunTextField(
-                value = hour,
-                onValueChange = onHourChange,
-                modifier = Modifier.weight(1f).testTag(LearnRunTimeInputTestTags.HOUR_FIELD),
-                label = stringResource(R.string.time_hour_label),
-                placeholder = "7",
-                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number, imeAction = ImeAction.Next),
-                inputFilter = hourFilter,
-            )
-            Text(text = ":", style = LearnRunTheme.typography.title, color = LearnRunTheme.colors.textPrimary)
-            LearnRunTextField(
-                value = minute,
-                onValueChange = onMinuteChange,
-                modifier = Modifier.weight(1f).testTag(LearnRunTimeInputTestTags.MINUTE_FIELD),
-                label = stringResource(R.string.time_minute_label),
-                placeholder = "00",
-                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number, imeAction = ImeAction.Done),
-                inputFilter = minuteFilter,
-            )
-        }
+    val requester = remember { FocusRequester() }
+    var field by rememberSaveable(stateSaver = TextFieldValue.Saver) {
+        mutableStateOf(TextFieldValue(value, TextRange(0, value.length)))
     }
+    val colors = LearnRunTheme.colors
+    BasicTextField(
+        value = field,
+        onValueChange = { next ->
+            if (next.text.length <= 2 && next.text.all { it in '0'..'9' }) {
+                val accepted = filter(field.text, next.text)
+                if (accepted != null) {
+                    field = if (accepted == next.text) next else TextFieldValue(accepted, TextRange(accepted.length))
+                    onValueChange(accepted)
+                }
+            }
+        },
+        modifier =
+            Modifier
+                .fillMaxWidth()
+                .height(LearnRunTheme.sizes.wheelRow)
+                .clip(LearnRunTheme.shapes.inset)
+                .background(colors.surfaceSunken)
+                .focusRequester(requester)
+                .testTag(tag)
+                .semantics { contentDescription = label },
+        textStyle = LearnRunTheme.typography.title.copy(color = colors.textPrimary, textAlign = TextAlign.Center),
+        cursorBrush = SolidColor(colors.primary.mid),
+        singleLine = true,
+        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number, imeAction = imeAction),
+        keyboardActions = KeyboardActions(onNext = { onImeAction() }, onDone = { onImeAction() }),
+        decorationBox = { inner -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { inner() } },
+    )
+    LaunchedEffect(Unit) { requester.requestFocus() }
 }
 
 /**
@@ -231,6 +296,7 @@ fun LearnRunTimeInputSheet(
 /**
  * 창 위에 띄우는 [LearnRunTimeInputPanel] 시트. 스크롤 화면 안처럼 화면 전체 레이어를 둘 수 없는 곳에서 조건문으로 넣고 뺀다
  * (지금 `AlertDialog` 시계를 띄우는 자리를 그대로 바꿀 때).
+ * [skipPartiallyExpanded]이면 확인 버튼까지 바로 보이도록 반쯤 펼친 상태를 건너뛴다.
  */
 @Composable
 fun LearnRunTimeInputModalSheet(
@@ -241,9 +307,15 @@ fun LearnRunTimeInputModalSheet(
     hourFilter: (old: String, new: String) -> String?,
     minuteFilter: (old: String, new: String) -> String?,
     modifier: Modifier = Modifier,
+    skipPartiallyExpanded: Boolean = false,
 ) {
-    LearnRunModalSheet(onDismissRequest = onDismissRequest, modifier = modifier) {
+    LearnRunModalSheet(onDismissRequest = onDismissRequest, modifier = modifier, skipPartiallyExpanded = skipPartiallyExpanded) {
         LearnRunTimeInputPanel(
+            // 키캡의 lip·그림자는 레이아웃 밖에 그려져 스크롤 경계 안에 여유가 필요하다.
+            modifier =
+                Modifier.verticalScroll(rememberScrollState()).padding(
+                    bottom = LearnRunTheme.elevation.primary.shadowBlur + LearnRunTheme.elevation.primary.shadowOffsetY,
+                ),
             title = title,
             initial = initial,
             onConfirm = onConfirm,
@@ -280,7 +352,7 @@ private fun LearnRunTimeWheelPreview() {
     }
 }
 
-@Preview(name = "알림 시간 · 직접 입력 탭 · 오후 9시 30분")
+@Preview(name = "알림 시간 · 숫자를 눌러 입력 · 오후 9시 30분")
 @Composable
 private fun LearnRunTimeInputTypingPreview() {
     PreviewScreen {
@@ -290,12 +362,11 @@ private fun LearnRunTimeInputTypingPreview() {
             onConfirm = {},
             hourFilter = { _, new -> new },
             minuteFilter = { _, new -> new },
-            startWithTyping = true,
         )
     }
 }
 
-@Preview(name = "알림 시간 시트 · 휠 탭", heightDp = 640)
+@Preview(name = "알림 시간 시트 · 휠", heightDp = 640)
 @Composable
 private fun LearnRunTimeInputSheetPreview() {
     LearnRunTheme {
@@ -310,5 +381,21 @@ private fun LearnRunTimeInputSheetPreview() {
                 minuteFilter = { _, new -> new },
             )
         }
+    }
+}
+
+@Preview(name = "시간 휠 · 선택 줄 직접 입력")
+@Composable
+private fun InlineTimeFieldPreview() {
+    PreviewScreen {
+        InlineTimeField(
+            value = "9",
+            onValueChange = {},
+            filter = { _, new -> new },
+            tag = LearnRunTimeInputTestTags.HOUR_FIELD,
+            label = stringResource(R.string.time_hour_label),
+            imeAction = ImeAction.Next,
+            onImeAction = {},
+        )
     }
 }

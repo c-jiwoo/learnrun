@@ -26,12 +26,15 @@ import kotlinx.coroutines.test.runTest
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
+import java.time.LocalDate
+import java.time.YearMonth
 import java.util.Optional
 import java.util.UUID
 
@@ -294,6 +297,114 @@ class GrowthReaderTest {
             assertEquals(JourneyKind.EXTEND, point.journeyKind)
             assertEquals(StageRuleConfig.RULE_VERSION, point.ruleVersion)
             assertTrue(account.outbox().isEmpty())
+        }
+
+    @Test fun `reader fills totals and first to latest month body signals from stored runs without refreshing cadence cache`() =
+        runTest {
+            val fixture = RecordsScenarios.generate(RecordsScenario.DISTANCE_LINE)
+            account.db.seedRecords(fixture)
+            val owner = RecordsScenarios.OWNER.toString()
+            val runs = fixture.foundation.runs
+            // 첫 run만 9월, 나머지는 11월로 옮겨 달별 묶음을 고정한다.
+            val moved =
+                runs.mapIndexed { index, run ->
+                    val date = if (index == 0) LocalDate.of(2026, 9, 3) else LocalDate.of(2026, 11, 2 + index)
+                    run.copy(
+                        start = run.start.copy(localDate = date),
+                        tracking = run.tracking.copy(cadenceValid = true),
+                        judgement = run.judgement.copy(promotionApplied = index == runs.lastIndex),
+                    )
+                }
+            moved.forEach { account.db.runDao().upsertAggregate(it.toAggregate()) }
+            val cached = moved.last().toAggregate().run
+            account.db.runCadenceSummaryDao().upsert(
+                RunCadenceSummaryEntity(cached.id, 170.0, 600_000, cached.sync.trackingRevision ?: 0, cached.sync.trackingLocalRevision),
+            )
+            val view = repository().observeGrowth(null, null).first()
+            val totals = view.totals!!
+            assertEquals(runs.size, totals.runCount)
+            assertEquals(runs.sumOf { it.tracking.distanceMeters }, totals.totalMeters, 0.001)
+            assertEquals(1, totals.promotedCount)
+            val body = view.bodySignals!!
+            val first = moved.first().tracking
+            assertEquals(YearMonth.of(2026, 9), body.first.month)
+            assertEquals(first.movingMs.toDouble() / first.distanceMeters, body.first.paceSecPerKm!!, 0.001)
+            assertNull(body.first.cadenceSpm)
+            val rest = moved.drop(1).map { it.tracking }
+            assertEquals(YearMonth.of(2026, 11), body.latest.month)
+            assertEquals(rest.sumOf { it.movingMs }.toDouble() / rest.sumOf { it.distanceMeters }, body.latest.paceSecPerKm!!, 0.001)
+            assertEquals(170.0, body.latest.cadenceSpm!!, 0.001)
+            assertEquals(listOf(body.first, body.latest), body.months)
+            // 성장세는 캐시를 읽기만 한다. 없던 캐시를 새로 만들지 않는다.
+            assertNull(account.db.runCadenceSummaryDao().getCurrent(owner, moved.first().id.toString()))
+        }
+
+    @Test fun `reader leaves totals and body signals empty for a past goal view and still fills them for the main view`() =
+        runTest {
+            val fixture = RecordsScenarios.generate(RecordsScenario.DISTANCE_LINE)
+            account.db.seedRecords(fixture)
+            // 몸 신호는 비교할 달이 2개 이상일 때만 생기므로 첫 run을 9월로 옮긴다.
+            fixture.foundation.runs.forEachIndexed { index, run ->
+                val date = if (index == 0) LocalDate.of(2026, 9, 3) else LocalDate.of(2026, 11, 2 + index)
+                account.db.runDao().upsertAggregate(run.copy(start = run.start.copy(localDate = date)).toAggregate())
+            }
+            val main = repository().observeGrowth(null, null, null).first()
+            assertEquals(fixture.foundation.runs.size, main.totals!!.runCount)
+            assertTrue(main.bodySignals != null)
+            val past = repository().observeGrowth(Axis.DISTANCE, null, null).first()
+            assertNull(past.totals)
+            assertNull(past.bodySignals)
+            assertFalse(past.series.isEmpty())
+            val pastFixed = repository().observeGrowth(null, null, FIXED_30).first()
+            assertNull(pastFixed.totals)
+            assertNull(pastFixed.bodySignals)
+        }
+
+    @Test fun `reader excludes invalid measurements from totals and body signals`() =
+        runTest {
+            val fixture = RecordsScenarios.generate(RecordsScenario.DISTANCE_LINE)
+            account.db.seedRecords(fixture)
+            val owner = RecordsScenarios.OWNER.toString()
+            val runs = fixture.foundation.runs
+            // 9월 1건, 10월 1건(무효 측정·승급), 11월 나머지. 무효 run이 빠지면 10월 묶음이 사라진다.
+            val moved =
+                runs.mapIndexed { index, run ->
+                    val date =
+                        when (index) {
+                            0 -> LocalDate.of(2026, 9, 3)
+                            1 -> LocalDate.of(2026, 10, 3)
+                            else -> LocalDate.of(2026, 11, 2 + index)
+                        }
+                    run.copy(
+                        start = run.start.copy(localDate = date),
+                        judgement = run.judgement.copy(promotionApplied = index == 1),
+                    )
+                }
+            moved.forEach { account.db.runDao().upsertAggregate(it.toAggregate()) }
+            val invalid = moved[1]
+            // 성장세는 측정 id를 UUID로 읽으므로 공용 helper(`markInvalidMeasurement`)의 문자열 id 대신 UUID id로 둔다.
+            account.db.openHelper.writableDatabase
+                .execSQL("UPDATE runs SET kind = 'ASSESSMENT' WHERE id = ?", arrayOf(invalid.id.toString()))
+            account.db.stageDao().upsertMeasurements(
+                listOf(
+                    invalidMeasurementFor(invalid.id.toString(), owner).copy(id = "0b000000-0000-4000-8000-000000000001"),
+                ),
+            )
+            val stored =
+                account.db
+                    .stageDao()
+                    .getMeasurementByRun(invalid.id.toString())
+            assertEquals(false, stored?.valid)
+            val view = repository().observeGrowth(null, null).first()
+            val valid = moved.filterIndexed { index, _ -> index != 1 }.map { it.tracking }
+            val totals = view.totals!!
+            assertEquals(valid.size, totals.runCount)
+            assertEquals(0, totals.promotedCount)
+            assertEquals(valid.sumOf { it.distanceMeters }, totals.totalMeters, 0.001)
+            val body = view.bodySignals!!
+            assertEquals(listOf(YearMonth.of(2026, 9), YearMonth.of(2026, 11)), body.months.map { it.month })
+            val latest = valid.drop(1)
+            assertEquals(latest.sumOf { it.movingMs }.toDouble() / latest.sumOf { it.distanceMeters }, body.latest.paceSecPerKm!!, 0.001)
         }
 
     private companion object {
