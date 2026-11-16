@@ -57,6 +57,8 @@ import com.learnrun.core.designsystem.component.LocalNavIslandInset
 import com.learnrun.core.designsystem.component.ScrollToTopOnTabReselect
 import com.learnrun.core.designsystem.component.diorama.MiniIslandTile
 import com.learnrun.core.designsystem.component.diorama.SettingsKey
+import com.learnrun.core.designsystem.component.rememberStaggeredEntrance
+import com.learnrun.core.designsystem.component.staggeredEnter
 import com.learnrun.core.designsystem.theme.LearnRunTheme
 import com.learnrun.core.domain.model.Id
 import com.learnrun.core.domain.model.run.RunKind
@@ -179,6 +181,8 @@ fun RecordsListScreen(
     val hasMoreRuns = records.itemCount > visibleRuns
     val listState = rememberLazyListState()
     ScrollToTopOnTabReselect(listState)
+    // 설정 탭처럼 제목 아래 카드가 차례로 올라온다. 시계가 목록 밖에 있어 스크롤로 다시 보인 카드는 다시 올라오지 않는다.
+    val entrance = rememberStaggeredEntrance()
     LazyColumn(
         state = listState,
         modifier = modifier.fillMaxSize().recordsSky(zone, fromTop = false).testTag("records_home"),
@@ -191,36 +195,54 @@ fun RecordsListScreen(
     ) {
         // 지난 달리기 조각은 붙여 그려야 해서 목록 간격 대신 항목마다 아래 여백을 둔다.
         spaced { RecordsTitle() }
-        if (showHeader) spaced { RecordsHeader(header) }
+        // 카드는 위에서부터 순서대로 올라온다. 제목은 설정 탭 제목처럼 그대로 둔다.
+        var order = 0
+        val enter = { Modifier.staggeredEnter(entrance, order++) }
+        if (showHeader) spaced(enter()) { RecordsHeader(header) }
         if (cumulativeDistance != null) {
-            spaced { CumulativeDistanceCard(cumulativeDistance, onRotateComparison, onRetryCumulativeDistance) }
+            spaced(enter()) { CumulativeDistanceCard(cumulativeDistance, onRotateComparison, onRetryCumulativeDistance) }
         }
-        if (summary != null) spaced { WeeklySummarySection(summary) }
+        if (summary != null) spaced(enter()) { WeeklySummarySection(summary) }
         if (onOpenGrowth != null || onOpenWeight != null || onOpenWeeklyReport != null) {
-            spaced { RecordsShortcuts(onOpenGrowth, onOpenWeight, onOpenWeeklyReport) }
+            spaced(enter()) { RecordsShortcuts(onOpenGrowth, onOpenWeight, onOpenWeeklyReport) }
         }
         if (onOpenAlbum != null && records.itemCount > 0) {
-            spaced { AlbumEntryCard(records, entry?.currentStageNumber, onOpenAlbum, state.album) }
+            spaced(enter()) { AlbumEntryCard(records, entry?.currentStageNumber, onOpenAlbum, state.album) }
         }
         when {
-            state.failed -> spaced { RecordsMessage("기록 안내를 불러오지 못했어요. 화면을 다시 열어 주세요") }
-            records.loadState.refresh is LoadState.Loading && records.itemCount == 0 -> spaced { RecordsMessage("기록을 불러오고 있어요") }
-            records.loadState.refresh is LoadState.Error -> spaced { RecordsRetry { records.retry() } }
-            records.itemCount == 0 && records.loadState.refresh is LoadState.NotLoading -> spaced { RecordsMessage("아직 러닝 기록이 없어요") }
+            state.failed -> {
+                spaced(enter()) { RecordsMessage("기록 안내를 불러오지 못했어요. 화면을 다시 열어 주세요") }
+            }
+
+            records.loadState.refresh is LoadState.Loading && records.itemCount == 0 -> {
+                spaced(enter()) { RecordsMessage("기록을 불러오고 있어요") }
+            }
+
+            records.loadState.refresh is LoadState.Error -> {
+                spaced(enter()) { RecordsRetry { records.retry() } }
+            }
+
+            records.itemCount == 0 && records.loadState.refresh is LoadState.NotLoading -> {
+                spaced(enter()) { RecordsMessage("아직 러닝 기록이 없어요") }
+            }
         }
         if (records.itemCount > 0) {
-            recordRows(records, shownRuns, hasMoreRuns, onOpenDetail) { visibleRuns += MORE_RUNS }
+            // 최근 러닝 조각들은 한 장의 카드라 같은 순서로 함께 올라온다.
+            recordRows(records, shownRuns, hasMoreRuns, enter(), onOpenDetail) { visibleRuns += MORE_RUNS }
         }
         // 펼친 개수가 불러온 기록보다 많을 때만 다음 page 상태를 보인다. 미리 불러오는 동안에는 안내하지 않는다.
         if (visibleRuns > records.itemCount) {
-            if (records.loadState.append is LoadState.Loading) spaced { RecordsMessage("기록을 더 불러오고 있어요") }
-            if (records.loadState.append is LoadState.Error) spaced { RecordsRetry { records.retry() } }
+            if (records.loadState.append is LoadState.Loading) spaced(enter()) { RecordsMessage("기록을 더 불러오고 있어요") }
+            if (records.loadState.append is LoadState.Error) spaced(enter()) { RecordsRetry { records.retry() } }
         }
     }
 }
 
-private fun LazyListScope.spaced(content: @Composable () -> Unit) {
-    item { Box(Modifier.fillMaxWidth().padding(bottom = LearnRunTheme.spacing.section)) { content() } }
+private fun LazyListScope.spaced(
+    modifier: Modifier = Modifier,
+    content: @Composable () -> Unit,
+) {
+    item { Box(modifier.fillMaxWidth().padding(bottom = LearnRunTheme.spacing.section)) { content() } }
 }
 
 @Composable
@@ -248,11 +270,12 @@ private fun LazyListScope.recordRows(
     records: LazyPagingItems<RecordListItem>,
     count: Int,
     hasMore: Boolean,
+    enter: Modifier,
     onOpenDetail: (Id) -> Unit,
     onMore: () -> Unit,
 ) {
     item(key = "records_rows_top") {
-        LearnRunCardSegment(LearnRunCardSegmentPosition.TOP, Modifier.fillMaxWidth()) {
+        LearnRunCardSegment(LearnRunCardSegmentPosition.TOP, enter.fillMaxWidth()) {
             Text(
                 "최근 러닝",
                 style = LearnRunTheme.typography.title,
@@ -265,7 +288,7 @@ private fun LazyListScope.recordRows(
         val record = records[index]
         // "더보기"가 없으면 마지막 줄을 아래 조각에 넣는다. 빈 아래 조각은 낮아 모서리가 덜 둥글게 그려지기 때문이다.
         val last = !hasMore && index == count - 1
-        LearnRunCardSegment(if (last) LearnRunCardSegmentPosition.BOTTOM else LearnRunCardSegmentPosition.MIDDLE, Modifier.fillMaxWidth()) {
+        LearnRunCardSegment(if (last) LearnRunCardSegmentPosition.BOTTOM else LearnRunCardSegmentPosition.MIDDLE, enter.fillMaxWidth()) {
             HorizontalDivider(color = LearnRunTheme.colors.line)
             record?.let { RecordRow(it) { onOpenDetail(it.runId) } }
             if (last) Box(Modifier.height(LearnRunTheme.spacing.sm))
@@ -273,7 +296,7 @@ private fun LazyListScope.recordRows(
     }
     if (hasMore) {
         item(key = "records_rows_bottom") {
-            LearnRunCardSegment(LearnRunCardSegmentPosition.BOTTOM, Modifier.fillMaxWidth()) {
+            LearnRunCardSegment(LearnRunCardSegmentPosition.BOTTOM, enter.fillMaxWidth()) {
                 HorizontalDivider(color = LearnRunTheme.colors.line)
                 Box(Modifier.fillMaxWidth().padding(vertical = LearnRunTheme.spacing.xs), contentAlignment = Alignment.Center) {
                     LearnRunTextLink("더보기", onMore, Modifier.testTag("records_more"))

@@ -1,8 +1,11 @@
 package com.learnrun.core.designsystem.component
 
 import androidx.annotation.DrawableRes
+import androidx.compose.foundation.MutatePriority
 import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.background
+import androidx.compose.foundation.gestures.ScrollableState
+import androidx.compose.foundation.gestures.stopScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -45,7 +48,11 @@ import androidx.compose.ui.unit.dp
 import com.learnrun.core.designsystem.R
 import com.learnrun.core.designsystem.theme.Keycap
 import com.learnrun.core.designsystem.theme.LearnRunTheme
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.emptyFlow
 
 /** 하단 메뉴 항목 하나. [icon]은 lucide drawable이다. [testTag]는 항목, [labelTestTag]는 항목 글자에 붙는다. */
@@ -66,18 +73,49 @@ val LocalNavIslandInset = compositionLocalOf { 0.dp }
 /** 하단 바에서 지금 탭을 다시 눌렀을 때 오는 신호. 탭 첫 화면이 받아 맨 위로 스크롤한다([ScrollToTopOnTabReselect]). */
 val LocalTabReselect = staticCompositionLocalOf<Flow<Unit>> { emptyFlow() }
 
-/** 지금 탭을 다시 누르면 이 목록을 맨 위로 부드럽게 올린다. */
+/**
+ * 지금 탭을 다시 누르면 이 목록을 맨 위로 부드럽게 올린다. 멀리 내려가 있으면 [RESELECT_TELEPORT_ITEMS]번째 항목까지 바로 옮긴 뒤 올린다.
+ * 사이 항목을 모두 그리며 지나가면 무거운 카드(누적 거리 장면·앨범 썸네일) 때문에 버벅였다(S15P31E104-619).
+ */
 @Composable
 fun ScrollToTopOnTabReselect(state: LazyListState) {
     val reselect = LocalTabReselect.current
-    LaunchedEffect(state, reselect) { reselect.collect { state.animateScrollToItem(0) } }
+    LaunchedEffect(state, reselect) {
+        reselect.collectLatest {
+            scrollToTop(state) {
+                if (state.firstVisibleItemIndex > RESELECT_TELEPORT_ITEMS) state.scrollToItem(RESELECT_TELEPORT_ITEMS)
+                state.animateScrollToItem(0)
+            }
+        }
+    }
 }
 
 /** 지금 탭을 다시 누르면 이 화면을 맨 위로 부드럽게 올린다. */
 @Composable
 fun ScrollToTopOnTabReselect(state: ScrollState) {
     val reselect = LocalTabReselect.current
-    LaunchedEffect(state, reselect) { reselect.collect { state.animateScrollTo(0) } }
+    LaunchedEffect(state, reselect) { reselect.collectLatest { scrollToTop(state) { state.animateScrollTo(0) } } }
+}
+
+// 맨 위로 올리기 전에 이 거리 안으로 바로 옮긴다.
+private const val RESELECT_TELEPORT_ITEMS = 3
+
+/**
+ * 손가락이나 fling이 스크롤을 잡고 있으면 스크롤 애니메이션이 우선순위에 밀려 CancellationException을 던진다.
+ * 전에는 이 예외가 collect까지 끝내 그 화면에서는 다시 눌러도 올라가지 않았다(S15P31E104-619).
+ * 탭을 누른 쪽을 우선해 진행 중 스크롤을 먼저 멈추고, 그래도 밀리면 이번 신호만 버린다.
+ */
+private suspend fun scrollToTop(
+    state: ScrollableState,
+    scroll: suspend () -> Unit,
+) {
+    try {
+        state.stopScroll(MutatePriority.PreventUserInput)
+        scroll()
+    } catch (e: CancellationException) {
+        // 화면이 닫혀 취소된 것이면 그대로 끝낸다.
+        currentCoroutineContext().ensureActive()
+    }
 }
 
 /**
