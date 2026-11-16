@@ -26,7 +26,7 @@ class InvalidReasonTextTest {
     fun `무효 측정 줄에 코드가 그대로 남지 않는다`() {
         val text = assessmentText(sample(invalidReason = "SHORT_MOVING_TIME"))
 
-        assertEquals("첫 측정 · 무효 · 달린 시간 10분 미만", text)
+        assertEquals("실력 측정 · 무효 · 달린 시간 10분 미만", text)
         assertFalse(text.contains("SHORT_MOVING_TIME"))
     }
 
@@ -34,7 +34,7 @@ class InvalidReasonTextTest {
     fun `유효 측정 줄은 측정 종류만 보인다`() {
         val valid = RecordAssessment(type = MeasurementType.FIRST, valid = true, invalidReason = null, ladderChoice = null)
 
-        assertEquals("첫 측정", assessmentText(valid))
+        assertEquals("실력 측정", assessmentText(valid))
     }
 
     private fun sample(invalidReason: String?) =

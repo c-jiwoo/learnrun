@@ -175,7 +175,7 @@ export async function UserDetail({ userId }: { userId: string }) {
               <Fact label="도달">{formatDate(user.stage.reachedAt)}</Fact>
             </dl>
           ) : (
-            <p className="text-body text-text-secondary">아직 첫 측정 전이에요.</p>
+            <p className="text-body text-text-secondary">아직 실력 측정 전이에요.</p>
           )}
         </Section>
         <Section title="러닝">

@@ -653,7 +653,7 @@ private fun startScene(fogged: Boolean): Scene {
     return Scene(shapes, Rect(0f, 126f, 390f, 466f), Rect(0f, 0f, 390f, 474f), Offset(pad.x, pad.y - NODE_LIFT), StageNodeState.CURRENT)
 }
 
-@Preview(name = "첫 측정 결과", widthDp = 390)
+@Preview(name = "실력 측정 결과", widthDp = 390)
 @Composable
 private fun CityIslandSceneMeasuredPreview() {
     PreviewScreen { CityIslandScene(CityIslandSceneKind.MEASURED, Modifier.fillMaxWidth()) }

@@ -345,15 +345,18 @@ class ResultScreenTest {
     }
 
     @Test
-    fun `기록_상세에서_연_측정_기록은_측정_상세_자리를_그리고_003으로_넘기지_않는다`() {
+    fun `기록_상세에서_연_측정_기록은_다른_기록_상세와_같은_카드로_그리고_003으로_넘기지_않는다`() {
         show(
             ready(record(kind = RunKind.ASSESSMENT, report = report(ratio = null, passed = null))),
-            ResultScreenSlots(assessmentDetail = { Text("측정 상세") }),
+            ResultScreenSlots(),
             ResultScreenMode.DETAIL,
         )
         composeRule.waitForIdle()
 
-        composeRule.onNodeWithText("측정 상세").assertExists()
+        composeRule.onNodeWithText("실력 측정").assertExists()
+        composeRule.onNodeWithTag(ResultTestTags.block(ResultBlock.SUMMARY)).assertExists()
+        composeRule.onNodeWithTag(ResultTestTags.block(ResultBlock.IMPROVEMENT)).assertDoesNotExist()
+        composeRule.onNodeWithTag(ResultTestTags.SHARE_CARD).assertDoesNotExist()
         assertTrue(openedAssessments.isEmpty())
     }
 

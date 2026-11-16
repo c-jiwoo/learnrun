@@ -64,7 +64,8 @@ object RunReminderPromptTestTags {
 /**
  * 002 온보딩 마지막 단계에 들어가는 달리기 알림 안내(012 FR-020, 시안 210:2). 제목은 spec 문구 "달리기 알림을 받을까요?"다.
  * 002는 이 composable을 알림 slot에 넣고 [onDone]·[onSkip]에서 온보딩을 끝낸다. 진행 표시·뒤로·디오라마는 002 화면 틀 [frame]이 그린다.
- * "다음"·"건너뛰기"는 틀의 아래 버튼 칸에, 제목과 카드는 내용 칸에 넣고, 알림을 켜면 장면 가로등 옆에 고른 시각 말풍선을 띄운다.
+ * "다음"·"건너뛰기"는 틀의 아래 버튼 칸에, 제목은 내용 칸에, 입력 카드는 제목 아래 남는 공간 가운데(가운데 칸)에 넣는다.
+ * 알림을 켜면 장면 가로등 옆에 고른 시각 말풍선을 띄운다.
  * [modifier]는 틀(화면 전체)에 붙는다.
  */
 @Composable
@@ -76,6 +77,7 @@ fun RunReminderPrompt(
         modifier: Modifier,
         actions: @Composable ColumnScope.() -> Unit,
         content: @Composable ColumnScope.() -> Unit,
+        centered: @Composable ColumnScope.() -> Unit,
     ) -> Unit,
     modifier: Modifier = Modifier,
     requestNotificationPermission: ((Boolean) -> Unit) -> Unit = rememberNotificationPermissionRequest(),
@@ -91,17 +93,20 @@ fun RunReminderPrompt(
                 onSkip = onSkip,
             )
         },
+        {
+            // 꺼져 있을 때는 시각 말풍선을 띄우지 않는다. 켜기 전 기본값(오전 7:00)이 정해진 알림처럼 보이지 않게 한다.
+            FirstRunReminderBell(text = if (state.enabled) formatReminderTime(state.time) else null) {
+                RunReminderPromptHeading()
+            }
+        },
     ) {
-        // 꺼져 있을 때는 시각 말풍선을 띄우지 않는다. 켜기 전 기본값(오전 7:00)이 정해진 알림처럼 보이지 않게 한다.
-        FirstRunReminderBell(text = if (state.enabled) formatReminderTime(state.time) else null) {
-            RunReminderPromptForm(
-                state = state,
-                onEnabledChange = viewModel::setEnabled,
-                onTimeClick = { pickingTime = true },
-                onDayToggle = viewModel::toggleDay,
-                onEveryDay = viewModel::selectEveryDay,
-            )
-        }
+        RunReminderPromptCard(
+            state = state,
+            onEnabledChange = viewModel::setEnabled,
+            onTimeClick = { pickingTime = true },
+            onDayToggle = viewModel::toggleDay,
+            onEveryDay = viewModel::selectEveryDay,
+        )
     }
     if (pickingTime) {
         ReminderTimeSheet(
@@ -115,13 +120,22 @@ fun RunReminderPrompt(
     }
 }
 
+/** 알림 안내 제목. 002 화면 틀의 내용 칸(디오라마 바로 아래)에 넣는다. 질문 1~3처럼 올라오며 나타난다. */
+@Composable
+fun RunReminderPromptHeading(modifier: Modifier = Modifier) {
+    FirstRunHeading(
+        title = stringResource(R.string.engagement_prompt_title),
+        titleStyle = LearnRunTheme.typography.headlineLarge,
+        modifier = modifier.enterUp(),
+    )
+}
+
 /**
- * 알림 안내의 제목과 입력 카드. 002 화면 틀(첫 실행 틀)의 내용 칸에 그대로 넣을 수 있게 상태만 받는다.
- * 질문 1~3처럼 제목과 카드가 차례로 올라오며 나타난다.
+ * 알림 안내 입력 카드와 저장 실패 안내. 002 화면 틀의 가운데 칸에 그대로 넣을 수 있게 상태만 받는다. 질문 1~3처럼 제목 다음 차례로 올라오며 나타난다.
  * 켠 채 요일 없이 "다음"을 누르면([RunReminderPromptUiState.daysRequired]) 요일 키를 강조하고 카드 아래에 주의 띠를 붙인다.
  */
 @Composable
-fun RunReminderPromptForm(
+fun RunReminderPromptCard(
     state: RunReminderPromptUiState,
     onEnabledChange: (Boolean) -> Unit,
     onTimeClick: () -> Unit,
@@ -132,11 +146,6 @@ fun RunReminderPromptForm(
     val colors = LearnRunTheme.colors
     val spacing = LearnRunTheme.spacing
     Column(modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(spacing.lg)) {
-        FirstRunHeading(
-            title = stringResource(R.string.engagement_prompt_title),
-            titleStyle = LearnRunTheme.typography.headlineLarge,
-            modifier = Modifier.enterUp(),
-        )
         LearnRunCard(
             Modifier.fillMaxWidth().enterUp(delayMillis = LearnRunTheme.motion.staggerMillis),
             contentPadding = PaddingValues(start = spacing.lg, end = spacing.lg, top = spacing.xs, bottom = spacing.md),

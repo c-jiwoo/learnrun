@@ -77,7 +77,7 @@ private const val METERS_PER_KM = 1000.0
 internal fun AlbumRun.card(): RecordCard? = cards.firstOrNull { it.kind == CardKind.PHOTO } ?: cards.firstOrNull()
 
 /**
- * 러닝 줄 제목. 측정은 "측정", 그 밖에는 "늘리기 여정 스테이지 5 · 기록 유지"처럼 최근 러닝 목록과 같은 스테이지 표기를 쓴다.
+ * 러닝 줄 제목. 실력 측정은 "실력 측정", 그 밖에는 "늘리기 여정 스테이지 5 · 기록 유지"처럼 최근 러닝 목록과 같은 스테이지 표기를 쓴다.
  * 번호는 기록 상세 제목과 같다(기록 도전은 도전 대상, S15P31E104-595). 여정이 없는 예전 run은 "스테이지 N"만 쓴다.
  */
 @Composable

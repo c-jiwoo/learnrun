@@ -600,7 +600,7 @@ class RecordsListDetailTest {
                     base.startConditions.copy(journeyKind = null, currentStageNumber = null, selectedStageNumber = null),
             )
         showDetail(detail)
-        visible("첫 측정 · 무효 · 달린 시간 10분 미만")
+        visible("실력 측정 · 무효 · 달린 시간 10분 미만")
         compose.onNodeWithText("SHORT_MOVING_TIME", substring = true).assertDoesNotExist()
         compose.onNodeWithText("당시 현재", substring = true).assertDoesNotExist()
     }

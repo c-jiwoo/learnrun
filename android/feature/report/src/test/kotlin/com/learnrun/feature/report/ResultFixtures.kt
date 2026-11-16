@@ -27,6 +27,7 @@ import com.learnrun.core.domain.model.run.TrackSegmentKind
 import com.learnrun.core.domain.model.run.Tracking
 import com.learnrun.core.domain.model.run.TrackingEndReason
 import com.learnrun.core.domain.model.run.WeightSource
+import com.learnrun.core.domain.report.AssessmentRecord
 import com.learnrun.core.domain.report.ReportRuleSet
 import com.learnrun.core.domain.report.coaching.ImprovementSelector
 import com.learnrun.core.domain.report.slot.AiFeedbackSlot
@@ -183,6 +184,7 @@ object ResultFixtures {
         aiFeedback: AiFeedbackSlot = AiFeedbackSlot.HIDDEN,
         xp: XpBadge? = null,
         celebration: MilestoneForRun? = null,
+        assessment: AssessmentRecord? = null,
     ): ResultUiState =
         ResultUiStateFactory
             .create(
@@ -193,5 +195,6 @@ object ResultFixtures {
                 fatigue = fatigue,
                 aiFeedback = aiFeedback,
                 xp = xp,
+                assessment = assessment,
             ).let { state -> if (state is ResultUiState.Ready) state.copy(celebration = celebration) else state }
 }

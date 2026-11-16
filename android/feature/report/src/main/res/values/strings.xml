@@ -21,7 +21,6 @@
     <!-- 결과 화면 머리(디오라마). 종류 · 단계 · 목표 -->
     <string name="report_hero_kind_maintenance">기록 유지</string>
     <string name="report_hero_kind_challenge">기록 도전</string>
-    <string name="report_hero_kind_assessment">측정</string>
     <string name="report_ratio_label">목표 페이스 유지</string>
     <string name="report_threshold">%1$d%% 이상</string>
     <string name="report_percent">%1$d%%</string>
@@ -182,4 +181,50 @@
     <string name="report_info_fatigue_3">비슷한 페이스인데 심박수가 기준보다 5% 넘게 오르거나, 케이던스가 기준보다 5% 넘게 떨어지면 피로 신호일 수 있어요.</string>
     <string name="report_info_fatigue_4">페이스가 기준보다 10% 넘게 느려지거나, 심박수가 최대 심박수의 90%를 넘을 때도 살펴봐요.</string>
     <string name="report_info_fatigue_5">이런 상태가 2분 넘게 이어질 때 피로 신호로 표시해요. 러닝 기록으로 본 참고 정보예요.</string>
+    <!-- 실력 측정 기록 상세(009 US7, 2026-11-16) -->
+    <string name="report_hero_kind_assessment">실력 측정</string>
+    <string name="report_flow_average">평균 %1$s /km로 달렸어요</string>
+    <string name="report_assessment_title">측정 결과</string>
+    <string name="report_assessment_sustained">쉬지 않고 달린 시간</string>
+    <string name="report_assessment_valid">유효</string>
+    <string name="report_assessment_invalid">무효</string>
+    <string name="report_assessment_moving">이동 시간</string>
+    <string name="report_assessment_moving_met">%1$s · %2$d분 이상</string>
+    <string name="report_assessment_moving_short">%1$s · %2$d분을 못 채웠어요</string>
+    <string name="report_assessment_distance">달린 거리</string>
+    <string name="report_assessment_distance_met">%1$skm · %2$dm 이상</string>
+    <string name="report_assessment_distance_short">%1$skm · %2$dm를 못 채웠어요</string>
+    <string name="report_assessment_first_journey">첫 여정</string>
+    <string name="report_assessment_new_journey">새 여정</string>
+    <string name="report_assessment_new_journey_started">새 여정을 시작했어요</string>
+    <string name="report_assessment_remeasured">다시 잰 결과</string>
+    <string name="report_assessment_kept_journey">지금 여정을 이어 가요</string>
+    <string name="report_assessment_next_try">다음에 해 볼 것</string>
+    <string name="report_assessment_journey_extend">늘리기</string>
+    <string name="report_assessment_journey_reduce">줄이기</string>
+    <string name="report_assessment_journey_hold">버티기</string>
+    <!-- "늘리기 여정 1단계 · 30분 동안 3.97km" -->
+    <string name="report_assessment_journey_stage_one">%1$s 여정 1단계 · %2$s</string>
+    <string name="report_assessment_stage_one">1단계 · %1$s</string>
+    <string name="report_assessment_goal_extend">%1$s 동안 %2$s</string>
+    <string name="report_assessment_goal_reduce">%1$s를 %2$s 안에</string>
+    <string name="report_assessment_goal_hold">쉬지 않고 %1$s</string>
+    <string name="report_assessment_minutes">%1$d분</string>
+    <string name="report_assessment_minutes_seconds">%1$d분 %2$d초</string>
+    <string name="report_assessment_pace">목표 페이스 %1$s~%2$s /km</string>
+    <string name="report_assessment_reason_short_time">이동 시간이 10분이 안 됐어요</string>
+    <string name="report_assessment_reason_short_distance">달린 거리가 300m가 안 됐어요</string>
+    <string name="report_assessment_reason_poor_gps">GPS 신호가 약해 기록이 고르지 않았어요</string>
+    <string name="report_assessment_reason_permission">달리는 중 위치 권한이 꺼졌어요</string>
+    <string name="report_assessment_reason_unknown">측정값이 모자랐어요</string>
+    <string name="report_assessment_tip_short_time">힘들면 걸어서라도 10분을 채워 봐요</string>
+    <string name="report_assessment_tip_short_distance">편한 속도로 300m 이상 달려 봐요</string>
+    <string name="report_assessment_tip_poor_gps">하늘이 트인 공원이나 강변에서 다시 재 봐요</string>
+    <string name="report_assessment_tip_permission">위치 권한을 켜고 다시 재 봐요</string>
+    <string name="report_assessment_tip_unknown">편한 속도로 10분 이상 달려 봐요</string>
+    <string name="report_info_assessment_title">실력 측정은 이렇게 봐요</string>
+    <string name="report_info_assessment_1">이동 시간 10분 이상, 거리 300m 이상을 달려야 측정이 인정돼요. 걷기는 멈춤으로 보지 않아요.</string>
+    <string name="report_info_assessment_2">GPS 신호가 약한 구간이 절반을 넘거나 달리는 중 위치 권한이 꺼지면 측정이 인정되지 않아요.</string>
+    <string name="report_info_assessment_3">쉬지 않고 달린 시간은 출발부터 처음 20초 넘게 멈춘 때까지예요. 이 시간과 거리로 지금 실력을 가늠해요.</string>
+    <string name="report_info_assessment_4">첫 여정 1단계는 이번 기록으로 예상한 실력의 90% 정도로 잡아요. 처음부터 무리하지 않고 단계마다 조금씩 올려요.</string>
 </resources>

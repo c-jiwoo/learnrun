@@ -13,7 +13,6 @@ import com.learnrun.core.domain.model.Goal
 import com.learnrun.core.domain.model.run.JudgementStatus
 import com.learnrun.core.domain.model.run.RunKind
 import com.learnrun.core.domain.model.stage.JourneyKind
-import com.learnrun.core.domain.model.stage.MeasurementType
 import com.learnrun.core.domain.records.RecordAssessment
 import com.learnrun.core.domain.records.RecordVerdict
 import java.time.Instant
@@ -47,7 +46,7 @@ internal fun paceText(seconds: Double?): String = seconds?.let { "${durationText
 
 internal fun kindText(kind: RunKind): String =
     when (kind) {
-        RunKind.ASSESSMENT -> "측정"
+        RunKind.ASSESSMENT -> "실력 측정"
         RunKind.MAINTENANCE -> "기록 유지"
         RunKind.CHALLENGE -> "기록 도전"
     }
@@ -135,9 +134,10 @@ internal fun goalText(goal: Goal?): String =
         null -> "정보 없음"
     }
 
-/** 측정 러닝 줄. 유효하면 "첫 측정"처럼 종류만, 무효일 때만 "첫 측정 · 무효 · 달린 시간 10분 미만"처럼 사유를 붙인다. */
+/** 측정 러닝 줄. 유효하면 "실력 측정"만, 무효일 때만 "실력 측정 · 무효 · 달린 시간 10분 미만"처럼 사유를 붙인다. */
 internal fun assessmentText(assessment: RecordAssessment): String {
-    val type = if (assessment.type == MeasurementType.FIRST) "첫 측정" else "재측정"
+    // 처음 잰 것과 다시 잰 것 모두 "실력 측정"이라고 부른다(2026-11-16).
+    val type = "실력 측정"
     return if (assessment.valid) type else "$type · 무효 · ${invalidReasonText(assessment.invalidReason)}"
 }
 

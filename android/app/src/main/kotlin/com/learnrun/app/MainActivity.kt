@@ -274,7 +274,7 @@ class MainActivity : ComponentActivity() {
                                     )
                                 },
                                 // 011 기록 상세. 기록 유지·기록 도전은 결과 화면을 기록 상세 모드로 그린다(009 US6). runId는 같은 nav 인자 이름이다.
-                                recordResultScreen = { _, onBack, onOpenConsentSettings, assessmentDetail ->
+                                recordResultScreen = { _, onBack, onOpenConsentSettings ->
                                     ResultRoute(
                                         viewModel = hiltViewModel(),
                                         onClose = onBack,
@@ -282,9 +282,8 @@ class MainActivity : ComponentActivity() {
                                         slots =
                                             ResultScreenSlots(
                                                 aiFeedbackConsentNotice = { AiFeedbackConsentNotice(onOpenConsentSettings) },
-                                                assessmentDetail = assessmentDetail,
                                             ),
-                                        recordCard = hiltViewModel(),
+                                        // 기록 상세는 자동 기록 카드와 "공유하기"를 두지 않아 recordCard를 넘기지 않는다(2026-11-16).
                                         mode = ResultScreenMode.DETAIL,
                                     )
                                 },

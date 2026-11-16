@@ -52,9 +52,10 @@ class OnboardingGateNavigationTest {
     private val fakeGraph: OnboardingGraph = { _, reminderContent, onCompleted ->
         navigation(startDestination = OnboardingRoutes.RESUME, route = OnboardingRoutes.GRAPH) {
             composable(OnboardingRoutes.RESUME) {
-                reminderContent({}, { skipped = true }, { modifier, actions, content ->
+                reminderContent({}, { skipped = true }, { modifier, actions, content, centered ->
                     Column(modifier) {
                         content()
+                        centered()
                         actions()
                     }
                 })
@@ -87,7 +88,7 @@ class OnboardingGateNavigationTest {
                     onboardingGraph = graph,
                     todayRunPlanReader = reader,
                     // 이 테스트는 gate만 검증한다. 실제 012 연결은 OnboardingExternalIntegrationTest에서 검증한다.
-                    onboardingReminder = { _, onSkip, frame -> frame(Modifier, {}) { ReminderPlaceholder(onSkip = onSkip) } },
+                    onboardingReminder = { _, onSkip, frame -> frame(Modifier, {}, {}) { ReminderPlaceholder(onSkip = onSkip) } },
                 )
             }
         }
