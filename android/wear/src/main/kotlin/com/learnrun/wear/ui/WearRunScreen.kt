@@ -217,7 +217,7 @@ private fun Ready(
         }
     WearLabel(stringResource(message), color = if (gps == WearGpsState.READY) WearScreenTokens.success else WearScreenTokens.warning)
     WearActionButton(stringResource(R.string.run_start), { onAction(WearRunAction.Start) }, enabled = gps == WearGpsState.READY)
-    if (gps != WearGpsState.READY) {
+    if (showsGpsAction(gps)) {
         val off = gps == WearGpsState.LOCATION_OFF
         WearActionButton(
             stringResource(if (off) R.string.run_location_settings else R.string.run_gps_retry),
@@ -227,6 +227,12 @@ private fun Ready(
     }
     PendingTransfers(pendingTransfers)
 }
+
+/** 위치를 막 잡기 시작했을 때는 기다리면 되니 다시 잡기를 보이지 않고, 오래 걸리거나 실패했을 때만 보인다. */
+internal fun showsGpsAction(gps: WearGpsState): Boolean = gps != WearGpsState.READY && gps != WearGpsState.SEARCHING
+
+/** 휴대폰이 받지 않은 기록은 완료처럼 보이지 않게 체크 대신 경고 표시를 쓴다. */
+internal fun summarySymbol(rejected: Boolean): Int = if (rejected) R.drawable.ic_wear_alert else R.drawable.ic_wear_check
 
 @Composable
 private fun Recovery(
@@ -330,7 +336,7 @@ private fun Summary(
     tracking: Tracking,
     rejected: Boolean,
 ) {
-    WearSymbol(R.drawable.ic_wear_check, if (rejected) WearScreenTokens.warning else WearScreenTokens.success)
+    WearSymbol(summarySymbol(rejected), if (rejected) WearScreenTokens.warning else WearScreenTokens.success)
     WearLabel(formatDistance(tracking.distanceMeters), WearScreenTokens.goal, WearScreenTokens.text)
     Row(horizontalArrangement = Arrangement.spacedBy(WearScreenTokens.gap)) {
         Metric(formatElapsed(tracking.elapsedMs), stringResource(R.string.run_elapsed_label))
