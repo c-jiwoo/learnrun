@@ -69,6 +69,19 @@ class HighImportanceChannelTest {
     }
 
     @Test
+    fun `예전 채널을 조용히(LOW)로 낮춘 사용자는 새 채널도 LOW라 상단 팝업으로 올리지 않는다`() {
+        legacy(WeeklyReportNotificationPublisher.LEGACY_CHANNEL_ID, NotificationManager.IMPORTANCE_LOW)
+
+        WeeklyReportNotificationPublisher(context).ensureChannel()
+
+        assertEquals(
+            NotificationManager.IMPORTANCE_LOW,
+            manager.getNotificationChannel(WeeklyReportNotificationPublisher.CHANNEL_ID).importance,
+        )
+        assertNull(manager.getNotificationChannel(WeeklyReportNotificationPublisher.LEGACY_CHANNEL_ID))
+    }
+
+    @Test
     fun `예전 채널이 없는 새 설치도 HIGH 채널로 켜져 있고 알림은 새 채널에 뜬다`() {
         val publisher = WeeklyReportNotificationPublisher(context)
 
