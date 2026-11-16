@@ -72,6 +72,8 @@ class WeeklyReportScreensTest {
         compose.onNodeWithText("3회").assertIsDisplayed()
         compose.onNodeWithText("12.4km").assertIsDisplayed()
         compose.onNodeWithText("리포트 열기").assertIsDisplayed()
+        // 빈 목록 안내와 같은 말이라 목록 위 안내 줄은 두지 않는다.
+        compose.onAllNodesWithText("월요일 아침마다 지난주 리포트가 나와요").assertCountEquals(0)
         compose.onNodeWithText("10월 12일 ~ 10월 18일").performScrollTo().assertIsDisplayed()
         compose.onNodeWithText("2회 · 8.0km").performScrollTo().assertIsDisplayed()
         compose.onAllNodesWithText("새 리포트").assertCountEquals(1)
@@ -103,11 +105,12 @@ class WeeklyReportScreensTest {
                     .positionInRoot.y
             }
         assertEquals(order.sorted(), order)
-        visible("이 주에 3번 달렸어요")
-        listOf("3회", "12.4km", "1시간 18분").forEach { visible(it) }
+        visible("이 주에 3회 달렸어요")
+        listOf("12.4km", "1시간 18분").forEach { visible(it) }
         visible("3/3")
-        visible("주간 목표 달성")
-        visible("지지난주보다 1회 더")
+        // 횟수는 제목이, 달성은 주간 목표 칸이 말해 횟수 칸과 달성 알약은 없다.
+        listOf("주간 목표 달성", "달린 횟수").forEach { compose.onAllNodesWithText(it).assertCountEquals(0) }
+        visible("전 주보다 1회 더")
         visible("지난주 3회 12.4km를 1시간 18분 동안 달렸어요.")
         visible("가장 좋았던 러닝")
         visible("아쉬웠던 러닝")

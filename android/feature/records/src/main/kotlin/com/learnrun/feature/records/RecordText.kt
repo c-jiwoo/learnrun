@@ -13,7 +13,6 @@ import com.learnrun.core.domain.model.Goal
 import com.learnrun.core.domain.model.run.JudgementStatus
 import com.learnrun.core.domain.model.run.RunKind
 import com.learnrun.core.domain.model.stage.JourneyKind
-import com.learnrun.core.domain.model.stage.LadderChoice
 import com.learnrun.core.domain.model.stage.MeasurementType
 import com.learnrun.core.domain.records.RecordAssessment
 import com.learnrun.core.domain.records.RecordVerdict
@@ -136,17 +135,10 @@ internal fun goalText(goal: Goal?): String =
         null -> "정보 없음"
     }
 
+/** 측정 러닝 줄. 유효하면 "첫 측정"처럼 종류만, 무효일 때만 "첫 측정 · 무효 · 달린 시간 10분 미만"처럼 사유를 붙인다. */
 internal fun assessmentText(assessment: RecordAssessment): String {
     val type = if (assessment.type == MeasurementType.FIRST) "첫 측정" else "재측정"
-    val validity = if (assessment.valid) "유효" else "무효 · ${invalidReasonText(assessment.invalidReason)}"
-    val choice =
-        when (assessment.ladderChoice) {
-            LadderChoice.DEFAULT -> "기본으로 시작"
-            LadderChoice.EASIER -> "조금 쉽게"
-            LadderChoice.KEEP -> "지금 스테이지 유지"
-            null -> if (assessment.valid) "선택 전" else null
-        }
-    return listOfNotNull(type, validity, choice).joinToString(" · ")
+    return if (assessment.valid) type else "$type · 무효 · ${invalidReasonText(assessment.invalidReason)}"
 }
 
 /**
@@ -157,7 +149,7 @@ internal fun invalidReasonText(code: String?): String {
     if (code == null) return "사유 정보 없음"
     return when (InvalidReason.parse(code)) {
         InvalidReason.PERMISSION_REVOKED -> "위치 권한 꺼짐"
-        InvalidReason.POOR_GPS -> "GPS 신호 약함"
+        InvalidReason.POOR_GPS -> "위치 신호 약함"
         InvalidReason.SHORT_MOVING_TIME -> "달린 시간 ${thresholdText(AssessmentRules.MIN_MOVING_MS)} 미만"
         InvalidReason.SHORT_DISTANCE -> "달린 거리 ${AssessmentRules.MIN_DISTANCE_METERS.roundToLong()}m 미만"
         null -> "기타 사유"

@@ -51,6 +51,7 @@ import com.learnrun.feature.records.R
 import com.learnrun.feature.records.RecordStat
 import com.learnrun.feature.records.detail.titleStageNumber
 import com.learnrun.feature.records.durationText
+import com.learnrun.feature.records.journeyStageText
 import com.learnrun.feature.records.kindText
 import com.learnrun.feature.records.verdictTextRes
 import com.learnrun.feature.records.verdictTone
@@ -75,11 +76,16 @@ private const val METERS_PER_KM = 1000.0
 /** 사진 카드가 있으면 사진 카드, 없으면 자동 카드. 카드가 없으면 null이다. */
 internal fun AlbumRun.card(): RecordCard? = cards.firstOrNull { it.kind == CardKind.PHOTO } ?: cards.firstOrNull()
 
-/** 러닝 줄 제목. 측정은 "측정", 그 밖에는 "스테이지 N · 기록 유지"처럼 쓴다. 번호는 기록 상세 제목과 같다(기록 도전은 도전 대상, S15P31E104-595). */
+/**
+ * 러닝 줄 제목. 측정은 "측정", 그 밖에는 "늘리기 여정 스테이지 5 · 기록 유지"처럼 최근 러닝 목록과 같은 스테이지 표기를 쓴다.
+ * 번호는 기록 상세 제목과 같다(기록 도전은 도전 대상, S15P31E104-595). 여정이 없는 예전 run은 "스테이지 N"만 쓴다.
+ */
+@Composable
 internal fun runTitle(detail: RecordDetail?): String {
     if (detail == null) return ""
     val stage = titleStageNumber(detail)
-    return if (detail.kind == RunKind.ASSESSMENT || stage == null) kindText(detail.kind) else "스테이지 $stage · ${kindText(detail.kind)}"
+    if (detail.kind == RunKind.ASSESSMENT || stage == null) return kindText(detail.kind)
+    return "${journeyStageText(detail.startConditions.journeyKind, stage)} · ${kindText(detail.kind)}"
 }
 
 /** "11월 9일 일요일" */
@@ -264,7 +270,8 @@ private fun RunRow(
                         runTitle(detail),
                         style = LearnRunTheme.typography.title,
                         color = LearnRunTheme.colors.textPrimary,
-                        maxLines = 1,
+                        // "늘리기 여정 스테이지 5 · 기록 유지"처럼 길어지면 잘리지 않게 두 줄까지 쓴다.
+                        maxLines = 2,
                         modifier = Modifier.weight(1f, fill = false),
                     )
                     detail?.verdict?.let { LearnRunStatusPill(stringResource(verdictTextRes(it)), tone = verdictTone(it), small = true) }
