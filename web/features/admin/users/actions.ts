@@ -2,6 +2,7 @@
 
 import { refresh } from "next/cache";
 import { AdminApiError, adminFetch } from "../api/admin-fetch";
+import { parseInjectRuns } from "./inject-runs";
 
 // 유저 조치 Server Action(spec US4, 019 US8). Next가 Origin을 확인하고(ADMIN_ALLOWED_ORIGIN), 서버가 감사 로그를 남긴다.
 // notice는 요청은 성공했지만 알림이 나가지 않은 경우(기기 없음·수신 꺼짐 등)다.
@@ -104,6 +105,41 @@ export async function sendTestPushAction(_prev: ActionState, form: FormData): Pr
     );
     refresh();
     return pushState(result.result, "테스트 알림을 보냈어요.");
+  } catch (error) {
+    return failure(error);
+  }
+}
+
+// QA용 러닝 기록 넣기(S15P31E104-623). 앱 run 업로드와 같은 서버 경로로 저장되고, 앱은 다음 동기화 때 내려받는다.
+export async function injectRunsAction(_prev: ActionState, form: FormData): Promise<ActionState> {
+  const userId = String(form.get("userId") ?? "");
+  const values = Object.fromEntries(
+    [
+      "latestStartedAt",
+      "distanceKm",
+      "durationMinutes",
+      "count",
+      "intervalDays",
+      "aiFeedback",
+      "reason",
+    ].map((key) => [key, String(form.get(key) ?? "")]),
+  );
+  const parsed = parseInjectRuns(values, Date.now());
+  if ("error" in parsed) return { status: "error", message: parsed.error };
+  try {
+    const result = await adminFetch<{ runIds: string[]; milestoneKeys: string[] }>(
+      `/users/${encodeURIComponent(userId)}:inject-runs`,
+      { method: "POST", body: JSON.stringify(parsed.body) },
+    );
+    refresh();
+    const milestones =
+      result.milestoneKeys.length > 0
+        ? ` 거리 이정표 ${result.milestoneKeys.length}개도 만들었어요.`
+        : "";
+    return {
+      status: "done",
+      message: `러닝 기록 ${result.runIds.length}개를 넣었어요.${milestones} 앱에서 기록 탭을 새로고침하거나 다시 열면 보여요.`,
+    };
   } catch (error) {
     return failure(error);
   }
