@@ -153,7 +153,7 @@ Debug UI 측정은 병목 조사에만 쓰고 위 성능 판정과 구분한다.
 | `TR_BEFORE_CONSENT` | 동의 전에 시작한 run이 동의 후 도착 | 생성 0건 |
 | `TR_FIELDS` | 생성된 기록 | userId·runId·원본 사다리 식별자·닉네임·좌표·연락처·사진·원본 러닝 날짜/시각 열·키 없음(SC-006). FR-039 관리 시각은 보존. 학습 파이프라인 role로 `training_link` 조회·`training` 쓰기 불가 |
 | `TR_RESEND_SUPPLEMENT` | 같은 run 재전송, 이후 심박·체감 강도·판정 보충 | 기록 1개, `supplementedAt` 영역별 갱신, 없는 값은 null(SC-011) |
-| `TR_NEXT_LINK` | 도전 추천에 "알겠어요", 다음 run은 낮은 스테이지 유지 | 이전 기록 recommendation과 nextRun(kind·selectedStage) 따로 저장 |
+| `TR_NEXT_LINK` | 도전 추천(응답 없음. 2026-11-09 전 기록은 "알겠어요"), 다음 run은 낮은 스테이지 유지 | 이전 기록 recommendation과 nextRun(kind·selectedStage) 따로 저장 |
 | `TR_NEXT_ORDER` | run B(10-20)가 run A(10-21)보다 늦게 도착 | nextRun은 시작 시각순(B→A) |
 | `TR_WITHDRAW` | 기록 3개 후 철회 서버 반영 | 이후 생성·보충 0건, 24시간 안(purge job 실행 후) 기록·링크 0건(SC-007) |
 | `TR_WITHDRAW_LATE` | 철회 뒤 예전 run 재전송·보충 도착 | 생성·복원 0건(SC-011) |
@@ -200,7 +200,7 @@ spec의 "검토용 확인 사례" 표 각 행은 위 시나리오로 검증한�
 | 지난주 워치 기록 7일 이내/경과 | `SUNDAY_WATCH_LATE` 변형: 원래 소속 주 유지, 연속 기록은 012 값 조회 |
 | N=3, 004 완료 4, 알림 켜짐 | `WEEK_4_OF_3`: 011·012 같은 4/3 |
 | 워치 전송 후 휴대폰 스테이지 변경 | `PAST_LOWER_STAGE` 변형: 013이 보존한 시작 조건 그대로 표시 |
-| 추천 "알겠어요" 후 낮은 스테이지 유지 | `TR_NEXT_LINK` |
+| 추천(응답 없음) 후 낮은 스테이지 유지 | `TR_NEXT_LINK` |
 
 ## 사용성 지표
 
