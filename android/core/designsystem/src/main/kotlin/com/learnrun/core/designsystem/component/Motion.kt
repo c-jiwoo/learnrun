@@ -190,7 +190,8 @@ fun rememberStaggeredEntrance(delayMillis: Int = 0): StaggeredEntrance {
     val replay = LocalTabEntranceKey.current
     // 재생을 마친 탭 열기 값. 저장된 값은 key와 상관없이 되살아나므로 '재생함' 대신 어느 열기에서 재생했는지를 저장한다.
     var playedFor by rememberSaveable { mutableStateOf(if (inspection) replay else null) }
-    val entrance = remember(replay) { StaggeredEntrance(delayMillis, playedFor == replay, motion.staggerMillis, motion.enter.durationMillis) }
+    val entrance =
+        remember(replay) { StaggeredEntrance(delayMillis, playedFor == replay, motion.staggerMillis, motion.enter.durationMillis) }
     if (!entrance.done) {
         LaunchedEffect(entrance) {
             // 첫 프레임에 보이는 항목이 순서를 알린 뒤 시작한다.
