@@ -8,22 +8,18 @@ import androidx.lifecycle.viewmodel.viewModelFactory
 import com.learnrun.core.domain.model.Axis
 import com.learnrun.core.domain.records.GrowthView
 import com.learnrun.core.domain.records.RecordsReadRepository
-import com.learnrun.core.fixtures.records.RecordsScenario
-import com.learnrun.core.fixtures.records.RecordsScenarios
+import com.learnrun.feature.records.growth.GrowthSamples
 import com.learnrun.feature.records.growth.GrowthState
 import com.learnrun.feature.records.growth.GrowthViewModel
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.collect
-import kotlinx.coroutines.flow.map
-import kotlinx.coroutines.flow.onStart
+import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
-import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
@@ -31,6 +27,8 @@ import kotlinx.coroutines.test.setMain
 import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
+import org.junit.jupiter.api.Assertions.assertNotNull
+import org.junit.jupiter.api.Assertions.assertNull
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
@@ -57,271 +55,221 @@ class GrowthViewModelTest {
             viewModelFactory { initializer { GrowthViewModel(repository) } },
         )[GrowthViewModel::class.java]
 
-    @Test
-    fun `AXIS_CHANGED reads applied ladder axis and follows later owner update without reservations`() =
-        runTest(dispatcher) {
-            val fixture = RecordsScenarios.generate(RecordsScenario.AXIS_CHANGED).foundation
-            // Golden 입력은 프로필 DURATION, 적용된 사다리 DISTANCE다. UI는 프로필/준비 port를 갖지 않는다.
-            val applied = MutableStateFlow(growthView(fixture.stageState!!.axis))
-            val repository = GrowthRepository(applied)
-            val vm = model(repository)
-            backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { vm.state.collect() }
-            runCurrent()
-            assertEquals(
-                Axis.DISTANCE,
-                vm.state.value.view!!
-                    .axis,
-            )
-            assertEquals(listOf(null to null), repository.calls)
-            applied.value = growthView(fixture.profile.axis!!)
-            runCurrent()
-            assertEquals(
-                Axis.DURATION,
-                vm.state.value.view!!
-                    .axis,
-            )
-            assertEquals(listOf(null to null), repository.calls)
-        }
+    /** 이전 목표(거리 고정 5km) 조회가 돌려줄 성장세. 지금 여정 점을 섞어 두어 여정 거르기를 본다. */
+    private fun pastSource(): GrowthView {
+        val view = GrowthSamples.record()
+        val line = view.series.single()
+        val mixed =
+            line.points.mapIndexed { index, point ->
+                if (index % 2 == 0) point else point.copy(journeyId = GrowthSamples.currentJourney)
+            }
+        return view.copy(series = listOf(line.copy(points = mixed)))
+    }
 
     @Test
-    fun `axis distance selections persist on updates and reset only when no longer available`() =
+    fun `first subscription observes current journey growth without selection`() =
         runTest(dispatcher) {
-            val applied = MutableStateFlow(growthView(Axis.DISTANCE))
-            val repository = GrowthRepository(applied)
+            val repository = GrowthRepository(MutableStateFlow(GrowthSamples.duration()))
             val vm = model(repository)
-            backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { vm.state.collect() }
-            runCurrent()
-            vm.selectAxis(Axis.RECORD)
-            runCurrent()
-            vm.selectTargetDistance(3_000.0)
-            runCurrent()
-            vm.selectAxis(Axis.RECORD)
-            runCurrent()
-            assertEquals(
-                3_000.0,
-                vm.state.value.view!!
-                    .targetDistanceMeters,
-            )
-            applied.value = growthView(Axis.DURATION)
-            runCurrent()
-            assertEquals(
-                Axis.RECORD,
-                vm.state.value.view!!
-                    .axis,
-            )
-            assertEquals(
-                3_000.0,
-                vm.state.value.view!!
-                    .targetDistanceMeters,
-            )
-            applied.value = applied.value.copy(availableTargetDistancesMeters = listOf(5_000.0))
-            runCurrent()
-            assertEquals(Axis.RECORD to null, repository.calls.last())
-            applied.value = applied.value.copy(availableAxes = listOf(Axis.DURATION))
-            runCurrent()
-            assertEquals(
-                Axis.DURATION,
-                vm.state.value.view!!
-                    .axis,
-            )
-            assertEquals(null to null, repository.calls.last())
-            val count = repository.calls.size
-            vm.selectAxis(Axis.WEIGHT)
-            vm.selectTargetDistance(5_000.0)
-            runCurrent()
-            assertEquals(count, repository.calls.size)
-        }
-
-    @Test
-    fun `delayed requery and unavailable selection corrections retain displayed view without loading flashes`() =
-        runTest(dispatcher) {
-            val applied = MutableStateFlow(growthView(Axis.DISTANCE))
-            val repository = GrowthRepository(applied, initialDelayMs = 100)
-            val vm = model(repository)
-            val emissions = mutableListOf<GrowthState>()
-            backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { vm.state.collect { emissions += it } }
-            runCurrent()
             assertEquals(GrowthState(), vm.state.value)
-            advanceTimeBy(100)
+            backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { vm.state.collect() }
             runCurrent()
-            val firstLoaded = emissions.lastIndex
-            val initial = vm.state.value
-            vm.selectAxis(Axis.RECORD)
-            runCurrent()
-            assertEquals(initial, vm.state.value)
-            advanceTimeBy(100)
-            runCurrent()
-            assertEquals(
-                Axis.RECORD,
-                vm.state.value.view!!
-                    .axis,
-            )
-            vm.selectTargetDistance(3_000.0)
-            runCurrent()
-            assertEquals(
-                5_000.0,
-                vm.state.value.view!!
-                    .targetDistanceMeters,
-            )
-            advanceTimeBy(100)
-            runCurrent()
-            assertEquals(
-                3_000.0,
-                vm.state.value.view!!
-                    .targetDistanceMeters,
-            )
-            val selected = vm.state.value
-            applied.value = applied.value.copy(availableTargetDistancesMeters = listOf(5_000.0))
-            runCurrent()
-            assertEquals(Axis.RECORD to null, repository.calls.last())
-            assertEquals(selected, vm.state.value)
-            advanceTimeBy(100)
-            runCurrent()
-            assertEquals(
-                5_000.0,
-                vm.state.value.view!!
-                    .targetDistanceMeters,
-            )
-            val correctedDistance = vm.state.value
-            applied.value = applied.value.copy(availableAxes = listOf(Axis.DURATION), axis = Axis.DURATION)
-            runCurrent()
-            assertEquals(null to null, repository.calls.last())
-            assertEquals(correctedDistance, vm.state.value)
-            advanceTimeBy(100)
-            runCurrent()
-            assertEquals(
-                Axis.DURATION,
-                vm.state.value.view!!
-                    .axis,
-            )
-            assertTrue(emissions.drop(firstLoaded).all { it.view != null && !it.failed })
+            assertEquals(listOf(Call(null, null, null)), repository.calls)
+            assertEquals(GrowthSamples.duration(), vm.state.value.view)
+            assertFalse(vm.state.value.failed)
+            assertNull(vm.state.value.past)
         }
 
     @Test
-    fun `synchronous unavailable port is an error and retry can collect a working port`() =
+    fun `main view follows repository updates without requerying`() =
         runTest(dispatcher) {
-            val repository = GrowthRepository(MutableStateFlow(growthView(Axis.DISTANCE)))
-            repository.unavailable = true
+            val main = MutableStateFlow(GrowthSamples.duration())
+            val repository = GrowthRepository(main)
+            val vm = model(repository)
+            backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { vm.state.collect() }
+            runCurrent()
+            main.value = GrowthSamples.record()
+            runCurrent()
+            assertEquals(GrowthSamples.record(), vm.state.value.view)
+            assertEquals(1, repository.calls.size)
+        }
+
+    @Test
+    fun `openPastGoal observes that journey axis and goal and keeps only its points`() =
+        runTest(dispatcher) {
+            val repository = GrowthRepository(MutableStateFlow(GrowthSamples.duration()), past = MutableStateFlow(pastSource()))
+            val vm = model(repository)
+            backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { vm.state.collect() }
+            runCurrent()
+            vm.openPastGoal(GrowthSamples.distanceJourney)
+            runCurrent()
+            // HOLD·DISTANCE 여정은 1.6.0 규칙에서 거리 고정이라, 그 여정 목표 거리로 RECORD 계열을 조회한다.
+            assertEquals(Call(Axis.RECORD, 5_000.0, null), repository.calls.last())
+            val past = vm.state.value.past!!
+            assertEquals(GrowthSamples.journeys.getValue(GrowthSamples.distanceJourney), past.journey)
+            assertEquals(Axis.RECORD, past.axis)
+            // 그 여정을 끝낸 목표 변경의 마지막 스테이지와 여정 종료 시각이다.
+            assertEquals(3, past.lastStageNumber)
+            assertEquals(GrowthSamples.journeys.getValue(GrowthSamples.distanceJourney).endedAt, past.endedAt)
+            assertFalse(past.failed)
+            val points = past.view!!.series.flatMap { it.points }
+            assertEquals(3, points.size)
+            assertTrue(points.all { it.journeyId == GrowthSamples.distanceJourney })
+            // 지금 성장세는 그대로 둔다.
+            assertEquals(GrowthSamples.duration(), vm.state.value.view)
+        }
+
+    @Test
+    fun `openPastGoal uses fixed duration for a duration journey`() =
+        runTest(dispatcher) {
+            val repository = GrowthRepository(MutableStateFlow(GrowthSamples.duration()), past = MutableStateFlow(pastSource()))
+            val vm = model(repository)
+            backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { vm.state.collect() }
+            runCurrent()
+            vm.openPastGoal(GrowthSamples.currentJourney)
+            runCurrent()
+            assertEquals(Call(Axis.DURATION, null, 1_800_000L), repository.calls.last())
+            val past = vm.state.value.past!!
+            assertEquals(Axis.DURATION, past.axis)
+            // 이 여정으로 끝난 목표 변경이 없으면 스테이지와 끝난 날은 비어 있다.
+            assertNull(past.lastStageNumber)
+            assertNull(past.endedAt)
+            assertTrue(
+                past.view!!
+                    .series
+                    .flatMap { it.points }
+                    .all { it.journeyId == GrowthSamples.currentJourney },
+            )
+        }
+
+    @Test
+    fun `past goal shows loading before its view arrives`() =
+        runTest(dispatcher) {
+            val pastFlow = MutableStateFlow<GrowthView?>(null)
+            val repository = GrowthRepository(MutableStateFlow(GrowthSamples.duration()), pendingPast = pastFlow)
+            val vm = model(repository)
+            backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { vm.state.collect() }
+            runCurrent()
+            vm.openPastGoal(GrowthSamples.distanceJourney)
+            runCurrent()
+            val loading = vm.state.value.past!!
+            assertNull(loading.view)
+            assertFalse(loading.failed)
+            pastFlow.value = pastSource()
+            runCurrent()
+            assertNotNull(
+                vm.state.value.past!!
+                    .view,
+            )
+        }
+
+    @Test
+    fun `openPastGoal ignores unknown journeys and before main view loads`() =
+        runTest(dispatcher) {
+            val repository = GrowthRepository(MutableStateFlow(GrowthSamples.duration()))
+            val vm = model(repository)
+            // 아직 구독 전이라 성장세가 없다.
+            vm.openPastGoal(GrowthSamples.distanceJourney)
+            backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { vm.state.collect() }
+            runCurrent()
+            assertNull(vm.state.value.past)
+            vm.openPastGoal(GrowthSamples.id(999))
+            runCurrent()
+            assertNull(vm.state.value.past)
+            assertEquals(listOf(Call(null, null, null)), repository.calls)
+        }
+
+    @Test
+    fun `closePastGoal returns to the current growth`() =
+        runTest(dispatcher) {
+            val repository = GrowthRepository(MutableStateFlow(GrowthSamples.duration()), past = MutableStateFlow(pastSource()))
+            val vm = model(repository)
+            backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { vm.state.collect() }
+            runCurrent()
+            vm.openPastGoal(GrowthSamples.distanceJourney)
+            runCurrent()
+            assertNotNull(vm.state.value.past)
+            vm.closePastGoal()
+            runCurrent()
+            assertNull(vm.state.value.past)
+            assertEquals(GrowthSamples.duration(), vm.state.value.view)
+        }
+
+    @Test
+    fun `main failure shows failed state and retry resubscribes`() =
+        runTest(dispatcher) {
+            val repository = GrowthRepository(MutableStateFlow(GrowthSamples.duration()))
+            repository.mainUnavailable = true
             val vm = model(repository)
             backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { vm.state.collect() }
             runCurrent()
             assertTrue(vm.state.value.failed)
-            repository.unavailable = false
+            assertNull(vm.state.value.view)
+            repository.mainUnavailable = false
             vm.retry()
             runCurrent()
             assertFalse(vm.state.value.failed)
-            assertEquals(
-                Axis.DISTANCE,
-                vm.state.value.view!!
-                    .axis,
-            )
+            assertEquals(GrowthSamples.duration(), vm.state.value.view)
+            assertEquals(listOf(Call(null, null, null), Call(null, null, null)), repository.calls)
         }
 
     @Test
-    fun `fixed duration choice goes to observeGrowth only on the duration axis and resets when it disappears`() =
+    fun `past failure keeps main view and retry resubscribes the past goal`() =
         runTest(dispatcher) {
-            val applied =
-                MutableStateFlow(
-                    growthView(Axis.DURATION).copy(fixedDurationMs = FIXED_30, availableFixedDurationsMs = listOf(FIXED_20, FIXED_30)),
-                )
-            val repository = GrowthRepository(applied)
+            val repository = GrowthRepository(MutableStateFlow(GrowthSamples.duration()), past = MutableStateFlow(pastSource()))
+            repository.pastUnavailable = true
             val vm = model(repository)
             backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { vm.state.collect() }
             runCurrent()
-            assertEquals(listOf<Long?>(null), repository.fixedCalls)
-            assertEquals(
-                FIXED_30,
-                vm.state.value.view!!
-                    .fixedDurationMs,
+            vm.openPastGoal(GrowthSamples.distanceJourney)
+            runCurrent()
+            assertTrue(
+                vm.state.value.past!!
+                    .failed,
             )
-            vm.selectFixedDuration(FIXED_20)
+            assertFalse(vm.state.value.failed)
+            assertEquals(GrowthSamples.duration(), vm.state.value.view)
+            repository.pastUnavailable = false
+            vm.retry()
             runCurrent()
-            assertEquals(Axis.DURATION to null, repository.calls.last())
-            assertEquals(FIXED_20, repository.fixedCalls.last())
-            assertEquals(
-                FIXED_20,
-                vm.state.value.view!!
-                    .fixedDurationMs,
-            )
-            // 저장된 계열에 없는 고정 시간은 고르지 않는다.
-            val count = repository.calls.size
-            vm.selectFixedDuration(2_700_000L)
-            runCurrent()
-            assertEquals(count, repository.calls.size)
-            applied.value = applied.value.copy(availableFixedDurationsMs = listOf(FIXED_30))
-            runCurrent()
-            assertEquals(null, repository.fixedCalls.last())
-            assertEquals(
-                FIXED_30,
-                vm.state.value.view!!
-                    .fixedDurationMs,
-            )
-            vm.selectFixedDuration(FIXED_30)
-            runCurrent()
-            vm.selectAxis(Axis.RECORD)
-            runCurrent()
-            assertEquals(Axis.RECORD to null, repository.calls.last())
-            assertEquals(null, repository.fixedCalls.last())
-            val beforeRecord = repository.calls.size
-            vm.selectFixedDuration(FIXED_30)
-            runCurrent()
-            assertEquals(beforeRecord, repository.calls.size)
+            val past = vm.state.value.past!!
+            assertFalse(past.failed)
+            assertNotNull(past.view)
+            assertTrue(repository.calls.count { it.axis == Axis.RECORD } >= 2)
+            assertTrue(repository.calls.count { it.axis == null } >= 2)
         }
-
-    @Test
-    fun `target distance choice stays open for the whole fixed distance axis`() =
-        runTest(dispatcher) {
-            val applied = MutableStateFlow(growthView(Axis.RECORD))
-            val repository = GrowthRepository(applied)
-            val vm = model(repository)
-            backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { vm.state.collect() }
-            runCurrent()
-            vm.selectTargetDistance(3_000.0)
-            runCurrent()
-            assertEquals(Axis.RECORD to 3_000.0, repository.calls.last())
-            assertEquals(null, repository.fixedCalls.last())
-            assertEquals(
-                3_000.0,
-                vm.state.value.view!!
-                    .targetDistanceMeters,
-            )
-        }
-
-    private companion object {
-        const val FIXED_20 = 1_200_000L
-        const val FIXED_30 = 1_800_000L
-    }
 }
 
+private data class Call(
+    val axis: Axis?,
+    val targetDistanceMeters: Double?,
+    val fixedDurationMs: Long?,
+)
+
+/** 축 없이 부르면 지금 여정 성장세를, 축을 주면 이전 목표 조회로 보고 [past]를 돌려준다. */
 private class GrowthRepository(
-    val applied: MutableStateFlow<GrowthView>,
-    val initialDelayMs: Long = 0,
+    val main: MutableStateFlow<GrowthView>,
+    val past: MutableStateFlow<GrowthView>? = null,
+    val pendingPast: MutableStateFlow<GrowthView?>? = null,
 ) : RecordsReadRepository by UiRecordsRepository(null) {
-    val calls = mutableListOf<Pair<Axis?, Double?>>()
-    val fixedCalls = mutableListOf<Long?>()
-    var unavailable = false
+    val calls = mutableListOf<Call>()
+    var mainUnavailable = false
+    var pastUnavailable = false
 
     override fun observeGrowth(
         axis: Axis?,
         targetDistanceMeters: Double?,
         fixedDurationMs: Long?,
     ): Flow<GrowthView> {
-        calls += axis to targetDistanceMeters
-        fixedCalls += fixedDurationMs
-        if (unavailable) throw UnsupportedOperationException("growth data pending")
-        return applied
-            .map { view ->
-                val selectedAxis = axis ?: view.axis
-                view.copy(
-                    axis = selectedAxis,
-                    targetDistanceMeters =
-                        if (selectedAxis == Axis.RECORD) {
-                            targetDistanceMeters ?: view.targetDistanceMeters ?: view.availableTargetDistancesMeters.lastOrNull()
-                        } else {
-                            null
-                        },
-                    fixedDurationMs = if (selectedAxis == Axis.DURATION) fixedDurationMs ?: view.fixedDurationMs else null,
-                )
-            }.onStart { delay(initialDelayMs) }
+        calls += Call(axis, targetDistanceMeters, fixedDurationMs)
+        if (axis == null) {
+            if (mainUnavailable) throw UnsupportedOperationException("growth data pending")
+            return main
+        }
+        if (pastUnavailable) throw UnsupportedOperationException("past growth pending")
+        pendingPast?.let { pending ->
+            return pending.filterNotNull()
+        }
+        return past ?: main
     }
 }
