@@ -119,6 +119,7 @@ object ResultTestTags {
     const val SHARE_CARD = "report_share_card"
     const val FAIL_REASON = "report_fail_reason"
     const val KIND = "report_kind"
+    const val COACH = "report_coach"
 
     fun block(block: ResultBlock): String = "report_block_${block.name}"
 
@@ -866,15 +867,20 @@ private fun CoachCard(
     aiFeedbackConsentNotice: (@Composable () -> Unit)?,
     modifier: Modifier,
 ) {
-    LearnRunCard(modifier = modifier, verticalArrangement = Arrangement.spacedBy(LearnRunTheme.spacing.xl)) {
-        // 실력 측정은 고칠 점·다음 러닝 제안 없이 AI 피드백만 둔다(009 US7).
-        if (state.hero?.kind != RunKind.ASSESSMENT) Block(ResultBlock.IMPROVEMENT) { ImprovementBlock(state.improvement) }
+    // 실력 측정은 고칠 점·다음 러닝 제안 없이 AI 피드백만 둔다(009 US7).
+    val improvement = state.hero?.kind != RunKind.ASSESSMENT
+    val aiState = state.aiFeedback?.state
+    val consentNotice = aiFeedbackConsentNotice.takeIf { aiState == AiFeedbackState.CONSENT_OFF }
+    val aiFeedback = aiState == AiFeedbackState.WAITING || aiState == AiFeedbackState.READY
+    // 그릴 블록이 하나도 없으면 빈 카드를 두지 않는다(T157).
+    if (!improvement && state.recommendation == null && consentNotice == null && !aiFeedback) return
+    LearnRunCard(modifier = modifier.testTag(ResultTestTags.COACH), verticalArrangement = Arrangement.spacedBy(LearnRunTheme.spacing.xl)) {
+        if (improvement) Block(ResultBlock.IMPROVEMENT) { ImprovementBlock(state.improvement) }
         state.recommendation?.let { line ->
             Block(ResultBlock.RECOMMENDATION) { RecommendationBlock(line) }
         }
-        if (state.aiFeedback?.state == AiFeedbackState.CONSENT_OFF) {
-            aiFeedbackConsentNotice?.let { notice -> Block(ResultBlock.AI_FEEDBACK) { notice() } }
-        } else if (state.aiFeedback?.state == AiFeedbackState.WAITING || state.aiFeedback?.state == AiFeedbackState.READY) {
+        consentNotice?.let { notice -> Block(ResultBlock.AI_FEEDBACK) { notice() } }
+        if (aiFeedback) {
             Block(ResultBlock.AI_FEEDBACK) { AiFeedbackSlotSection(state.aiFeedback, onHelpful = onAiFeedbackHelpful) }
         }
     }
