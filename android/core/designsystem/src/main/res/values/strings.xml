@@ -68,8 +68,6 @@
     <string name="journey_goal_step_easy_end">쉬움 %1$s</string>
     <string name="journey_goal_step_hard_end">어려움 %1$s</string>
     <string name="journey_goal_step_tag_my_goal">내 목표</string>
-    <string name="journey_goal_step_tag_farthest">가장 먼 거리</string>
-    <string name="journey_goal_step_tag_fastest">가장 빠른 기록</string>
     <string name="heart_rate_sparse">심박이 드문드문 들어왔어요</string>
     <string name="chart_interruption_summary">%1$s–%2$s · %3$s · %4$d초</string>
     <string name="chart_interruption_paused">일시정지</string>

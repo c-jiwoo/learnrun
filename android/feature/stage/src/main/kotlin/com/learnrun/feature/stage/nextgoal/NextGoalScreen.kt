@@ -138,11 +138,13 @@ fun NextGoalScreen(
         }
         GoalInputs(state, onAxisChange, onFixedChange)
         state.error?.let { ErrorNote(it, onRetry) }
-        state.shownPreview?.let { PreviewCard(it) }
         val preview = state.preview
         val selected = state.selectedIntermediate
-        if (preview != null && preview.showsGoalPicker && selected != null) {
-            GoalPicker(state, preview, selected, onSelectIntermediate, onDirectGoalChange, onStepGoal)
+        val pickerPreview = preview?.takeIf { it.showsGoalPicker && selected != null }
+        // "내 목표" 조절기가 보이면 여정 목표 줄은 조절기 값과 같아 미리보기에서 뺀다(2026-11-16).
+        state.shownPreview?.let { PreviewCard(it, showGoal = pickerPreview?.let(::goalSteps) == null) }
+        if (pickerPreview != null && selected != null) {
+            GoalPicker(state, pickerPreview, selected, onSelectIntermediate, onDirectGoalChange, onStepGoal)
         }
     }
 }
@@ -171,7 +173,9 @@ private fun GoalPicker(
             ),
         description =
             if (hold) {
-                stringResource(R.string.next_goal_intermediate_body, stageGoalText(preview.finalTarget ?: preview.fixedGoal, preview.kind))
+                stageGoalText(preview.finalTarget ?: preview.fixedGoal, preview.kind).let {
+                    stringResource(R.string.next_goal_intermediate_body, it, topicParticle(it))
+                }
             } else {
                 null
             },
@@ -207,12 +211,8 @@ private fun stepper(
             },
         easyEnd = stepValueText(steps.easiest, reduce),
         hardEnd = stepValueText(steps.hardest, reduce),
-        tag =
-            when {
-                steps.ownGoal -> JourneyGoalStepTag.MY_GOAL
-                reduce -> JourneyGoalStepTag.FASTEST
-                else -> JourneyGoalStepTag.FARTHEST
-            },
+        // 넣은 목표가 닿을 때만 "내 목표" 표시를 둔다(2026-11-16).
+        tag = if (steps.ownGoal) JourneyGoalStepTag.MY_GOAL else null,
         showTag = index == steps.startIndex,
         canEasier = index > 0,
         canHarder = index < steps.values.lastIndex,
@@ -319,9 +319,12 @@ private fun GoalInputs(
     }
 }
 
-/** 1단계·여정 목표·단계 수 미리보기. 중간 목표를 골랐으면 그 값으로 다시 푼 값이다. */
+/** 스테이지 1·여정 목표·스테이지 수 미리보기. 중간 목표를 골랐으면 그 값으로 다시 푼 값이다. [showGoal]이 아니면 여정 목표 줄을 뺀다. */
 @Composable
-private fun PreviewCard(preview: JourneyPreview) {
+private fun PreviewCard(
+    preview: JourneyPreview,
+    showGoal: Boolean = true,
+) {
     val colors = LearnRunTheme.colors
     val spacing = LearnRunTheme.spacing
     LearnRunCard(Modifier.fillMaxWidth().testTag("next_goal_preview")) {
@@ -342,11 +345,15 @@ private fun PreviewCard(preview: JourneyPreview) {
                 stageGoalText(preview.firstStageGoal, preview.kind),
                 "next_goal_preview_first",
             )
-            PreviewRow(
-                stringResource(if (preview.intermediateGoal) R.string.next_goal_preview_intermediate else R.string.next_goal_preview_goal),
-                stageGoalText(preview.journeyGoal, preview.kind),
-                "next_goal_preview_goal",
-            )
+            if (showGoal) {
+                PreviewRow(
+                    stringResource(
+                        if (preview.intermediateGoal) R.string.next_goal_preview_intermediate else R.string.next_goal_preview_goal,
+                    ),
+                    stageGoalText(preview.journeyGoal, preview.kind),
+                    "next_goal_preview_goal",
+                )
+            }
             PreviewRow(
                 stringResource(R.string.next_goal_preview_stages),
                 stringResource(R.string.next_goal_preview_stage_count, preview.maxStageNumber),

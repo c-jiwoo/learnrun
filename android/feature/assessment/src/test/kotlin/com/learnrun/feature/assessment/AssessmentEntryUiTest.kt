@@ -73,7 +73,9 @@ class AssessmentEntryUiTest {
             }
         }
 
-        composeRule.onNodeWithText("측정은 끝났어요. 이어서 첫 여정을 시작하면 스테이지가 열려요.").assertIsDisplayed()
+        // 측정을 마쳤으면 굵은 줄 자리에 첫 여정 안내를 두고 "첫 측정을 마치면" 줄은 보이지 않는다(2026-11-16).
+        composeRule.onNodeWithText("측정은 끝났어요. 첫 여정을 정하면 스테이지가 열려요").assertIsDisplayed()
+        composeRule.onNodeWithText("첫 측정을 마치면 스테이지가 열려요").assertDoesNotExist()
         composeRule.onNodeWithText("시작 강도", substring = true).assertDoesNotExist()
         composeRule.onNodeWithText("이어서 첫 여정 시작하기").performClick()
         composeRule.onNodeWithText("다시 재기").performClick()
@@ -94,7 +96,7 @@ class AssessmentEntryUiTest {
         composeRule.onNodeWithText("90분", substring = true).assertIsDisplayed()
         composeRule.onNodeWithText("\"더 이상 못 뛰겠어요\"를 누르면", substring = true).assertIsDisplayed()
         composeRule.onNodeWithText("20초 넘게 멈추면", substring = true).assertIsDisplayed()
-        composeRule.onNodeWithText("첫 측정을 해야 스테이지가 만들어져요").assertIsDisplayed()
+        composeRule.onNodeWithText("스테이지가 만들어져요", substring = true).assertDoesNotExist()
     }
 
     @Test
@@ -103,8 +105,19 @@ class AssessmentEntryUiTest {
         composeRule.setContent { LearnRunTheme(darkTheme = false) { FirstAssessmentGuideCard(plan = plan) } }
 
         composeRule.onNodeWithText("편한 속도로 쉬지 않고 달려요").assertIsDisplayed()
-        composeRule.onNodeWithText("목표 5km에 닿으면", substring = true).assertIsDisplayed()
+        // 거리 목표는 10분보다 먼저 닿을 수 있어 괄호를 붙인다(2026-11-16).
+        composeRule.onNodeWithText("· 목표 5km에 닿으면(10분은 달린 뒤)").assertIsDisplayed()
         composeRule.onNodeWithText("90분", substring = true).assertIsDisplayed()
+    }
+
+    @Test
+    fun guideCardForRunnerWithDurationGoalHasNoMinimumNote() {
+        val plan = plan(Experience.CURRENT, Axis.DURATION, Goal(Axis.DURATION, durationMs = 30 * 60_000L))
+        composeRule.setContent { LearnRunTheme(darkTheme = false) { FirstAssessmentGuideCard(plan = plan) } }
+
+        // 30분 목표는 10분을 넘겨야 닿으므로 괄호가 없다.
+        composeRule.onNodeWithText("· 목표 30분에 닿으면").assertIsDisplayed()
+        composeRule.onNodeWithText("분은 달린 뒤", substring = true).assertDoesNotExist()
     }
 
     @Test
@@ -184,7 +197,7 @@ class AssessmentEntryUiTest {
         assertEquals(1, stopped)
     }
 
-    // 019 FR-007·FR-008: 타이머는 움직인 시간이고, 멈추면 측정이 끝나기까지 남은 초를 보인다.
+    // 019 FR-007·FR-008: 타이머는 이동 시간이고, 멈추면 측정이 끝나기까지 남은 초를 보인다.
     @Test
     fun hudShowsMovingTimeAndStopCountdown() {
         val state =
@@ -197,7 +210,7 @@ class AssessmentEntryUiTest {
             )
         composeRule.setContent { LearnRunTheme(darkTheme = false) { AssessmentHud(state = state, onStop = {}) } }
 
-        composeRule.onNodeWithText("움직인 시간").assertIsDisplayed()
+        composeRule.onNodeWithText("이동 시간").assertIsDisplayed()
         composeRule.onNodeWithText("8:20").assertIsDisplayed()
         composeRule.onNodeWithText("멈췄어요 · 12초 뒤 측정이 끝나요").assertIsDisplayed()
     }

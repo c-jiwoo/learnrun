@@ -485,7 +485,7 @@ private fun FeedbackContent(feedback: FeedbackView) {
 
 /**
  * 018 세 칸은 칸 이름 알약과 함께(잘한 점 초록·아쉬운 점 노랑·다음엔 파랑, "다음엔" 본문은 굵게), 018 전에 만든 문장형은 이름 없이 문장만 그린다
- * (018 FR-007·FR-008). 첫 측정 배치 요약이면 같은 세 칸을 "측정 결과 / 이렇게 정했어요 / 1단계는"으로 읽고 이름 알약은 회색이다(018 FR-047).
+ * (018 FR-007·FR-008). 첫 측정 배치 요약이면 같은 세 칸을 "측정 결과 / 이렇게 정했어요 / 스테이지 1은"으로 읽고 이름 알약은 회색이다(018 FR-047).
  */
 @Composable
 private fun feedbackSections(feedback: FeedbackView.Ready): List<LearnRunAiSection> {

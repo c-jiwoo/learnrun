@@ -41,9 +41,8 @@ class StageLowerSelectionNavigationTest {
     fun `홈에서 5단계를 골라 열면 5단계로, 지금 단계로 다시 열면 현재 6단계로 시작한다`() {
         show(FakeTodayRunPlanReader(readyStagePlan(current = 6)))
         openLowerStart()
-        composeRule.onNodeWithTag("stage_selection_current_stage").assertTextContains("현재 스테이지 6")
-        composeRule.onNodeWithTag("stage_selection_stage").assertTextContains("스테이지 5", substring = true)
-        composeRule.onNodeWithTag("stage_selection_stage").assertTextContains("스테이지 5")
+        // 지금 스테이지와 다르면 "스테이지 5 · 현재 6" 한 줄로 보인다(2026-11-16).
+        composeRule.onNodeWithTag("stage_selection_stage").assertTextContains("스테이지 5 · 현재 6")
         composeRule.onNodeWithTag("stage_selection_goal").assertTextContains("20분")
         // 시작 화면에는 스테이지를 바꾸는 조작이 없다.
         composeRule.onNodeWithTag("stage_selection_picker").assertDoesNotExist()
@@ -56,9 +55,7 @@ class StageLowerSelectionNavigationTest {
         composeRule.onNodeWithTag("stage_current_stage").assertTextContains("현재 스테이지 6")
         openStageStart()
 
-        composeRule.onNodeWithTag("stage_selection_stage_label").assertTextEquals("스테이지")
-        composeRule.onNodeWithTag("stage_selection_stage").assertTextContains("스테이지 6", substring = true)
-        composeRule.onNodeWithTag("stage_selection_stage").assertTextContains("스테이지 6")
+        composeRule.onNodeWithTag("stage_selection_stage").assertDoesNotExist()
         composeRule.onNodeWithTag("stage_selection_goal").assertTextContains("22분")
     }
 
@@ -67,10 +64,8 @@ class StageLowerSelectionNavigationTest {
         show(FakeTodayRunPlanReader(readyStagePlan(current = 6)))
         openLowerStart()
 
-        composeRule.onNodeWithTag("stage_selection_current_stage").assertTextContains("현재 스테이지 6")
-        composeRule.onNodeWithTag("stage_selection_stage").assertTextContains("스테이지 5")
+        composeRule.onNodeWithTag("stage_selection_stage").assertTextContains("스테이지 5 · 현재 6")
         composeRule.onNodeWithTag("stage_selection_challenge").assertDoesNotExist()
-        composeRule.onNodeWithTag("stage_selection_challenge_hint").assertDoesNotExist()
         // 목표는 달리는 시간·목표 페이스·예상 거리로 나뉘어 보인다.
         composeRule.onNodeWithTag("stage_selection_pace").assertTextContains("5'45\" ~ 6'15\" /km", substring = true)
         composeRule.onNodeWithTag("stage_selection_expected").assertTextContains("약 3.2~3.5km")
@@ -82,13 +77,11 @@ class StageLowerSelectionNavigationTest {
         show(reader)
         openLowerStart()
         composeRule.runOnIdle { reader.publish(readyStagePlan(current = 7)) }
-        composeRule.onNodeWithTag("stage_selection_current_stage").assertTextContains("현재 스테이지 7")
-        composeRule.onNodeWithTag("stage_selection_stage").assertTextContains("스테이지 5")
+        composeRule.onNodeWithTag("stage_selection_stage").assertTextContains("스테이지 5 · 현재 7")
         composeRule.onNodeWithTag("stage_selection_goal").assertTextContains("20분")
 
         composeRule.runOnIdle { reader.publish(maximumStagePlan()) }
-        composeRule.onNodeWithTag("stage_selection_current_stage").assertTextContains("현재 스테이지 60")
-        composeRule.onNodeWithTag("stage_selection_stage").assertTextContains("스테이지 60")
+        composeRule.onNodeWithTag("stage_selection_stage").assertDoesNotExist()
         composeRule.onNodeWithTag("stage_selection_goal").assertTextContains("70분")
         composeRule.onNodeWithTag("stage_selection_invalid").assertDoesNotExist()
         composeRule.onNodeWithTag("stage_selection_next_goal").performScrollTo().assertIsDisplayed()

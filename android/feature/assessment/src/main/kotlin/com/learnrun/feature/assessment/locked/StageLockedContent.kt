@@ -37,13 +37,15 @@ fun StageLockedContent(
         modifier = modifier.fillMaxSize().padding(AssessmentDimens.screenPadding).testTag(StageLockedTestTags.LOCKED),
         verticalArrangement = Arrangement.spacedBy(AssessmentDimens.sectionGap, alignment = Alignment.CenterVertically),
     ) {
-        Text(text = stringResource(R.string.assessment_locked_message), style = MaterialTheme.typography.titleLarge)
+        // 측정을 마쳤으면 굵은 줄 자리에 "첫 여정을 정하면 열려요"를 두고, 따로 있던 아래 줄은 두지 않는다(2026-11-16).
+        Text(
+            text =
+                stringResource(
+                    if (onContinueSelection != null) R.string.assessment_locked_pending else R.string.assessment_locked_message,
+                ),
+            style = MaterialTheme.typography.titleLarge,
+        )
         if (onContinueSelection != null) {
-            Text(
-                text = stringResource(R.string.assessment_locked_pending),
-                style = MaterialTheme.typography.bodyLarge,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
             LearnRunPrimaryButton(
                 text = stringResource(R.string.assessment_locked_continue),
                 onClick = onContinueSelection,

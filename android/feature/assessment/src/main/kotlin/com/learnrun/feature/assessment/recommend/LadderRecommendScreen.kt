@@ -21,10 +21,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.SpanStyle
-import androidx.compose.ui.text.buildAnnotatedString
-import androidx.compose.ui.text.style.TextDecoration
-import androidx.compose.ui.text.withStyle
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.learnrun.core.designsystem.component.JourneyGoalDirectInput
 import com.learnrun.core.designsystem.component.JourneyGoalInputUnit
@@ -42,7 +38,6 @@ import com.learnrun.core.designsystem.component.diorama.ZoneEmblem
 import com.learnrun.core.designsystem.component.enterUp
 import com.learnrun.core.designsystem.component.floating
 import com.learnrun.core.designsystem.format.LocalTimeFormatter
-import com.learnrun.core.designsystem.format.directionParticle
 import com.learnrun.core.designsystem.format.topicParticle
 import com.learnrun.core.designsystem.theme.LearnRunTheme
 import com.learnrun.core.designsystem.theme.LearnRunZones
@@ -63,7 +58,6 @@ import com.learnrun.feature.assessment.durationText
 import com.learnrun.feature.assessment.firstZoneSky
 import com.learnrun.feature.assessment.goalText
 import com.learnrun.feature.assessment.journeyGoalText
-import com.learnrun.feature.assessment.journeyKindText
 import com.learnrun.feature.assessment.sceneGlow
 
 object LadderRecommendTestTags {
@@ -178,7 +172,6 @@ private fun Proposal(
     ) {
         SceneHeader(
             onBack = onBack,
-            nodeLabel = stringResource(R.string.assessment_recommend_start_here),
             eyebrow =
                 stringResource(
                     if (state.reassessment) R.string.assessment_recommend_reassess_eyebrow else R.string.assessment_recommend_eyebrow,
@@ -194,25 +187,17 @@ private fun Proposal(
                     stringResource(R.string.assessment_recommend_next_zone, it.name)
                 },
         )
+        // 카드 머리는 "추천 시작 스테이지"만 둔다. 여정 종류와 추천 이유 한 줄은 2026-11-16에 뺐다.
         StageCard(
-            eyebrow =
-                AnnotatedText(
-                    state.kind?.let { stringResource(R.string.assessment_recommend_first_goal_kind, journeyKindText(it)) }
-                        ?: stringResource(R.string.assessment_recommend_first_goal),
-                ),
+            eyebrow = stringResource(R.string.assessment_recommend_first_goal),
             goal = state.firstGoal,
             state = state,
-            reason = state.reason,
         )
         IntermediatePicker(state, onSelectIntermediate, onDirectInputChange, onStepGoal)
         if (state.reassessment) {
             // 1.6.0부터 새 여정은 "새 여정 시작"을 누르면 바로 1단계부터다. 다음 러닝부터 적용하는 예약은 없다(FR-019·020).
+            // 적용할 목표 줄은 아래 목표 고르기와 같은 말이라 두지 않는다(2026-11-16).
             AssessmentNote(modifier = Modifier.padding(horizontal = spacing.screenHorizontal).padding(top = spacing.lg)) {
-                Text(
-                    text = stringResource(R.string.assessment_recommend_apply, applyText(state)),
-                    style = LearnRunTheme.typography.label,
-                    color = colors.textPrimary,
-                )
                 Text(
                     text = stringResource(R.string.assessment_recommend_reassess_note),
                     style = LearnRunTheme.typography.caption,
@@ -228,7 +213,6 @@ private fun Proposal(
 @Composable
 private fun SceneHeader(
     onBack: (() -> Unit)?,
-    nodeLabel: String,
     eyebrow: String,
     title: String,
     trailingTag: String? = null,
@@ -255,7 +239,6 @@ private fun SceneHeader(
         CityIslandScene(
             kind = if (leadingTag != null) CityIslandSceneKind.START_FOGGED else CityIslandSceneKind.START,
             fullSky = true,
-            nodeLabel = nodeLabel,
             modifier = Modifier.fillMaxWidth().floating(),
         )
         AssessmentStepBar(onBack = onBack)
@@ -278,19 +261,12 @@ private fun SceneHeader(
 // 섬 왼쪽 구름 둘레 하늘에 번지는 빛.
 private val START_GLOW = SceneGlow(centerX = 0.3f, centerY = 0.48f, radius = 0.6f, squash = 0.45f, alpha = 0.55f)
 
-/** 카드 머리 한 줄. [struck]이 있으면 그 부분에 취소선을 긋는다(기본 16분 대신 14분). */
-private class AnnotatedText(
-    val text: String,
-    val struck: String? = null,
-)
-
-/** 출발 단계 카드: 지형 엠블럼, 단계·목표 한 줄, 편한 페이스 범위(가운데 값), 이유. */
+/** 출발 단계 카드: 지형 엠블럼, 단계·목표 한 줄, 편한 페이스 범위. */
 @Composable
 private fun StageCard(
-    eyebrow: AnnotatedText,
+    eyebrow: String,
     goal: Goal,
     state: LadderRecommendUiState.Ready,
-    reason: String,
 ) {
     val time = LocalTimeFormatter.current
     val colors = LearnRunTheme.colors
@@ -308,24 +284,12 @@ private fun StageCard(
                 .padding(horizontal = spacing.screenHorizontal)
                 .fillMaxWidth()
                 .enterUp(LearnRunTheme.motion.staggerMillis),
-        contentPadding =
-            PaddingValues(start = spacing.cardPadding, end = spacing.cardPadding, top = spacing.cardPadding, bottom = spacing.xxl),
+        contentPadding = PaddingValues(spacing.cardPadding),
     ) {
         Row(horizontalArrangement = Arrangement.spacedBy(spacing.md), verticalAlignment = Alignment.CenterVertically) {
             ZoneEmblem(zone = (FIRST_STAGE - 1) / LearnRunZones.STAGES_PER_ZONE, size = LearnRunTheme.sizes.iconTile)
             Column(modifier = Modifier.weight(1f)) {
-                val label =
-                    buildAnnotatedString {
-                        val at = eyebrow.struck?.let { eyebrow.text.indexOf(it) } ?: -1
-                        if (at < 0 || eyebrow.struck == null) {
-                            append(eyebrow.text)
-                        } else {
-                            append(eyebrow.text.substring(0, at))
-                            withStyle(SpanStyle(textDecoration = TextDecoration.LineThrough)) { append(eyebrow.struck) }
-                            append(eyebrow.text.substring(at + eyebrow.struck.length))
-                        }
-                    }
-                Text(text = label, style = LearnRunTheme.typography.labelSmall, color = colors.textSecondary)
+                Text(text = eyebrow, style = LearnRunTheme.typography.labelSmall, color = colors.textSecondary)
                 Text(
                     text = stringResource(R.string.assessment_stage_goal, FIRST_STAGE, goalLine),
                     style = LearnRunTheme.typography.title,
@@ -344,22 +308,12 @@ private fun StageCard(
             horizontalArrangement = Arrangement.spacedBy(spacing.sm),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Column(modifier = Modifier.weight(1f)) {
-                Text(
-                    text = stringResource(R.string.assessment_recommend_pace_label),
-                    style = LearnRunTheme.typography.labelSmall,
-                    color = colors.textStrong,
-                )
-                Text(
-                    text =
-                        stringResource(
-                            R.string.assessment_recommend_pace_middle,
-                            time.pace((state.pace.fastSecPerKm + state.pace.slowSecPerKm) / 2),
-                        ),
-                    style = LearnRunTheme.typography.caption,
-                    color = colors.textSecondary,
-                )
-            }
+            Text(
+                text = stringResource(R.string.assessment_recommend_pace_label),
+                modifier = Modifier.weight(1f),
+                style = LearnRunTheme.typography.labelSmall,
+                color = colors.textStrong,
+            )
             Text(
                 text =
                     stringResource(
@@ -371,8 +325,6 @@ private fun StageCard(
                 color = colors.primaryText,
             )
         }
-        Spacer(Modifier.height(spacing.section))
-        Text(text = reason, style = LearnRunTheme.typography.bodySmall, color = colors.textStrong)
     }
 }
 
@@ -409,8 +361,8 @@ private fun IntermediatePicker(
                 if (hold) R.string.assessment_recommend_intermediate_title else R.string.assessment_recommend_goal_title,
             ),
         description =
-            if (hold) stringResource(R.string.assessment_recommend_intermediate_body, journeyGoalText(finalGoal, kind)) else null,
-        notice = if (hold) null else goalNotice(state, kind, adjusted = options.last()),
+            if (hold) intermediateBody(journeyGoalText(finalGoal, kind)) else null,
+        notice = if (hold) null else goalNotice(state, kind),
         options = options.map { JourneyGoalOption(journeyGoalText(it, kind)) },
         selectedIndex = selected,
         onSelect = { index -> onSelect(options[index]) },
@@ -438,7 +390,7 @@ private fun GoalStepPicker(
     val kind = steps.kind
     val index = steps.indexOf(state.selectedIntermediate).takeIf { it >= 0 } ?: steps.startIndex
     val current = steps.values[index]
-    val notice = goalNotice(state, kind, adjusted = steps.start)
+    val notice = goalNotice(state, kind)
     JourneyGoalPicker(
         title =
             stringResource(
@@ -472,12 +424,8 @@ private fun GoalStepPicker(
                 prefix = stepPrefixText(current, kind),
                 easyEnd = stepValueText(steps.easiest, kind),
                 hardEnd = stepValueText(steps.hardest, kind),
-                tag =
-                    when {
-                        steps.ownGoal -> JourneyGoalStepTag.MY_GOAL
-                        kind == JourneyKind.REDUCE -> JourneyGoalStepTag.FASTEST
-                        else -> JourneyGoalStepTag.FARTHEST
-                    },
+                // 넣은 목표가 닿을 때만 "내 목표" 표시를 둔다(2026-11-16).
+                tag = if (steps.ownGoal) JourneyGoalStepTag.MY_GOAL else null,
                 showTag = index == steps.startIndex,
                 canEasier = index > 0 && !state.choosing,
                 canHarder = index < steps.values.lastIndex && !state.choosing,
@@ -518,31 +466,24 @@ private fun stepPrefixText(
     }
 
 /**
- * 여정 목표 고르기 경고 한 줄. 넣은 목표가 닿지 않으면 그 값을, 1단계보다 쉬워 바꿨으면 처음 골라 둔 값([adjusted])을 알린다.
- * 둘 다 아니면 null이라 아무 줄도 보이지 않는다(S15P31E104-614).
+ * 여정 목표 고르기 경고 한 줄. 넣은 목표가 닿지 않으면 그 값을 알리고, 스테이지 1보다 쉬워 바꿨으면 바꿨다는 것만 알린다.
+ * 바꾼 값은 바로 아래 조절기가 보여 준다(2026-11-16). 둘 다 아니면 null이라 아무 줄도 보이지 않는다(S15P31E104-614).
  */
 @Composable
 private fun goalNotice(
     state: LadderRecommendUiState.Ready,
     kind: JourneyKind,
-    adjusted: Goal,
 ): String? =
     when {
         state.unreachableNotice -> unreachableNotice(kind, state.finalGoal)
-        state.easierNotice -> easierNotice(kind, adjusted)
+        state.easierNotice && kind != JourneyKind.HOLD -> stringResource(R.string.assessment_recommend_goal_easier)
         else -> null
     }
 
-/** 1단계보다 쉬운 넣은 목표를 바꾼 안내. 맞춘 값과 조사를 맞춘다(예: "2km로", "28분으로"). */
+/** 버티기 최종 목표가 이번 여정에서 닿지 않을 때 설명. 목표 글 끝소리에 맞춰 은/는을 붙인다. */
 @Composable
-private fun easierNotice(
-    kind: JourneyKind,
-    adjusted: Goal,
-): String? {
-    if (kind == JourneyKind.HOLD) return null
-    val value = stepValueText(adjusted, kind)
-    return stringResource(R.string.assessment_recommend_goal_easier, value, directionParticle(value))
-}
+private fun intermediateBody(finalGoal: String): String =
+    stringResource(R.string.assessment_recommend_intermediate_body, finalGoal, topicParticle(finalGoal))
 
 /** 닿지 않는 넣은 목표 경고. 넣은 값과 조사를 맞춘다(예: "넣은 목표 25분은", "넣은 목표 8km는", T189). */
 @Composable
@@ -597,20 +538,4 @@ private fun FailedNote(state: LadderRecommendUiState.Ready) {
             color = LearnRunTheme.colors.cautionText,
         )
     }
-}
-
-@Composable
-private fun applyText(state: LadderRecommendUiState.Ready): String {
-    val axis =
-        stringResource(
-            when (state.applyAxis) {
-                Axis.DURATION -> R.string.assessment_axis_duration
-                Axis.DISTANCE -> R.string.assessment_axis_distance
-                Axis.RECORD -> R.string.assessment_axis_record
-                Axis.WEIGHT -> R.string.assessment_axis_weight
-            },
-        )
-    // 체중 줄이기 목표(체중·기간)는 거리 사다리와 단위가 달라 축만 보여 준다.
-    val goal = state.applyGoal?.takeIf { it.axis != Axis.WEIGHT }?.let { goalText(it) }
-    return if (goal == null) axis else "$axis $goal"
 }

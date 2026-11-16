@@ -59,12 +59,21 @@ fun FirstAssessmentGuideCard(
                     is EndTarget.Duration -> durationText(target.durationMs)
                     is EndTarget.Distance -> AssessmentFormat.goalDistance(target.distanceMeters)
                 }
-            EndCondition(stringResource(R.string.assessment_guide_end_goal, value, (AssessmentRules.MIN_MOVING_MS / 60_000).toInt()))
+            // 목표가 이동 10분보다 먼저 닿을 수 있을 때(거리 목표, 10분보다 짧은 시간 목표)만 괄호를 붙인다(2026-11-16).
+            val beforeMinimum = target !is EndTarget.Duration || target.durationMs < AssessmentRules.MIN_MOVING_MS
+            EndCondition(
+                if (beforeMinimum) {
+                    stringResource(
+                        R.string.assessment_guide_end_goal_after_minimum,
+                        value,
+                        (AssessmentRules.MIN_MOVING_MS / 60_000).toInt(),
+                    )
+                } else {
+                    stringResource(R.string.assessment_guide_end_goal, value)
+                },
+            )
         }
         EndCondition(stringResource(R.string.assessment_guide_end_safety, (plan.safetyLimitMs / 60_000).toInt()))
-        if (first) {
-            Text(text = stringResource(R.string.assessment_guide_first), style = typography.bodySmall, color = colors.primaryText)
-        }
     }
 }
 

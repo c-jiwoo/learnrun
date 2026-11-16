@@ -100,22 +100,9 @@ private fun ReadySelectionContent(
         target?.let { it.challengeStageNumber ?: it.selectedStageNumber }
             ?: (shown.stage as? StageSelection.Lower)?.stageNumber
             ?: plan.currentStageNumber
-    InsetRow(
-        label = stringResource(if (challenge) R.string.stage_selection_challenge_stage_label else R.string.stage_selection_stage_label),
-        labelModifier = Modifier.testTag("stage_selection_stage_label"),
-        hint =
-            plan.currentStageNumber?.let { current ->
-                {
-                    Text(
-                        stringResource(R.string.stage_current_stage, current),
-                        style = LearnRunTheme.typography.caption,
-                        color = colors.textSecondary,
-                        modifier = Modifier.testTag("stage_selection_current_stage"),
-                    )
-                }
-            },
-    ) {
-        shownStage?.let { StageValue(it, locked = challenge) }
+    // 지금 스테이지로 달리면 스테이지 줄을 두지 않는다. 다른 스테이지면 "도전 스테이지 2 · 현재 1" 한 줄로 쓴다(2026-11-16).
+    if (shownStage != null && shownStage != plan.currentStageNumber) {
+        StageLine(shownStage, plan.currentStageNumber, challenge)
     }
     if (target == null) {
         Text(
@@ -137,21 +124,13 @@ private fun ChallengeSwitch(
     onSelectionChange: (RunSelection) -> Unit,
 ) {
     val maintenance = RunSelection(RunSlotKind.MAINTENANCE)
-    Column(verticalArrangement = Arrangement.spacedBy(LearnRunTheme.spacing.sm)) {
-        LearnRunKeycapButton(
-            text = stringResource(R.string.stage_selection_to_maintenance),
-            onClick = { onSelectionChange(maintenance) },
-            enabled = ResolveRunSelection()(plan, maintenance).getOrNull() != null,
-            style = LearnRunKeycapStyle.SECONDARY,
-            modifier = Modifier.testTag("stage_selection_to_maintenance"),
-        )
-        Text(
-            stringResource(R.string.stage_selection_challenge_change_hint),
-            style = LearnRunTheme.typography.caption,
-            color = LearnRunTheme.colors.textSecondary,
-            modifier = Modifier.testTag("stage_selection_challenge_hint"),
-        )
-    }
+    LearnRunKeycapButton(
+        text = stringResource(R.string.stage_selection_to_maintenance),
+        onClick = { onSelectionChange(maintenance) },
+        enabled = ResolveRunSelection()(plan, maintenance).getOrNull() != null,
+        style = LearnRunKeycapStyle.SECONDARY,
+        modifier = Modifier.testTag("stage_selection_to_maintenance"),
+    )
 }
 
 /** 이번 러닝 목표 줄. 홈 단계 시트와 같은 [StageGoalRows]를 쓴다. */
@@ -163,13 +142,15 @@ private fun TargetRows(
     StageGoalRows(target.goal, target.paceRange, kind)
 }
 
-/** 시안의 안쪽 줄: 왼쪽에 라벨·설명, 오른쪽에 값. 스테이지·시간·페이스·예상 거리 줄이 모두 같은 모양이다. */
+/**
+ * 홈에서 넘겨받은 스테이지가 지금 스테이지와 다를 때의 한 줄("도전 스테이지 2 · 현재 1", "스테이지 3 · 현재 5").
+ * 기록 도전은 자물쇠를 함께 보여 여기서 바꿀 수 없음을 나타낸다.
+ */
 @Composable
-private fun InsetRow(
-    label: String,
-    hint: (@Composable () -> Unit)?,
-    labelModifier: Modifier = Modifier,
-    value: @Composable () -> Unit,
+private fun StageLine(
+    stage: Int,
+    current: Int?,
+    challenge: Boolean,
 ) {
     val spacing = LearnRunTheme.spacing
     Row(
@@ -179,28 +160,10 @@ private fun InsetRow(
                 .clip(LearnRunTheme.shapes.inset)
                 .background(LearnRunTheme.colors.field)
                 .padding(horizontal = spacing.lg, vertical = spacing.md),
-        horizontalArrangement = Arrangement.spacedBy(spacing.sm),
+        horizontalArrangement = Arrangement.spacedBy(spacing.xs),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Column(Modifier.weight(1f)) {
-            Text(label, style = LearnRunTheme.typography.labelSmall, color = LearnRunTheme.colors.textStrong, modifier = labelModifier)
-            hint?.invoke()
-        }
-        value()
-    }
-}
-
-/** 홈에서 넘겨받은 스테이지. 기록 도전은 자물쇠를 함께 보여 여기서 바꿀 수 없음을 나타낸다. */
-@Composable
-private fun StageValue(
-    number: Int,
-    locked: Boolean,
-) {
-    Row(
-        horizontalArrangement = Arrangement.spacedBy(LearnRunTheme.spacing.xs),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        if (locked) {
+        if (challenge) {
             Icon(
                 painter = painterResource(DesignR.drawable.ic_lucide_lock),
                 contentDescription = null,
@@ -209,8 +172,12 @@ private fun StageValue(
             )
         }
         Text(
-            stringResource(R.string.stage_selection_stage_option, number),
-            style = LearnRunTheme.typography.numberMedium,
+            when {
+                current == null -> stringResource(R.string.stage_selection_stage_option, stage)
+                challenge -> stringResource(R.string.stage_selection_challenge_stage_line, stage, current)
+                else -> stringResource(R.string.stage_selection_stage_line, stage, current)
+            },
+            style = LearnRunTheme.typography.label,
             color = LearnRunTheme.colors.textPrimary,
             modifier = Modifier.testTag("stage_selection_stage"),
         )
