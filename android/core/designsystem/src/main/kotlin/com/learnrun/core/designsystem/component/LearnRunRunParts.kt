@@ -311,6 +311,38 @@ fun LearnRunStatTile(
     }
 }
 
+/** 길게 눌러 끝내는 키의 기본값. */
+object LearnRunHoldDefaults {
+    /** 러닝·측정을 끝내기 전 길게 누르는 시간. */
+    const val FINISH_MS = 1_500
+}
+
+/**
+ * 끝내기 전에 묻는 자리의 버튼 한 쌍(2026-11-16). 측정 10분·300m 전 확인 창과 러닝 목표 전 종료 확인이 같이 쓴다.
+ * 위는 주 키 [continueText](계속 달리기), 아래는 길게 눌러야 끝나는 주의 키 [endText]다.
+ */
+@Composable
+fun LearnRunEndConfirmButtons(
+    continueText: String,
+    endText: String,
+    onContinue: () -> Unit,
+    onEnd: () -> Unit,
+    modifier: Modifier = Modifier,
+    continueModifier: Modifier = Modifier,
+    endModifier: Modifier = Modifier,
+) {
+    Column(modifier = modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(LearnRunTheme.spacing.md)) {
+        LearnRunKeycapButton(text = continueText, onClick = onContinue, modifier = continueModifier)
+        LearnRunHoldKeycapButton(
+            text = endText,
+            holdMillis = LearnRunHoldDefaults.FINISH_MS,
+            onHoldComplete = onEnd,
+            style = LearnRunHoldStyle.CAUTION,
+            modifier = endModifier,
+        )
+    }
+}
+
 /** 길게 누르는 큰 키 모양. */
 enum class LearnRunHoldStyle {
     /** 주요 그라데이션 키(목표 달성 뒤 끝내기). */
@@ -538,7 +570,7 @@ private fun LearnRunRunNoticePreview() {
     PreviewScreen {
         LearnRunNoticeCard("다시 달리면 새 구간이에요", "기록 유지는 22분을 한 번에 이어 달려야 완료돼요.")
         LearnRunNoticeCard("28초 뒤 러닝이 끝나요")
-        LearnRunBanner("위치 신호가 약해요", "이 구간은 거리와 판정에서 빠져요", R.drawable.ic_lucide_signal_low)
+        LearnRunBanner("위치 신호가 약해요", "이 구간은 판정에서 빼요", R.drawable.ic_lucide_signal_low)
         LearnRunInlineNote("더 달려도 통과 판정은 22분 구간까지만 해요.")
         LearnRunInlineNote("이번 기록은 목표 미달로 저장돼요.", tone = RunNoteTone.WARNING)
     }

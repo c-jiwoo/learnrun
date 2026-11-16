@@ -140,25 +140,25 @@ class ResultSectionsTest {
         assertEquals(1, calls)
     }
 
-    // 2026-11-16: 기다리는 동안 큰 빈 칸 가운데 한 줄만 보였다. 대기 칸은 대기 문구 높이로만 그리고, AI가 쓴 글이 없으니 출처 문구도 두지 않는다.
+    // 2026-11-16 사용자 후속 의견: 문장이 들어올 때 화면이 출렁이지 않게 대기 카드와 완료 카드를 같은 모양·같은 크기로 그린다.
+    // 대기에는 아직 AI 글이 없어 출처 문구 자리에 대기 문구를 둔다.
     @Test
-    fun `AI 자리 WAITING은 대기 문구 높이로만 그리고 출처 문구를 두지 않는다`() {
+    fun `AI 자리 WAITING은 완료 카드와 같은 크기로 그리고 출처 문구 대신 대기 문구를 둔다`() {
         val slot = mutableStateOf(AiFeedbackSlot(AiFeedbackState.WAITING, emptyList(), null))
         showAi(slot, 320.dp, mutableStateOf(1f))
 
         composeRule.onNodeWithText("코치 한마디를 쓰고 있어요").assertExists()
         composeRule.onNodeWithText("AI가 기록을 읽고 썼어요").assertDoesNotExist()
-        val waitingBox = composeRule.onNodeWithTag(ResultSectionTestTags.AI_WAITING).getUnclippedBoundsInRoot()
-        val text = composeRule.onNodeWithText("코치 한마디를 쓰고 있어요").getUnclippedBoundsInRoot()
-        // 대기 칸은 문구 한 줄에 안쪽 여백만 더한 높이다.
-        assertTrue("대기 칸이 문구보다 지나치게 크다: $waitingBox", waitingBox.height < text.height * 3)
+        composeRule.onNodeWithTag(ResultSectionTestTags.AI_WAITING).assertExists()
         val waiting = composeRule.onNodeWithTag(ResultSectionTestTags.AI_FEEDBACK).getUnclippedBoundsInRoot()
 
+        composeRule.runOnIdle { slot.value = sectionsSlot(ReportSections("짧아요", "짧아요", "짧아요")) }
+        val shortReady = composeRule.onNodeWithTag(ResultSectionTestTags.AI_FEEDBACK).getUnclippedBoundsInRoot()
         composeRule.runOnIdle { slot.value = sectionsSlot(ReportSections("달".repeat(90), "림".repeat(90), "끝".repeat(90))) }
-        val ready = composeRule.onNodeWithTag(ResultSectionTestTags.AI_FEEDBACK).getUnclippedBoundsInRoot()
-        // 완료 카드는 같은 자리에서 시작한다. 대기 칸이 최대 높이를 미리 잡지 않으므로 칸당 90자 세 칸이면 대기보다 크다.
-        assertEquals(waiting.top, ready.top)
-        assertTrue("대기 칸이 최대 높이를 미리 잡았다", waiting.height < ready.height)
+        val longReady = composeRule.onNodeWithTag(ResultSectionTestTags.AI_FEEDBACK).getUnclippedBoundsInRoot()
+        // 짧은 글이 와도, 칸당 90자 세 칸이 와도 대기 때와 같은 자리·같은 크기다.
+        assertEquals(waiting, shortReady)
+        assertEquals(waiting, longReady)
         composeRule.onNodeWithText("AI가 기록을 읽고 썼어요").assertExists()
     }
 
@@ -198,15 +198,15 @@ class ResultSectionsTest {
     }
 
     @Test
-    fun `AI 완료는 최대 높이 안에서 내용 높이로 그리고 짧은 내용이면 작다`() = assertFitsContent(320.dp, 1f)
+    fun `AI 완료는 내용 길이와 관계없이 최대 높이로 그린다`() = assertFixedHeight(320.dp, 1f)
 
     @Test
-    fun `좁은 화면에서도 AI 완료는 최대 높이 안에서 내용 높이로 그린다`() = assertFitsContent(280.dp, 1f)
+    fun `좁은 화면에서도 AI 완료는 최대 높이로 그린다`() = assertFixedHeight(280.dp, 1f)
 
     // 2배 글씨에서는 세 칸이 기본 테스트 창보다 커서 창을 늘려 높이가 잘리지 않게 비교한다.
     @Test
     @Config(qualifiers = "h2400dp")
-    fun `큰 글씨에서도 AI 완료는 최대 높이 안에서 내용 높이로 그린다`() = assertFitsContent(320.dp, 2f)
+    fun `큰 글씨에서도 AI 완료는 최대 높이로 그린다`() = assertFixedHeight(320.dp, 2f)
 
     @Test
     fun `좁은 화면 큰 글씨에서 띄어 쓴 최대 길이 두 문장도 스크롤 없이 다 보인다`() {
@@ -246,7 +246,7 @@ class ResultSectionsTest {
     }
 
     @Test
-    fun `처음부터 완료면 첫 프레임부터 내용 높이로 그린다`() {
+    fun `처음부터 완료면 첫 프레임부터 같은 높이로 그린다`() {
         composeRule.mainClock.autoAdvance = false
         show {
             Column(Modifier.requiredWidth(320.dp)) {
@@ -281,8 +281,8 @@ class ResultSectionsTest {
         }
     }
 
-    // 짧은 내용은 최대 높이(칸당 90자 세 칸)보다 작게, 최대 길이 내용은 최대 높이 그대로 그린다.
-    private fun assertFitsContent(
+    // 2026-11-16 사용자 후속 의견: 대기·완료 카드 크기를 같게 둬서 짧은 내용도 최대 높이(칸당 90자 세 칸) 그대로 그린다.
+    private fun assertFixedHeight(
         width: Dp,
         fontScale: Float,
     ) {
@@ -292,13 +292,12 @@ class ResultSectionsTest {
         for (sentences in listOf(listOf("잘 달렸어요."), listOf("달".repeat(60), "림".repeat(60)))) {
             composeRule.runOnIdle { slot.value = AiFeedbackSlot(AiFeedbackState.READY, sentences, null) }
             val card = composeRule.onNodeWithTag(ResultSectionTestTags.AI_FEEDBACK).getUnclippedBoundsInRoot()
-            assertTrue("최대 높이를 넘었다", card.height <= max.height)
-            if (sentences.size == 1) assertTrue("짧은 문장인데 최대 높이 그대로다", card.height < max.height)
+            assertEquals(max.height, card.height)
             sentences.forEach { composeRule.onNodeWithText(it).assertExists() }
         }
         composeRule.runOnIdle { slot.value = sectionsSlot(SECTIONS) }
         val short = composeRule.onNodeWithTag(ResultSectionTestTags.AI_FEEDBACK).getUnclippedBoundsInRoot()
-        assertTrue("짧은 세 칸인데 최대 높이 그대로다", short.height < max.height)
+        assertEquals(max.height, short.height)
         listOf(SECTIONS.good, SECTIONS.shortfall, SECTIONS.next).forEach { composeRule.onNodeWithText(it).assertExists() }
         composeRule.runOnIdle { slot.value = AiFeedbackSlot(AiFeedbackState.EXPIRED, emptyList(), null) }
         composeRule.onNodeWithTag(ResultSectionTestTags.AI_FEEDBACK).assertDoesNotExist()

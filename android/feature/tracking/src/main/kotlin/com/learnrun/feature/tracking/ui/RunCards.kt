@@ -12,14 +12,12 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.testTag
@@ -30,8 +28,7 @@ import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.withStyle
 import com.learnrun.core.designsystem.component.LearnRunCard
-import com.learnrun.core.designsystem.component.LearnRunHoldKeycapButton
-import com.learnrun.core.designsystem.component.LearnRunHoldStyle
+import com.learnrun.core.designsystem.component.LearnRunEndConfirmButtons
 import com.learnrun.core.designsystem.component.LearnRunIconBadge
 import com.learnrun.core.designsystem.component.LearnRunInlineNote
 import com.learnrun.core.designsystem.component.LearnRunKeycapButton
@@ -204,24 +201,6 @@ private fun streakRule(
     }
 }
 
-/** 기록이 이어지고 있음을 알리는 초록 점. */
-@Composable
-private fun LiveDot() {
-    val colors = LearnRunTheme.colors
-    val halo = LearnRunTheme.spacing.xxs
-    Box(
-        Modifier
-            .padding(halo)
-            .size(LearnRunTheme.sizes.statusDot)
-            .drawBehind {
-                drawCircle(colors.success.copy(alpha = LIVE_HALO_ALPHA), radius = size.minDimension / 2 + halo.toPx())
-                drawCircle(colors.success)
-            },
-    )
-}
-
-private const val LIVE_HALO_ALPHA = 0.18f
-
 /** 아래 버튼 둘을 담는 자리. 조작 독 대신 화면 아래에 둔다. */
 @Composable
 private fun BottomActions(
@@ -292,7 +271,7 @@ private fun journeyRule(
     }
 }
 
-/** 목표 전에 종료를 길게 눌렀을 때 한 번 더 묻는 카드. 확인하는 동안에도 기록은 이어진다. */
+/** 목표 전에 종료를 길게 눌렀을 때 한 번 더 묻는 카드. 확인하는 동안에도 기록은 이어지지만 화면에 따로 쓰지 않는다(2026-11-16). */
 @Composable
 internal fun EndConfirmCard(
     snapshot: RunSessionSnapshot,
@@ -421,18 +400,6 @@ internal fun EndConfirmCard(
                 )
             }
         }
-        Row(
-            modifier = Modifier.padding(top = spacing.sm),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(spacing.sm),
-        ) {
-            LiveDot()
-            Text(
-                text = stringResource(if (assessment) R.string.run_end_status_assessment else R.string.run_end_status),
-                color = colors.textSecondary,
-                style = typography.caption,
-            )
-        }
     }
 }
 
@@ -442,18 +409,15 @@ internal fun EndConfirmActions(
     onFinish: () -> Unit,
     modifier: Modifier,
 ) {
+    // 측정 10분·300m 전 확인 창과 같은 버튼 한 쌍을 쓴다(2026-11-16 사용자 후속 의견).
     BottomActions(modifier) {
-        LearnRunKeycapButton(
-            text = stringResource(R.string.run_continue),
-            onClick = onContinue,
-            modifier = Modifier.testTag(RunScreenTags.END_CONTINUE),
-        )
-        LearnRunHoldKeycapButton(
-            text = stringResource(R.string.run_end_hold),
-            holdMillis = TrackingTokens.FINISH_HOLD_MS,
-            onHoldComplete = onFinish,
-            style = LearnRunHoldStyle.CAUTION,
-            modifier = Modifier.testTag(RunScreenTags.END_HOLD),
+        LearnRunEndConfirmButtons(
+            continueText = stringResource(R.string.run_continue),
+            endText = stringResource(R.string.run_end_hold),
+            onContinue = onContinue,
+            onEnd = onFinish,
+            continueModifier = Modifier.testTag(RunScreenTags.END_CONTINUE),
+            endModifier = Modifier.testTag(RunScreenTags.END_HOLD),
         )
     }
 }

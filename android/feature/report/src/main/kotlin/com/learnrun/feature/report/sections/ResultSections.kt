@@ -5,6 +5,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
@@ -80,7 +81,8 @@ fun FatigueSlotSection(
 }
 
 /**
- * 010 AI 피드백("코치 한마디"). 대기는 대기 문구 높이로만 그리고(2026-11-16, 큰 빈 칸 없앰), 완료는 세 칸 최대 높이 안에서 내용 높이로 그린다(018 T116).
+ * 010 AI 피드백("코치 한마디"). 대기와 완료를 같은 모양·같은 크기의 카드로 그려 문장이 들어와도 화면이 출렁이지 않게 한다(2026-11-16 사용자 후속 의견).
+ * 대기는 제목 아래 줄에 "코치 한마디를 쓰고 있어요"를, 완료는 같은 자리에 "AI가 기록을 읽고 썼어요"를 두고, 본문 칸은 둘 다 세 칸 최대 높이로 고정한다.
  * HIDDEN·EXPIRED는 접는다. 완료는 018 세 칸("잘한 점 → 아쉬운 점 → 다음엔")이다. 세 칸이 없는 010 문장형 결과는 칸 이름 없이 문장만 그린다(018 FR-008).
  */
 @Composable
@@ -95,25 +97,21 @@ fun AiFeedbackSlotSection(
         }
 
         AiFeedbackState.WAITING -> {
-            // 기다리는 동안은 아직 AI가 쓴 글이 없어 "AI가 기록을 읽고 썼어요"를 두지 않고, 칸은 대기 문구 높이에 맞춘다(2026-11-16).
+            // 아직 AI가 쓴 글이 없어 출처 문구 자리에 대기 문구를 두고, 본문 칸은 완료 카드와 같은 크기의 빈 흰 칸으로 잡는다.
             LearnRunAiReportPanel(
                 modifier = modifier.testTag(ResultSectionTestTags.AI_FEEDBACK),
                 title = stringResource(R.string.report_coach_ai),
-                icon = DesignR.drawable.ic_lucide_clock,
+                icon = DesignR.drawable.ic_lucide_activity,
+                caption = stringResource(R.string.report_ai_waiting),
             ) {
-                Box(
-                    Modifier
-                        .fillMaxWidth()
-                        .clip(LearnRunTheme.shapes.badge)
-                        .background(LearnRunTheme.colors.surface)
-                        .padding(LearnRunTheme.spacing.md)
-                        .testTag(ResultSectionTestTags.AI_WAITING),
-                    contentAlignment = Alignment.CenterStart,
-                ) {
-                    Text(
-                        text = stringResource(R.string.report_ai_waiting),
-                        style = LearnRunTheme.typography.bodySmall,
-                        color = LearnRunTheme.colors.textSecondary,
+                FixedAiFeedbackContent {
+                    Box(
+                        Modifier
+                            .fillMaxWidth()
+                            .fillMaxHeight()
+                            .clip(LearnRunTheme.shapes.badge)
+                            .background(LearnRunTheme.colors.surface)
+                            .testTag(ResultSectionTestTags.AI_WAITING),
                     )
                 }
             }
@@ -169,7 +167,7 @@ private fun AiReportSections(sections: ReportSections) {
 
 /**
  * 018 세 칸(칸 이름 3개 + 칸당 90자 본문 3개)과 반응 버튼을 먼저 측정해 최대 높이를 정한다(018 research R3). 예약용 내용은 배치하지 않는다.
- * 완료 내용은 이 높이 안에서 내용 높이만 쓴다(018 T116). 대기는 이 자리를 미리 잡지 않고 대기 문구 높이로만 그린다(2026-11-16).
+ * 대기와 완료 모두 이 높이로 고정해 문장이 들어와도 카드 크기가 바뀌지 않는다(2026-11-16 사용자 후속 의견, 018 T116의 줄이기를 바꿈).
  * 기준 본문은 공백 없는 90자다. 한국어는 음절 사이에서도 줄을 바꾸므로 띄어 쓴 90자는 이보다 줄이 늘지 않는다
  * (`ResultSectionsTest`가 좁은 화면·큰 글씨에서 띄어 쓴 세 칸이 카드 안에 다 들어가는지 확인한다). 010 문장형(최대 2문장·각 60자)도 이 높이 안에 들어간다.
  * 폭·배율이 바뀌면 다시 잰다. 그래도 넘치는 내용은 최대 높이를 넘지 않고 안에서 스크롤한다.
@@ -192,8 +190,8 @@ private fun FixedAiFeedbackContent(content: @Composable () -> Unit) {
                 }
             }.single().measure(constraints.copy(minHeight = 0, maxHeight = Constraints.Infinity))
         val height = constraints.constrainHeight(reserved.height)
-        val visible = subcompose("content", content).single().measure(constraints.copy(minHeight = 0, maxHeight = height))
-        layout(visible.width, visible.height) { visible.placeRelative(0, 0) }
+        val visible = subcompose("content", content).single().measure(constraints.copy(minHeight = height, maxHeight = height))
+        layout(visible.width, height) { visible.placeRelative(0, 0) }
     }
 }
 

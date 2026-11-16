@@ -74,7 +74,7 @@
     <string name="run_coaching_mute">코칭 음성 끄기</string>
     <string name="run_coaching_unmute">코칭 음성 켜기, 지금 꺼져 있어요</string>
     <string name="run_gps_weak_title">위치 신호가 약해요</string>
-    <string name="run_gps_weak_body">이 구간은 거리와 판정에서 빠져요</string>
+    <string name="run_gps_weak_body">이 구간은 판정에서 빼요</string>
     <!-- 일시정지 카드. -->
     <string name="run_paused_for">멈춘 지</string>
     <string name="run_paused_manual_title">잠깐 멈췄어요</string>
@@ -94,11 +94,9 @@
     <!-- 이동 시간이 워밍업에 못 미치면 저장하지 않으므로(009 FR-006) 미완료·실패 저장 문구 대신 쓴다. 규칙 숫자는 넣지 않는다(S15P31E104-575). -->
     <string name="run_end_body_discard">지금 끝내면 이 기록은 저장되지 않아요</string>
     <string name="run_end_body_assessment">지금 끝내면 여기까지 잰 값으로 측정이 끝나요. 이동 시간 %1$d분, 거리 %2$dm를 못 채우면 무효라 다시 재야 해요.</string>
-    <string name="run_end_status_assessment">확인하는 동안에도 기록은 이어져요</string>
     <!-- designsystem의 run_end_goal(종료 사유)과 이름이 겹치면 앱에서 한쪽 값이 덮인다(S15P31E104-581). -->
     <string name="run_end_confirm_goal">목표 %1$s</string>
     <string name="run_end_left">%1$s만 더 이어 달리면 돼요</string>
-    <string name="run_end_status">확인하는 동안에도 기록은 이어져요</string>
     <string name="run_end_hold">길게 눌러 종료</string>
     <string name="run_minutes_seconds">%1$d분 %2$d초</string>
     <string name="run_minutes">%1$d분</string>

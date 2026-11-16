@@ -32,7 +32,7 @@
     <!-- %1$d: 최소 거리(m). 이동 10분은 채웠지만 거리가 모자랄 때 -->
     <string name="assessment_hud_stop_confirm_distance">%1$dm는 달려야 측정이 인정돼요</string>
     <string name="assessment_hud_stop_confirm_continue">계속 달리기</string>
-    <string name="assessment_hud_stop_confirm_end">끝내기</string>
+    <string name="assessment_hud_stop_confirm_end">길게 눌러 종료</string>
 
     <!-- 004 스테이지 홈 잠금(FR-016) -->
     <string name="assessment_locked_message">실력 측정을 마치면 스테이지가 열려요</string>

@@ -617,7 +617,8 @@ class RunScreenTest {
             .onNodeWithText(
                 "지금 끝내면 여기까지 잰 값으로 측정이 끝나요. 이동 시간 ${minimumMinutes}분, 거리 ${minimumMeters}m를 못 채우면 무효라 다시 재야 해요.",
             ).assertExists()
-        compose.onNodeWithText("확인하는 동안에도 기록은 이어져요").assertExists()
+        // 2026-11-16 사용자 후속 의견: "확인하는 동안에도 기록은 이어져요"는 두지 않는다.
+        compose.onNodeWithText("확인하는 동안에도 기록은 이어져요").assertDoesNotExist()
         compose.onNodeWithText("승급", substring = true).assertDoesNotExist()
         compose.onNodeWithText("XP", substring = true).assertDoesNotExist()
         compose.onNodeWithText("최고 연속").assertDoesNotExist()

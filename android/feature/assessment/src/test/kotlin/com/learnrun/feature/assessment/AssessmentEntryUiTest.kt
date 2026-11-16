@@ -8,6 +8,7 @@ import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performTouchInput
 import com.learnrun.core.designsystem.theme.LearnRunTheme
 import com.learnrun.core.domain.assessment.AssessmentPlanFactory
 import com.learnrun.core.domain.assessment.model.AssessmentHudState
@@ -145,8 +146,12 @@ class AssessmentEntryUiTest {
         composeRule.onNodeWithTag(AssessmentHudTestTags.STOP_CONFIRM).assertDoesNotExist()
         assertEquals(0, stopped)
 
+        // 끝내기는 러닝 목표 전 종료 확인과 같이 길게 눌러야 한다(2026-11-16 사용자 후속 의견).
         composeRule.onNodeWithText("더 이상 못 뛰겠어요").performClick()
-        composeRule.onNodeWithText("끝내기").performClick()
+        composeRule.onNodeWithTag(AssessmentHudTestTags.STOP_CONFIRM_END).performClick()
+        assertEquals(0, stopped)
+        composeRule.onNodeWithTag(AssessmentHudTestTags.STOP_CONFIRM_END).performTouchInput { down(center) }
+        composeRule.mainClock.advanceTimeBy(1_600)
         assertEquals(1, stopped)
     }
 
