@@ -40,7 +40,9 @@ public final class StageRules {
     if (g == null || g.axis() == null || g.axis() == Axis.WEIGHT) throw violation("STAGE_AXIS");
     try {
       return switch (g.axis()) {
-        case DURATION -> g.withDurationMs(Math.max(60000, Math.min(7200000, g.durationMs())));
+        case DURATION ->
+            g.withDurationMs(
+                Math.max(60000, Math.min(JourneyLadder.MAX_DURATION_MS, g.durationMs())));
         case DISTANCE -> g.withDistanceMeters(Math.max(100, Math.min(42195, g.distanceMeters())));
         case RECORD -> g.withTargetTimeMs(Math.max(1000, g.targetTimeMs()));
         case WEIGHT -> throw violation("STAGE_AXIS");
@@ -53,7 +55,8 @@ public final class StageRules {
   /** stage-1.x 사다리 전용. 시간 +2분, 거리 +0.3km, 기록 -1분. */
   public static Goal next(Goal g) {
     return switch (g.axis()) {
-      case DURATION -> g.withDurationMs(Math.min(7200000, g.durationMs() + 120000));
+      case DURATION ->
+          g.withDurationMs(Math.min(JourneyLadder.MAX_DURATION_MS, g.durationMs() + 120000));
       case DISTANCE -> g.withDistanceMeters(Math.min(42195, g.distanceMeters() + 300));
       case RECORD -> g.withTargetTimeMs(Math.max(1000, g.targetTimeMs() - 60000));
       case WEIGHT -> throw violation("STAGE_AXIS");
