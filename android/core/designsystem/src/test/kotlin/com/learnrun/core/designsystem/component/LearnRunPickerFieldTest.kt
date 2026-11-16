@@ -25,7 +25,7 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 
-/** 휠 칸은 넘겨받은 modifier를 바깥 묶음에 붙여, 가입 2/3처럼 Row 안에서 weight로 나란히 둬도 두 칸이 반씩 폭을 가진다. */
+/** 휠 칸은 넘겨받은 modifier를 바깥 묶음에, fieldModifier를 누르는 칸에 붙여, 가입 2/3처럼 Row 안에서 weight로 나란히 둬도 두 칸이 반씩 폭을 가진다. */
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [36], application = android.app.Application::class)
 class LearnRunPickerFieldTest {
@@ -41,13 +41,15 @@ class LearnRunPickerFieldTest {
                         value = "65.0",
                         onClick = { clicked = WEIGHT },
                         label = "체중(kg)",
-                        modifier = Modifier.weight(1f).testTag(WEIGHT),
+                        modifier = Modifier.weight(1f),
+                        fieldModifier = Modifier.testTag(WEIGHT),
                     )
                     LearnRunPickerField(
                         value = "170.0",
                         onClick = { clicked = HEIGHT },
                         label = "키(cm)",
-                        modifier = Modifier.weight(1f).testTag(HEIGHT),
+                        modifier = Modifier.weight(1f),
+                        fieldModifier = Modifier.testTag(HEIGHT),
                     )
                 }
             }
@@ -61,10 +63,7 @@ class LearnRunPickerFieldTest {
         assertTrue("키 칸은 체중 칸 오른쪽에 있어야 한다", height.left >= weight.right)
         compose.onNodeWithText("65.0").assertIsDisplayed()
         compose.onNodeWithText("170.0").assertIsDisplayed()
-        compose
-            .onNodeWithTag(WEIGHT)
-            .assertTextContains("체중(kg)")
-            .assertTextContains("65.0")
+        compose.onNodeWithTag(WEIGHT).assertTextContains("65.0")
 
         compose.onNodeWithTag(HEIGHT).performSemanticsAction(SemanticsActions.OnClick)
         assertEquals(HEIGHT, clicked)
@@ -82,7 +81,8 @@ class LearnRunPickerFieldTest {
                         label = "몸무게",
                         placeholder = "골라 주세요",
                         suffix = "kg",
-                        modifier = Modifier.fillMaxWidth().testTag(WEIGHT),
+                        modifier = Modifier.fillMaxWidth(),
+                        fieldModifier = Modifier.testTag(WEIGHT),
                     )
                 }
             }
