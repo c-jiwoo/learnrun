@@ -19,6 +19,7 @@ import com.learnrun.core.domain.model.run.RecommendationKind
 import com.learnrun.core.domain.model.run.Report
 import com.learnrun.core.domain.model.run.RunKind
 import com.learnrun.core.domain.model.run.RunRecord
+import com.learnrun.core.domain.model.run.SyncState
 import com.learnrun.core.domain.port.ReportResult
 import com.learnrun.core.domain.port.RunRepository
 import com.learnrun.core.domain.port.TrackingSupplement
@@ -80,6 +81,7 @@ import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
 import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertNotNull
 import org.junit.jupiter.api.Assertions.assertNull
 import org.junit.jupiter.api.Assertions.assertTrue
@@ -278,6 +280,18 @@ class ResultViewModelTest {
             vm.markAiFeedbackHelpful()
             assertEquals(1, helpfulCalls)
             assertTrue(vm.ready().aiFeedback!!.helpful)
+        }
+
+    @Test
+    fun `업로드 전 기록은 기록 종류 카드에 업로드 전을 보이고 서버에 반영되면 배지를 거둔다`() =
+        runTest(dispatcher) {
+            runs.value = record().copy(syncState = SyncState.PENDING)
+            val vm = viewModel()
+            assertTrue(vm.ready().notUploaded)
+
+            // 동기화가 끝나 Room의 syncState가 바뀌면 같은 화면에서 배지가 사라진다.
+            runs.value = runs.value?.copy(syncState = SyncState.SYNCED)
+            assertFalse(vm.ready().notUploaded)
         }
 
     @Test

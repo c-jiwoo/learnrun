@@ -385,7 +385,7 @@ private fun HeaderCard(detail: RecordDetail) {
         Row(Modifier.padding(vertical = spacing.xs), horizontalArrangement = Arrangement.spacedBy(spacing.xs)) {
             detail.verdict?.let { RecordBadge(stringResource(verdictTextRes(it)), verdictTone(it)) }
             if (detail.judgement.promotionApplied) RecordBadge("승급", LearnRunStatusPillTone.VIOLET)
-            if (detail.notUploaded) RecordBadge("업로드 전", LearnRunStatusPillTone.ORANGE)
+            if (detail.notUploaded) RecordBadge(stringResource(R.string.record_not_uploaded), LearnRunStatusPillTone.ORANGE)
         }
         // 한 run의 현재·선택·도전 대상은 같은 여정 안 번호라 여정 종류는 줄 앞에 한 번만 붙인다.
         // 측정은 스테이지 번호가 둘 다 없으면 "정보 없음"만 두 번 나오므로 줄을 숨긴다. 다른 기록은 여정 종류라도 보이게 그대로 둔다.

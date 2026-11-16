@@ -30,6 +30,7 @@ import com.learnrun.core.domain.model.run.HeartRateSample
 import com.learnrun.core.domain.model.run.HeartRateSource
 import com.learnrun.core.domain.model.run.JudgementStatus
 import com.learnrun.core.domain.model.run.RunKind
+import com.learnrun.core.domain.model.run.SyncState
 import com.learnrun.core.domain.model.run.TargetDistanceMeasurement
 import com.learnrun.core.domain.model.stage.JourneyKind
 import com.learnrun.core.domain.report.slot.AiFeedbackSlot
@@ -151,6 +152,25 @@ class ResultScreenTest {
         composeRule.onNodeWithText("기록 상세").assertExists()
         composeRule.onNodeWithContentDescription("뒤로").assertExists()
         composeRule.onNodeWithContentDescription("닫기").assertDoesNotExist()
+    }
+
+    @Test
+    fun `서버에 반영되지 않은 기록은 기록 종류 카드 안에 업로드 전 배지를 보인다`() {
+        show(ready(record().copy(syncState = SyncState.RETRY), xp = XpBadge(20)), mode = ResultScreenMode.DETAIL)
+
+        composeRule.onNodeWithTag(ResultTestTags.NOT_UPLOADED).assertExists()
+        composeRule.onNodeWithText("업로드 전", useUnmergedTree = true).assertExists()
+        val kind = composeRule.onNodeWithTag(ResultTestTags.block(ResultBlock.HEADER)).getUnclippedBoundsInRoot()
+        val badge = composeRule.onNodeWithTag(ResultTestTags.NOT_UPLOADED, useUnmergedTree = true).getUnclippedBoundsInRoot()
+        assertTrue(badge.top >= kind.top && badge.bottom <= kind.bottom)
+    }
+
+    @Test
+    fun `서버에 반영된 기록은 업로드 전 배지가 없다`() {
+        show(ready(), mode = ResultScreenMode.DETAIL)
+
+        composeRule.onNodeWithTag(ResultTestTags.NOT_UPLOADED).assertDoesNotExist()
+        composeRule.onNodeWithText("업로드 전", useUnmergedTree = true).assertDoesNotExist()
     }
 
     @Test
