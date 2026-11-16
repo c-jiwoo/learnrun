@@ -113,7 +113,8 @@ class ActiveRunSessionHolder
         val discardedRun: StateFlow<RunId?> = discardedFlow.asStateFlow()
 
         // 버티기 쉬는 시간 제한(30초)으로 끝나 지운 run. 홈 안내 문구를 고를 때 쓴다(006 FR-044).
-        private val restTimeoutDiscards = mutableSetOf<RunId>()
+        // 엔진 종료 코루틴이 넣고 UI가 읽고 지우므로 silentRuns처럼 동시 접근에 안전한 집합을 쓴다.
+        private val restTimeoutDiscards = ConcurrentHashMap.newKeySet<RunId>()
 
         fun markDiscarded(
             runId: RunId,
