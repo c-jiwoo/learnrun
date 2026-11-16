@@ -1,13 +1,16 @@
 package com.learnrun.core.designsystem.component.diorama
 
+import androidx.compose.animation.core.Animatable
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.RoundRect
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
@@ -17,6 +20,7 @@ import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.clipPath
 import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.graphics.drawscope.withTransform
@@ -33,7 +37,7 @@ import androidx.compose.ui.unit.dp
 import com.learnrun.core.designsystem.R
 import com.learnrun.core.designsystem.component.PreviewScreen
 import com.learnrun.core.designsystem.theme.LearnRunTheme
-import kotlin.math.min
+import kotlin.math.abs
 
 /** 설정 화면 머리에 세우는 소품 종류. */
 sealed interface SettingsObjectKind {
@@ -46,8 +50,20 @@ sealed interface SettingsObjectKind {
     /** 알림 권한 없음: 회색 자명종과 꺼짐 표시. */
     data object ClockMuted : SettingsObjectKind
 
-    /** 목표 시간: 60분 바늘판에서 [value]만큼 채운 스톱워치. [value]가 숫자가 아니면 비워 둔다. */
+    /**
+     * 목표 시간: 240분 바늘판에서 [value]만큼 채운 스톱워치. [value]가 숫자가 아니면 채우지 않고,
+     * 비어 있으면 숫자 자리에 대시를 그린다. [unit]은 비어 있지 않으면 늘 그린다.
+     */
     data class Stopwatch(
+        val value: String,
+        val unit: String,
+    ) : SettingsObjectKind
+
+    /**
+     * 목표 거리(거리 고정): 깃대가 아래부터 [value]km ÷ 42.195만큼 차오르는 결승 깃발.
+     * 깃발 천에는 [value]를 소수점 첫째 자리까지 반올림해 그리고, 비어 있으면 대시를 그린다.
+     */
+    data class FinishFlag(
         val value: String,
         val unit: String,
     ) : SettingsObjectKind
@@ -70,8 +86,25 @@ sealed interface SettingsObjectKind {
 
 // 원본 AllStObject.dc.html의 160×160 viewBox. 그림 좌표는 모두 이 단위다.
 private const val VIEWBOX = 160f
-private const val STOPWATCH_MINUTES = 60f
+
+// 스톱워치는 고정 시간 최대값(240분)에서 가득 찬다. 깃발이 풀코스(42.195km)에서 가득 차는 것과 같은 기준이다.
+private const val STOPWATCH_FULL_MINUTES = 240f
 private const val STOPWATCH_RADIUS = 32f
+
+// 결승 깃발은 풀코스 거리에서 깃대가 가득 찬다.
+private const val FLAG_FULL_KM = 42.195f
+
+// 결승 깃발 묶음은 88%로 줄이고 오른쪽 아래로 옮겨, 받침대가 바닥 그림자에 살짝 겹치게 세운다.
+private const val FLAG_SCALE = 0.88f
+private const val FLAG_DX = 4f
+private const val FLAG_DY = 18.9f
+
+// 숫자가 이 폭(viewBox 단위)을 넘으면 글자를 줄인다. 깃발은 묶음 안 단위라 축소 전 기준이다.
+private const val FLAG_TEXT_MAX = 100f
+private const val STOPWATCH_TEXT_MAX = 74f
+
+/** 값이 비었을 때 소품 숫자 자리에 그리는 대시. */
+internal const val SETTINGS_OBJECT_EMPTY = "\u2013"
 
 private val floorShadow = Color(0x24243060)
 private val warm = listOf(Color(0xFFFFC566), Color(0xFFF08A24))
@@ -92,7 +125,9 @@ private val ink = Color(0xFF141A2E)
 private val white = Color.White
 private val dialTrack = Color(0xFFEEF1F8)
 private val dialFill = Color(0xFF7C4DFF)
+private val blue = listOf(Color(0xFF5C76FF), Color(0xFF7C4DFF))
 private val blueLip = Color(0xFF2F33B8)
+private val poleTrack = Color(0xFFC9C2FF)
 private val strapTop = Color(0xFF4B5570)
 private val strapBottom = Color(0xFF3E4660)
 private val crown = Color(0xFF9AA3B8)
@@ -121,7 +156,8 @@ fun SettingsObject(
             SettingsObjectKind.ClockOn -> stringResource(R.string.settings_object_clock_on)
             SettingsObjectKind.ClockOff -> stringResource(R.string.settings_object_clock_off)
             SettingsObjectKind.ClockMuted -> stringResource(R.string.settings_object_clock_muted)
-            is SettingsObjectKind.Stopwatch -> stringResource(R.string.settings_object_stopwatch, kind.value, kind.unit)
+            is SettingsObjectKind.Stopwatch -> stringResource(R.string.settings_object_stopwatch, stopwatchText(kind.value), kind.unit)
+            is SettingsObjectKind.FinishFlag -> stringResource(R.string.settings_object_finish_flag, finishFlagText(kind.value), kind.unit)
             SettingsObjectKind.WatchOff -> stringResource(R.string.settings_object_watch_off)
             SettingsObjectKind.WatchOn -> stringResource(R.string.settings_object_watch_on)
             SettingsObjectKind.Shield -> stringResource(R.string.settings_object_shield)
@@ -140,16 +176,32 @@ fun SettingsObject(
     val captionStyle = typography.micro.copy(color = colors.textStrong)
     val unitStyle = typography.micro.copy(color = colors.textSecondary)
     val numberStyle = typography.numberMedium.copy(color = colors.textPrimary)
+    val flagNumberStyle = typography.numberMedium.copy(color = colors.onAccent)
+    val flagUnitStyle = typography.micro.copy(color = colors.onAccent.copy(alpha = 0.85f))
     val paths = remember { ObjectPaths() }
+
+    // 같은 소품 안에서 값이 바뀌면 채움을 이전 값에서 새 값으로 움직인다.
+    // 소품이 바뀌거나(시간 고정 ↔ 거리 고정) 처음 그릴 때는 새 Animatable이 목표값에서 시작해 바로 보인다.
+    val targetFill = fillRatioOf(kind)
+    val fillKey = kind::class
+    val fill = remember(fillKey) { Animatable(targetFill) }
+    val fillSpec = LearnRunTheme.motion.enter.tween<Float>()
+    LaunchedEffect(fillKey, targetFill) { fill.animateTo(targetFill, fillSpec) }
 
     Canvas(modifier.size(size), contentDescription = label) {
         val unit = this.size.minDimension / VIEWBOX
         val shadowWidth = if (kind == SettingsObjectKind.Perm) 70f else 46f
         withTransform({ scale(unit, unit, pivot = Offset.Zero) }) {
-            drawOval(floorShadow, Offset(80f - shadowWidth, 143f), Size(shadowWidth * 2, 14f))
+            if (kind is SettingsObjectKind.FinishFlag) {
+                // 깃발은 받침대가 왼쪽에 있어 그림자도 받침대 아래에 작게 깐다. 묶음 축소와 상관없이 원래 크기다.
+                drawOval(floorShadow, Offset(17f, 144f), Size(56f, 12f))
+            } else {
+                drawOval(floorShadow, Offset(80f - shadowWidth, 143f), Size(shadowWidth * 2, 14f))
+            }
             when (kind) {
                 SettingsObjectKind.ClockOn, SettingsObjectKind.ClockOff, SettingsObjectKind.ClockMuted -> drawClock(kind)
-                is SettingsObjectKind.Stopwatch -> drawStopwatch(kind.value)
+                is SettingsObjectKind.Stopwatch -> drawStopwatch(fill.value)
+                is SettingsObjectKind.FinishFlag -> drawFinishFlag(fill.value, paths)
                 SettingsObjectKind.WatchOff, SettingsObjectKind.WatchOn -> drawWatch(kind == SettingsObjectKind.WatchOn, paths)
                 SettingsObjectKind.Shield -> drawShield(paths)
                 SettingsObjectKind.Perm -> drawPerm(paths)
@@ -159,9 +211,25 @@ fun SettingsObject(
         // 글자는 화면 글자 크기 기준을 지키도록 확대하지 않고 소품 좌표에만 맞춘다.
         when (kind) {
             is SettingsObjectKind.Stopwatch -> {
-                val number = numberStyle.copy(fontSize = (24f * unit).toSp(), lineHeight = (24f * unit).toSp())
-                drawCenteredText(measurer, kind.value, number, Offset(80f * unit, 98f * unit))
+                val text = stopwatchText(kind.value)
+                val number = fitWidth(measurer, text, sized(numberStyle, 24f * unit), STOPWATCH_TEXT_MAX * unit)
+                drawCenteredText(measurer, text, number, Offset(80f * unit, 98f * unit))
                 drawCenteredText(measurer, kind.unit, unitStyle, Offset(80f * unit, 112f * unit))
+            }
+
+            is SettingsObjectKind.FinishFlag -> {
+                // 원본 깃발 묶음 안 (99, 51)에 숫자와 단위를 한 줄로 가운데 맞춘다. 단위는 숫자 뒤 3단위 띄운다.
+                val k = FLAG_SCALE * unit
+                drawNumberWithUnit(
+                    measurer = measurer,
+                    number = finishFlagText(kind.value),
+                    numberStyle = sized(flagNumberStyle, 28f * k),
+                    unit = kind.unit,
+                    unitStyle = sized(flagUnitStyle, 15f * k),
+                    gap = 3f * k,
+                    maxWidth = FLAG_TEXT_MAX * k,
+                    baseline = Offset((FLAG_DX + 99f * FLAG_SCALE) * unit, (FLAG_DY + 51f * FLAG_SCALE) * unit),
+                )
             }
 
             SettingsObjectKind.Perm -> {
@@ -192,12 +260,104 @@ private class ObjectPaths {
     val motion = parse("M 2 12 H 6 L 9 4 L 15 20 L 18 12 H 22")
     val bell = parse("M 6 16 V 10 A 6 6 0 0 1 18 10 V 16 L 20 18 H 4 Z M 10 21 H 14")
     val ok = parse("M -4 0 L -1 3 L 4 -3")
+    val flagCloth = parse("M 46 10 C 78 0 112 22 152 8 L 152 68 C 112 82 78 60 46 74 Z")
+    val flagClothLip = Path().apply { addPath(flagCloth, Offset(0f, 5f)) }
+    val pole = Path().apply { addRoundRect(RoundRect(40f, 8f, 48f, 134f, CornerRadius(4f))) }
     val bad = parse("M 0 -4 V 1 M 0 4.5 V 4.6")
 
     private fun parse(d: String): Path = PathParser().parsePathString(d).toPath()
 }
 
 private val PERM_X = listOf(32f, 80f, 128f)
+
+/** 스톱워치 숫자 자리 글자. 비어 있으면 대시. */
+internal fun stopwatchText(value: String): String = value.trim().ifEmpty { SETTINGS_OBJECT_EMPTY }
+
+/**
+ * 깃발 숫자 자리 글자. 소수점 첫째 자리까지 반올림하고 .0은 뗀다(21.0975 → 21.1, 42.195 → 42.2, 5 → 5).
+ * 비어 있으면 대시, 숫자가 아니면 받은 글자 그대로다. 칸에 든 값은 바꾸지 않고 그림에만 쓴다.
+ */
+internal fun finishFlagText(value: String): String {
+    val trimmed = value.trim()
+    if (trimmed.isEmpty()) return SETTINGS_OBJECT_EMPTY
+    val number = trimmed.toDoubleOrNull()?.takeIf { it.isFinite() } ?: return trimmed
+    val tenths = Math.round(number * 10)
+    val whole = abs(tenths) / 10
+    val decimal = abs(tenths) % 10
+    val sign = if (tenths < 0) "-" else ""
+    return if (decimal == 0L) "$sign$whole" else "$sign$whole.$decimal"
+}
+
+/** [value]를 [full]로 나눈 채움 비율. 숫자가 아니면 0이고 0..1로 자른다. */
+internal fun fillRatio(
+    value: String,
+    full: Float,
+): Float {
+    val ratio = (value.trim().toFloatOrNull() ?: 0f) / full
+    return if (ratio.isFinite()) ratio.coerceIn(0f, 1f) else 0f
+}
+
+private fun fillRatioOf(kind: SettingsObjectKind): Float =
+    when (kind) {
+        is SettingsObjectKind.Stopwatch -> fillRatio(kind.value, STOPWATCH_FULL_MINUTES)
+        is SettingsObjectKind.FinishFlag -> fillRatio(kind.value, FLAG_FULL_KM)
+        else -> 0f
+    }
+
+/** viewBox 좌표로 정한 글자 크기(px)를 화면 글자 크기 설정과 상관없이 그대로 쓴다. */
+private fun DrawScope.sized(
+    style: TextStyle,
+    px: Float,
+): TextStyle = style.copy(fontSize = px.toSp(), lineHeight = px.toSp())
+
+private fun TextStyle.scaled(factor: Float): TextStyle = copy(fontSize = fontSize * factor, lineHeight = lineHeight * factor)
+
+/** [text]가 [maxWidth]보다 넓으면 글자 크기를 폭에 맞게 줄인 스타일을 돌려준다. */
+private fun fitWidth(
+    measurer: TextMeasurer,
+    text: String,
+    style: TextStyle,
+    maxWidth: Float,
+): TextStyle {
+    val width = measurer.measure(text, style).size.width
+    return if (width <= maxWidth) style else style.scaled(maxWidth / width)
+}
+
+/** 숫자와 단위를 같은 기준선에 한 줄로 그려 가운데 맞춘다. 둘을 합친 폭이 [maxWidth]를 넘으면 같은 비율로 줄인다. */
+private fun DrawScope.drawNumberWithUnit(
+    measurer: TextMeasurer,
+    number: String,
+    numberStyle: TextStyle,
+    unit: String,
+    unitStyle: TextStyle,
+    gap: Float,
+    maxWidth: Float,
+    baseline: Offset,
+) {
+    fun measureAll(factor: Float): Pair<TextLayoutResult, TextLayoutResult?> =
+        measurer.measure(number, numberStyle.scaled(factor)) to
+            unit.takeIf { it.isNotEmpty() }?.let { measurer.measure(it, unitStyle.scaled(factor)) }
+
+    fun widthOf(
+        layouts: Pair<TextLayoutResult, TextLayoutResult?>,
+        factor: Float,
+    ): Float = layouts.first.size.width + (layouts.second?.let { it.size.width + gap * factor } ?: 0f)
+
+    var factor = 1f
+    var layouts = measureAll(factor)
+    val fullWidth = widthOf(layouts, factor)
+    if (fullWidth > maxWidth) {
+        factor = maxWidth / fullWidth
+        layouts = measureAll(factor)
+    }
+    val (numberLayout, unitLayout) = layouts
+    val left = baseline.x - widthOf(layouts, factor) / 2f
+    drawText(numberLayout, topLeft = Offset(left, baseline.y - numberLayout.firstBaseline))
+    if (unitLayout != null) {
+        val unitLeft = left + numberLayout.size.width + gap * factor
+        drawText(unitLayout, topLeft = Offset(unitLeft, baseline.y - unitLayout.firstBaseline))
+    }
+}
 
 private fun DrawScope.drawCenteredText(
     measurer: TextMeasurer,
@@ -279,8 +439,7 @@ private fun DrawScope.drawClock(kind: SettingsObjectKind) {
     }
 }
 
-private fun DrawScope.drawStopwatch(value: String) {
-    val blue = listOf(Color(0xFF5C76FF), Color(0xFF7C4DFF))
+private fun DrawScope.drawStopwatch(ratio: Float) {
     roundRect(blueLip, 70f, 20f, 20f, 16f, 5f)
     roundRect(diagonal(blue, 70f, 16f, 20f, 16f), 70f, 16f, 20f, 16f, 5f)
     rotate(42f, Offset(125f, 50f)) { roundRect(blueLip, 117f, 44f, 16f, 12f, 4f) }
@@ -288,7 +447,6 @@ private fun DrawScope.drawStopwatch(value: String) {
     drawCircle(circleBrush(blue, 80f, 92f, 52f), 52f, Offset(80f, 92f))
     drawCircle(white, 41f, Offset(80f, 92f))
     drawCircle(dialTrack, STOPWATCH_RADIUS, Offset(80f, 92f), style = Stroke(9f))
-    val ratio = min(1f, (value.toFloatOrNull() ?: 0f).coerceAtLeast(0f) / STOPWATCH_MINUTES)
     if (ratio > 0f) {
         val r = STOPWATCH_RADIUS
         // 원본은 dasharray로 12시부터 시계 방향으로 채운다. 같은 길이의 호로 그린다.
@@ -301,6 +459,36 @@ private fun DrawScope.drawStopwatch(value: String) {
             size = Size(r * 2, r * 2),
             style = Stroke(9f, cap = StrokeCap.Round),
         )
+    }
+}
+
+/**
+ * 결승 깃발(B4). 깃발 천은 깃대 위에 고정하고, 깃대만 아래부터 [ratio]만큼 보라로 채운다.
+ * 묶음 전체를 88%로 줄여 (4, 18.9)만큼 옮겨 그린다. 숫자는 글자 크기 기준 때문에 묶음 밖에서 따로 그린다.
+ */
+private fun DrawScope.drawFinishFlag(
+    ratio: Float,
+    paths: ObjectPaths,
+) {
+    withTransform({
+        translate(FLAG_DX, FLAG_DY)
+        scale(FLAG_SCALE, FLAG_SCALE, pivot = Offset.Zero)
+    }) {
+        roundRect(blueLip, 24f, 134f, 44f, 12f, 6f)
+        roundRect(diagonal(blue, 24f, 130f, 44f, 10f), 24f, 130f, 44f, 10f, 5f)
+        roundRect(poleTrack, 40f, 8f, 8f, 126f, 4f)
+        if (ratio > 0f) {
+            // 원본은 깃대 모양으로 자른 막대를 아래 기준으로 세로 배율만큼 늘린다. 그라데이션도 찬 높이에 맞춘다.
+            val height = 126f * ratio
+            clipPath(paths.pole) {
+                drawRect(diagonal(blue, 40f, 134f - height, 8f, height), Offset(40f, 134f - height), Size(8f, height))
+            }
+        }
+        drawCircle(blueLip, 7f, Offset(44f, 9f))
+        drawCircle(circleBrush(blue, 44f, 6f, 7f), 7f, Offset(44f, 6f))
+        drawPath(paths.flagClothLip, blueLip)
+        val cloth = paths.flagCloth.getBounds()
+        drawPath(paths.flagCloth, diagonal(blue, cloth.left, cloth.top, cloth.width, cloth.height))
     }
 }
 
@@ -399,6 +587,31 @@ private fun SettingsObjectGoalWatchPreview() {
             SettingsObject(SettingsObjectKind.Stopwatch(value = "40", unit = "분"), size = 110.dp)
             SettingsObject(SettingsObjectKind.WatchOff, size = 110.dp)
             SettingsObject(SettingsObjectKind.WatchOn, size = 110.dp)
+        }
+    }
+}
+
+@Preview(name = "목표 거리 깃발")
+@Composable
+private fun SettingsObjectFinishFlagPreview() {
+    PreviewScreen {
+        Row {
+            SettingsObject(SettingsObjectKind.FinishFlag(value = "", unit = "km"), size = 110.dp)
+            SettingsObject(SettingsObjectKind.FinishFlag(value = "5", unit = "km"), size = 110.dp)
+            SettingsObject(SettingsObjectKind.FinishFlag(value = "21.0975", unit = "km"), size = 110.dp)
+            SettingsObject(SettingsObjectKind.FinishFlag(value = "42.195", unit = "km"), size = 110.dp)
+        }
+    }
+}
+
+@Preview(name = "목표 시간 스톱워치")
+@Composable
+private fun SettingsObjectStopwatchPreview() {
+    PreviewScreen {
+        Row {
+            SettingsObject(SettingsObjectKind.Stopwatch(value = "", unit = "분"), size = 110.dp)
+            SettingsObject(SettingsObjectKind.Stopwatch(value = "120", unit = "분"), size = 110.dp)
+            SettingsObject(SettingsObjectKind.Stopwatch(value = "240", unit = "분"), size = 110.dp)
         }
     }
 }
