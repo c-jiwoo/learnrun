@@ -122,7 +122,7 @@ class GoalSettingsViewModelTest {
         }
 
     @Test
-    fun `스테이지가 있어도 축과 빈 목표를 즉시 저장한다`() =
+    fun `스테이지가 있어도 축을 바꾸면 기본 고정값으로 채워 즉시 저장한다`() =
         runTest {
             given()
             val vm = GoalSettingsViewModel(settings, clock)
@@ -130,7 +130,7 @@ class GoalSettingsViewModelTest {
             vm.submit()
             val profile = profiles.observe().first()
             assertEquals(Axis.DISTANCE, profile.axis)
-            assertEquals(null, profile.goal)
+            assertEquals(5_000.0, profile.goal?.distanceMeters)
             assertEquals(GoalSettingsSaved.Applied, vm.state.value.saved)
             assertTrue(
                 vm.state.value.goal.violations
@@ -190,7 +190,8 @@ class GoalSettingsViewModelTest {
                 settings.stage.value = currentStage
                 val vm = GoalSettingsViewModel(settings, clock)
                 vm.submit()
-                assertEquals(GoalSettingsSaved.Unchanged, vm.state.value.saved)
+                assertEquals(false, vm.state.value.changed)
+                assertEquals(null, vm.state.value.saved)
             }
             assertTrue(settings.applied.isEmpty())
         }
@@ -238,5 +239,54 @@ class GoalSettingsViewModelTest {
             viewModel.submit()
 
             assertEquals(Axis.DURATION, profiles.observe().first().axis)
+        }
+
+    @Test
+    fun `고정값이 비어 있으면 30분으로 채워 보이고 주간 빈도만 바꿔도 목표는 저장하지 않는다`() =
+        runTest {
+            profiles.patch(ProfilePatch(axis = Patch.Set(Axis.DURATION), weeklyFrequency = Patch.Set(2)))
+            settings.stage.value = null
+            val vm = GoalSettingsViewModel(settings, clock)
+
+            assertEquals("30", vm.state.value.goal.durationMinutes)
+            assertEquals(false, vm.state.value.changed)
+
+            vm.increase()
+            assertTrue(vm.state.value.changed)
+            vm.submit()
+
+            assertEquals(3, profiles.observe().first().weeklyFrequency)
+            assertEquals(null, profiles.observe().first().goal)
+            assertEquals(false, vm.state.value.changed)
+        }
+
+    @Test
+    fun `스테이지 뒤 고정 시간과 목표 거리를 다 비우고 저장하면 30분으로 저장한다`() =
+        runTest {
+            given()
+            profiles.patch(
+                ProfilePatch(goal = Patch.Set(Goal(Axis.DURATION, durationMs = Duration.ofMinutes(40).toMillis(), distanceMeters = 6_000.0))),
+            )
+            val vm = GoalSettingsViewModel(settings, clock)
+
+            vm.changeDuration("")
+            vm.changeTargetDistance("")
+            vm.submit()
+
+            assertEquals("30", vm.state.value.goal.durationMinutes)
+            assertEquals(Duration.ofMinutes(30).toMillis(), profiles.observe().first().goal?.durationMs)
+            assertEquals(null, profiles.observe().first().goal?.distanceMeters)
+        }
+
+    @Test
+    fun `주간 빈도 키를 누르면 그 횟수로 바로 고른다`() =
+        runTest {
+            given()
+            val vm = GoalSettingsViewModel(settings, clock)
+
+            vm.selectWeeklyFrequency(5)
+
+            assertEquals(5, vm.state.value.weeklyFrequency)
+            assertTrue(vm.state.value.changed)
         }
 }

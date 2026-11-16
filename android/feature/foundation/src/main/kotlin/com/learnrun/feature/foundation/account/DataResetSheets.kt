@@ -50,7 +50,7 @@ private val keptItems =
     listOf(R.string.account_reset_kept_account, R.string.account_reset_kept_body, R.string.account_reset_kept_consent)
 
 private val finalFacts =
-    listOf(R.string.account_reset_fact_undo, R.string.account_reset_fact_devices, R.string.account_reset_fact_onboarding)
+    listOf(R.string.account_reset_fact_undo, R.string.account_reset_fact_devices)
 
 /** 기록 초기화 시트에서 누를 수 있는 동작. 미리보기는 빈 동작을 쓴다. */
 internal class DataResetActions(
@@ -154,7 +154,7 @@ internal fun ColumnScope.DataResetSheetContent(
             AcknowledgeRow(
                 checked = acknowledged,
                 onChange = actions.onAcknowledge,
-                text = R.string.account_delete_acknowledge,
+                text = R.string.account_reset_acknowledge,
                 tag = AccountTestTags.RESET_ACKNOWLEDGE,
             )
             Column(

@@ -60,11 +60,6 @@ fun PrivacyPolicyScreen(
                 style = LearnRunTheme.typography.label,
                 color = colors.cautionText,
             )
-            Text(
-                text = stringResource(R.string.privacy_policy_intro),
-                style = LearnRunTheme.typography.bodySmall,
-                color = colors.textStrong,
-            )
         }
         SECTIONS.forEach { (title, body) -> PolicySection(title, body) }
     }

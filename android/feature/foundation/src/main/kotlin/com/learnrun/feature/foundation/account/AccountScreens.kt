@@ -64,6 +64,7 @@ import com.learnrun.core.designsystem.component.LearnRunCheckBox
 import com.learnrun.core.designsystem.component.LearnRunChoiceChip
 import com.learnrun.core.designsystem.component.LearnRunKeycapButton
 import com.learnrun.core.designsystem.component.LearnRunKeycapStyle
+import com.learnrun.core.designsystem.component.LearnRunNumberWheelModalSheet
 import com.learnrun.core.designsystem.component.LearnRunPill
 import com.learnrun.core.designsystem.component.LearnRunPillTone
 import com.learnrun.core.designsystem.component.LearnRunSettingsCard
@@ -84,7 +85,6 @@ import com.learnrun.core.domain.port.UnsyncedPolicy
 import com.learnrun.feature.foundation.R
 import com.learnrun.feature.foundation.signup.BodyError
 import com.learnrun.feature.foundation.signup.BodyWheel
-import com.learnrun.feature.foundation.signup.BodyWheelSheet
 import com.learnrun.feature.foundation.signup.NicknameCheck
 import com.learnrun.feature.foundation.signup.NicknameLine
 import com.learnrun.feature.foundation.signup.NicknameLineText
@@ -342,9 +342,14 @@ private fun BodyCard(
     // 체중·키는 직접 치지 않고 휠로만 고른다(019 FR-004). 가입과 같은 시트다.
     var picking by rememberSaveable { mutableStateOf<BodyWheel?>(null) }
     picking?.let { wheel ->
-        BodyWheelSheet(
-            wheel = wheel,
-            current = if (wheel == BodyWheel.WEIGHT) state.body.weightKg else state.body.heightCm,
+        val current = if (wheel == BodyWheel.WEIGHT) state.body.weightKg else state.body.heightCm
+        // 키는 "비우기"로 지울 수 있다(001 FR-005a). 체중 기록은 지울 수 없어(019 FR-018) 체중 시트에는 두지 않는다.
+        LearnRunNumberWheelModalSheet(
+            title = stringResource(wheel.title),
+            value = current.toDoubleOrNull() ?: wheel.start,
+            min = wheel.min,
+            max = wheel.max,
+            unit = stringResource(wheel.unit),
             onConfirm = { value ->
                 if (wheel == BodyWheel.WEIGHT) {
                     viewModel.onWeightChange(formatBodyNumber(value))
@@ -353,7 +358,16 @@ private fun BodyCard(
                 }
                 picking = null
             },
-            onDismiss = { picking = null },
+            onDismissRequest = { picking = null },
+            onClear =
+                if (wheel == BodyWheel.HEIGHT && current.isNotEmpty()) {
+                    {
+                        viewModel.onHeightChange("")
+                        picking = null
+                    }
+                } else {
+                    null
+                },
         )
     }
     ProfileFieldCard(label = stringResource(R.string.profile_body_title), trailing = null) {
@@ -388,7 +402,8 @@ private fun BodyCard(
                     SEX_OPTIONS.forEach { (sex, label) ->
                         LearnRunChoiceChip(
                             text = stringResource(label),
-                            selected = state.body.sex == sex,
+                            // 성별을 넣지 않은 계정은 "선택 안 함"이 골라진 모양이다.
+                            selected = (state.body.sex ?: Sex.UNSPECIFIED) == sex,
                             onClick = { viewModel.onSexChange(sex) },
                             modifier = Modifier.weight(1f).testTag(AccountTestTags.sex(sex)),
                         )

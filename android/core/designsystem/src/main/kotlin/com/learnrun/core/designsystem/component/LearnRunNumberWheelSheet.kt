@@ -26,6 +26,7 @@ object LearnRunNumberWheelTestTags {
     const val INTEGER = "learnrun_number_wheel_integer"
     const val FRACTION = "learnrun_number_wheel_fraction"
     const val CONFIRM = "learnrun_number_wheel_confirm"
+    const val CLEAR = "learnrun_number_wheel_clear"
 }
 
 /**
@@ -92,15 +93,16 @@ fun LearnRunNumberWheelSheet(
     onDismissRequest: () -> Unit,
     modifier: Modifier = Modifier,
     confirmText: String = stringResource(R.string.number_wheel_confirm),
+    onClear: (() -> Unit)? = null,
 ) {
     LearnRunSheet(visible = visible, onDismissRequest = onDismissRequest, modifier = modifier) {
-        NumberWheelPanel(title, value, min, max, unit, onConfirm, confirmText)
+        NumberWheelPanel(title, value, min, max, unit, onConfirm, confirmText, onClear)
     }
 }
 
 /**
  * 창 위에 띄우는 [LearnRunNumberWheelSheet]. 스크롤 화면 안이나 대화 창 위처럼 화면 전체 레이어를 둘 수 없는 곳에서 조건문으로 넣고 뺀다.
- * 고르는 동안의 값은 시트 안에만 두고 [onConfirm]으로만 내보낸다.
+ * 고르는 동안의 값은 시트 안에만 두고 [onConfirm]으로만 내보낸다. [onClear]가 있으면 확인 아래 "비우기"를 두어 값을 지울 수 있게 한다.
  */
 @Composable
 fun LearnRunNumberWheelModalSheet(
@@ -113,9 +115,10 @@ fun LearnRunNumberWheelModalSheet(
     onDismissRequest: () -> Unit,
     modifier: Modifier = Modifier,
     confirmText: String = stringResource(R.string.number_wheel_confirm),
+    onClear: (() -> Unit)? = null,
 ) {
     LearnRunModalSheet(onDismissRequest = onDismissRequest, modifier = modifier) {
-        NumberWheelPanel(title, value, min, max, unit, onConfirm, confirmText)
+        NumberWheelPanel(title, value, min, max, unit, onConfirm, confirmText, onClear)
     }
 }
 
@@ -128,6 +131,7 @@ private fun NumberWheelPanel(
     unit: String,
     onConfirm: (Double) -> Unit,
     confirmText: String,
+    onClear: (() -> Unit)? = null,
 ) {
     // 열릴 때마다 새로 시작하도록 시트 내용 안에서 기억한다. 시트가 닫히면 내용이 composition에서 빠진다.
     // 열린 채로 value·범위가 바뀌면(값을 늦게 불러온 경우) 굴리던 값을 버리고 새 값에서 다시 시작한다.
@@ -149,6 +153,13 @@ private fun NumberWheelPanel(
             onClick = { onConfirm(draft.fromTenths()) },
             modifier = Modifier.fillMaxWidth().testTag(LearnRunNumberWheelTestTags.CONFIRM),
         )
+        if (onClear != null) {
+            LearnRunTextButton(
+                text = stringResource(R.string.number_wheel_clear),
+                onClick = onClear,
+                modifier = Modifier.fillMaxWidth().testTag(LearnRunNumberWheelTestTags.CLEAR),
+            )
+        }
     }
 }
 
@@ -203,6 +214,26 @@ private fun LearnRunNumberWheelSheetPreview() {
                 unit = "kg",
                 onConfirm = {},
                 onDismissRequest = {},
+            )
+        }
+    }
+}
+
+@Preview(name = "숫자 휠 시트 · 키 · 비우기", heightDp = 640)
+@Composable
+private fun LearnRunNumberWheelSheetClearPreview() {
+    LearnRunTheme {
+        Box(Modifier.fillMaxSize().background(LearnRunTheme.colors.screen)) {
+            LearnRunNumberWheelSheet(
+                visible = true,
+                title = "키",
+                value = 172.0,
+                min = 100.0,
+                max = 250.0,
+                unit = "cm",
+                onConfirm = {},
+                onDismissRequest = {},
+                onClear = {},
             )
         }
     }

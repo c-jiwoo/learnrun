@@ -35,6 +35,15 @@ import com.learnrun.core.designsystem.component.PreviewScreen
 import com.learnrun.core.designsystem.theme.LearnRunTheme
 import kotlin.math.min
 
+/** 권한 소품 키캡 배지. */
+enum class PermBadge {
+    GRANTED,
+
+    // 위치 "앱 사용 중에만"
+    PARTIAL,
+    OFF,
+}
+
 /** 설정 화면 머리에 세우는 소품 종류. */
 sealed interface SettingsObjectKind {
     /** 알림 켜짐: 울리는 주황 자명종. */
@@ -61,8 +70,12 @@ sealed interface SettingsObjectKind {
     /** 동의: 체크 방패. */
     data object Shield : SettingsObjectKind
 
-    /** 권한: 위치·동작·알림 키캡 세 개. */
-    data object Perm : SettingsObjectKind
+    /** 권한: 위치·동작·알림 키캡 세 개. 키캡마다 실제 권한 상태 배지를 붙인다(허용 ✓, 사용 중에만 주황 !, 꺼짐 빨강 !). */
+    data class Perm(
+        val location: PermBadge = PermBadge.GRANTED,
+        val motion: PermBadge = PermBadge.GRANTED,
+        val notification: PermBadge = PermBadge.GRANTED,
+    ) : SettingsObjectKind
 
     /** 계정 삭제: 뚜껑이 열린 휴지통. */
     data object Trash : SettingsObjectKind
@@ -125,7 +138,7 @@ fun SettingsObject(
             SettingsObjectKind.WatchOff -> stringResource(R.string.settings_object_watch_off)
             SettingsObjectKind.WatchOn -> stringResource(R.string.settings_object_watch_on)
             SettingsObjectKind.Shield -> stringResource(R.string.settings_object_shield)
-            SettingsObjectKind.Perm -> stringResource(R.string.settings_object_perm)
+            is SettingsObjectKind.Perm -> stringResource(R.string.settings_object_perm)
             SettingsObjectKind.Trash -> stringResource(R.string.settings_object_trash)
         }
     val permLabels =
@@ -144,7 +157,7 @@ fun SettingsObject(
 
     Canvas(modifier.size(size), contentDescription = label) {
         val unit = this.size.minDimension / VIEWBOX
-        val shadowWidth = if (kind == SettingsObjectKind.Perm) 70f else 46f
+        val shadowWidth = if (kind is SettingsObjectKind.Perm) 70f else 46f
         withTransform({ scale(unit, unit, pivot = Offset.Zero) }) {
             drawOval(floorShadow, Offset(80f - shadowWidth, 143f), Size(shadowWidth * 2, 14f))
             when (kind) {
@@ -152,7 +165,7 @@ fun SettingsObject(
                 is SettingsObjectKind.Stopwatch -> drawStopwatch(kind.value)
                 SettingsObjectKind.WatchOff, SettingsObjectKind.WatchOn -> drawWatch(kind == SettingsObjectKind.WatchOn, paths)
                 SettingsObjectKind.Shield -> drawShield(paths)
-                SettingsObjectKind.Perm -> drawPerm(paths)
+                is SettingsObjectKind.Perm -> drawPerm(kind, paths)
                 SettingsObjectKind.Trash -> drawTrash()
             }
         }
@@ -164,7 +177,7 @@ fun SettingsObject(
                 drawCenteredText(measurer, kind.unit, unitStyle, Offset(80f * unit, 112f * unit))
             }
 
-            SettingsObjectKind.Perm -> {
+            is SettingsObjectKind.Perm -> {
                 PERM_X.forEachIndexed { i, x -> drawCenteredText(measurer, permLabels[i], captionStyle, Offset(x * unit, 136f * unit)) }
             }
 
@@ -339,21 +352,31 @@ private fun DrawScope.drawShield(paths: ObjectPaths) {
     drawPath(check, white, style = round(9f))
 }
 
-private fun DrawScope.drawPerm(paths: ObjectPaths) {
+private fun DrawScope.drawPerm(
+    kind: SettingsObjectKind.Perm,
+    paths: ObjectPaths,
+) {
     val keys =
         listOf(
             Triple(cyan, Color(0xFF13719F), paths.location),
             Triple(green, Color(0xFF1D6E3D), paths.motion),
             Triple(warm, warmLip, paths.bell),
         )
+    val badges = listOf(kind.location, kind.motion, kind.notification)
     keys.forEachIndexed { i, (fill, lip, icon) ->
         val x = PERM_X[i]
-        val granted = i < 2
+        val granted = badges[i] == PermBadge.GRANTED
         drawCircle(lip, 25f, Offset(x, 96f))
         drawCircle(circleBrush(fill, x, 90f, 25f), 25f, Offset(x, 90f))
         translate(x - 12f, 78f) { drawPath(icon, white, style = round(2.4f)) }
         val badge = Offset(x + 18f, 70f)
-        drawCircle(if (granted) okBadge else muteRed, 10f, badge)
+        val badgeColor =
+            when (badges[i]) {
+                PermBadge.GRANTED -> okBadge
+                PermBadge.PARTIAL -> warmDot
+                PermBadge.OFF -> muteRed
+            }
+        drawCircle(badgeColor, 10f, badge)
         drawCircle(white, 10f, badge, style = Stroke(2.5f))
         translate(badge.x, badge.y) { drawPath(if (granted) paths.ok else paths.bad, white, style = round(2.4f)) }
     }
@@ -409,7 +432,8 @@ private fun SettingsObjectOtherPreview() {
     PreviewScreen {
         Row {
             SettingsObject(SettingsObjectKind.Shield, size = 110.dp)
-            SettingsObject(SettingsObjectKind.Perm, size = 110.dp)
+            SettingsObject(SettingsObjectKind.Perm(notification = PermBadge.OFF), size = 110.dp)
+            SettingsObject(SettingsObjectKind.Perm(location = PermBadge.PARTIAL, motion = PermBadge.OFF), size = 110.dp)
             SettingsObject(SettingsObjectKind.Trash, size = 110.dp)
         }
     }
