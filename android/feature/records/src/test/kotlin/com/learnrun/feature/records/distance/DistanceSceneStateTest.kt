@@ -237,4 +237,23 @@ class DistanceSceneStateTest {
             assertTrue(state.atHome())
             assertNull(state.focusKey)
         }
+
+    @Test
+    fun `달려오기 연출이 끝나기 전에는 등장이 끝나지 않은 것으로 본다`() =
+        runTest {
+            val clock = clock()
+            val scope = CoroutineScope(coroutineContext + clock)
+            val state = DistanceSceneState(DistanceSceneLayout(), 84_000.0, 76_000.0, false, scope, 1f, { _, key -> key })
+            state.attachViewport(390)
+            assertFalse(state.entryDone)
+            val entry = launch(clock) { state.enter() }
+            advanceTimeBy(300)
+            runCurrent()
+            // 연출 중 위치는 목록 재생성 때 되살릴 위치로 남기지 않는다.
+            assertFalse(state.entryDone)
+            advanceTimeBy(10_000)
+            runCurrent()
+            assertTrue(entry.isCompleted)
+            assertTrue(state.entryDone)
+        }
 }

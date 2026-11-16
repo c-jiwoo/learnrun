@@ -91,6 +91,10 @@ internal class DistanceSceneState(
 
     var celebrating by mutableStateOf(false)
         private set
+
+    /** 등장 연출(또는 되살리기)이 끝났는지. 끝나기 전 위치는 연출이 만든 중간 위치라 목록 재생성 때 되살리지 않는다. */
+    var entryDone by mutableStateOf(false)
+        private set
     var goalVisible by mutableStateOf(true)
         private set
     var goalPops by mutableIntStateOf(0)
@@ -175,6 +179,7 @@ internal class DistanceSceneState(
             }
             rollJob?.join()
             completed = true
+            entryDone = true
         } finally {
             if (!completed) {
                 rollJob?.cancel()

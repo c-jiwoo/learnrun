@@ -399,6 +399,27 @@ class CumulativeDistanceViewModelTest {
             runCurrent()
             assertEquals(1, repository.selections.size)
         }
+
+    @Test
+    fun `미리 받기가 실패하면 실패로 남기고 탭에 들어가면 다시 조회한다`() =
+        runTest(dispatcher) {
+            val repository = CumulativeRepositoryStub()
+            repository.events.value = Result.failure(IllegalStateException("read failed"))
+            val model = model(repository)
+            model.prefetch()
+            runCurrent()
+            assertTrue(model.state.value.failed)
+            assertNull(model.state.value.card)
+            repository.emit(4_000.0)
+            model.onEnter()
+            runCurrent()
+            assertFalse(model.state.value.failed)
+            assertEquals(
+                4_000.0,
+                model.state.value.card
+                    ?.totalMeters,
+            )
+        }
 }
 
 private class MemoryLastShownStore(

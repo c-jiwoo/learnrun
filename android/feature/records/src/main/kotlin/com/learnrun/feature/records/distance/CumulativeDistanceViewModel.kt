@@ -59,7 +59,10 @@ class CumulativeDistanceViewModel(
                     } catch (cancelled: CancellationException) {
                         throw cancelled
                     } catch (_: Exception) {
-                        // 실패는 탭에 들어갈 때 다시 조회해 알린다.
+                        // 실패로 남겨 앱 시작 로딩 화면이 3초를 다 기다리지 않게 한다. 탭에 들어가면 [onEnter]가 다시 조회한다.
+                        if (observation == null && mutableState.value.card == null) {
+                            mutableState.value = CumulativeDistanceState(failed = true)
+                        }
                         return@launch
                     }
                 if (observation == null && mutableState.value.card == null) mutableState.value = CumulativeDistanceState(card)

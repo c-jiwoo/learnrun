@@ -156,8 +156,11 @@ private fun DistanceContent(
             )
         }
     LaunchedEffect(scene) {
-        snapshotFlow { (scene.viewportPx > 0) to scene.sceneScroll }.collect { (attached, position) ->
-            if (attached) keptScroll = position
+        // 새 방문이면 지난 방문에 옮겨 둔 위치는 버린다. 되살리기는 이번 방문에 이미 등장한 장면만 쓴다.
+        if (!entered) keptScroll = null
+        // 등장 연출 중 위치(달려오기·달려 들어오기 중간)는 사용자가 옮긴 곳이 아니라서 연출이 끝난 뒤부터 남긴다.
+        snapshotFlow { (scene.viewportPx > 0 && scene.entryDone) to scene.sceneScroll }.collect { (settled, position) ->
+            if (settled) keptScroll = position
         }
     }
     // 탭에 다시 들어온 첫 프레임에는 ViewModel이 아직 이번 방문 콜백을 붙이기 전일 수 있어, 콜백이 바뀌면 다시 알린다(중복은 ViewModel이 거른다).
