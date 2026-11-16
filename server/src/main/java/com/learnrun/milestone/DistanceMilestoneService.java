@@ -45,7 +45,7 @@ public class DistanceMilestoneService {
   private static final String SCOPE = "distance-milestones:sync";
   // 앱 거리 이정표 카탈로그와 같은 버전·대상이다.
   // 업데이트 전에 쌓인 outbox도 생성 당시 카탈로그로 검증한다.
-  private static final String VERSION = "2026-11-11";
+  public static final String VERSION = "2026-11-11";
   private static final Map<String, Double> TARGETS =
       Map.ofEntries(
           Map.entry("EIFFEL_TOWER", 330.0),
@@ -79,6 +79,15 @@ public class DistanceMilestoneService {
           "SEOUL_DAEJEON", 140000.0,
           "SEOUL_BUSAN", 400000.0,
           "HAN_RIVER", 494000.0);
+
+  /** 누적 거리가 before에서 after로 늘 때 새로 넘은 현재 카탈로그 대상. 앱 MilestoneDetector와 같은 조건이고 가까운 대상부터 준다. */
+  public static List<String> reachedTargets(double before, double after) {
+    return TARGETS.entrySet().stream()
+        .filter(e -> before < e.getValue() && e.getValue() <= after)
+        .sorted(Map.Entry.comparingByValue())
+        .map(Map.Entry::getKey)
+        .toList();
+  }
 
   private final JdbcTemplate jdbc;
   private final MutationLedger ledger;
