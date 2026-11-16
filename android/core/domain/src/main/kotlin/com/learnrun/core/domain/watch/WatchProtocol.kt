@@ -13,8 +13,8 @@ import com.learnrun.core.domain.model.RunId
  */
 object WatchProtocol {
     // 1.3: 준비 취소 추가(S15P31E104-598).
-    // 1.4: "워치만" 러닝을 없애 준비값·준비 취소·계정 상태·종료 기록 메시지를 지웠다(S15P31E104-622).
-    //   지운 종류는 받는 쪽이 모르는 종류로 버린다.
+    // 1.4: "워치만" 러닝을 없애 준비값·준비 취소·계정 상태·종료 기록 메시지를 지우고, 페이스 안내 진동([WatchPaceCue])을 더했다
+    //   (S15P31E104-622). 지운 종류는 받는 쪽이 모르는 종류로 버린다. 1.3 워치는 [WatchPaceCue]를 버린다.
     const val VERSION = "1.4"
 
     private val FORMAT = Regex("^(\\d+)\\.(\\d+)$")
@@ -125,3 +125,21 @@ data class WatchLivePacket(
             atLeast(heartRateBpm, 1, "heartRateBpm")
         }
 }
+
+/** 휴대폰+워치 달리는 중 휴대폰이 음성으로 낸 페이스 안내의 종류. 워치는 종류마다 다른 진동으로 알린다. */
+enum class WatchPaceCueKind {
+    FAST,
+    SLOW,
+    IN_RANGE,
+}
+
+/**
+ * 휴대폰이 페이스 음성 안내를 실제로 재생한 순간 워치에 보내는 진동 신호(S15P31E104-622).
+ * 반복 제한은 휴대폰 006 음성 판정(PaceCoach)이 이미 지켰으므로 워치는 받은 대로 한 번 울리기만 한다. 답은 없다.
+ * 워치는 지금 측정 중인 [runId]가 아니면 버린다.
+ */
+data class WatchPaceCue(
+    val runId: RunId,
+    val kind: WatchPaceCueKind,
+    override val protocolVersion: String = WatchProtocol.VERSION,
+) : WatchMessage

@@ -9,12 +9,14 @@ import com.learnrun.core.domain.watch.DeleteAccountData
 import com.learnrun.core.domain.watch.WatchCommandApplier
 import com.learnrun.core.domain.watch.WatchMeasurementStarter
 import com.learnrun.core.domain.watch.WatchMessage
+import com.learnrun.core.domain.watch.WatchPaceCue
 import com.learnrun.core.domain.watch.WatchRunDisplaySnapshot
 import com.learnrun.wear.run.PhoneWatchDisplay
 import com.learnrun.wear.sensor.WearExerciseSensor
 import com.learnrun.wear.sensor.WearExerciseService
 import com.learnrun.wear.storage.BufferedWatchSampleStore
 import com.learnrun.wear.storage.WearAccountDeletionHandler
+import com.learnrun.wear.ui.WearHaptics
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -30,7 +32,7 @@ import java.util.logging.Logger
 /**
  * 워치 프로세스 하나에 하나만 두는 PHONE_WATCH 실행 묶음(013 T017). 메시지 수신 서비스와 화면이 같은 router를 쓴다.
  *
- * - 받은 메시지는 [receive]로 큐에 넣고 도착 순서대로 하나씩 처리한다. 표시 snapshot은 큐를 거치지 않고 바로 반영한다.
+ * - 받은 메시지는 [receive]로 큐에 넣고 도착 순서대로 하나씩 처리한다. 표시 snapshot과 페이스 안내 진동은 큐를 거치지 않고 바로 반영한다.
  * - PHONE_WATCH는 준비 정리·송신 구독·서비스 승격 확인·센서 시작을 모두 마친 뒤 ACK한다.
  *   시작 실패는 자원을 정리하고 실패 화면에 남긴다. 심박 신선도 정책은 여기서 바꾸지 않는다.
  * - 종료하면 센서가 마지막 묶음까지 낸 뒤(5초 안) 남은 샘플 전송은 큐 밖에서 이어 가고([PhoneWatchStream]), 끝나면 서비스를 내린다.
@@ -58,6 +60,7 @@ class WearWatchRuntime private constructor(
     val phoneWatchDisplay = PhoneWatchDisplay(SystemClock::elapsedRealtimeNanos)
     private val queue = Channel<WatchMessage>(Channel.UNLIMITED)
     private val measurement = StreamingMeasurement()
+    private val haptics = WearHaptics(appContext)
 
     // 계정 삭제 요청으로 실시간 버퍼를 지운다(T047). 측정 중(PHONE_WATCH 송신)이면 지우지 않고 미룬다.
     private val deletion =
@@ -116,6 +119,11 @@ class WearWatchRuntime private constructor(
         // 표시는 최신 값만 즉시 반영한다. 명령 큐·센서 재전송·종료 기록 송신을 매초 깨우지 않는다.
         if (message is WatchRunDisplaySnapshot) {
             phoneWatchDisplay.update(message)
+            return
+        }
+        // 페이스 안내 진동은 휴대폰 음성과 같은 때 울려야 해서 시작·종료 명령 처리를 기다리지 않는다(S15P31E104-622).
+        if (message is WatchPaceCue) {
+            phoneWatchDisplay.paceCue(message)?.let(haptics::vibrate)
             return
         }
         queue.trySend(message)

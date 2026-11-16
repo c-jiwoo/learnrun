@@ -12,6 +12,8 @@ import com.learnrun.core.domain.watch.WatchCommandAck
 import com.learnrun.core.domain.watch.WatchCommandResult
 import com.learnrun.core.domain.watch.WatchLivePacket
 import com.learnrun.core.domain.watch.WatchMessage
+import com.learnrun.core.domain.watch.WatchPaceCue
+import com.learnrun.core.domain.watch.WatchPaceCueKind
 import com.learnrun.core.domain.watch.WatchPacketAck
 import com.learnrun.core.domain.watch.WatchRunCommand
 import com.learnrun.core.domain.watch.WatchRunCommandType
@@ -28,7 +30,7 @@ import java.util.UUID
  *
  * - JSON에 `type`으로 종류를 남긴다. 모르는 종류·깨진 바이트는 [decode]가 null로 돌려주고 받는 쪽이 버린다.
  * - 모르는 필드는 무시해 [com.learnrun.core.domain.watch.WatchProtocol] minor 개정을 서로 읽을 수 있게 한다.
- * - 계정 삭제 요청·ACK(contracts/watch-transfer.md 6절)도 같은 통로를 쓴다.
+ * - 계정 삭제 요청·ACK(contracts/watch-transfer.md 6절)와 페이스 안내 진동([WatchPaceCue])도 같은 통로를 쓴다.
  * - "워치만" 러닝을 없애면서(S15P31E104-622) 준비값·준비 취소·계정 상태·종료 기록 종류를 지웠다. 이전 앱이 보내면 모르는 종류로 버린다.
  */
 object WatchMessageCodec {
@@ -149,6 +151,14 @@ object WatchMessageCodec {
             val trusted: Boolean,
             override val protocolVersion: String,
         ) : WireMessage
+
+        @Serializable
+        @SerialName("paceCue")
+        data class PaceCue(
+            val runId: String,
+            val kind: WatchPaceCueKind,
+            override val protocolVersion: String,
+        ) : WireMessage
     }
 
     private fun WatchMessage.toWire(): WireMessage? =
@@ -217,6 +227,10 @@ object WatchMessageCodec {
                 WireMessage.DeletionAck(deletionRequestId.toString(), protocolVersion)
             }
 
+            is WatchPaceCue -> {
+                WireMessage.PaceCue(runId.toString(), kind, protocolVersion)
+            }
+
             else -> {
                 null
             }
@@ -274,6 +288,10 @@ object WatchMessageCodec {
 
             is WireMessage.LivePacket -> {
                 WatchLivePacket(id(runId), seq, watchElapsedRealtimeNanos, cadenceSpm, heartRateBpm, trusted, protocolVersion)
+            }
+
+            is WireMessage.PaceCue -> {
+                WatchPaceCue(id(runId), kind, protocolVersion)
             }
         }
 
