@@ -3,6 +3,7 @@ package com.learnrun.feature.foundation.signup
 import androidx.annotation.DrawableRes
 import androidx.annotation.StringRes
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -33,6 +34,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
@@ -67,6 +69,7 @@ object SignupConsentTestTags {
     const val RECONSENT = "signup_consent_reconsent"
     const val CANCEL = "signup_consent_cancel"
     const val TERMS = "signup_consent_terms"
+    const val TRAINING_TERMS = "signup_consent_training_terms"
 
     fun item(kind: ConsentKind) = "signup_consent_item_${kind.name}"
 
@@ -79,6 +82,9 @@ object SignupConsentTestTags {
  * 시스템 더블탭 간격(300ms)보다 넉넉하게 잡되, 화면을 보고 누르는 사람은 느끼지 못할 만큼 짧게 둔다.
  */
 internal const val CONSENT_SUBMIT_GUARD_MILLIS = 500L
+
+// 선택 항목을 펼치면 아래 화살표를 반 바퀴 돌린다.
+private const val HALF_TURN = 180f
 
 /**
  * 가입 동의 단계(T097, US5 AS1·AS2, FR-013). Figma 흐름대로 필수인 AI 피드백 외부 전송은 아래 "동의하고 시작하기" 키로 동의하고,
@@ -107,16 +113,16 @@ internal fun SignupConsentStep(
                 state = state,
                 onNext = {
                     if (!acceptsSubmit) return@SignupNextButton
-                    // 필수 항목은 이 키로 동의한다.
-                    actions.setAiFeedbackAgreed(true)
                     actions.submitConsent()
                 },
                 text = R.string.signup_consent_submit,
                 tag = SignupConsentTestTags.SUBMIT,
+                // 필수 항목 체크를 끄면 막는다.
+                enabled = state.aiFeedbackAgreed,
             )
         },
     ) {
-        ConsentHeader(onTerms = { showTerms = !showTerms }, modifier = Modifier.enterUp())
+        ConsentHeader(showTerms = showTerms, onTerms = { showTerms = !showTerms }, modifier = Modifier.enterUp())
         RequiredItem(
             document = state.documents.firstOrNull { it.kind == ConsentKind.AI_FEEDBACK },
             agreed = state.aiFeedbackAgreed,
@@ -138,9 +144,10 @@ internal fun SignupConsentStep(
     }
 }
 
-/** 제목과 "전문 보기", 한 줄 설명. 카드보다 조금 안쪽에서 시작한다. */
+/** 제목과 "전문 보기"(펼친 뒤에는 "접기"). 카드보다 조금 안쪽에서 시작한다. */
 @Composable
 private fun ConsentHeader(
+    showTerms: Boolean,
     onTerms: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -169,7 +176,7 @@ private fun ConsentHeader(
                     contentAlignment = Alignment.Center,
                 ) {
                     Text(
-                        text = stringResource(R.string.signup_consent_terms),
+                        text = stringResource(if (showTerms) R.string.signup_consent_terms_close else R.string.signup_consent_terms),
                         style = LearnRunTheme.typography.labelSmall.copy(textDecoration = TextDecoration.Underline),
                         color = LearnRunTheme.colors.primaryText,
                         // 시안은 링크를 제목 줄 아래쪽에 맞춘다.
@@ -178,17 +185,12 @@ private fun ConsentHeader(
                 }
             }
         }
-        Text(
-            text = stringResource(R.string.signup_consent_message),
-            style = LearnRunTheme.typography.bodySmall,
-            color = LearnRunTheme.colors.textSecondary,
-        )
     }
 }
 
 /**
- * 필수 항목 카드. 앞의 체크 키는 동의했는지 보여 주고 눌러서 바꿀 수도 있다. 아래 "동의하고 시작하기"를 누르면 동의한다.
- * 보내는 것·보내지 않는 것을 두 칸으로 나란히 둔다.
+ * 필수 항목 카드. 앞의 체크 키는 켠 채로 시작하고 눌러서 끌 수 있다. 끄면 아래 "동의하고 시작하기"가 막힌다.
+ * 보내는 것을 한 칸에 가로로 꽉 채워 적는다.
  */
 @Composable
 private fun RequiredItem(
@@ -221,7 +223,7 @@ private fun RequiredItem(
                     .toggleable(value = agreed, enabled = document != null, role = Role.Checkbox, onValueChange = onAgreedChange)
                     .testTag(SignupConsentTestTags.checkbox(kind)),
         ) {
-            LearnRunCheckBox(checked = true)
+            LearnRunCheckBox(checked = agreed)
             Text(
                 text = stringResource(R.string.signup_consent_ai_title),
                 style = LearnRunTheme.typography.title,
@@ -231,24 +233,14 @@ private fun RequiredItem(
             LearnRunRequirementTag(text = stringResource(R.string.signup_consent_required), required = true)
         }
         Spacer(Modifier.height(spacing.md))
-        Row(horizontalArrangement = Arrangement.spacedBy(spacing.sm)) {
-            DataBox(
-                icon = DesignR.drawable.ic_lucide_send,
-                title = R.string.signup_consent_sends_label,
-                body = R.string.signup_consent_ai_sends,
-                background = colors.surfaceTint,
-                titleColor = colors.primaryText,
-                modifier = Modifier.weight(1f),
-            )
-            DataBox(
-                icon = DesignR.drawable.ic_lucide_lock,
-                title = R.string.signup_consent_not_sent_label,
-                body = R.string.signup_consent_not_sent,
-                background = colors.field,
-                titleColor = colors.textStrong,
-                modifier = Modifier.weight(1f),
-            )
-        }
+        DataBox(
+            icon = DesignR.drawable.ic_lucide_send,
+            title = R.string.signup_consent_sends_label,
+            body = R.string.signup_consent_ai_sends,
+            background = colors.surfaceTint,
+            titleColor = colors.primaryText,
+            modifier = Modifier.fillMaxWidth(),
+        )
         // 칸 아래 lip(3dp)이 레이아웃 밖에 그려지므로 그만큼 더 띄운다.
         Spacer(Modifier.height(spacing.md))
         Text(text = stringResource(R.string.signup_consent_ai_note), style = LearnRunTheme.typography.caption, color = colors.textSecondary)
@@ -256,7 +248,10 @@ private fun RequiredItem(
     }
 }
 
-/** 선택 항목 카드. 카드 안 스위치로 동의하고, 목적·항목·보관을 표처럼 적는다. */
+/**
+ * 선택 항목 카드. 스위치로 동의하고, 목적·항목·보관은 평소에 접어 두었다가 카드를 누르면 표처럼 펼친다.
+ * 스위치는 카드 누르기와 따로 켜고 끈다.
+ */
 @Composable
 private fun OptionalItem(
     document: ConsentDocument?,
@@ -268,17 +263,24 @@ private fun OptionalItem(
     val colors = LearnRunTheme.colors
     val spacing = LearnRunTheme.spacing
     val kind = ConsentKind.TRAINING
-    LearnRunCard(modifier.fillMaxWidth().testTag(SignupConsentTestTags.item(kind)), contentPadding = PaddingValues(spacing.lg)) {
+    var expanded by rememberSaveable { mutableStateOf(false) }
+    val rotation by animateFloatAsState(if (expanded) HALF_TURN else 0f, LearnRunTheme.motion.medium.tween(), label = "chevron")
+    LearnRunCard(
+        modifier.fillMaxWidth().testTag(SignupConsentTestTags.item(kind)),
+        contentPadding = PaddingValues(spacing.lg),
+        onClick = { expanded = !expanded },
+    ) {
         Row(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(spacing.md),
-            modifier =
-                Modifier
-                    .fillMaxWidth()
-                    .toggleable(value = agreed, enabled = document != null, role = Role.Switch, onValueChange = onAgreedChange)
-                    .testTag(SignupConsentTestTags.checkbox(kind)),
+            modifier = Modifier.fillMaxWidth(),
         ) {
-            LearnRunSwitch(checked = agreed, onCheckedChange = null, enabled = document != null)
+            LearnRunSwitch(
+                checked = agreed,
+                onCheckedChange = onAgreedChange,
+                enabled = document != null,
+                modifier = Modifier.testTag(SignupConsentTestTags.checkbox(kind)),
+            )
             Text(
                 text = stringResource(R.string.signup_consent_training_title),
                 style = LearnRunTheme.typography.title,
@@ -286,32 +288,41 @@ private fun OptionalItem(
                 modifier = Modifier.weight(1f),
             )
             LearnRunRequirementTag(text = stringResource(R.string.signup_consent_optional), required = false)
+            Icon(
+                painter = painterResource(DesignR.drawable.ic_lucide_chevron_down),
+                contentDescription = null,
+                tint = colors.textSecondary,
+                modifier = Modifier.size(LearnRunTheme.sizes.iconSmall).rotate(rotation),
+            )
         }
-        Column(verticalArrangement = Arrangement.spacedBy(spacing.xxs)) {
-            TermRow(R.string.signup_consent_purpose_label, stringResource(R.string.signup_consent_purpose))
-            val sensitive = stringResource(R.string.signup_consent_sensitive)
-            val items = stringResource(R.string.signup_consent_items)
-            TermRow(R.string.signup_consent_items_label) {
-                Text(
-                    text =
-                        buildAnnotatedString {
-                            append(items)
-                            append(' ')
-                            withStyle(SpanStyle(fontWeight = FontWeight.Bold, color = colors.accentText)) { append(sensitive) }
-                        },
-                    style = LearnRunTheme.typography.caption,
-                    color = colors.textPrimary,
-                )
-            }
-            TermRow(R.string.signup_consent_keep_label, stringResource(R.string.signup_consent_keep))
+        AnimatedVisibility(visible = expanded) {
+            OptionalTerms(Modifier.padding(top = spacing.sm).testTag(SignupConsentTestTags.TRAINING_TERMS))
         }
-        Spacer(Modifier.height(spacing.sm))
-        Text(
-            text = stringResource(R.string.signup_consent_training_note),
-            style = LearnRunTheme.typography.caption,
-            color = colors.textSecondary,
-        )
         DocumentText(document, showTerms)
+    }
+}
+
+/** 선택 항목의 목적·항목·보관 세 줄. */
+@Composable
+private fun OptionalTerms(modifier: Modifier = Modifier) {
+    val colors = LearnRunTheme.colors
+    Column(modifier, verticalArrangement = Arrangement.spacedBy(LearnRunTheme.spacing.xxs)) {
+        TermRow(R.string.signup_consent_purpose_label, stringResource(R.string.signup_consent_purpose))
+        val sensitive = stringResource(R.string.signup_consent_sensitive)
+        val items = stringResource(R.string.signup_consent_items)
+        TermRow(R.string.signup_consent_items_label) {
+            Text(
+                text =
+                    buildAnnotatedString {
+                        append(items)
+                        append(' ')
+                        withStyle(SpanStyle(fontWeight = FontWeight.Bold, color = colors.accentText)) { append(sensitive) }
+                    },
+                style = LearnRunTheme.typography.caption,
+                color = colors.textPrimary,
+            )
+        }
+        TermRow(R.string.signup_consent_keep_label, stringResource(R.string.signup_consent_keep))
     }
 }
 

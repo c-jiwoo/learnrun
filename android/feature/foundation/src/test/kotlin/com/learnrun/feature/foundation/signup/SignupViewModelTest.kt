@@ -327,6 +327,8 @@ class SignupViewModelTest {
     fun `필수 동의를 거절하면 다시 동의와 가입 취소를 고르게 하고 계정을 만들지 않는다`() {
         val vm = viewModel()
         vm.toConsentStep()
+        assertTrue(vm.state.value.aiFeedbackAgreed)
+        vm.setAiFeedbackAgreed(false)
         vm.setTrainingAgreed(true)
 
         vm.submitConsent()

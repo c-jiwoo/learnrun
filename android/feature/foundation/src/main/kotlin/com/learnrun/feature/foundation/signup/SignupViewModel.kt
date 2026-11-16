@@ -226,7 +226,8 @@ class SignupViewModel(
             mutableState.update { it.copy(birthDateError = error, bodyErrors = bodyErrors) }
             return
         }
-        mutableState.update { it.copy(step = SignupStep.CONSENT) }
+        // 필수 동의 체크는 켠 채로 보여 준다. 끄면 "동의하고 시작하기"가 막힌다.
+        mutableState.update { it.copy(step = SignupStep.CONSENT, aiFeedbackAgreed = true) }
         loadDocuments()
     }
 

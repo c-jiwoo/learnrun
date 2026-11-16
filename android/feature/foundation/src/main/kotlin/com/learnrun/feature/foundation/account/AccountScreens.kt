@@ -410,7 +410,7 @@ private fun BodyCard(
     }
 }
 
-/** 개인 정보 숫자 칸. 위에 칸 이름, 오목한 칸 오른쪽에 단위를 보인다. 누르면 휠 시트가 열린다. 값이 없으면 "선택 안 함"이다. */
+/** 개인 정보 숫자 칸. 위에 칸 이름, 오목한 칸 오른쪽에 단위를 보인다. 누르면 휠 시트가 열린다. 값이 없으면 "-"다. */
 @Composable
 private fun BodyPickerField(
     @StringRes label: Int,

@@ -75,9 +75,7 @@ object SignupTestTags {
     const val BIRTH_DATE_FIELD = "signup_birth_date_field"
     const val BIRTH_DATE_ERROR = "signup_birth_date_error"
     const val WEIGHT_FIELD = "signup_weight_field"
-    const val WEIGHT_ERROR = "signup_weight_error"
     const val HEIGHT_FIELD = "signup_height_field"
-    const val HEIGHT_ERROR = "signup_height_error"
     const val NEXT = "signup_next"
     const val BACK = "signup_back"
     const val PROBLEM = "signup_problem"
@@ -237,12 +235,7 @@ private fun NicknameStep(
             Modifier.fillMaxWidth().enterUp(),
             contentPadding = PaddingValues(start = spacing.xl, end = spacing.xl, top = spacing.xl, bottom = spacing.lg),
         ) {
-            StepHeader(
-                R.string.signup_nickname_title,
-                R.string.signup_nickname_message,
-                tag = SignupTestTags.NICKNAME,
-                eyebrow = R.string.signup_nickname_eyebrow,
-            )
+            StepHeader(R.string.signup_nickname_title, R.string.signup_nickname_message, tag = SignupTestTags.NICKNAME)
             Spacer(Modifier.height(spacing.xl))
             val filter = remember(actions) { nicknameFilter(actions.onNicknameCharsRejected) }
             LearnRunTextField(
@@ -288,7 +281,7 @@ private fun BirthDateStep(
     ) {
         LearnRunCard(Modifier.fillMaxWidth()) {
             Column(verticalArrangement = Arrangement.spacedBy(LearnRunTheme.spacing.xl)) {
-                StepHeader(R.string.signup_birth_title, R.string.signup_birth_message, tag = SignupTestTags.BIRTH_DATE)
+                StepHeader(R.string.signup_birth_title, message = null, tag = SignupTestTags.BIRTH_DATE)
                 Column(verticalArrangement = Arrangement.spacedBy(LearnRunTheme.spacing.sm)) {
                     LearnRunTextField(
                         value = state.birthDate,
@@ -338,19 +331,12 @@ private fun BodyCard(
     }
     LearnRunCard(Modifier.fillMaxWidth()) {
         Column(verticalArrangement = Arrangement.spacedBy(spacing.lg)) {
-            Column(verticalArrangement = Arrangement.spacedBy(spacing.xxs)) {
-                Text(
-                    text = stringResource(R.string.signup_body_title),
-                    style = LearnRunTheme.typography.title,
-                    color = LearnRunTheme.colors.textPrimary,
-                    modifier = Modifier.semantics { heading() },
-                )
-                Text(
-                    text = stringResource(R.string.signup_body_message),
-                    style = LearnRunTheme.typography.caption,
-                    color = LearnRunTheme.colors.textSecondary,
-                )
-            }
+            Text(
+                text = stringResource(R.string.signup_body_title),
+                style = LearnRunTheme.typography.title,
+                color = LearnRunTheme.colors.textPrimary,
+                modifier = Modifier.semantics { heading() },
+            )
             Row(horizontalArrangement = Arrangement.spacedBy(spacing.sm)) {
                 BodyField(
                     value = state.weightKg,
@@ -369,8 +355,6 @@ private fun BodyCard(
                     modifier = Modifier.weight(1f),
                 )
             }
-            if (BodyError.WEIGHT in state.bodyErrors) FieldError(R.string.signup_body_weight_error, tag = SignupTestTags.WEIGHT_ERROR)
-            if (BodyError.HEIGHT in state.bodyErrors) FieldError(R.string.signup_body_height_error, tag = SignupTestTags.HEIGHT_ERROR)
             Column(verticalArrangement = Arrangement.spacedBy(spacing.sm)) {
                 Text(
                     text = stringResource(R.string.signup_body_sex),
@@ -392,7 +376,7 @@ private fun BodyCard(
     }
 }
 
-/** 휠로 고르는 신체 정보 칸. 고른 값이 없으면 "선택 안 함"을 흐리게 보인다. */
+/** 휠로 고르는 신체 정보 칸. 고른 값이 없으면 "-"를 흐리게 보인다. 휠이 범위 밖 값을 만들지 않아 칸 아래 범위 오류는 따로 적지 않는다. */
 @Composable
 private fun BodyField(
     value: String,
@@ -454,30 +438,24 @@ private val SEX_OPTIONS =
 @Composable
 internal fun StepHeader(
     @StringRes title: Int,
-    @StringRes message: Int,
+    @StringRes message: Int?,
     tag: String,
     modifier: Modifier = Modifier,
-    @StringRes eyebrow: Int? = null,
 ) {
     Column(modifier = modifier.testTag(tag), verticalArrangement = Arrangement.spacedBy(LearnRunTheme.spacing.sm)) {
-        if (eyebrow != null) {
-            Text(
-                text = stringResource(eyebrow),
-                style = LearnRunTheme.typography.labelSmall,
-                color = LearnRunTheme.colors.textSecondary,
-            )
-        }
         Text(
             text = stringResource(title),
             style = LearnRunTheme.typography.headlineLarge,
             color = LearnRunTheme.colors.textPrimary,
             modifier = Modifier.semantics { heading() },
         )
-        Text(
-            text = stringResource(message),
-            style = LearnRunTheme.typography.body,
-            color = LearnRunTheme.colors.textSecondary,
-        )
+        if (message != null) {
+            Text(
+                text = stringResource(message),
+                style = LearnRunTheme.typography.body,
+                color = LearnRunTheme.colors.textSecondary,
+            )
+        }
     }
 }
 
@@ -508,11 +486,12 @@ internal fun SignupNextButton(
     onNext: () -> Unit,
     @StringRes text: Int = R.string.signup_next,
     tag: String = SignupTestTags.NEXT,
+    enabled: Boolean = true,
 ) {
     LearnRunKeycapButton(
         text = stringResource(text),
         onClick = onNext,
-        enabled = !state.busy,
+        enabled = enabled && !state.busy,
         modifier = Modifier.testTag(tag),
     )
 }

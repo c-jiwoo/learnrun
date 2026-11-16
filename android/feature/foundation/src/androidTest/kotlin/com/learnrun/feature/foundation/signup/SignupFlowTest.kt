@@ -134,7 +134,7 @@ class SignupFlowTest {
         assertTrue(auth.signIns.none { it != null })
     }
 
-    // "동의하고 시작하기"가 필수 항목에 동의하므로, 거절 안내는 서버가 필수 동의 없음으로 거절했을 때 나온다.
+    // 필수 항목 체크를 끄면 "동의하고 시작하기"가 막히므로, 거절 안내는 서버가 필수 동의 없음으로 거절했을 때 나온다.
     @Test
     fun rejectingRequiredConsentOffersReconsentAndCancel() {
         auth.rejectConsent = true
