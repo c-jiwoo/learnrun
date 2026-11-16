@@ -24,6 +24,8 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.compositionLocalOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -75,16 +77,20 @@ val LocalTabReselect = staticCompositionLocalOf<Flow<Unit>> { emptyFlow() }
 
 /**
  * 지금 탭을 다시 누르면 이 목록을 맨 위로 부드럽게 올린다. 멀리 내려가 있으면 [RESELECT_TELEPORT_ITEMS]번째 항목까지 바로 옮긴 뒤 올린다.
- * 사이 항목을 모두 그리며 지나가면 무거운 카드(누적 거리 장면·앨범 썸네일) 때문에 버벅였다(S15P31E104-619).
+ * 사이 항목을 모두 다시 그리며 지나가면 무거운 항목에서 버벅인다(S15P31E104-619).
+ * 올리는 거리는 스크롤하며 지나온 항목 높이로 재서 정해진 시간(`motion.scrollToTop`) 안에 멈춤 없이 올린다([animateScrollToTop]).
  */
 @Composable
 fun ScrollToTopOnTabReselect(state: LazyListState) {
     val reselect = LocalTabReselect.current
-    LaunchedEffect(state, reselect) {
+    val spec = LearnRunTheme.motion.scrollToTop.tween<Float>()
+    val sizes = remember(state) { ListItemSizes() }
+    LaunchedEffect(state) { snapshotFlow { state.layoutInfo }.collect(sizes::record) }
+    LaunchedEffect(state, reselect, spec) {
         reselect.collectLatest {
             scrollToTop(state) {
                 if (state.firstVisibleItemIndex > RESELECT_TELEPORT_ITEMS) state.scrollToItem(RESELECT_TELEPORT_ITEMS)
-                state.animateScrollToItem(0)
+                state.animateScrollToTop(sizes, spec)
             }
         }
     }
@@ -94,7 +100,8 @@ fun ScrollToTopOnTabReselect(state: LazyListState) {
 @Composable
 fun ScrollToTopOnTabReselect(state: ScrollState) {
     val reselect = LocalTabReselect.current
-    LaunchedEffect(state, reselect) { reselect.collectLatest { scrollToTop(state) { state.animateScrollTo(0) } } }
+    val spec = LearnRunTheme.motion.scrollToTop.tween<Float>()
+    LaunchedEffect(state, reselect, spec) { reselect.collectLatest { scrollToTop(state) { state.animateScrollTo(0, spec) } } }
 }
 
 // 맨 위로 올리기 전에 이 거리 안으로 바로 옮긴다.

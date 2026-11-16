@@ -2,6 +2,7 @@ package com.learnrun.core.designsystem.component
 
 import androidx.compose.foundation.MutatePriority
 import androidx.compose.foundation.ScrollState
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.lazy.LazyColumn
@@ -15,6 +16,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.unit.dp
+import com.learnrun.core.designsystem.theme.LearnRunMotion
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.flow.MutableSharedFlow
@@ -127,5 +129,79 @@ class ScrollToTopOnTabReselectTest {
         compose.runOnIdle { reselect.tryEmit(Unit) }
         compose.waitForIdle()
         compose.runOnIdle { assertEquals(0, state.value) }
+    }
+
+    @Test fun `scroll step uses what is left so it lands exactly on top at the end`() {
+        assertEquals(0f, scrollToTopStep(remaining = 0f, previous = 0.3f, progress = 0.5f))
+        assertEquals(50f, scrollToTopStep(remaining = 100f, previous = 0.5f, progress = 0.75f))
+        assertEquals(80f, scrollToTopStep(remaining = 80f, previous = 0.9f, progress = 1f))
+    }
+
+    @Test fun `distance to top uses passed item sizes and their average for unknown ones`() {
+        val sizes = ListItemSizes()
+        sizes.record(0, 100)
+        sizes.record(1, 1200)
+        assertEquals(1340f, sizes.distanceToTop(index = 2, offset = 40, spacing = 0))
+        // 2번 높이를 모르면 0·1번 평균(650)으로 채운다.
+        assertEquals(100f + 1200f + 650f + 3 * 8f, sizes.distanceToTop(index = 3, offset = 0, spacing = 8))
+    }
+
+    // S15P31E104-619: animateScrollToItem은 보이는 항목 평균으로 거리를 어림해, 위에 키 큰 카드(누적 거리)가 있으면
+    // 어림한 곳에서 거의 멈췄다가 다시 출발했다. 기기에서 0.2초 넘게 카드가 맨 위에 걸려 있었다.
+    @Test fun `lazy list keeps moving past a tall item and reaches top within the motion time`() {
+        val reselect = MutableSharedFlow<Unit>(extraBufferCapacity = 1)
+        lateinit var state: LazyListState
+        compose.setContent {
+            state = rememberLazyListState()
+            CompositionLocalProvider(LocalTabReselect provides reselect) {
+                ScrollToTopOnTabReselect(state)
+                LazyColumn(state = state, modifier = Modifier.height(VIEWPORT.dp)) {
+                    item { Box(Modifier.height(TITLE.dp)) }
+                    item { Box(Modifier.height(TALL.dp)) }
+                    items(SMALL_COUNT) { Box(Modifier.height(SMALL.dp)) }
+                }
+            }
+        }
+        // 사용자가 끝까지 내려 본 것처럼 조금씩 스크롤해 지나온 항목 높이가 남게 한다.
+        repeat(SCROLL_STEPS) {
+            compose.runOnIdle { state.dispatchRawDelta(SCROLL_STEP_PX) }
+            compose.waitForIdle()
+        }
+        compose.runOnIdle { assertTrue(!state.canScrollForward) }
+        val density = compose.density.density
+        val heights = listOf(TITLE, TALL) + List(SMALL_COUNT) { SMALL }
+
+        fun position(): Float =
+            compose.runOnIdle { heights.take(state.firstVisibleItemIndex).sum() * density + state.firstVisibleItemScrollOffset }
+
+        compose.mainClock.autoAdvance = false
+        compose.runOnIdle { reselect.tryEmit(Unit) }
+        val duration = LearnRunMotion().scrollToTop.durationMillis
+        val positions = mutableListOf<Pair<Long, Float>>()
+        var elapsed = 0L
+        while (elapsed <= duration + 4 * FRAME_MILLIS) {
+            compose.mainClock.advanceTimeByFrame()
+            elapsed += FRAME_MILLIS
+            positions += elapsed to position()
+        }
+
+        assertEquals(0f, positions.last().second)
+        compose.runOnIdle { assertEquals(0, state.firstVisibleItemIndex) }
+        // 앞 2/3 동안은 프레임마다 위로 움직인다.
+        positions
+            .zipWithNext()
+            .filter { (_, next) -> next.first in FRAME_MILLIS * 3..duration * 2 / 3L }
+            .forEach { (prev, next) -> assertTrue("${next.first}ms에 멈춤: ${prev.second} → ${next.second}", prev.second - next.second >= 1f) }
+    }
+
+    private companion object {
+        const val VIEWPORT = 600
+        const val TITLE = 100
+        const val TALL = 1200
+        const val SMALL = 80
+        const val SMALL_COUNT = 12
+        const val SCROLL_STEPS = 40
+        const val SCROLL_STEP_PX = 120f
+        const val FRAME_MILLIS = 16L
     }
 }
