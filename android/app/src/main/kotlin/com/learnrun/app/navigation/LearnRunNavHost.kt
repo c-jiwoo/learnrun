@@ -631,11 +631,11 @@ fun LearnRunNavHost(
         }
     }
     // 로그아웃 동안에는 null을 모아 이전 계정 값을 지운다. 다시 로그인하면 새 계정 값이 올 때까지 게이트가 돌지 않는다.
-    // 계정이 바뀌면 새 계정 값이 올 때까지 모름(null)으로 되돌린다. 이전 계정 값으로 판정하지 않게 한다(S15P31E104-628).
-    val completedFlow =
-        remember(onboardingCompleted, signedIn, stageAccountId) { onboardingCompleted?.takeIf { signedIn } ?: flowOf(null) }
+    // 계정이 바뀌면 새 계정 값이 올 때까지 모름(null)으로 되돌린다. 로그아웃을 거치지 않고 계정만 바뀌어도 같은 Flow라서
+    // 계정(stageAccountId)을 키로 상태를 새로 만든다. 이전 계정 값으로 판정하지 않게 한다(S15P31E104-628).
+    val completedFlow = remember(onboardingCompleted, signedIn) { onboardingCompleted?.takeIf { signedIn } ?: flowOf(null) }
     val completed =
-        key(completedFlow) {
+        key(stageAccountId, completedFlow) {
             val value by completedFlow.collectAsStateWithLifecycle(initialValue = null)
             value
         }
@@ -689,7 +689,12 @@ fun LearnRunNavHost(
         if (signedIn && stageAccountId != null && id != null) resultSeen?.markSeen(id, ViewOrigin.RESULT_SCREEN)
     }
     // 가입·온보딩이나 이어 달리기 화면은 덮지 않고, 앱을 켜서 홈으로 들어갈 때만 덮는다.
-    val coverStartup = showStartupLoading && (currentRoute == null || currentRoute == LearnRunRoutes.STAGE)
+    // 시작 덮개 상한(3초)이 지난 뒤 온보딩 미완료가 늦게 와도, 게이트가 온보딩으로 돌리는 동안 나가는 홈이 보이거나 눌리지 않게
+    // 그 전환 동안만 다시 덮는다(S15P31E104-628). 판정은 게이트와 같은 [needsOnboarding]이다.
+    val redirectingToOnboarding =
+        signedIn && onboardingCompleted != null && stageVisible && needsOnboarding(LearnRunRoutes.STAGE, completed, stageReady)
+    val coverStartup =
+        (showStartupLoading && (currentRoute == null || currentRoute == LearnRunRoutes.STAGE)) || redirectingToOnboarding
     Scaffold(
         modifier = modifier.startupCover(coverStartup, LearnRunTheme.colors.screen),
         // 화면이 바뀌는 사이 NavHost가 비는 프레임에도 기본 검은 바탕 대신 앱 화면 바탕이 보이게 한다(019 FR-013).

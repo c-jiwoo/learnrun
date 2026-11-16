@@ -17,6 +17,7 @@ import androidx.navigation.compose.composable
 import androidx.navigation.compose.navigation
 import androidx.navigation.compose.rememberNavController
 import com.learnrun.core.designsystem.theme.LearnRunTheme
+import com.learnrun.core.domain.model.Id
 import com.learnrun.core.domain.stage.TodayRunPlanReader
 import com.learnrun.core.domain.stage.model.StageReadiness
 import com.learnrun.core.domain.stage.model.TodayRunPlan
@@ -33,6 +34,7 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
+import java.util.UUID
 
 // T154·T157: 온보딩 graph 연결과 미완료 계정의 진입 차단(002 FR-024). 실제 002 화면은 Hilt가 필요해 같은 route의 가짜 graph를 쓴다.
 @RunWith(RobolectricTestRunner::class)
@@ -62,6 +64,7 @@ class OnboardingGateNavigationTest {
         source: Flow<Boolean> = completed,
         reader: TodayRunPlanReader? = null,
         newAccount: Boolean = true,
+        account: State<Id?>? = null,
     ) {
         composeRule.setContent {
             navController = rememberNavController()
@@ -70,6 +73,7 @@ class OnboardingGateNavigationTest {
                     hasValidMeasurement = false,
                     navController = navController,
                     signedIn = signedInState?.value ?: signedIn,
+                    stageAccountId = account?.value,
                     signupScreen = { onFinished ->
                         Button(onClick = { onFinished(newAccount) }, modifier = Modifier.testTag(SIGNUP)) { Text("가입") }
                     },
@@ -132,6 +136,47 @@ class OnboardingGateNavigationTest {
         composeRule.onNodeWithTag(NavigationTestTags.STARTUP_LOADING).assertDoesNotExist()
         composeRule.onNodeWithTag(NavigationTestTags.STAGE_LOCKED).assertIsDisplayed()
         composeRule.runOnIdle { assertEquals(LearnRunRoutes.STAGE, route()) }
+    }
+
+    // 로그아웃을 거치지 않고 계정만 바뀌어도(세션 만료 뒤 바로 다시 로그인 등) 이전 계정 값으로 판정하지 않는다.
+    @Test
+    fun `로그아웃 없이 계정만 바뀌어도 새 계정 값이 올 때까지 덮는다`() {
+        val source = MutableSharedFlow<Boolean>()
+        val account = mutableStateOf<Id?>(FIRST_ACCOUNT)
+        show(source = source, account = account)
+        composeRule.runOnIdle { runBlocking { source.emit(true) } }
+        composeRule.onNodeWithTag(NavigationTestTags.STARTUP_LOADING).assertDoesNotExist()
+        composeRule.onNodeWithTag(NavigationTestTags.STAGE_LOCKED).assertIsDisplayed()
+
+        composeRule.runOnIdle { account.value = SECOND_ACCOUNT }
+
+        composeRule.onNodeWithTag(NavigationTestTags.STARTUP_LOADING).assertExists()
+        composeRule.runOnIdle { runBlocking { source.emit(false) } }
+        composeRule.onNodeWithTag(COMPLETE).assertIsDisplayed()
+        composeRule.runOnIdle { assertEquals(OnboardingRoutes.RESUME, route()) }
+    }
+
+    // 상한(3초)이 지나 덮개가 걷힌 뒤 미완료가 늦게 와도, 온보딩으로 넘어가는 전환 동안 나가는 홈을 다시 덮는다.
+    @Test
+    fun `시작 덮개 상한 뒤 미완료가 늦게 와도 온보딩으로 넘어가는 동안 홈을 덮는다`() {
+        val source = MutableSharedFlow<Boolean>()
+        show(source = source)
+        composeRule.mainClock.autoAdvance = false
+        composeRule.mainClock.advanceTimeBy(STARTUP_CAP_MILLIS)
+        composeRule.onNodeWithTag(NavigationTestTags.STARTUP_LOADING).assertDoesNotExist()
+        composeRule.onNodeWithTag(NavigationTestTags.STAGE_LOCKED).assertExists()
+
+        composeRule.runOnUiThread { runBlocking { source.emit(false) } }
+        composeRule.mainClock.advanceTimeBy(FRAME_MILLIS)
+
+        // 나가는 홈이 아직 그려지는 전환 중이다.
+        composeRule.onNodeWithTag(NavigationTestTags.STAGE_LOCKED).assertExists()
+        composeRule.onNodeWithTag(NavigationTestTags.STARTUP_LOADING).assertExists()
+
+        composeRule.mainClock.autoAdvance = true
+        composeRule.onNodeWithTag(COMPLETE).assertIsDisplayed()
+        composeRule.runOnIdle { assertEquals(OnboardingRoutes.RESUME, route()) }
+        composeRule.onNodeWithTag(NavigationTestTags.STARTUP_LOADING).assertDoesNotExist()
     }
 
     // S15P31E104-549와 같은 계정: 스테이지가 있으면 온보딩 진행 상태를 기다리지 않고 바로 홈을 보인다.
@@ -306,5 +351,9 @@ class OnboardingGateNavigationTest {
     private companion object {
         const val SIGNUP = "test_signup"
         const val COMPLETE = "test_onboarding_complete"
+        const val STARTUP_CAP_MILLIS = 3_100L
+        const val FRAME_MILLIS = 100L
+        val FIRST_ACCOUNT = Id(UUID.fromString("0f6c9d1e-5a3b-4c2d-9e8f-1a2b3c4d5e6f"))
+        val SECOND_ACCOUNT = Id(UUID.fromString("7a8b9c0d-1e2f-4a3b-8c4d-5e6f7a8b9c0d"))
     }
 }
