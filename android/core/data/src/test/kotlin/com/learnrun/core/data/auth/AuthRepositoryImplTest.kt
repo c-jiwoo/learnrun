@@ -1193,7 +1193,6 @@ class AuthRepositoryImplTest {
                 ProfileFieldsDto(
                     nickname = "러너01",
                     experience = null,
-                    continuousRunAnswerMinutes = null,
                     axis = null,
                     targetDistanceMeters = null,
                     goal = null,

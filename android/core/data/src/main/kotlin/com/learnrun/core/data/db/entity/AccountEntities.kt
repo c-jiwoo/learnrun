@@ -42,7 +42,6 @@ data class UserEntity(
 data class UserProfileEntity(
     @PrimaryKey @ColumnInfo(name = "user_id") val userId: String,
     @ColumnInfo(name = "experience") val experience: Experience?,
-    @ColumnInfo(name = "continuous_run_answer_minutes") val continuousRunAnswerMinutes: Int?,
     @ColumnInfo(name = "axis") val axis: com.learnrun.core.domain.model.Axis?,
     @ColumnInfo(name = "target_distance_meters") val targetDistanceMeters: Double?,
     @Embedded(prefix = "goal_") val goal: GoalColumns?,

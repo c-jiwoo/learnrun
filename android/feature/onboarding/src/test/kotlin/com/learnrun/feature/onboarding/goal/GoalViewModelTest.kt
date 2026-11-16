@@ -379,7 +379,7 @@ class GoalViewModelTest {
                     goal = Patch.Set(Goal(Axis.RECORD, distanceMeters = 5_000.0)),
                 ),
             )
-            val notSaved = FakeOnboardingRepository(profiles, OnboardingFixtures.interruptedAt(OnboardingStep.RUN_ANSWER).progress)
+            val notSaved = FakeOnboardingRepository(profiles, OnboardingFixtures.interruptedAt(OnboardingStep.EXPERIENCE).progress)
 
             val state = GoalViewModel(notSaved, profiles).state.value
 

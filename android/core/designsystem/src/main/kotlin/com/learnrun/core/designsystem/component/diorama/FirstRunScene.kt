@@ -71,9 +71,6 @@ enum class FirstRunScene {
     /** 달리기 경험: 앞마당 트랙. */
     EXPERIENCE,
 
-    /** 쉬지 않고 달린 시간: 앞마당 시계탑. */
-    RUN_ANSWER,
-
     /** 목표: 앞마당 이정표. */
     GOAL,
 
@@ -189,7 +186,6 @@ private fun FirstRunScene.spec(): SceneSpec =
         FirstRunScene.NICKNAME -> nickname()
         FirstRunScene.CONSENT -> consent()
         FirstRunScene.EXPERIENCE -> experience()
-        FirstRunScene.RUN_ANSWER -> runAnswer()
         FirstRunScene.GOAL -> goal()
         FirstRunScene.FREQUENCY -> frequency()
         FirstRunScene.PERMISSION -> permission()
@@ -383,42 +379,6 @@ private fun experience(): SceneSpec {
         sky = stops(0f to 0x2E2A6B, 0.14f to 0x8A6CB4, 0.26f to 0xEBAAA0, 0.34f to 0xF8D3BE, 0.42f to 0xFDEFE6, 0.56f to 0xFFFFFF),
         shapes = scene,
         sun = glow(246f, 116f, 120f, 0xFFEFC8, 0xFFCF94, Triple(255, 186, 140)),
-    )
-}
-
-private fun runAnswer(): SceneSpec {
-    // 앞마당 시계탑: 몸통 → 지붕 → 앞면 시계(바늘이 15분 언저리)
-    val tower = tri(0xFFFFFF, 0xF1EEE8, 0xD8D2C6)
-    val roof = listOf(hex(0x8E7BE8), hex(0x6C58D6))
-    val ink = hex(0x141A2E)
-    val city =
-        cityHero(195.0, 158.0, 14.0, depth = 32.0, lit = true) { p ->
-            val ap = p(2.5, 3.6, 3.5)
-            val c = p(2.5, 4.0, 2.05)
-            listOf(
-                IsoProp(
-                    6.1,
-                    box(p, 2.1, 3.2, 0.8, 0.8, 2.7, tower) +
-                        listOf(
-                            sh(poly(listOf(ap, p(2.0, 4.1, 2.7), p(3.0, 4.1, 2.7))), roof[0]),
-                            sh(poly(listOf(ap, p(3.0, 4.1, 2.7), p(3.0, 3.1, 2.7))), roof[1]),
-                            IsoShape(ell(c, 5.2, 5.6), WHITE, stroke = roof[1], strokeWidth = 1.4f),
-                            line(pl(listOf(c, pt(c.x, c.y - 4))), ink, 1.4),
-                            line(pl(listOf(c, pt(c.x + 3.4, c.y + 0.6))), ink, 1.4),
-                            sh(poly(listOf(p(2.35, 4.0, 0.7), p(2.65, 4.0, 0.7), p(2.65, 4.0, 0), p(2.35, 4.0, 0))), hex(0xC7BFF5)),
-                        ),
-                ),
-            )
-        }
-    val morningPuff = puffColors(0xFFF6F0, 0xF6DFD4)
-    val scene =
-        stars(listOf(doubleArrayOf(34.0, 20.0, 1.0), doubleArrayOf(104.0, 14.0, 0.8, 0.6), doubleArrayOf(158.0, 36.0, 0.7, 0.5))) +
-            puff(52.0, 210.0, 1.3, morningPuff) + puff(350.0, 226.0, 1.0, morningPuff) + city.shapes
-    return SceneSpec(
-        height = 250f,
-        sky = stops(0f to 0x4A4C93, 0.14f to 0xA684B8, 0.26f to 0xF2BBA4, 0.34f to 0xF9DCC8, 0.42f to 0xFEF2EA, 0.56f to 0xFFFFFF),
-        shapes = scene,
-        sun = glow(250f, 96f, 120f, 0xFFF2D0, 0xFFD7A0, Triple(255, 196, 146)),
     )
 }
 

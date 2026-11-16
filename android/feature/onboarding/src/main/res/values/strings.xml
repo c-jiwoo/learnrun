@@ -19,15 +19,6 @@
     <string name="onboarding_experience_current_description">일주일에 두 번 넘게 정해 두고 달려요</string>
 
     <!-- US1 맞춤 질문 (FR-002, research R2 초안 선택지) -->
-    <string name="onboarding_run_answer_title">쉬지 않고 얼마나\n달릴 수 있어요?</string>
-    <string name="onboarding_run_answer_description">걷지 않고 이어서 달린 시간을 떠올려 보세요. 첫 측정에서 다시 재니까 짐작이면 돼요.</string>
-    <string name="onboarding_run_answer_under_5">5분 미만</string>
-    <string name="onboarding_run_answer_5_to_10">5~10분</string>
-    <string name="onboarding_run_answer_10_to_20">10~20분</string>
-    <string name="onboarding_run_answer_20_to_30">20~30분</string>
-    <string name="onboarding_run_answer_over_30">30분 이상</string>
-    <string name="onboarding_run_answer_unknown">잘 모르겠어요</string>
-    <string name="onboarding_run_answer_invalid">고른 경험과 맞지 않는 답이에요. 다시 골라 주세요</string>
 
     <!-- US2 목표 (FR-004~008, research R8·R9 초안 범위). 체중 줄이기는 후속 설계 전까지 목표 화면에 보이지 않는다 -->
     <string name="onboarding_goal_title">무엇을 목표로 달릴까요?</string>

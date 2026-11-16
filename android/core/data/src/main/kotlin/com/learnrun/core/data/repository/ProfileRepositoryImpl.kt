@@ -150,7 +150,6 @@ private fun ProfilePatch.hasChanges(): Boolean =
     listOf(
         nickname,
         experience,
-        continuousRunAnswerMinutes,
         axis,
         targetDistanceMeters,
         goal,
@@ -170,7 +169,6 @@ private fun ProfilePatch.hasChanges(): Boolean =
 private fun UserProfile.applyPatch(patch: ProfilePatch): UserProfile =
     copy(
         experience = patch.experience.or(experience),
-        continuousRunAnswerMinutes = patch.continuousRunAnswerMinutes.or(continuousRunAnswerMinutes),
         axis = patch.axis.or(axis),
         targetDistanceMeters = patch.targetDistanceMeters.or(targetDistanceMeters),
         goal = patch.goal.or(goal),

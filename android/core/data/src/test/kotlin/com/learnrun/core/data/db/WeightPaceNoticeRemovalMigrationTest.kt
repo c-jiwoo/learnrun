@@ -53,7 +53,7 @@ class WeightPaceNoticeRemovalMigrationTest {
                     .build()
             try {
                 val db = database.openHelper.writableDatabase
-                assertEquals(30, db.version)
+                assertEquals(31, db.version)
                 db.query("SELECT name FROM sqlite_master WHERE type = 'table' AND name = 'weight_pace_notices'").use {
                     assertFalse(it.moveToFirst())
                 }

@@ -156,7 +156,6 @@ data class UserDto(
 data class ProfileFieldsDto(
     val nickname: String,
     val experience: String?,
-    val continuousRunAnswerMinutes: Int?,
     val axis: String?,
     val targetDistanceMeters: Double?,
     val goal: GoalDto?,
@@ -343,7 +342,6 @@ fun ProfileViewDto.toDomain(
                 UserProfile(
                     userId = profile.userId.toId(),
                     experience = codeOrNull<Experience>(fields.experience, "experience"),
-                    continuousRunAnswerMinutes = fields.continuousRunAnswerMinutes,
                     axis = codeOrNull<Axis>(fields.axis, "axis"),
                     targetDistanceMeters = fields.targetDistanceMeters,
                     goal = goalOrNull(fields.goal, "goal"),
@@ -377,7 +375,6 @@ fun ProfilePatch.toPatchDto(mutationId: UUID): ProfilePatchDto {
 
     put("nickname", nickname, String.serializer())
     put("experience", experience.map { it?.name }, String.serializer().nullable)
-    put("continuousRunAnswerMinutes", continuousRunAnswerMinutes, Int.serializer().nullable)
     put("axis", axis.map { it?.name }, String.serializer().nullable)
     put("targetDistanceMeters", targetDistanceMeters, Double.serializer().nullable)
     put("goal", goal.map { it?.toDto() }, GoalDto.serializer().nullable)

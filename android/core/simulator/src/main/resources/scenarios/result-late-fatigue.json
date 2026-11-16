@@ -28,7 +28,6 @@
         "fields": {
           "nickname": "러너",
           "experience": "CURRENT",
-          "continuousRunAnswerMinutes": null,
           "axis": "DURATION",
           "targetDistanceMeters": null,
           "goal": {

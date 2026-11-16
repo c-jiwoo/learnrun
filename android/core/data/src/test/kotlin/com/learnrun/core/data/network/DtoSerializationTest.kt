@@ -652,7 +652,7 @@ class DtoSerializationTest {
         {"user":{"id":"11111111-1111-4111-8111-111111111111","provider":"GOOGLE","nickname":"달리미","createdAt":"2026-10-01T00:00:00Z",
            "deletionRequestedAt":null,"status":"ACTIVE"},
          "profile":{"userId":"11111111-1111-4111-8111-111111111111",
-           "fields":{"nickname":"달리미","experience":"NEW","continuousRunAnswerMinutes":10,"axis":"RECORD","targetDistanceMeters":5000,
+           "fields":{"nickname":"달리미","experience":"NEW","axis":"RECORD","targetDistanceMeters":5000,
              "goal":{"axis":"RECORD","distanceMeters":5000},"weeklyFrequency":3,"currentWeightKg":null,"birthYear":1995,
              "defaultRunMode":"PHONE","defaultPhonePosition":$defaultPhonePosition,"notificationTime":"07:30:00",
              "notificationDays":[1,3,5],"friendNotificationPublic":false},

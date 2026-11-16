@@ -752,7 +752,6 @@ class FakeFoundationApi(
             ProfileFieldsDto(
                 nickname = nickname,
                 experience = null,
-                continuousRunAnswerMinutes = null,
                 axis = null,
                 targetDistanceMeters = null,
                 goal = null,

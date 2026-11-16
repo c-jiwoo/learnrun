@@ -20,7 +20,6 @@ import com.learnrun.core.domain.model.Experience
 import com.learnrun.core.domain.model.Goal
 import com.learnrun.core.domain.onboarding.OnboardingStep
 import com.learnrun.core.domain.onboarding.OnboardingStepInput
-import com.learnrun.core.domain.onboarding.RunAnswerChoice
 import com.learnrun.core.domain.port.Patch
 import com.learnrun.core.domain.port.ProfilePatch
 import com.learnrun.core.domain.records.ManualWeightInput
@@ -69,9 +68,8 @@ class WeightGoalSaveTest {
     @After
     fun tearDown() = account.close()
 
-    private suspend fun saveThroughRunAnswer() {
+    private suspend fun saveThroughExperience() {
         repository.saveStep(OnboardingStepInput.ExperienceAnswer(Experience.PAST))
-        repository.saveStep(OnboardingStepInput.RunAnswer(RunAnswerChoice.FROM_5_TO_10))
     }
 
     private fun weightAnswer(currentWeightKg: Double?) =
@@ -91,7 +89,7 @@ class WeightGoalSaveTest {
     @Test
     fun `WEIGHT 목표를 저장하면 addManual(ONBOARDING)을 트랜잭션 안에서 한 번 부르고 목표와 진행 상태를 함께 쓴다`() =
         runTest {
-            saveThroughRunAnswer()
+            saveThroughExperience()
             var inTransaction = false
             weights.onAddManual = { inTransaction = account.db.inTransaction() }
 
@@ -116,7 +114,7 @@ class WeightGoalSaveTest {
     @Test
     fun `002는 프로필 currentWeightKg를 직접 patch하지 않는다`() =
         runTest {
-            saveThroughRunAnswer()
+            saveThroughExperience()
 
             repository.saveStep(weightAnswer(currentWeightKg = 70.2))
 
@@ -128,14 +126,14 @@ class WeightGoalSaveTest {
     @Test
     fun `addManual이 실패하면 목표와 진행 상태도 저장하지 않는다`() =
         runTest {
-            saveThroughRunAnswer()
+            saveThroughExperience()
             val outboxBefore = account.outbox().size
             weights.failure = DomainError.Validation(ValidationCodes.OUT_OF_RANGE, "weightKg")
 
             val result = repository.saveStep(weightAnswer(currentWeightKg = 70.2))
 
             assertEquals(DomainError.Validation(ValidationCodes.OUT_OF_RANGE, "weightKg"), result.errorOrNull())
-            assertEquals(OnboardingStep.RUN_ANSWER, progress().lastSavedStep)
+            assertEquals(OnboardingStep.EXPERIENCE, progress().lastSavedStep)
             assertNull(profile().axis)
             assertNull(profile().goal)
             assertEquals(outboxBefore, account.outbox().size)
@@ -144,19 +142,19 @@ class WeightGoalSaveTest {
     @Test
     fun `WEIGHT인데 현재 체중이 없으면 저장하지 않는다`() =
         runTest {
-            saveThroughRunAnswer()
+            saveThroughExperience()
 
             val result = repository.saveStep(weightAnswer(currentWeightKg = null))
 
             assertEquals(DomainError.Validation(ValidationCodes.REQUIRED, "currentWeightKg"), result.errorOrNull())
             assertTrue(weights.manualCalls.isEmpty())
-            assertEquals(OnboardingStep.RUN_ANSWER, progress().lastSavedStep)
+            assertEquals(OnboardingStep.EXPERIENCE, progress().lastSavedStep)
         }
 
     @Test
     fun `달리기 축 목표는 체중을 저장하지 않는다`() =
         runTest {
-            saveThroughRunAnswer()
+            saveThroughExperience()
 
             repository.saveStep(
                 OnboardingStepInput.GoalAnswer(
@@ -183,7 +181,7 @@ class WeightGoalSaveTest {
             val outbox = OutboxWriter(ids)
             val realWeights = WeightRecordRepositoryImpl(account.databases, outbox, clock, ids)
             repository = OnboardingRepositoryImpl(account.databases, outbox, NotStartedApi, clock, realWeights)
-            saveThroughRunAnswer()
+            saveThroughExperience()
 
             assertTrue(repository.saveStep(weightAnswer(70.2)).getOrNull() != null)
 
@@ -211,7 +209,7 @@ class WeightGoalSaveTest {
             val outbox = OutboxWriter(ids)
             val realWeights = WeightRecordRepositoryImpl(account.databases, outbox, clock, ids)
             repository = OnboardingRepositoryImpl(account.databases, outbox, NotStartedApi, clock, realWeights)
-            saveThroughRunAnswer()
+            saveThroughExperience()
 
             assertTrue(repository.saveStep(weightAnswer(70.2)).getOrNull() != null)
             assertTrue(repository.saveStep(weightAnswer(70.2)).getOrNull() != null)
@@ -237,7 +235,7 @@ class WeightGoalSaveTest {
                     ) = realWeights.addManual(input, entryPoint).also { weightSaved = it is DomainResult.Success }
                 }
             repository = OnboardingRepositoryImpl(account.databases, outbox, NotStartedApi, clock, observedWeights)
-            saveThroughRunAnswer()
+            saveThroughExperience()
             assertTrue(
                 realWeights.addManual(
                     ManualWeightInput(clock.now().minusSeconds(86_400), clock.zoneId(), 72.0),
@@ -284,7 +282,7 @@ class WeightGoalSaveTest {
                     }
                 }
             repository = OnboardingRepositoryImpl(account.databases, outbox, NotStartedApi, clock, gatedWeights)
-            saveThroughRunAnswer()
+            saveThroughExperience()
             val opened = checkNotNull(account.databases.current.value)
             val save = backgroundScope.async { repository.saveStep(weightAnswer(70.2)) }
             reachedWeight.await()

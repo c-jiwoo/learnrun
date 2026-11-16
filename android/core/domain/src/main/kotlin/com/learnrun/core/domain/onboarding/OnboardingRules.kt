@@ -9,17 +9,6 @@ import com.learnrun.core.domain.model.UserProfile
  * 값을 바꿀 때는 spec 개정 → 이 상수 → OnboardingFixtures 순서로 고친다.
  */
 object OnboardingRules {
-    /** 맞춤 질문 답을 구간 하한(분)으로 저장한다(research R2). UNKNOWN은 5분 미만과 같다. */
-    val RUN_ANSWER_MINUTES: Map<RunAnswerChoice, Int> =
-        mapOf(
-            RunAnswerChoice.UNDER_5 to 0,
-            RunAnswerChoice.FROM_5_TO_10 to 5,
-            RunAnswerChoice.FROM_10_TO_20 to 10,
-            RunAnswerChoice.FROM_20_TO_30 to 20,
-            RunAnswerChoice.OVER_30 to 30,
-            RunAnswerChoice.UNKNOWN to 0,
-        )
-
     /** 경험별 기본 축(FR-004). */
     val DEFAULT_AXIS: Map<Experience, Axis> =
         mapOf(

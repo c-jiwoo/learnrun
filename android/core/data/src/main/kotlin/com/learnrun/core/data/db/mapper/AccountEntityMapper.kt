@@ -42,7 +42,6 @@ fun UserProfile.toEntity(
     UserProfileEntity(
         userId = userId.toString(),
         experience = experience,
-        continuousRunAnswerMinutes = continuousRunAnswerMinutes,
         axis = axis,
         targetDistanceMeters = targetDistanceMeters,
         goal = goal?.toColumns(),
@@ -65,7 +64,6 @@ fun UserProfileEntity.toDomain(): UserProfile =
     UserProfile(
         userId = userId.toId(),
         experience = experience,
-        continuousRunAnswerMinutes = continuousRunAnswerMinutes,
         axis = axis,
         targetDistanceMeters = targetDistanceMeters,
         goal = goal?.toDomain(),

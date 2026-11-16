@@ -40,7 +40,6 @@ sealed interface Patch<out T> {
 data class ProfilePatch(
     val nickname: Patch<String> = Patch.Keep,
     val experience: Patch<Experience?> = Patch.Keep,
-    val continuousRunAnswerMinutes: Patch<Int?> = Patch.Keep,
     val axis: Patch<Axis?> = Patch.Keep,
     val targetDistanceMeters: Patch<Double?> = Patch.Keep,
     val goal: Patch<Goal?> = Patch.Keep,

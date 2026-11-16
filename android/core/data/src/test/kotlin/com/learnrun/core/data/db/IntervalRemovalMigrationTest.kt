@@ -45,7 +45,7 @@ class IntervalRemovalMigrationTest {
                     .build()
             try {
                 val db = database.openHelper.writableDatabase
-                assertEquals(30, db.version)
+                assertEquals(31, db.version)
                 IntervalRemovalFixture.assertVersion22(db)
 
                 // Room이 바뀐 행을 그대로 읽는다. 거리·이동 시간·결과 통과 값은 그대로다.

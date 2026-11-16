@@ -213,7 +213,6 @@ internal class SampleFactory(
         return UserProfile(
             userId = owner,
             experience = Experience.PAST,
-            continuousRunAnswerMinutes = 10,
             axis = axis,
             targetDistanceMeters = if (axis == Axis.RECORD) goal.distanceMeters else null,
             goal = goal,

@@ -25,7 +25,6 @@ enum class Sex {
 data class UserProfile(
     val userId: Id,
     val experience: Experience?,
-    val continuousRunAnswerMinutes: Int?,
     val axis: Axis?,
     val targetDistanceMeters: Double?,
     val goal: Goal?,
@@ -46,7 +45,6 @@ data class UserProfile(
 ) {
     fun validate(currentYear: Int): DomainResult<UserProfile> =
         validated {
-            atLeast(continuousRunAnswerMinutes, 0, "continuousRunAnswerMinutes")
             number(targetDistanceMeters, "targetDistanceMeters", exclusiveMin = 0.0)
             goal?.let { nested("goal", it.validate()) }
             if (axis == Axis.RECORD) required(targetDistanceMeters, "targetDistanceMeters")
@@ -81,7 +79,6 @@ data class UserProfile(
             UserProfile(
                 userId = userId,
                 experience = null,
-                continuousRunAnswerMinutes = null,
                 axis = null,
                 targetDistanceMeters = null,
                 goal = null,

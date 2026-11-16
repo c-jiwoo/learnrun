@@ -493,7 +493,6 @@ private inline fun <T> DomainResult<T>.orReturn(onFailure: (DomainResult.Failure
 private fun UserProfile.toPatch(): ProfilePatch =
     ProfilePatch(
         experience = Patch.Set(experience),
-        continuousRunAnswerMinutes = Patch.Set(continuousRunAnswerMinutes),
         axis = Patch.Set(axis),
         targetDistanceMeters = Patch.Set(targetDistanceMeters),
         goal = Patch.Set(goal),
