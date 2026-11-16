@@ -7,6 +7,7 @@ import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import com.learnrun.core.designsystem.component.diorama.FIRST_RUN_REMINDER_BELL_TAG
 import com.learnrun.core.designsystem.theme.LearnRunTheme
 import com.learnrun.core.domain.common.DomainError
 import com.learnrun.core.domain.common.DomainResult
@@ -45,6 +46,18 @@ class RunReminderPromptTest {
 
         composeRule.onNodeWithText("러닝 알림을 받을까요?").assertIsDisplayed()
         composeRule.onNodeWithText("오전 7:00").assertIsDisplayed()
+    }
+
+    // 켜기 전 기본값(오전 7:00)이 정해진 알림처럼 보이지 않게, 꺼져 있을 때는 시각 말풍선을 띄우지 않는다.
+    @Test
+    fun `알림을 켰을 때만 시각 말풍선을 띄운다`() {
+        show()
+
+        composeRule.onNodeWithTag(FIRST_RUN_REMINDER_BELL_TAG, useUnmergedTree = true).assertDoesNotExist()
+        composeRule.onNodeWithTag(RunReminderPromptTestTags.TOGGLE).performClick()
+        composeRule.onNodeWithTag(FIRST_RUN_REMINDER_BELL_TAG, useUnmergedTree = true).assertExists()
+        composeRule.onNodeWithTag(RunReminderPromptTestTags.TOGGLE).performClick()
+        composeRule.onNodeWithTag(FIRST_RUN_REMINDER_BELL_TAG, useUnmergedTree = true).assertDoesNotExist()
     }
 
     @Test

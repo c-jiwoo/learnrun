@@ -19,6 +19,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.testTag
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import com.learnrun.core.designsystem.R
@@ -36,6 +37,9 @@ private const val BELL_TOP = 119f
 // 말풍선 왼쪽 아래 꼬리 쪽 모서리만 덜 둥글다(원본 border-bottom-left-radius 6px).
 private val BUBBLE_TAIL_RADIUS = 6.dp
 private const val PILL_PERCENT = 50
+
+/** 알림 시각 말풍선의 test tag. */
+const val FIRST_RUN_REMINDER_BELL_TAG = "first_run_reminder_bell"
 
 /**
  * 알림 단계 머리 장면의 가로등 옆에 띄우는 "오전 7:00" 말풍선. [FirstRunScaffold] 내용의 맨 앞 항목(제목)을 [content]로 감싸면
@@ -64,7 +68,8 @@ fun FirstRunReminderBell(
                         placeable.place(x, y)
                     }
                 }.floating()
-                .clearAndSetSemantics {},
+                // 장식이라 읽지 않는다. 테스트가 말풍선이 있는지만 찾을 수 있게 태그만 남긴다.
+                .clearAndSetSemantics { testTag = FIRST_RUN_REMINDER_BELL_TAG },
         ) {
             BellBubble(text)
         }
