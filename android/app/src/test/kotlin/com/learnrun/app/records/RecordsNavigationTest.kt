@@ -6,6 +6,7 @@ import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -50,7 +51,7 @@ class RecordsNavigationTest {
     fun `growth route resets account data and back returns to records list`() {
         val account = mutableStateOf(0)
         val ids = listOf(Id(UUID.randomUUID()), Id(UUID.randomUUID()))
-        val repositories = listOf(GrowthNavigationRepository(Axis.DISTANCE), GrowthNavigationRepository(Axis.DURATION))
+        val repositories = listOf(GrowthNavigationRepository(Axis.RECORD), GrowthNavigationRepository(Axis.DURATION))
         val weekly = ids.map { FakeRecordsWeeklyGuideRepository(it) }
         lateinit var nav: NavHostController
         compose.setContent {
@@ -71,14 +72,16 @@ class RecordsNavigationTest {
         // 목록 끝에 걸치면 하단 메뉴 아일랜드에 가려지므로 좌표 대신 클릭 동작을 보낸다.
         compose.onNodeWithTag("records_open_growth").performSemanticsAction(SemanticsActions.OnClick)
         compose.onNodeWithTag("records_growth").assertIsDisplayed()
-        compose.onNodeWithText("이전 축 · 달리는 거리").assertIsDisplayed()
+        // 성장세는 축 선택 없이 변화 카드 제목으로 축을 보인다. 거리 고정은 "시간 변화", 시간 고정은 "거리 변화"다.
+        compose.onNodeWithText("시간 변화").assertIsDisplayed()
         compose.runOnIdle { account.value = 1 }
         compose.waitForIdle()
         compose.waitUntil { repositories[0].views.subscriptionCount.value == 0 && repositories[1].views.subscriptionCount.value > 0 }
-        compose.onNodeWithText("시간 고정").assertIsDisplayed()
-        compose.onNodeWithText("이전 축 · 달리는 거리").assertDoesNotExist()
+        compose.onNodeWithText("거리 변화").assertIsDisplayed()
+        compose.onNodeWithText("시간 변화").assertDoesNotExist()
         compose.runOnIdle { assertEquals(listOf(null to null), repositories[1].queries) }
-        compose.onNodeWithText("뒤로").performClick()
+        // 성장세 머리는 LearnRunTopBar라 뒤로 버튼이 글자 대신 아이콘 설명으로 붙는다.
+        compose.onNodeWithContentDescription("뒤로").performClick()
         compose.runOnIdle { assertEquals(RecordsDestinations.LIST, nav.currentDestination?.route) }
         compose.onNodeWithTag("records_home").performScrollToNode(hasTestTag("records_open_growth"))
         compose.onNodeWithTag("records_open_growth").assertExists()
