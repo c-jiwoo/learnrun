@@ -1,16 +1,22 @@
 package com.learnrun.feature.tracking.engine
 
 import com.learnrun.core.domain.assessment.AssessmentPhrases
+import com.learnrun.core.domain.assessment.AssessmentPlanFactory
 import com.learnrun.core.domain.assessment.AssessmentRules
 import com.learnrun.core.domain.assessment.AssessmentRunPolicy
+import com.learnrun.core.domain.assessment.MeasurementCalculator
 import com.learnrun.core.domain.assessment.model.AssessmentHudState
 import com.learnrun.core.domain.model.Axis
 import com.learnrun.core.domain.model.Goal
+import com.learnrun.core.domain.model.Id
 import com.learnrun.core.domain.model.run.TrackSegmentKind
 import com.learnrun.core.domain.model.run.TrackingEndReason
 import com.learnrun.core.domain.model.stage.AssessmentConfiguration
+import com.learnrun.core.domain.model.stage.MeasurementEndReason
 import com.learnrun.core.domain.tracking.FinishReason
 import com.learnrun.core.domain.tracking.RunEvent
+import com.learnrun.core.fixtures.assessment.AssessmentFixtures
+import com.learnrun.core.fixtures.fake.FixedClock
 import com.learnrun.core.fixtures.tracking.ReplayStream
 import com.learnrun.core.fixtures.tracking.TrackReplaySource
 import com.learnrun.core.fixtures.tracking.TrackingStarts
@@ -24,6 +30,8 @@ import org.junit.jupiter.api.Assertions.assertNull
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
 import java.time.Duration
+import java.time.ZoneOffset
+import java.util.UUID
 
 /** T063: 센서 재생 대역과 실제 006 엔진·003 정책을 연결한다. 음성은 재생 요청까지만 검증한다. */
 @OptIn(ExperimentalCoroutinesApi::class)
@@ -144,6 +152,37 @@ class AssessmentTrackingIntegrationTest {
             assertNull(paused.stopEndsInMs)
             assertEquals(stopped.movingMs, paused.movingMs)
         }
+
+    // 2026-11-13(FR-006): 엔진은 일시정지로 측정을 끝내지 않는데 결과 계산만 20초 넘는 일시정지에서 측정을 잘랐다.
+    @Test
+    fun `일시정지를 30초 두고 다시 달려 끝내면 결과도 일시정지에서 자르지 않는다`() =
+        runTest(UnconfinedTestDispatcher()) {
+            val h = EngineHarness(TrackingStarts.firstAssessment(), backgroundScope, policy = AssessmentRunPolicy)
+            h.engine.begin()
+            val track = TrackReplaySource.load(ReplayStream.TRACK_400M_5LAPS)
+            h.replay(track, toSecond = 300)
+            h.engine.pause()
+            h.idle(30)
+            assertFalse(h.engine.finished)
+            h.engine.resume()
+            h.replay(track, fromSecond = 331, toSecond = 720)
+            h.engine.finish(FinishReason.USER)
+
+            val saved = h.store.finished.single()
+            val record =
+                AssessmentFixtures
+                    .run(AssessmentFixtures.USER_12MIN.spec, 19, FixedClock(TrackReplaySource.DEFAULT_START, ZoneOffset.UTC), owner)
+                    .copy(startedAt = TrackReplaySource.DEFAULT_START, tracking = saved)
+            val result = MeasurementCalculator.compute(record, AssessmentPlanFactory.fromRun(record))
+
+            assertEquals(MeasurementEndReason.USER, result.endReason)
+            assertEquals(saved.distanceMeters, result.distanceMeters)
+            val moving = MeasurementCalculator.movingMs(TrackReplaySource.DEFAULT_START, saved.endedAt!!, saved.segments, saved.pauses)
+            assertEquals(moving, result.sustainedMs)
+            assertTrue(result.sustainedMs > 10 * 60_000L, "버틴 시간 ${result.sustainedMs}ms")
+        }
+
+    private val owner = Id(UUID.fromString("aaaaaaaa-aaaa-4aaa-8aaa-000000000565"))
 
     @Test
     fun `2026-11-09 전에 시작한 걷고 달리기 run은 구간 cue 없이 시작 안내만 내고 사용자 종료도 보존한다`() =
