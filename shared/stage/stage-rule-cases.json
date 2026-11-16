@@ -151,8 +151,8 @@
       }
     },
     {
-      "id": "duration-cap-119-to-120-minutes",
-      "description": "119분 다음 목표는 120분이며 같은 목표로 가상의 다음 단계를 만들지 않는다.",
+      "id": "duration-cap-239-to-240-minutes",
+      "description": "239분 다음 목표는 240분이며 같은 목표로 가상의 다음 단계를 만들지 않는다.",
       "fr": ["FR-006", "FR-007", "FR-010"],
       "inputEvents": [
         {
@@ -160,7 +160,7 @@
           "axis": "DURATION",
           "targetDistanceMeters": null,
           "firstStageNumber": 1,
-          "firstGoal": {"axis": "DURATION", "durationMs": 7140000},
+          "firstGoal": {"axis": "DURATION", "durationMs": 14340000},
           "firstPace": {"fastSecPerKm": 345, "slowSecPerKm": 375}
         },
         {"type": "stepAt", "stageNumber": 1},
@@ -172,14 +172,14 @@
         "steps": [
           {
             "stageNumber": 1,
-            "maintenanceGoal": {"axis": "DURATION", "durationMs": 7140000},
-            "challengeGoal": {"axis": "DURATION", "durationMs": 7200000},
+            "maintenanceGoal": {"axis": "DURATION", "durationMs": 14340000},
+            "challengeGoal": {"axis": "DURATION", "durationMs": 14400000},
             "paceRange": {"fastSecPerKm": 345, "slowSecPerKm": 375},
             "isMaxStage": false
           },
           {
             "stageNumber": 2,
-            "maintenanceGoal": {"axis": "DURATION", "durationMs": 7200000},
+            "maintenanceGoal": {"axis": "DURATION", "durationMs": 14400000},
             "challengeGoal": null,
             "paceRange": {"fastSecPerKm": 345, "slowSecPerKm": 375},
             "isMaxStage": true
@@ -301,8 +301,8 @@
       }
     },
     {
-      "id": "duration-first-goal-clamped-to-120-minutes",
-      "description": "첫 시간 목표가 상한을 넘으면 120분으로 맞추고 최고 단계에서 멈춘다.",
+      "id": "duration-first-goal-clamped-to-240-minutes",
+      "description": "첫 시간 목표가 상한을 넘으면 240분으로 맞추고 최고 단계에서 멈춘다.",
       "fr": ["FR-006", "FR-007", "FR-010"],
       "inputEvents": [
         {
@@ -310,7 +310,7 @@
           "axis": "DURATION",
           "targetDistanceMeters": null,
           "firstStageNumber": 1,
-          "firstGoal": {"axis": "DURATION", "durationMs": 10800000},
+          "firstGoal": {"axis": "DURATION", "durationMs": 18000000},
           "firstPace": {"fastSecPerKm": 345, "slowSecPerKm": 375}
         },
         {"type": "stepAt", "stageNumber": 1},
@@ -321,7 +321,7 @@
         "steps": [
           {
             "stageNumber": 1,
-            "maintenanceGoal": {"axis": "DURATION", "durationMs": 7200000},
+            "maintenanceGoal": {"axis": "DURATION", "durationMs": 14400000},
             "challengeGoal": null,
             "paceRange": {"fastSecPerKm": 345, "slowSecPerKm": 375},
             "isMaxStage": true
@@ -4259,7 +4259,7 @@
           "currentStage": 2,
           "firstGoal": {
             "axis": "DURATION",
-            "durationMs": 7140000
+            "durationMs": 14340000
           },
           "firstPace": {
             "fastSecPerKm": 345,
@@ -4317,7 +4317,7 @@
               "challengeGoal": null,
               "goal": {
                 "axis": "DURATION",
-                "durationMs": 7200000
+                "durationMs": 14400000
               },
               "paceRange": {
                 "fastSecPerKm": 345,
@@ -4336,7 +4336,7 @@
             "challengeGoal": null,
             "goal": {
               "axis": "DURATION",
-              "durationMs": 7200000
+              "durationMs": 14400000
             },
             "paceRange": {
               "fastSecPerKm": 345,
@@ -4353,7 +4353,7 @@
             "challengeGoal": null,
             "goal": {
               "axis": "DURATION",
-              "durationMs": 7140000
+              "durationMs": 14340000
             },
             "paceRange": {
               "fastSecPerKm": 345,
@@ -8541,7 +8541,7 @@
     },
     {
       "id": "journey-rule-clamp-fixed-value-upper-bound",
-      "description": "고정 시간은 120분, 고정 거리는 42.195km를 넘지 않는다.",
+      "description": "고정 시간은 240분, 고정 거리는 42.195km를 넘지 않는다.",
       "fr": [
         "FR-010"
       ],
@@ -8550,14 +8550,14 @@
           "type": "clampToLimits",
           "goal": {
             "axis": "DURATION",
-            "durationMs": 9000000
+            "durationMs": 18000000
           }
         }
       ],
       "expected": {
         "result": {
           "axis": "DURATION",
-          "durationMs": 7200000
+          "durationMs": 14400000
         }
       }
     },

@@ -85,8 +85,8 @@ class GoalFieldHintTest {
     private companion object {
         const val FIVE_KM = 5_000.0
         const val FULL = 42_195.0
-        const val DURATION_OPTIONAL = "10~120분, 5분 단위. 비우면 30분으로 시작해요"
-        const val DURATION_REQUIRED = "10~120분, 5분 단위"
+        const val DURATION_OPTIONAL = "10~240분, 5분 단위. 비우면 30분으로 시작해요"
+        const val DURATION_REQUIRED = "10~240분, 5분 단위"
         const val DISTANCE_OPTIONAL = "1~42.195km, 0.1km 단위. 비우면 5km로 시작해요"
         const val DISTANCE_REQUIRED = "1~42.195km, 0.1km 단위"
     }

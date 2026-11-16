@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: Learn Run 004 스테이지 여정·주간 안내 API
-  version: 2.0.0
+  version: 2.1.0
   description: >-
     001 공통 API에 더하는 004 전용 endpoint. 2.0.0(2026-11-06 스테이지 규칙 개편)부터 사다리는 여정이며
     단계 번호는 여정마다 1부터다. 여정 머리는 001 Journey(1.6.0)이고 여기서는 단계 계산 값을 다룬다. 인증·오류 형식·멱등 규칙·상태 코드 의미는
@@ -13,6 +13,8 @@ info:
     stage-ladders:sync → 실제 APPLIED 예약·Journey·StageState foundation 순서로 준비한다.
     승급 foundation은 해당 runs:sync judgement 뒤에 보낸다. 선행 데이터를 준비하는 동안
     실제 APPLIED 예약과 StageState의 동시 적용 및 같은 계정의 외래키 조건을 유지한다.
+    2.1.0(2026-11-16, 004 FR-010·002 FR-006)은 fixedDurationMs 상한을 120분(7200000)에서 240분(14400000)으로 넓힌
+    minor 개정이다. 기존 값은 모두 새 범위 안이라 이전 앱 요청도 그대로 받고, ruleVersion(stage-2.0.0)은 바꾸지 않는다.
     두 sync endpoint의 results는 입력 항목 순서이고 각 mutationId는 요청의 최상위 mutationId다.
     형식 검사를 통과한 최상위 mutationId는 본문을 고정하며 다른 본문은 409 MUTATION_CONFLICT다.
     같은 본문 재전송 시 성공한 항목은 DUPLICATE, 거절됐던 항목은 다시 검증한다.
@@ -149,7 +151,7 @@ components:
             - {$ref: '../../001-foundation/contracts/openapi.yaml#/components/schemas/JourneyKind'}
             - type: 'null'
           description: 'EXTEND는 DURATION, REDUCE는 DISTANCE에서만. HOLD는 두 축 모두. stage-1.x 사다리는 null'
-        fixedDurationMs: {type: [integer, 'null'], minimum: 60000, maximum: 7200000, description: 'DURATION 고정 시간(1~120분). DISTANCE면 null'}
+        fixedDurationMs: {type: [integer, 'null'], minimum: 60000, maximum: 14400000, description: 'DURATION 고정 시간(1~240분, 2.1.0에서 120분을 넓힘). DISTANCE면 null'}
         targetDistanceMeters: {type: [number, 'null'], exclusiveMinimum: 0, maximum: 42195, description: 'DISTANCE 고정 거리(100m~42.195km). DURATION이면 null. stage-1.x RECORD 사다리의 목표 거리와 같은 자리'}
         finalTargetDistanceMeters: {type: [number, 'null'], exclusiveMinimum: 0, description: 'DURATION 최종 목표 거리. 비울 수 있다'}
         finalTargetRecordMs: {type: [integer, 'null'], minimum: 1, description: 'DISTANCE 최종 목표 기록. 비울 수 있다'}
@@ -203,7 +205,7 @@ components:
             - {$ref: '../../001-foundation/contracts/openapi.yaml#/components/schemas/JourneyKind'}
             - type: 'null'
           description: 'EXTEND는 DURATION, REDUCE는 DISTANCE에서만. HOLD는 두 축 모두. stage-1.x 사다리는 null'
-        fixedDurationMs: {type: [integer, 'null'], minimum: 60000, maximum: 7200000, description: 'DURATION 고정 시간(1~120분). DISTANCE면 null'}
+        fixedDurationMs: {type: [integer, 'null'], minimum: 60000, maximum: 14400000, description: 'DURATION 고정 시간(1~240분, 2.1.0에서 120분을 넓힘). DISTANCE면 null'}
         targetDistanceMeters: {type: [number, 'null'], exclusiveMinimum: 0, maximum: 42195, description: 'DISTANCE 고정 거리(100m~42.195km). DURATION이면 null. stage-1.x RECORD 사다리의 목표 거리와 같은 자리'}
         finalTargetDistanceMeters: {type: [number, 'null'], exclusiveMinimum: 0, description: 'DURATION 최종 목표 거리. 비울 수 있다'}
         finalTargetRecordMs: {type: [integer, 'null'], minimum: 1, description: 'DISTANCE 최종 목표 기록. 비울 수 있다'}

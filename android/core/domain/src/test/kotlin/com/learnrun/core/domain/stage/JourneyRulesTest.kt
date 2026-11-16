@@ -296,7 +296,7 @@ class JourneyRulesTest {
             Goal(Axis.DURATION, durationMs = 1_800_000, distanceMeters = 11_410.0),
             rules.clampToLimits(Goal(Axis.DURATION, durationMs = 1_800_000, distanceMeters = 12_000.0)),
         )
-        assertEquals(Goal(Axis.DURATION, durationMs = 7_200_000), rules.clampToLimits(Goal(Axis.DURATION, durationMs = 9_000_000)))
+        assertEquals(Goal(Axis.DURATION, durationMs = 14_400_000), rules.clampToLimits(Goal(Axis.DURATION, durationMs = 18_000_000)))
         assertEquals(Goal(Axis.DISTANCE, distanceMeters = 42_195.0), rules.clampToLimits(Goal(Axis.DISTANCE, distanceMeters = 50_000.0)))
         val inRange = Goal(Axis.DISTANCE, distanceMeters = 10_000.0, targetTimeMs = 3_600_000)
         assertEquals(inRange, rules.clampToLimits(inRange))

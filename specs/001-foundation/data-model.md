@@ -99,7 +99,7 @@ Room은 화면 조회의 기준이고 PostgreSQL은 계정 간 접근 통제와 
 | --- | --- | --- |
 | id, userId | Id, Id | |
 | kind, axis | JourneyKind, StageAxis | `EXTEND`는 `DURATION`, `REDUCE`는 `DISTANCE`만. `HOLD`는 둘 다 가능. |
-| fixedGoal | Goal | 고정값. `DURATION`은 durationMs, `DISTANCE`는 distanceMeters. 상한(120분, 42.195km)은 004가 검증한다. |
+| fixedGoal | Goal | 고정값. `DURATION`은 durationMs, `DISTANCE`는 distanceMeters. 상한(240분, 42.195km)은 004가 검증한다(2026-11-16 120분에서 올림, 002 FR-006·004 FR-010). |
 | finalGoal | Goal | 이번 여정의 목표(004 `journeyGoal`과 같다). 늘리기는 고정 시간 안 목표 거리, 줄이기는 목표 기록, 버티기는 고정값. 최종 목표가 비었으면 칸 규칙으로 만든 마지막 단계 값, 30단계로 못 닿으면 사용자가 고른 중간 목표다. null이 아니다. |
 | ladderId, stageCount | Id, Int | 스테이지 목록과 그 수 1~30. |
 | startBasis, startBasisId | `MEASUREMENT/PREVIOUS_JOURNEY/GOAL_CHANGE`, Id? | 시작 근거. 측정은 MeasurementResult id, 직전 여정은 그 Journey id, 목표 변경은 기준 run id(없으면 측정 id). |

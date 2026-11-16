@@ -29,7 +29,7 @@ class StageApiContractTest extends StageApiTestSupport {
 
   @Test
   void allFourEndpointsAndStrictRequests() {
-    assertEquals("2.0.0", stageContract.getVersion());
+    assertEquals("2.1.0", stageContract.getVersion());
     var b = bootstrap();
     var list = stageCall(b.account(), "GET", LADDERS, null, true);
     assertEquals(1, json(list).path("items").size());

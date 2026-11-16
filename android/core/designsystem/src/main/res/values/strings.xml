@@ -35,6 +35,7 @@
     <string name="settings_object_clock_off">조용한 회색 자명종, 오전 7시를 가리켜요</string>
     <string name="settings_object_clock_muted">회색 자명종 옆에 알림 꺼짐 표시가 있어요</string>
     <string name="settings_object_stopwatch">목표 %1$s%2$s만큼 채워진 스톱워치</string>
+    <string name="settings_object_finish_flag">목표 거리 %1$s%2$s만큼 깃대가 차오른 결승 깃발</string>
     <string name="settings_object_watch_off">화면이 꺼진 갤럭시 워치</string>
     <string name="settings_object_watch_on">하트가 뜬 갤럭시 워치</string>
     <string name="settings_object_shield">체크 표시가 있는 보라색 방패</string>
