@@ -114,7 +114,7 @@ object GoalInputValidator {
         }
     }
 
-    /** 프리셋은 그대로 받고, 직접 입력은 범위 안의 0.5km 배수만 받는다. 반올림하지 않는다. */
+    /** 프리셋은 그대로 받고, 직접 입력은 범위 안의 0.1km 배수만 받는다. 반올림하지 않는다. */
     private fun distanceViolation(
         meters: Double,
         field: String,
