@@ -4,6 +4,7 @@ import androidx.activity.compose.BackHandler
 import androidx.annotation.StringRes
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
@@ -54,13 +55,13 @@ fun PrivacyPolicyScreen(
         headerObject = SettingsObjectKind.Shield,
         backButtonModifier = Modifier.testTag(PrivacyPolicyTestTags.BACK),
     ) {
-        LearnRunCard(modifier = Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(spacing.sm)) {
-            Text(
-                text = stringResource(R.string.privacy_policy_effective),
-                style = LearnRunTheme.typography.label,
-                color = colors.cautionText,
-            )
-        }
+        // 머리 설명을 지워 시행일 한 줄만 남아 카드 없이 다른 설정 화면의 안내 줄처럼 둔다.
+        Text(
+            text = stringResource(R.string.privacy_policy_effective),
+            style = LearnRunTheme.typography.label,
+            color = colors.textSecondary,
+            modifier = Modifier.padding(horizontal = spacing.xs),
+        )
         SECTIONS.forEach { (title, body) -> PolicySection(title, body) }
     }
 }

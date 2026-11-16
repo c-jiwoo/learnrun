@@ -272,6 +272,8 @@ private fun StepRow(
     Row(
         modifier = Modifier.fillMaxWidth().padding(top = spacing.md, bottom = spacing.sm),
         horizontalArrangement = Arrangement.spacedBy(spacing.md),
+        // 설명 줄이 없는 단계는 이름 한 줄만 남아 번호 키 가운데에 맞춘다.
+        verticalAlignment = if (body == null) Alignment.CenterVertically else Alignment.Top,
     ) {
         // 번호 키: 옅은 파랑 면 아래에 카드 lip을 깐다(LearnRunSoftIconTile과 같은 모양).
         val shape = LearnRunTheme.shapes.iconKey

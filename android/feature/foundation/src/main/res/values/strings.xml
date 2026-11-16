@@ -9,7 +9,7 @@
     <string name="consent_settings_history">동의·철회 기록 보기</string>
     <string name="consent_status_granted_on">%1$d월 %2$d일에 동의했어요</string>
     <string name="consent_kind_ai_feedback">AI 피드백용 건강 정보 외부 전송</string>
-    <string name="consent_kind_ai_feedback_summary">러닝이 끝나면 달린 시간·거리·페이스·케이던스, 체감 강도·피로도·통증 부위, 워치 심박 변화를 AI 코치에게 보내 피드백을 받아요. 위치 좌표와 이름은 보내지 않아요.</string>
+    <string name="consent_kind_ai_feedback_summary">러닝이 끝나면 달린 시간·거리·페이스·케이던스, 체감 강도·피로도·통증 부위, 워치 심박 변화를 AI 코치에게 보내 피드백을 받아요.</string>
     <string name="consent_kind_training">서비스 개선에 활용</string>
     <string name="consent_kind_training_summary">심박수·페이스·체감 강도를 AI 코치 피드백 품질을 높이는 데 써요. 2년 보관한 뒤 바로 지워요.</string>
     <string name="consent_status_granted">동의했어요</string>

@@ -26,6 +26,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
@@ -153,7 +154,17 @@ fun SettingsScreen(
                 .padding(horizontal = spacing.screenHorizontal)
                 .padding(top = spacing.xxl + spacing.xl + spacing.sm, bottom = spacing.xxl + LocalNavIslandInset.current),
     ) {
-        LearnRunPageHeading(eyebrow = null, title = stringResource(R.string.settings_title))
+        // 머리말 줄을 지워도 제목 높이는 기록 탭 제목과 같게 둔다(지운 줄 높이만큼 위를 띄운다).
+        val eyebrowHeight =
+            with(LocalDensity.current) {
+                LearnRunTheme.typography.labelSmall.lineHeight
+                    .toDp()
+            }
+        LearnRunPageHeading(
+            eyebrow = null,
+            title = stringResource(R.string.settings_title),
+            modifier = Modifier.padding(top = eyebrowHeight),
+        )
         StaggeredColumn(
             modifier = Modifier.fillMaxWidth().padding(top = spacing.xl + spacing.sm),
             // 원본 그룹 사이 간격은 22다.

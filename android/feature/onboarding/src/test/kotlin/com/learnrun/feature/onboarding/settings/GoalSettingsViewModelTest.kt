@@ -264,9 +264,8 @@ class GoalSettingsViewModelTest {
     fun `스테이지 뒤 고정 시간과 목표 거리를 다 비우고 저장하면 30분으로 저장한다`() =
         runTest {
             given()
-            profiles.patch(
-                ProfilePatch(goal = Patch.Set(Goal(Axis.DURATION, durationMs = Duration.ofMinutes(40).toMillis(), distanceMeters = 6_000.0))),
-            )
+            val stored = Goal(Axis.DURATION, durationMs = Duration.ofMinutes(40).toMillis(), distanceMeters = 6_000.0)
+            profiles.patch(ProfilePatch(goal = Patch.Set(stored)))
             val vm = GoalSettingsViewModel(settings, clock)
 
             vm.changeDuration("")
@@ -274,8 +273,22 @@ class GoalSettingsViewModelTest {
             vm.submit()
 
             assertEquals("30", vm.state.value.goal.durationMinutes)
-            assertEquals(Duration.ofMinutes(30).toMillis(), profiles.observe().first().goal?.durationMs)
-            assertEquals(null, profiles.observe().first().goal?.distanceMeters)
+            assertEquals(
+                Duration.ofMinutes(30).toMillis(),
+                profiles
+                    .observe()
+                    .first()
+                    .goal
+                    ?.durationMs,
+            )
+            assertEquals(
+                null,
+                profiles
+                    .observe()
+                    .first()
+                    .goal
+                    ?.distanceMeters,
+            )
         }
 
     @Test

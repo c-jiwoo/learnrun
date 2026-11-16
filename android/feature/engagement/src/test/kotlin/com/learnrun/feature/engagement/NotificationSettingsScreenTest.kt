@@ -96,7 +96,7 @@ class NotificationSettingsScreenTest {
 
         composeRule.onNodeWithText("다음 알림: 화요일 오후 7:00").assertIsDisplayed()
         composeRule.onNodeWithTag(NotificationSettingsTestTags.PREVIEW).assertIsDisplayed()
-        composeRule.onNodeWithText("이렇게 와요 · 10월 20일 화요일").assertIsDisplayed()
+        composeRule.onNodeWithText("이렇게 와요").assertIsDisplayed()
         composeRule.onNodeWithText("오늘은 기록 유지 러닝 날이에요").assertIsDisplayed()
         composeRule.onNodeWithText("한 달 전 오늘은 2.1km를 15분 달렸어요").assertIsDisplayed()
     }

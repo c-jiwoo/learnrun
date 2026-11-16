@@ -63,4 +63,3 @@ internal fun ProfileBodyForm.changeFrom(account: AccountSnapshot): ProfileBodyCh
         weightKg = weight?.takeIf { it != storedWeight },
     )
 }
-

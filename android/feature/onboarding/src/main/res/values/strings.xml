@@ -34,9 +34,6 @@
     <string name="onboarding_goal_card_distance">거리 고정</string>
     <string name="onboarding_goal_card_duration_desc">더 멀리</string>
     <string name="onboarding_goal_card_distance_desc">더 빠르게</string>
-    <!-- 설정 목표 화면의 축 설명. 고른 종류가 스테이지(004)의 축이 된다(FR-004). 온보딩은 카드 설명과 같은 말이라 쓰지 않는다 -->
-    <string name="onboarding_goal_howto_duration">매번 같은 시간을 달리고, 단계마다 거리를 조금씩 늘려요.</string>
-    <string name="onboarding_goal_howto_distance">매번 같은 거리를 달리고, 단계마다 기록을 조금씩 줄여요.</string>
     <string name="onboarding_goal_optional">선택</string>
     <string name="onboarding_goal_required">필수</string>
     <!-- 시간 고정 입력: 고정 시간과 선택 최종 목표 거리(FR-006·028·029) -->
