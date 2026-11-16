@@ -172,6 +172,8 @@ fun RecordsListScreen(
     val showHeader =
         header.weeklyCompleted != null || header.weeklyTarget != null ||
             entry == null || entry.readiness == StageReadiness.READY
+    // 러닝이 하나도 없으면 최근 7일·1km 구간 카드를 숨기고 맨 아래 "아직 러닝 기록이 없어요" 한 줄만 둔다.
+    val noRuns = records.itemCount == 0 && records.loadState.refresh is LoadState.NotLoading
     var visibleRuns by rememberSaveable { mutableIntStateOf(RECENT_RUNS) }
     val shownRuns = minOf(records.itemCount, visibleRuns)
     // 다음 page는 펼친 끝 행을 그릴 때 Paging이 미리 불러오므로, 불러온 기록이 펼친 개수보다 많을 때만 "더보기"를 둔다.
@@ -204,7 +206,7 @@ fun RecordsListScreen(
         if (cumulativeDistance != null) {
             Spaced(enter()) { CumulativeDistanceCard(cumulativeDistance, onRotateComparison, onRetryCumulativeDistance) }
         }
-        if (summary != null) Spaced(enter()) { WeeklySummarySection(summary) }
+        if (summary != null && !noRuns) Spaced(enter()) { WeeklySummarySection(summary) }
         if (onOpenGrowth != null || onOpenWeeklyReport != null) {
             Spaced(enter()) { RecordsShortcuts(onOpenGrowth, onOpenWeight, onOpenWeeklyReport) }
         }
@@ -213,7 +215,7 @@ fun RecordsListScreen(
         }
         when {
             state.failed -> {
-                Spaced(enter()) { RecordsMessage("기록 안내를 불러오지 못했어요. 화면을 다시 열어 주세요") }
+                Spaced(enter()) { RecordsMessage("기록을 불러오지 못했어요") }
             }
 
             records.loadState.refresh is LoadState.Loading && records.itemCount == 0 -> {
@@ -258,7 +260,6 @@ private fun RecordsTitle() {
 @Composable
 private fun RecordsTitleText(modifier: Modifier = Modifier) {
     Column(modifier) {
-        Text("나의 기록", style = LearnRunTheme.typography.labelSmall, color = LearnRunTheme.colors.textStrong)
         Text(
             "기록",
             style = LearnRunTheme.typography.display,
@@ -472,7 +473,7 @@ private fun RecordsShortcuts(
                 icon = DesignR.drawable.ic_lucide_chart_column,
                 tile = Triple(colors.selectedSurface, colors.focusLip, colors.accentText),
                 title = stringResource(R.string.weekly_report_entry),
-                body = "지난주 러닝을 한눈에",
+                body = "지난주 요약",
                 onClick = onOpenWeeklyReport,
                 modifier = Modifier.fillMaxWidth().testTag("records_weekly_entry"),
             )

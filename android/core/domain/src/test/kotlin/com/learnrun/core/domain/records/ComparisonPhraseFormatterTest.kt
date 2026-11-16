@@ -10,8 +10,8 @@ import kotlin.random.Random
 
 class ComparisonPhraseFormatterTest {
     @Test fun `PHRASE_EIFFEL and PHRASE_HALF use the draft acceptance phrases`() {
-        assertEquals("에펠탑 높이 9개만큼 달렸어요", phrase(3_000.0, "EIFFEL_TOWER").displayValue)
-        assertEquals("제주 올레길 완주의 절반", phrase(218_500.0, "JEJU_OLLE").displayValue)
+        assertEquals("에펠탑 높이의 9배를 달렸어요", phrase(3_000.0, "EIFFEL_TOWER").displayValue)
+        assertEquals("제주 올레길 완주의 절반을 달렸어요", phrase(218_500.0, "JEJU_OLLE").displayValue)
     }
 
     @Test fun `PHRASE_TABLE_20 follows the quickstart candidate and rounding expectations`() {
@@ -62,7 +62,7 @@ class ComparisonPhraseFormatterTest {
                 "18182",
             )
         cases.zip(eiffelValues).forEachIndexed { index, (km, value) ->
-            val expected = if (index < 2) "에펠탑 높이의 $value" else "에펠탑 높이 ${value}개만큼 달렸어요"
+            val expected = if (index < 2) "에펠탑 높이의 ${value}를 달렸어요" else "에펠탑 높이의 ${value}배를 달렸어요"
             assertEquals(expected, phrase(km * 1_000).displayValue)
         }
         cases.forEach { km ->
@@ -90,18 +90,23 @@ class ComparisonPhraseFormatterTest {
     }
 
     @Test fun `PHRASE rounding is half up across integer decimal and percent forms`() {
-        assertEquals("에펠탑 높이 3개만큼 달렸어요", phrase(825.0).displayValue)
+        assertEquals("에펠탑 높이의 3배를 달렸어요", phrase(825.0).displayValue)
         assertEquals(ComparisonForm.MULTIPLE_INT, phrase(660.0).form)
-        assertEquals("에펠탑 높이 1.3개만큼 달렸어요", phrase(412.5).displayValue)
-        assertEquals("에펠탑 높이 1.0개만큼 달렸어요", phrase(330.0).displayValue)
-        assertEquals("에펠탑 높이 2.0개만큼 달렸어요", phrase(643.5).displayValue)
+        assertEquals("에펠탑 높이의 1.3배를 달렸어요", phrase(412.5).displayValue)
+        assertEquals("에펠탑 높이의 1.0배를 달렸어요", phrase(330.0).displayValue)
+        assertEquals("에펠탑 높이의 2.0배를 달렸어요", phrase(643.5).displayValue)
         assertEquals(ComparisonForm.MULTIPLE_ONE_DECIMAL, phrase(643.5).form)
-        assertEquals("에펠탑 높이의 49%", phrase(163.02).displayValue)
+        assertEquals("에펠탑 높이의 49%를 달렸어요", phrase(163.02).displayValue)
         assertEquals(ComparisonForm.HALF, phrase(163.35).form)
         assertEquals(ComparisonForm.ONE_THIRD, phrase(107.25).form)
-        assertEquals("에펠탑 높이의 34%", phrase(110.55).displayValue)
-        assertEquals("파나마 운하 2번만큼 달렸어요", phrase(164_000.0, "PANAMA_CANAL").displayValue)
-        assertEquals("대한민국 둘레 2바퀴만큼 달렸어요", phrase(9_088_000.0, "KOREA_COASTLINE").displayValue)
+        assertEquals("에펠탑 높이의 34%를 달렸어요", phrase(110.55).displayValue)
+        assertEquals("파나마 운하의 2배를 달렸어요", phrase(164_000.0, "PANAMA_CANAL").displayValue)
+        assertEquals("대한민국 둘레 2바퀴를 달렸어요", phrase(9_088_000.0, "KOREA_COASTLINE").displayValue)
+        // 이름에 "한 바퀴"가 든 대상은 그 꼬리를 떼고 바퀴 수를 센다.
+        assertEquals("지구 1.2바퀴를 달렸어요", phrase(48_090_000.0, "EARTH_LAP").displayValue)
+        assertEquals("마리아나 해구 깊이의 7배를 달렸어요", phrase(76_958.0, "MARIANA_TRENCH").displayValue)
+        assertEquals("파나마 운하의 90%를 달렸어요", phrase(73_800.0, "PANAMA_CANAL").displayValue)
+        assertEquals("제주 올레길 완주의 3분의 1을 달렸어요", phrase(144_210.0, "JEJU_OLLE").displayValue)
     }
 
     @Test fun `ROTATE excludes the previous first only from the first position`() {

@@ -80,13 +80,6 @@ fun WeeklyReportListScreen(
         LearnRunTopBar(stringResource(R.string.weekly_report_title), onBack)
         val items = state.items
         Column(Modifier.padding(horizontal = spacing.screenHorizontal), verticalArrangement = Arrangement.spacedBy(spacing.lg)) {
-            if (!items.isNullOrEmpty()) {
-                Text(
-                    stringResource(R.string.weekly_report_list_hint),
-                    style = LearnRunTheme.typography.bodySmall,
-                    color = LearnRunTheme.colors.textStrong,
-                )
-            }
             if (state.consentOff) {
                 consentNotice()
             }
