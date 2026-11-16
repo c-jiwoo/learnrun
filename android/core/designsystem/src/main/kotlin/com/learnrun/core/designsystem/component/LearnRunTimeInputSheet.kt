@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardActions
@@ -300,7 +301,11 @@ fun LearnRunTimeInputModalSheet(
 ) {
     LearnRunModalSheet(onDismissRequest = onDismissRequest, modifier = modifier, skipPartiallyExpanded = skipPartiallyExpanded) {
         LearnRunTimeInputPanel(
-            modifier = Modifier.verticalScroll(rememberScrollState()),
+            // 키캡의 lip·그림자는 레이아웃 밖에 그려져 스크롤 경계 안에 여유가 필요하다.
+            modifier =
+                Modifier.verticalScroll(rememberScrollState()).padding(
+                    bottom = LearnRunTheme.elevation.primary.shadowBlur + LearnRunTheme.elevation.primary.shadowOffsetY,
+                ),
             title = title,
             initial = initial,
             onConfirm = onConfirm,
