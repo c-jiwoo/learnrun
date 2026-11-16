@@ -311,7 +311,7 @@ LearnRunTheme {
 글꼴은 Noto Sans KR 하나다(S15P31E104-620). 로그인 화면 로고 글자 "Learn Run"(`brand`)만 Fredoka를 쓴다. 굵기는 역할로 정한다.
 
 - 제목(`display`~`headlineSmall`, `title`)과 라벨·버튼(`label`·`labelSmall`·`micro`)은 Bold(700)
-- 본문(`body`·`bodySmall`·`caption`)은 Normal(400)
+- 본문(`body`·`bodySmall`·`caption`)은 Medium(500). Normal(400)은 작은 글자가 폰에서 너무 얇아 보여 한 단계 올렸다(2026-11-16)
 - 숫자(`number*`, `countdown`)는 ExtraBold(800)
 
 | 토큰 | 글꼴 | 굵기 | 크기(sp) | 줄 높이(sp) | 자간(em) |
@@ -323,11 +323,11 @@ LearnRunTheme {
 | `headline` | Noto Sans KR | Bold(700) | 23 | 23 × 1.3 | -0.02 |
 | `headlineSmall` | Noto Sans KR | Bold(700) | 19 | 19 × 1.3 | -0.02 |
 | `title` | Noto Sans KR | Bold(700) | 16 | 16 × 1.35 | 기본값 |
-| `body` | Noto Sans KR | Normal(400) | 15 | 15 × 1.45 | 기본값 |
+| `body` | Noto Sans KR | Medium(500) | 15 | 15 × 1.45 | 기본값 |
 | `label` | Noto Sans KR | Bold(700) | 14 | 14 × 1.3 | 기본값 |
-| `bodySmall` | Noto Sans KR | Normal(400) | 13 | 13 × 1.45 | 기본값 |
+| `bodySmall` | Noto Sans KR | Medium(500) | 13 | 13 × 1.45 | 기본값 |
 | `labelSmall` | Noto Sans KR | Bold(700) | 12 | 12 × 1.3 | 기본값 |
-| `caption` | Noto Sans KR | Normal(400) | 12 | 12 × 1.45 | 기본값 |
+| `caption` | Noto Sans KR | Medium(500) | 12 | 12 × 1.45 | 기본값 |
 | `micro` | Noto Sans KR | Bold(700) | 11 | 11 × 1.3 | 기본값 |
 | `numberHero` | Noto Sans KR | ExtraBold(800) | 64 | 64 | -0.05 |
 | `numberBig` | Noto Sans KR | ExtraBold(800) | 48 | 48 | -0.05 |
@@ -338,7 +338,7 @@ LearnRunTheme {
 | `numberStat` | Noto Sans KR | ExtraBold(800) | 18 | 18 | -0.04 |
 | `numberSmall` | Noto Sans KR | ExtraBold(800) | 14 | 14 | -0.04 |
 
-- 크기는 역할 순서대로 한 단계씩 줄어든다. 화면에서 `copy(fontSize = …)`·`copy(fontWeight = …)`로 크기나 굵기를 바꾸지 않고, 맞는 역할의 토큰을 고른다. 시안이 14sp 보통 굵기 설명이면 `bodySmall`(13sp)로 맞춘다.
+- 크기는 역할 순서대로 한 단계씩 줄어든다. 화면에서 `copy(fontSize = …)`·`copy(fontWeight = …)`로 크기나 굵기를 바꾸지 않고, 맞는 역할의 토큰을 고른다. 시안이 14sp 본문 굵기 설명이면 `bodySmall`(13sp)로 맞춘다.
 - 제목 줄 높이는 글자 크기의 1.3배다. Noto Sans KR은 한글이 위로 높아 줄 높이가 낮으면 윗부분이 잘린다.
 - `number*`·`countdown`도 Noto Sans KR이라 숫자 줄에 섞인 한글(단계·분)이 숫자와 같은 굵기로 나온다. 한글만 다른 글꼴로 바꾸는 처리는 하지 않는다.
 - Noto Sans KR 숫자 0~9는 폭이 모두 같다(굵기 400·500·700·800·900에서 확인, 숫자가 들어가는 커닝 없음). 그래서 시간·거리·페이스가 바뀌어도 폭이 흔들리지 않는다. 글꼴에 `tnum` 기능은 없지만 `number*`에 `fontFeatureSettings = "tnum"`은 남겨 둔다.

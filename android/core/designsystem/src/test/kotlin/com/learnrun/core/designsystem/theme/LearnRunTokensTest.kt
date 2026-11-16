@@ -130,7 +130,7 @@ class LearnRunTokensTest {
 
         val headings = listOf(t.display, t.headlineLarge, t.headline, t.headlineSmall)
         for (style in headings + t.title + t.label + t.labelSmall + t.micro) assertEquals(FontWeight.Bold, style.fontWeight, "$style")
-        for (style in listOf(t.body, t.bodySmall, t.caption)) assertEquals(FontWeight.Normal, style.fontWeight, "$style")
+        for (style in listOf(t.body, t.bodySmall, t.caption)) assertEquals(FontWeight.Medium, style.fontWeight, "$style")
         for (style in numbers + t.countdown) assertEquals(FontWeight.ExtraBold, style.fontWeight, "$style")
         // 한글 제목 윗부분이 잘리지 않게 제목 줄 높이는 글자 크기의 1.25배 이상이다.
         for (style in headings) assertTrue(style.lineHeight.value >= style.fontSize.value * 1.25f, "$style")
