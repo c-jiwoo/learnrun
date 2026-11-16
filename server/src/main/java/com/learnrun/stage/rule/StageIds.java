@@ -18,6 +18,11 @@ public final class StageIds {
     return v5(NAMESPACE, user + ":" + basis);
   }
 
+  /** 001 여정 id. Android {@code LadderIds.journeyId}와 같이 이름은 {@code "journey-v1:" + 사다리 id}다. */
+  public static UUID journey(UUID ladder) {
+    return v5(NAMESPACE, "journey-v1:" + ladder);
+  }
+
   /**
    * 기존 계정 처리(LEGACY_RESET) 여정 id. 근거 id는 {@code "legacy-reset:" + 적용 측정 id}이고 이름은 다른 여정처럼 {@code
    * userId + ":" + 근거 id}다(research §2).

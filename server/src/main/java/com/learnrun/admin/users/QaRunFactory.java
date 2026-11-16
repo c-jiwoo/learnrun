@@ -234,7 +234,7 @@ final class QaRunFactory {
     return true;
   }
 
-  private static List<RoutePoint> route(Pacing pacing, Instant startedAt) {
+  static List<RoutePoint> route(Pacing pacing, Instant startedAt) {
     double radius = Math.min(pacing.distanceMeters / (2 * Math.PI), MAX_LOOP_RADIUS_METERS);
     long step = Math.max(5_000, ceilDiv(pacing.movingMs, MAX_ROUTE_POINTS - 1));
     List<RoutePoint> points = new ArrayList<>();
@@ -256,7 +256,7 @@ final class QaRunFactory {
     return points;
   }
 
-  private static List<CadenceSample> cadence(Instant startedAt, long movingMs) {
+  static List<CadenceSample> cadence(Instant startedAt, long movingMs) {
     List<CadenceSample> samples = new ArrayList<>();
     for (long at = CADENCE_INTERVAL_MS; at <= movingMs; at += CADENCE_INTERVAL_MS) {
       int seq = samples.size();
