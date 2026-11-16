@@ -56,6 +56,9 @@ enum class SignupProblem {
     SERVER_UNAVAILABLE,
     NO_GOOGLE_ACCOUNT,
     DELETION_PENDING,
+
+    // 가입 중에 동의 문구가 바뀌어 동의를 되돌렸다. 다시 체크해야 "동의하고 시작하기"가 풀린다.
+    CONSENT_CHANGED,
     UNKNOWN,
 }
 
@@ -226,7 +229,8 @@ class SignupViewModel(
             mutableState.update { it.copy(birthDateError = error, bodyErrors = bodyErrors) }
             return
         }
-        mutableState.update { it.copy(step = SignupStep.CONSENT) }
+        // 필수 동의 체크는 켠 채로 보여 준다. 끄면 "동의하고 시작하기"가 막힌다.
+        mutableState.update { it.copy(step = SignupStep.CONSENT, aiFeedbackAgreed = true) }
         loadDocuments()
     }
 
@@ -239,7 +243,26 @@ class SignupViewModel(
         }
     }
 
-    fun setAiFeedbackAgreed(agreed: Boolean) = mutableState.update { it.copy(aiFeedbackAgreed = agreed) }
+    /** 바뀐 동의 문구를 받아 보여 주고 체크가 꺼진 이유를 알린다. 받지 못하면 "다시 시도"가 이 일을 다시 한다. */
+    private suspend fun loadChangedDocuments() {
+        when (val result = consentDocuments.load()) {
+            is DomainResult.Success -> {
+                mutableState.update { it.copy(documents = result.value, problem = SignupProblem.CONSENT_CHANGED) }
+            }
+
+            is DomainResult.Failure -> {
+                lastAction = ::retryChangedDocuments
+                fail(result.error)
+            }
+        }
+    }
+
+    private fun retryChangedDocuments() = launchAction(::retryChangedDocuments) { loadChangedDocuments() }
+
+    fun setAiFeedbackAgreed(agreed: Boolean) =
+        mutableState.update {
+            it.copy(aiFeedbackAgreed = agreed, problem = it.problem.takeUnless { p -> agreed && p == SignupProblem.CONSENT_CHANGED })
+        }
 
     fun setTrainingAgreed(agreed: Boolean) = mutableState.update { it.copy(trainingAgreed = agreed) }
 
@@ -327,7 +350,7 @@ class SignupViewModel(
 
     fun dismissProblem() = mutableState.update { it.copy(problem = null) }
 
-    private fun onSignupFailed(error: DomainError) {
+    private suspend fun onSignupFailed(error: DomainError) {
         when {
             error is DomainError.ConsentRequired -> {
                 mutableState.update { it.copy(showConsentRejected = true) }
@@ -351,10 +374,11 @@ class SignupViewModel(
                 }
             }
 
-            // 가입 중에 동의 문구가 바뀌었으면 새 문구를 다시 보여 준다(FR-015).
+            // 가입 중에 동의 문구가 바뀌었으면 새 문구를 다시 받아 보여 준다(FR-015). 아직 가입 요청 작업 안이라 busy인 채로
+            // loadDocuments()를 부르면 바로 끝나 옛 버전이 남으므로, 여기서 바로 받는다. 체크는 끄고 꺼진 이유를 알린다.
             error is DomainError.Conflict && error.code == CONSENT_VERSION_CHANGED -> {
                 mutableState.update { it.copy(aiFeedbackAgreed = false, trainingAgreed = false) }
-                loadDocuments()
+                loadChangedDocuments()
             }
 
             else -> {

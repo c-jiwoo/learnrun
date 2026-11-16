@@ -17,6 +17,7 @@ import com.learnrun.core.domain.onboarding.OnboardingStep
 import com.learnrun.feature.onboarding.experience.ExperienceRoute
 import com.learnrun.feature.onboarding.frequency.FrequencyRoute
 import com.learnrun.feature.onboarding.goal.GoalRoute
+import com.learnrun.feature.onboarding.reminder.ReminderContent
 import com.learnrun.feature.onboarding.reminder.ReminderRoute
 import com.learnrun.feature.onboarding.reminder.ReminderScreen
 
@@ -39,7 +40,7 @@ object OnboardingTestTags {
 
 /**
  * 온보딩 graph(contracts/android-interfaces.md 내비게이션 계약). feature 모듈끼리 참조하지 않으므로 012 알림 안내는
- * [reminderContent] slot으로 받고(기본은 테스트용 [ReminderScreen]), 완료 뒤 다음 화면(001 권한 → 배터리 → 005)은 [onCompleted]로 앱에 맡긴다.
+ * [reminderContent] slot으로 받아 질문 1~4와 같은 화면 틀 안에 그리게 하고(기본은 테스트용 [ReminderScreen]), 완료 뒤 다음 화면(001 권한 → 배터리 → 005)은 [onCompleted]로 앱에 맡긴다.
  * 앱 `LearnRunNavHost.kt`에 등록하는 일은 001 T154다.
  *
  * 각 단계의 화면 안 뒤로 키와 시스템 뒤로가기는 같은 곳(앞 단계)으로 간다(019 FR-010). 첫 단계(EXPERIENCE)는 앞 단계가 없어
@@ -48,9 +49,9 @@ object OnboardingTestTags {
 fun NavGraphBuilder.onboardingGraph(
     navController: NavController,
     onCompleted: () -> Unit,
-    // 012 알림 화면이 붙기 전까지는 Figma 210 테스트용 화면을 그린다. 뒤로 키는 [ReminderRoute]가 그린다.
-    reminderContent: @Composable (onDone: () -> Unit, onSkip: () -> Unit) -> Unit = { onDone, onSkip ->
-        ReminderScreen(onDone = onDone, onSkip = onSkip)
+    // 012 알림 화면이 붙기 전까지는 Figma 210 테스트용 화면을 그린다. 진행 막대·디오라마·뒤로 키는 [ReminderRoute]의 틀이 그린다.
+    reminderContent: ReminderContent = { onDone, onSkip, frame ->
+        ReminderScreen(onDone = onDone, onSkip = onSkip, frame = frame)
     },
     onExit: (() -> Unit)? = null,
 ) {

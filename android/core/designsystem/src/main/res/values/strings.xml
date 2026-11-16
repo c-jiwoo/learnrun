@@ -133,7 +133,7 @@
     <string name="time_meridiem_label">오전 오후</string>
     <string name="time_hour_label">시</string>
     <string name="time_minute_label">분</string>
-    <string name="time_tab_wheel">휠</string>
+    <string name="time_tab_wheel">고르기</string>
     <string name="time_tab_typing">직접 입력</string>
     <!-- 날짜 휠(LearnRunDateWheel) -->
     <string name="date_year_item">%1$d년</string>

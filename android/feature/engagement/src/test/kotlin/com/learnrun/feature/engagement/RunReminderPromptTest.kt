@@ -1,11 +1,13 @@
 package com.learnrun.feature.engagement
 
 import androidx.activity.ComponentActivity
+import androidx.compose.foundation.layout.Column
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import com.learnrun.core.designsystem.component.diorama.FIRST_RUN_REMINDER_BELL_TAG
 import com.learnrun.core.designsystem.theme.LearnRunTheme
 import com.learnrun.core.domain.common.DomainError
 import com.learnrun.core.domain.common.DomainResult
@@ -44,6 +46,21 @@ class RunReminderPromptTest {
 
         composeRule.onNodeWithText("러닝 알림을 받을까요?").assertIsDisplayed()
         composeRule.onNodeWithText("오전 7:00").assertIsDisplayed()
+        // 스위치 이름은 제목과 겹치지 않게 "알림 받기"이고, 아무것도 안 했을 때는 요일 안내 띠가 없다.
+        composeRule.onNodeWithText("알림 받기").assertIsDisplayed()
+        composeRule.onNodeWithText("요일을 하루 이상 골라 주세요").assertDoesNotExist()
+    }
+
+    // 켜기 전 기본값(오전 7:00)이 정해진 알림처럼 보이지 않게, 꺼져 있을 때는 시각 말풍선을 띄우지 않는다.
+    @Test
+    fun `알림을 켰을 때만 시각 말풍선을 띄운다`() {
+        show()
+
+        composeRule.onNodeWithTag(FIRST_RUN_REMINDER_BELL_TAG, useUnmergedTree = true).assertDoesNotExist()
+        composeRule.onNodeWithTag(RunReminderPromptTestTags.TOGGLE).performClick()
+        composeRule.onNodeWithTag(FIRST_RUN_REMINDER_BELL_TAG, useUnmergedTree = true).assertExists()
+        composeRule.onNodeWithTag(RunReminderPromptTestTags.TOGGLE).performClick()
+        composeRule.onNodeWithTag(FIRST_RUN_REMINDER_BELL_TAG, useUnmergedTree = true).assertDoesNotExist()
     }
 
     @Test
@@ -51,9 +68,11 @@ class RunReminderPromptTest {
         show()
 
         composeRule.onNodeWithTag(RunReminderPromptTestTags.TOGGLE).performClick()
+        // 켜기만 해서는 띠가 뜨지 않고 "다음"을 눌렀을 때 뜬다.
+        composeRule.onNodeWithText("요일을 하루 이상 골라 주세요").assertDoesNotExist()
         composeRule.onNodeWithTag(RunReminderPromptTestTags.NEXT).performClick()
 
-        composeRule.onNodeWithText("켜려면 요일을 하루 이상 골라 주세요").assertIsDisplayed()
+        composeRule.onNodeWithText("요일을 하루 이상 골라 주세요").assertIsDisplayed()
         assertEquals(0, repository.saves.size)
         assertEquals(0, permissionRequests)
         assertEquals(0, done)
@@ -105,7 +124,7 @@ class RunReminderPromptTest {
         composeRule.waitForIdle()
 
         assertEquals(0, done)
-        composeRule.onNodeWithText("저장하지 못했어요. 다시 해 주세요").assertIsDisplayed()
+        composeRule.onNodeWithText("저장하지 못했어요. 다시 눌러 주세요").assertIsDisplayed()
     }
 
     private fun show(permissionGranted: Boolean = true) {
@@ -120,6 +139,13 @@ class RunReminderPromptTest {
                     },
                     onDone = { done++ },
                     onSkip = { skipped++ },
+                    // 002 화면 틀 대역. 내용 아래에 버튼 칸을 둔다(실제 틀은 feature/onboarding `ReminderRoute`가 넘긴다).
+                    frame = { modifier, actions, content ->
+                        Column(modifier) {
+                            content()
+                            actions()
+                        }
+                    },
                 )
             }
         }

@@ -1,6 +1,7 @@
 package com.learnrun.feature.onboarding.frequency
 
 import androidx.activity.ComponentActivity
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertTextEquals
@@ -59,7 +60,7 @@ class FrequencyAndReminderTest {
             LearnRunTheme {
                 ReminderRoute(
                     viewModel = viewModel,
-                    reminderContent = { onDone, onSkip -> FakeReminderPrompt(onDone, onSkip) },
+                    reminderContent = { onDone, onSkip, frame -> frame(Modifier, {}) { FakeReminderPrompt(onDone, onSkip) } },
                     onCompleted = { completedCount++ },
                 )
             }
@@ -75,8 +76,9 @@ class FrequencyAndReminderTest {
         tag(FrequencyTestTags.COUNT).assertTextEquals("2")
         tag(FrequencyTestTags.MINUS).assertIsNotEnabled()
         tag(FrequencyTestTags.PLUS).assertIsEnabled()
-        // 기본값 2인데 3회를 권하는 설명이 나오면 안 된다(quickstart 3-1).
-        composeRule.onNodeWithText("일주일에 몇 번 달릴지 정해요.").assertExists()
+        // 제목과 같은 말인 설명은 두지 않고, 기본값 2인데 3회를 권하는 문구도 없다(quickstart 3-1).
+        composeRule.onNodeWithText("일주일에 몇 회 달릴까요?").assertExists()
+        composeRule.onNodeWithText("일주일에 몇 번 달릴지 정해요.").assertDoesNotExist()
         composeRule.onNodeWithText("3번을 권해요", substring = true).assertDoesNotExist()
     }
 
@@ -85,7 +87,7 @@ class FrequencyAndReminderTest {
         setFrequency(Experience.CURRENT)
 
         tag(FrequencyTestTags.COUNT).assertTextEquals("3")
-        composeRule.onNodeWithText("일주일에 몇 번 달릴지 정해요.").assertExists()
+        composeRule.onNodeWithText("일주일에 몇 회 달릴까요?").assertExists()
     }
 
     @Test

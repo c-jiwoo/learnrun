@@ -45,6 +45,21 @@ internal const val SEVEN_DAY_RUNS = """
     AND $COUNTS_TOWARD_TOTALS
 """
 
+// 기간 없는 집계 대상 run 조건(별칭 `r`). [SEVEN_DAY_RUNS]에서 기간만 뺀 것이다.
+internal const val ALL_TIME_RUNS = """
+    r.user_id = :userId AND r.ended_at IS NOT NULL AND $COUNTS_TOWARD_TOTALS
+"""
+
+/** 성장세 누적·몸 신호에 쓰는 run 한 행. 하위 표를 읽지 않고 필요한 열만 읽는다. */
+data class GrowthActivityRow(
+    val id: String,
+    @ColumnInfo(name = "start_local_date") val localDate: LocalDate,
+    @ColumnInfo(name = "distance_meters") val distanceMeters: Double,
+    @ColumnInfo(name = "moving_ms") val movingMs: Long,
+    @ColumnInfo(name = "cadence_valid") val cadenceValid: Boolean?,
+    @ColumnInfo(name = "promotion_applied") val promotionApplied: Boolean,
+)
+
 data class AlbumRunRow(
     val id: String,
     val localDate: LocalDate,
@@ -158,6 +173,15 @@ interface RecordsDao {
         from: LocalDate,
         to: LocalDate,
     ): Flow<List<SevenDayRunRow>>
+
+    // 최근 7일 요약과 같은 조건(무효 측정 제외)을 기간 없이 쓴다. 하위 표 없이 열만 읽는 읽기 전용 projection이다.
+    @Query(
+        """
+        SELECT r.id, r.start_local_date, r.distance_meters, r.moving_ms, r.cadence_valid, r.promotion_applied
+        FROM runs r WHERE $ALL_TIME_RUNS ORDER BY r.started_at, r.id
+    """,
+    )
+    fun observeGrowthActivity(userId: String): Flow<List<GrowthActivityRow>>
 
     @Transaction
     @Query("SELECT r.* FROM runs r WHERE $SEVEN_DAY_RUNS ORDER BY r.started_at, r.id")

@@ -62,7 +62,6 @@ fun ExperienceScreen(
         step = OnboardingStep.EXPERIENCE,
         scene = FirstRunScene.EXPERIENCE,
         title = stringResource(R.string.onboarding_experience_title),
-        message = stringResource(R.string.onboarding_experience_description),
         missing = state.missing,
         missingTag = ExperienceTestTags.MISSING,
         saveFailed = state.saveFailed,

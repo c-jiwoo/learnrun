@@ -458,12 +458,108 @@ class GrowthSeriesBuilderTest {
         assertEquals(listOf(4_000.0), fixed.points.map { it.value })
     }
 
+    @Test fun `stored journeys and the first stage goal pass through unchanged`() {
+        val bundle = RecordsScenarios.generate(RecordsScenario.DISTANCE_LINE).foundation
+        val stage = bundle.stageState!!
+        val ended = journey(JOURNEY_A, JourneyKind.EXTEND, ended = true)
+        val current = journey(JOURNEY_D, JourneyKind.REDUCE)
+        val result = builder.build(bundle.runs, bundle.measurements, stage, emptyList(), journeys = listOf(ended, current))
+        assertEquals(
+            GrowthJourney(ended.id, ended.kind, ended.axis, ended.fixedGoal, ended.startedAt, ended.endedAt),
+            result.journeys[JOURNEY_A],
+        )
+        assertEquals(
+            GrowthJourney(current.id, current.kind, current.axis, current.fixedGoal, current.startedAt, null),
+            result.journeys[JOURNEY_D],
+        )
+        assertEquals(GrowthStartGoal(stage.firstStageNumber, stage.firstStageGoal), result.startGoal)
+        assertTrue(builder.build(bundle.runs, bundle.measurements, null, emptyList()).journeys.isEmpty())
+        assertNull(builder.build(bundle.runs, bundle.measurements, null, emptyList()).startGoal)
+    }
+
+    @Test fun `journey bests keep the longest fixed time distance and the fastest finish per journey from challenge values only`() {
+        val longest = extendRun(1, FIXED_30, stored = 4_300.0, journeyId = JOURNEY_A)
+        val shorter = extendRun(2, FIXED_30, stored = 4_000.0, journeyId = JOURNEY_A)
+        val incomplete = extendRun(3, FIXED_30, journeyId = JOURNEY_A)
+        val calculating = extendRun(4, FIXED_30, calculating = true, journeyId = JOURNEY_A)
+        val otherJourney = extendRun(5, FIXED_30, stored = 3_800.0, journeyId = JOURNEY_B)
+        val noValues =
+            listOf(
+                extendRun(6, FIXED_30, journeyId = JOURNEY_C),
+                extendRun(7, FIXED_30, calculating = true, journeyId = JOURNEY_C),
+            )
+        val slow = reduceRun(10, NEW_RULE, movingMs = 1_800_000)
+        val fast = reduceRun(11, NEW_RULE, movingMs = 1_750_000)
+        // 같은 여정의 측정 완주가 더 빨라도 측정 점이라 최고 기록에 넣지 않는다.
+        val (assessmentRun, measurement) = distanceAssessment(12, NEW_RULE, 5_200.0)
+        val measured =
+            assessmentRun.copy(
+                start = assessmentRun.start.copy(journeyId = JOURNEY_D),
+                report =
+                    fast.report!!.copy(
+                        targetDistanceMeasurement =
+                            TargetDistanceMeasurement(
+                                assessmentRun.id,
+                                5_000.0,
+                                1_500_000,
+                                assessmentRun.startedAt,
+                                assessmentRun.startedAt,
+                                "fixture-009",
+                            ),
+                    ),
+            )
+        val runs = listOf(longest, shorter, incomplete, calculating, otherJourney, slow, fast, measured) + noValues
+        val result = builder.build(runs, listOf(measurement), null, emptyList())
+        val measuredPoint =
+            result.series
+                .flatMap { it.points }
+                .single { it.sourceRunId == measured.id && it.metric == GrowthMetric.RECORD_ACTUAL }
+        assertEquals(1_500_000.0, measuredPoint.value)
+        assertEquals(
+            mapOf(
+                JOURNEY_A to GrowthJourneyBest(GrowthMetric.FIXED_TIME_DISTANCE, 4_300.0),
+                JOURNEY_B to GrowthJourneyBest(GrowthMetric.FIXED_TIME_DISTANCE, 3_800.0),
+                JOURNEY_D to GrowthJourneyBest(GrowthMetric.RECORD_ACTUAL, 1_750_000.0),
+            ),
+            result.journeyBests,
+        )
+        assertFalse(JOURNEY_C in result.journeyBests)
+        assertTrue(builder.build(noValues, emptyList(), null, emptyList()).journeyBests.isEmpty())
+    }
+
+    @Test fun `fixed time distance carries the run distance only while the stored value is incomplete`() {
+        val stored = extendRun(1, FIXED_30, stored = 4_000.0)
+        val incomplete = extendRun(2, FIXED_30, movingMs = FIXED_30 - 60_000)
+        val calculating = extendRun(3, FIXED_30, calculating = true, movingMs = FIXED_30 - 60_000)
+        val result = builder.build(listOf(stored, incomplete, calculating), emptyList(), null, emptyList(), Axis.DURATION, null, FIXED_30)
+        val points = result.series.single { it.key.metric == GrowthMetric.FIXED_TIME_DISTANCE }.points
+        assertEquals(
+            listOf(GrowthValueState.VALUE, GrowthValueState.INCOMPLETE, GrowthValueState.CALCULATING),
+            points.map { it.valueState },
+        )
+        assertEquals(listOf(null, incomplete.tracking.distanceMeters, null), points.map { it.partialDistanceMeters })
+        assertNull(points[1].value)
+        val moving = result.series.single { it.key.metric == GrowthMetric.CHALLENGE_MOVING }.points
+        assertTrue(moving.all { it.partialDistanceMeters == null })
+    }
+
+    @Test fun `fixed time distance leaves partial distance empty when the run reached the fixed time but the stored row is missing`() {
+        val reached = extendRun(1, FIXED_30, movingMs = FIXED_30)
+        val over = extendRun(2, FIXED_30, movingMs = FIXED_30 + 120_000)
+        val result = builder.build(listOf(reached, over), emptyList(), null, emptyList(), Axis.DURATION, null, FIXED_30)
+        val points = result.series.single { it.key.metric == GrowthMetric.FIXED_TIME_DISTANCE }.points
+        assertEquals(listOf(GrowthValueState.INCOMPLETE, GrowthValueState.INCOMPLETE), points.map { it.valueState })
+        assertEquals(listOf(null, null), points.map { it.partialDistanceMeters })
+        assertTrue(points.all { it.value == null })
+    }
+
     private fun extendRun(
         day: Int,
         fixedDurationMs: Long,
         stored: Double? = null,
         calculating: Boolean = false,
         journeyId: Id = JOURNEY_A,
+        movingMs: Long? = null,
     ): RunRecord {
         val base =
             RecordsScenarios
@@ -501,6 +597,7 @@ class GrowthSeriesBuilderTest {
                 ),
             goalSnapshot = base.goalSnapshot.copy(goal = Goal(Axis.DURATION, durationMs = fixedDurationMs, distanceMeters = 4_600.0)),
             report = report,
+            tracking = movingMs?.let { base.tracking.copy(movingMs = it) } ?: base.tracking,
         )
     }
 

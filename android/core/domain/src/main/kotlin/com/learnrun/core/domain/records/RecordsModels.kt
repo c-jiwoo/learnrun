@@ -382,6 +382,11 @@ data class GrowthPoint(
     val journeyKind: JourneyKind? = null,
     /** run 시작 조건·측정 결과에 저장된 스테이지 규칙 버전. 거리 축 기록을 가르는 데만 쓴다. */
     val ruleVersion: String? = null,
+    /**
+     * 고정 시간을 못 채운(`INCOMPLETE`) 늘리기 도전이 멈출 때까지 달린 저장 거리(m). 성장 곡선에서 실패 점의 높이로만 쓰고,
+     * 고정 시간 안 거리([value])나 최고 기록·비교에는 쓰지 않는다.
+     */
+    val partialDistanceMeters: Double? = null,
 ) {
     val metric: GrowthMetric get() = seriesKey.metric
 }
@@ -407,6 +412,58 @@ data class GrowthView(
     val fixedDurationMs: Long? = null,
     val availableFixedDurationsMs: List<Long> = emptyList(),
     val journeyKinds: Map<Id, JourneyKind> = emptyMap(),
+    /** 저장된 여정. 목표를 바꾼 기록의 이전·새 목표와 이전 목표 화면 머리에 쓴다. */
+    val journeys: Map<Id, GrowthJourney> = emptyMap(),
+    /** 지금 사다리의 첫 스테이지 목표(004 `StageState.firstStageGoal`). 아직 도전 기록이 없을 때 출발점으로 보인다. */
+    val startGoal: GrowthStartGoal? = null,
+    /** 처음 달과 이번 달의 평균 페이스·케이던스. 저장된 run 값을 묶기만 한다. */
+    val bodySignals: GrowthBodySignals? = null,
+    /** 지금까지 달린 횟수·거리·승급 횟수. */
+    val totals: GrowthTotals? = null,
+    /**
+     * 여정별 최고 기록. 시간 고정(늘리기)은 고정 시간 안 거리의 최댓값(m), 거리 고정은 목표 거리 완주 시간의 최솟값(ms)이다.
+     * 저장된 기록 도전 값만 읽고, 값이 없는 여정은 키가 없다.
+     */
+    val journeyBests: Map<Id, GrowthJourneyBest> = emptyMap(),
+)
+
+data class GrowthJourneyBest(
+    val metric: GrowthMetric,
+    val value: Double,
+)
+
+data class GrowthJourney(
+    val id: Id,
+    val kind: JourneyKind,
+    val axis: Axis,
+    val fixedGoal: Goal,
+    val startedAt: Instant,
+    val endedAt: Instant?,
+)
+
+data class GrowthStartGoal(
+    val stageNumber: Int,
+    val goal: Goal,
+)
+
+/** 한 달의 평균. 페이스는 이동 시간 합 ÷ 거리 합, 케이던스는 유효 시간 가중 평균이다([SevenDaySummaryCalculator]). */
+data class GrowthMonthlyBody(
+    val month: YearMonth,
+    val paceSecPerKm: Double?,
+    val cadenceSpm: Double?,
+)
+
+/** [months]는 값이 있는 달을 오래된 순으로 최근 [GrowthBodySignalsCalculator.MAX_MONTHS]개까지 담는다. 선 그래프에 쓴다. */
+data class GrowthBodySignals(
+    val first: GrowthMonthlyBody,
+    val latest: GrowthMonthlyBody,
+    val months: List<GrowthMonthlyBody> = listOf(first, latest),
+)
+
+data class GrowthTotals(
+    val runCount: Int,
+    val totalMeters: Double,
+    val promotedCount: Int,
 )
 
 data class CumulativeDistanceCard(
