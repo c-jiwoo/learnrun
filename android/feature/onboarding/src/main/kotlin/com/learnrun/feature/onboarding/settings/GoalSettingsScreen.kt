@@ -6,6 +6,7 @@ import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -26,6 +27,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
@@ -55,6 +57,7 @@ import com.learnrun.core.designsystem.component.LearnRunToggleKey
 import com.learnrun.core.designsystem.component.diorama.SettingsKey
 import com.learnrun.core.designsystem.component.diorama.SettingsKeyTone
 import com.learnrun.core.designsystem.component.diorama.SettingsObjectKind
+import com.learnrun.core.designsystem.component.keycap
 import com.learnrun.core.designsystem.format.topicParticle
 import com.learnrun.core.designsystem.theme.LearnRunTheme
 import com.learnrun.core.domain.model.Axis
@@ -76,11 +79,14 @@ import com.learnrun.feature.onboarding.goal.GoalAxisInput
 import com.learnrun.feature.onboarding.goal.GoalError
 import com.learnrun.feature.onboarding.goal.GoalTestTags
 import com.learnrun.feature.onboarding.goal.GoalUiState
+import com.learnrun.feature.onboarding.goal.SettingsGoalInput
 import com.learnrun.feature.onboarding.goal.fixedGoalAxis
 import com.learnrun.feature.onboarding.goal.kmText
 import com.learnrun.feature.onboarding.goal.label
 import com.learnrun.feature.onboarding.goal.missingRequired
+import com.learnrun.feature.onboarding.goal.settingsMissingRequired
 import java.math.BigDecimal
+import java.math.RoundingMode
 import java.time.DayOfWeek
 import java.time.LocalDate
 import java.time.ZoneId
@@ -228,13 +234,20 @@ fun GoalSettingsScreen(
         onBack = onBack,
         backContentDescription = stringResource(R.string.settings_goal_back),
         modifier = modifier,
-        headerObject = if (showGoal) stopwatchOf(state.goal) else null,
+        headerObject = if (showGoal) goalObjectOf(state.goal) else null,
         bottomBar = {
             LearnRunKeycapButton(
                 text = stringResource(R.string.settings_goal_save),
                 onClick = goalActions.submit,
-                // 필수 칸(최종 목표를 넣었을 때의 고정값)이 비면 잠근다. 칸에 "필수"와 이유가 보인다(019 FR-005).
-                enabled = !state.saving && state.goal.missingRequired() == null,
+                // 운동 목표 화면은 필수 칸(고정값, 첫 측정 뒤에는 목표도)이 비면 잠근다(T199). 주간 빈도만 보는 화면은
+                // 목표 칸을 고칠 수 없어 온보딩 규칙(최종 목표를 넣었을 때의 고정값)만 본다(019 FR-005).
+                enabled =
+                    !state.saving &&
+                        if (showGoal) {
+                            !state.goal.settingsMissingRequired(state.targetRequired)
+                        } else {
+                            state.goal.missingRequired() == null
+                        },
                 modifier = Modifier.testTag(GoalSettingsTestTags.SAVE),
             )
         },
@@ -243,7 +256,7 @@ fun GoalSettingsScreen(
         if (showGoal) {
             AxisCard(state.goal, goalActions)
             // 위반 문구는 온보딩과 같이 입력 카드 안에 보인다.
-            GoalAxisInput(state.goal.axis?.fixedGoalAxis(), state.goal, goalActions)
+            GoalAxisInput(state.goal.axis?.fixedGoalAxis(), state.goal, goalActions, settingsGoalInput(state))
             state.recordSuggestionMs?.let { RecordSuggestion(it, onUseSuggestion) }
         } else {
             // 주간 빈도 화면에서도 저장하면 현재 목표를 같이 검사하므로 위반 문구를 보인다.
@@ -258,7 +271,7 @@ fun GoalSettingsScreen(
                 onIncrease = onIncrease,
             )
         }
-        if (showGoal) MeasurementCard(state, onReassess)
+        if (showGoal) MeasurementCard(onReassess)
         if (showFrequency && state.pending.isNotEmpty()) {
             PendingChanges(state.pending, enabled = !state.saving, onCancel = onCancel)
         }
@@ -473,6 +486,17 @@ private fun rangeText(range: JourneyGoalRange): String =
 // 분 단위 범위 값. 줄이기는 기록, 시간 버티기는 시간이다.
 private fun minutesOf(goal: Goal): Int = ((goal.targetTimeMs ?: goal.durationMs ?: 0L) / MS_PER_MINUTE).toInt()
 
+/** 목표 칸이 비었을 때 흐리게 보일 예상값. 측정이 없거나 고정값이 비어 환산하지 못하면 "–"다(T199). */
+@Composable
+private fun settingsGoalInput(state: GoalSettingsUiState): SettingsGoalInput {
+    val empty = stringResource(R.string.settings_goal_empty)
+    return SettingsGoalInput(
+        targetDistancePlaceholder = state.targetDistancePredictionMeters?.let { kmText(it) } ?: empty,
+        recordPlaceholder = state.recordPredictionMinutes?.toString() ?: empty,
+        targetRequired = state.targetRequired,
+    )
+}
+
 /** 거리 고정 목표 기록을 비웠을 때 보이는 예상 기록 참고값(FR-029). 누르면 분 단위로 목표 기록 칸에 넣는다. */
 @Composable
 private fun RecordSuggestion(
@@ -524,29 +548,18 @@ private fun Notice(
 private data class AxisOption(
     val axis: Axis,
     @param:StringRes val title: Int,
-    @param:StringRes val description: Int,
     @param:DrawableRes val icon: Int,
 )
 
-// 온보딩과 같은 시간 고정·거리 고정 두 개다(2026-11-09, FR-004). 이름·설명도 온보딩 카드와 같은 문구를 쓴다.
+// 온보딩과 같은 시간 고정·거리 고정 두 개다(2026-11-09, FR-004). 이름도 온보딩 카드와 같은 문구를 쓴다.
 private val axisOptions =
     listOf(
-        AxisOption(
-            Axis.DURATION,
-            R.string.onboarding_goal_card_duration,
-            R.string.onboarding_goal_howto_duration,
-            DesignR.drawable.ic_lucide_timer,
-        ),
-        AxisOption(
-            Axis.DISTANCE,
-            R.string.onboarding_goal_card_distance,
-            R.string.onboarding_goal_howto_distance,
-            DesignR.drawable.ic_lucide_route,
-        ),
+        AxisOption(Axis.DURATION, R.string.onboarding_goal_card_duration, DesignR.drawable.ic_lucide_timer),
+        AxisOption(Axis.DISTANCE, R.string.onboarding_goal_card_distance, DesignR.drawable.ic_lucide_route),
     )
 
 /**
- * 목표 종류 키 두 개를 한 줄에 두고, 고른 목표가 여정을 어떻게 바꾸는지 바로 아래에 보인다.
+ * "목표 설정" 카드. 목표 종류 키 두 개를 한 줄에 두고, 바로 아래 옅은 칸에 지금 값으로 "매일 30분 달리기"를 보인다(T199).
  * 예전 기록 줄이기는 거리 고정, 예전 체중 줄이기는 시간 고정으로 보인다([fixedGoalAxis]).
  */
 @Composable
@@ -555,7 +568,7 @@ private fun AxisCard(
     actions: GoalActions,
 ) {
     val spacing = LearnRunTheme.spacing
-    SectionCard(title = stringResource(R.string.settings_goal_axis_question)) {
+    SectionCard(title = stringResource(R.string.settings_goal_axis_title)) {
         Row(
             Modifier
                 .fillMaxWidth()
@@ -574,18 +587,67 @@ private fun AxisCard(
                 )
             }
         }
-        val selected = axisOptions.firstOrNull { it.axis == goal.axis?.fixedGoalAxis() }
-        AnimatedContent(targetState = selected, transitionSpec = { fadeIn() togetherWith fadeOut() }, label = "axisDescription") { option ->
-            if (option != null) {
-                Text(
-                    text = stringResource(option.description),
-                    style = LearnRunTheme.typography.caption,
-                    color = LearnRunTheme.colors.textSecondary,
-                    modifier = Modifier.padding(top = spacing.sm).testTag(GoalSettingsTestTags.AXIS_DESCRIPTION),
+        val axis = goal.axis?.fixedGoalAxis()?.takeIf { it == Axis.DURATION || it == Axis.DISTANCE }
+        AnimatedContent(targetState = axis, transitionSpec = { fadeIn() togetherWith fadeOut() }, label = "axisDescription") { shown ->
+            if (shown != null) {
+                // 축 키 아래 lip이 있어 키와 붙어 보이지 않게 lip 두께만큼 더 띄운다.
+                AxisDescription(
+                    text = axisDescription(shown, goal),
+                    modifier = Modifier.padding(top = spacing.lg + LearnRunTheme.elevation.choice.lip),
                 )
             }
         }
     }
+}
+
+/** "매일 30분 달리기"·"매일 5km 달리기". 값과 단위만 굵은 주요 글자색이고, 값이 비면 "–"를 쓴다. km는 소수 첫째 자리까지 보인다. */
+@Composable
+private fun axisDescription(
+    axis: Axis,
+    goal: GoalUiState,
+): AnnotatedString {
+    val empty = stringResource(R.string.settings_goal_empty)
+    val value =
+        if (axis == Axis.DURATION) {
+            stringResource(R.string.settings_goal_howto_minutes, goal.durationMinutes.ifBlank { empty })
+        } else {
+            stringResource(R.string.settings_goal_howto_km, goal.distanceKm.toBigDecimalOrNull()?.let(::oneDecimalKm) ?: empty)
+        }
+    val sentence = stringResource(R.string.settings_goal_howto, value)
+    val start = sentence.indexOf(value)
+    val typography = LearnRunTheme.typography
+    val strong = SpanStyle(fontWeight = typography.numberMedium.fontWeight, color = LearnRunTheme.colors.primaryText)
+    return buildAnnotatedString {
+        append(sentence)
+        if (start >= 0) addStyle(strong, start, start + value.length)
+    }
+}
+
+// 21.0975 → 21.1, 5 → 5. 칸 값은 그대로 두고 보여 줄 때만 줄인다.
+private fun oneDecimalKm(km: BigDecimal): String = km.setScale(1, RoundingMode.HALF_UP).stripTrailingZeros().toPlainString()
+
+/** [LearnRunInsetTile] 모양(inset 모서리, 얇은 cardLip)에 옅은 `surfaceTint` 면을 깐 설명 칸. */
+@Composable
+private fun AxisDescription(
+    text: AnnotatedString,
+    modifier: Modifier = Modifier,
+) {
+    val colors = LearnRunTheme.colors
+    val spacing = LearnRunTheme.spacing
+    val shape = LearnRunTheme.shapes.inset
+    Text(
+        text = text,
+        style = LearnRunTheme.typography.body,
+        color = colors.textStrong,
+        modifier =
+            modifier
+                .fillMaxWidth()
+                .keycap(shape, colors.cardLip, LearnRunTheme.elevation.iconKey)
+                .clip(shape)
+                .background(colors.surfaceTint)
+                .padding(horizontal = spacing.md, vertical = spacing.sm)
+                .testTag(GoalSettingsTestTags.AXIS_DESCRIPTION),
+    )
 }
 
 @Composable
@@ -682,18 +744,11 @@ private fun FrequencyCard(
     }
 }
 
-/** 실력 측정(003 재측정) 진입. 마지막 유효 측정의 날짜와 이어 달린 시간을 함께 보인다. */
+/** 실력 재측정(003 재측정) 진입. 제목만 둔다(T199). */
 @Composable
-private fun MeasurementCard(
-    state: GoalSettingsUiState,
-    onReassess: () -> Unit,
-) {
+private fun MeasurementCard(onReassess: () -> Unit) {
     val colors = LearnRunTheme.colors
     val spacing = LearnRunTheme.spacing
-    val last = state.snapshot?.lastValidMeasurement
-    // 유효한 측정이 없으면 날짜·시간 안내 없이 제목만 둔다.
-    val date = last?.measuredAt?.atZone(ZoneId.systemDefault())?.toLocalDate()
-    val minutes = last?.sustainedMs?.div(MS_PER_MINUTE)?.toInt()
     LearnRunCard(
         Modifier
             .fillMaxWidth()
@@ -703,20 +758,12 @@ private fun MeasurementCard(
     ) {
         Row(horizontalArrangement = Arrangement.spacedBy(spacing.md), verticalAlignment = Alignment.CenterVertically) {
             SettingsKey(icon = DesignR.drawable.ic_lucide_target, tone = SettingsKeyTone.PRIMARY, size = LearnRunTheme.sizes.roundButton)
-            Column(Modifier.weight(1f)) {
-                Text(
-                    text = stringResource(R.string.settings_goal_measurement),
-                    style = LearnRunTheme.typography.title,
-                    color = colors.textPrimary,
-                )
-                if (date != null && minutes != null) {
-                    Text(
-                        text = stringResource(R.string.settings_goal_measurement_note, date.monthValue, date.dayOfMonth, minutes),
-                        style = LearnRunTheme.typography.caption,
-                        color = colors.textSecondary,
-                    )
-                }
-            }
+            Text(
+                text = stringResource(R.string.settings_goal_measurement),
+                style = LearnRunTheme.typography.title,
+                color = colors.textPrimary,
+                modifier = Modifier.weight(1f),
+            )
             Icon(
                 painter = painterResource(DesignR.drawable.ic_lucide_chevron_right),
                 contentDescription = null,
@@ -813,16 +860,17 @@ private fun PendingChanges(
     }
 }
 
-/** 머리 소품 스톱워치. 시간 목표는 분을, 거리·기록 목표는 거리를 띄운다. */
+/**
+ * 머리 소품. 시간 고정은 분을 띄운 스톱워치, 거리 고정은 km를 띄운 결승 깃발이다(T198·T199).
+ * 값이 비어도 단위는 넘긴다. 소품이 숫자 자리에 "–"를 그리고 단위를 그대로 보인다.
+ */
 @Composable
-private fun stopwatchOf(goal: GoalUiState): SettingsObjectKind.Stopwatch {
+private fun goalObjectOf(goal: GoalUiState): SettingsObjectKind {
     val minutes = stringResource(R.string.settings_goal_unit_minutes)
     val km = stringResource(R.string.settings_goal_unit_km)
-    // 목표 값이 비어 있으면 단위도 비운다(단위만 떠 있지 않게).
     return when (goal.axis?.fixedGoalAxis()) {
-        Axis.DURATION -> SettingsObjectKind.Stopwatch(goal.durationMinutes, minutes.takeIf { goal.durationMinutes.isNotBlank() }.orEmpty())
-        Axis.DISTANCE, Axis.RECORD -> SettingsObjectKind.Stopwatch(goal.distanceKm, km.takeIf { goal.distanceKm.isNotBlank() }.orEmpty())
-        Axis.WEIGHT, null -> SettingsObjectKind.Stopwatch("", "")
+        Axis.DISTANCE, Axis.RECORD -> SettingsObjectKind.FinishFlag(goal.distanceKm, km)
+        Axis.DURATION, Axis.WEIGHT, null -> SettingsObjectKind.Stopwatch(goal.durationMinutes, minutes)
     }
 }
 

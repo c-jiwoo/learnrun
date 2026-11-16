@@ -158,6 +158,9 @@ data class GoalSettingsUiState(
     val canDecrease: Boolean get() = loaded && weeklyFrequency > OnboardingRules.WEEKLY_FREQUENCY.first
     val canIncrease: Boolean get() = loaded && weeklyFrequency < OnboardingRules.WEEKLY_FREQUENCY.last
 
+    /** 목표 거리·목표 기록이 필수인지. 유효 측정이 있을 때(첫 측정 뒤)만 필수이고, 그 전에는 온보딩처럼 비워도 된다(T199). */
+    val targetRequired: Boolean get() = snapshot?.lastValidMeasurement != null
+
     /**
      * 거리 고정 목표 기록을 비웠을 때만 마지막 유효 측정의 예상 기록을 참고값으로 보여 준다(T080, FR-029).
      * 고정 거리를 비웠으면 5km로 본다(FR-028).
@@ -169,6 +172,24 @@ data class GoalSettingsUiState(
             }
             val distance = goal.toFixedGoalInput().distanceMeters ?: OnboardingRules.DEFAULT_FIXED_DISTANCE_METERS
             return RecordGoalSuggestion.suggest(snapshot?.lastValidMeasurement, distance)
+        }
+
+    /** 목표 기록 칸이 비었을 때 흐리게 보일 예상 기록(분). 지금 고정 거리로 환산한다([GoalPrediction]). */
+    val recordPredictionMinutes: Long?
+        get() {
+            val meters =
+                goal.distanceKm
+                    .toBigDecimalOrNull()
+                    ?.movePointRight(3)
+                    ?.toDouble()
+            return GoalPrediction.recordMinutes(snapshot?.lastValidMeasurement, meters)
+        }
+
+    /** 목표 거리 칸이 비었을 때 흐리게 보일 예상 거리(m). 지금 고정 시간으로 환산한다([GoalPrediction]). */
+    val targetDistancePredictionMeters: Double?
+        get() {
+            val ms = goal.durationMinutes.toLongOrNull()?.let { it * 60_000L }
+            return GoalPrediction.targetDistanceMeters(snapshot?.lastValidMeasurement, ms)
         }
 }
 
