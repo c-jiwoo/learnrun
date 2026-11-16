@@ -14,7 +14,8 @@ import javax.inject.Singleton
 
 /**
  * 012 하루 한 번 달리기 알림(research R8·R10, T054). 채널 `run_reminder_v2`("러닝 알림", 높은 중요도라 상단 팝업으로 뜬다)에 한 건만 띄운다.
- * 알림 어디를 눌러도 앱을 열어 005 달리기 시작 화면으로 간다(FR-018). 돌아보기는 본문에만 넣고 action button은 두지 않는다.
+ * 제목은 앱 이름, 본문은 그날의 달리기 문구다. 제목만 두면 삼성 알림창에서 펼쳤을 때 아래가 비어 글자가 위로 몰린다.
+ * 돌아보기는 펼쳤을 때만 문구 다음 줄에 붙인다. 알림 어디를 눌러도 앱을 열어 005 달리기 시작 화면으로 간다(FR-018). action button은 두지 않는다.
  * core:data는 화면을 모르므로 런처 intent에 [EXTRA_OPEN_PRERUN]을 실어 app의 MainActivity가 받는다(006 RunNotification 방식).
  */
 @Singleton
@@ -43,16 +44,17 @@ class ReminderNotifications
 
         @Suppress("MissingPermission")
         fun show(
-            title: String,
-            body: String?,
+            message: String,
+            lookback: String?,
         ) {
             ensureChannel()
             val notification =
                 NotificationCompat
                     .Builder(context, CHANNEL_ID)
                     .setSmallIcon(R.drawable.ic_engagement_reminder)
-                    .setContentTitle(title)
-                    .apply { body?.let { setContentText(it) } }
+                    .setContentTitle(context.applicationInfo.loadLabel(context.packageManager))
+                    .setContentText(message)
+                    .apply { lookback?.let { setStyle(NotificationCompat.BigTextStyle().bigText("$message\n$it")) } }
                     .setContentIntent(openPreRun())
                     .setAutoCancel(true)
                     .setPriority(NotificationCompat.PRIORITY_HIGH)

@@ -156,6 +156,7 @@ Epic: S15P31E104-241
 - [x] T081 (T057 변경) `RescheduleReceiver`의 `@AndroidEntryPoint`를 빼고 Hilt Application일 때만 EntryPoint로 예약기를 꺼낸다. 시각·시간대 변경 broadcast가 Hilt가 아닌 Robolectric 테스트 Application에도 들어와 004 `ClockTickerTest`·`ObserveTodayRunPlanTest`가 깨졌다 (android/core/data/src/main/kotlin/com/learnrun/core/data/engagement/reminder/RescheduleReceiver.kt)
 - [x] T058 [US3] 알림 진입 → 005 시작 화면 연결. 006 진행 중 알림처럼 URI 딥링크 대신 런처 intent extra(`ReminderNotifications.EXTRA_OPEN_PRERUN`)를 MainActivity가 받아 `openPreRunSignal`로 NavHost에 넘긴다. 로그인 전·진행 중 러닝이 있으면 움직이지 않는다 (android/app/src/main/kotlin/com/learnrun/app/navigation/LearnRunNavHost.kt)
 - [x] T059 [US3] 서버 `POST /me/reminder-logs:sync`(append, PK userId·deviceId·localDate·firedAt)와 `notification_settings.lastSentOn` max 갱신 구현. 앱이 기록을 올리는 `ReminderLogSyncPart`(012 동기화 마지막 단계) 포함 (server/src/main/java/com/learnrun/engagement/notification/ReminderLogController.java)
+- [x] T105 [US3] 러닝 알림 제목을 앱 이름으로, 본문을 그날 문구로 바꾸고, 돌아보기는 `BigTextStyle`로 펼쳤을 때만 문구 다음 줄에 보인다. Robolectric 테스트에서 contentTitle·contentText·bigText를 확인한다 (T054·T056 변경) (android/core/data/src/main/kotlin/com/learnrun/core/data/engagement/reminder/ReminderNotifications.kt, android/core/data/src/test/kotlin/com/learnrun/core/data/engagement/reminder/ReminderAlarmRobolectricTest.kt) (S15P31E104-658)
 
 **Checkpoint**: 로컬 알람·발송 조건·돌아보기 문구·시작 화면 딥링크가 동작한다
 
@@ -196,6 +197,7 @@ Epic: S15P31E104-241
 - [x] T102 [US4] 시간 입력 시트의 스크롤 안쪽에 키캡 그림자 여유를 확보해 확인 버튼 아래가 잘리지 않게 한다. 키보드 표시 전후 실기기 화면을 확인한다 (T101 변경) (S15P31E104-631)
 - [x] T103 [US4] MR 리뷰의 시간 입력 미완성 복구·활성화 대기 중 입력 규칙·저장 후 관찰값 불일치 처리를 수정하고 꺼짐 요일 접근성 안내와 경계 상황 회귀 테스트를 보완한다 (T099·T101 변경) (S15P31E104-631)
 - [x] T104 [US4] Clarifications의 옛 요일 초기화 결정을 현재 선택 유지·복원 정책으로 개정하고 화면 대응표의 과거 정책에 대체 이력을 명시해 문서 모순을 없앤다 (T095 변경) (S15P31E104-631)
+- [x] T106 [US4] "이렇게 와요" 미리보기를 실제 알림처럼 그린다. 앱 이름은 "LearnRun", 아이콘은 LR 앱 로고(`learnrun_logo`), 시각은 앱 이름 바로 옆에 둔다. 문구·돌아보기 줄은 그대로 둔다 (T068 변경) (android/feature/engagement/src/main/kotlin/com/learnrun/feature/engagement/settings/NotificationSettingsScreen.kt, android/feature/engagement/src/main/res/values/strings.xml) (S15P31E104-658)
 
 **Checkpoint**: 알림 설정·미리보기·온보딩 알림 단계·재예약·알림 기기 전환이 동작한다
 
