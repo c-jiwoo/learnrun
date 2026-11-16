@@ -266,21 +266,11 @@ private fun OptionalItem(
     val rotation by animateFloatAsState(if (expanded) HALF_TURN else 0f, LearnRunTheme.motion.medium.tween(), label = "chevron")
     val stateText = stringResource(if (expanded) R.string.signup_consent_expanded else R.string.signup_consent_collapsed)
     LearnRunCard(modifier.fillMaxWidth().testTag(SignupConsentTestTags.item(kind)), contentPadding = PaddingValues(spacing.lg)) {
+        // 스위치와 펼치기 영역을 형제로 둬 스크린리더에서 스위치 토글과 펼치기가 따로 잡히게 한다.
         Row(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(spacing.md),
-            modifier =
-                Modifier
-                    .fillMaxWidth()
-                    .clickable(role = Role.Button) { expanded = !expanded }
-                    .semantics {
-                        stateDescription = stateText
-                        if (expanded) {
-                            collapse { true.also { expanded = false } }
-                        } else {
-                            expand { true.also { expanded = true } }
-                        }
-                    }.testTag(SignupConsentTestTags.TRAINING_HEADER),
+            modifier = Modifier.fillMaxWidth(),
         ) {
             LearnRunSwitch(
                 checked = agreed,
@@ -288,19 +278,36 @@ private fun OptionalItem(
                 enabled = document != null,
                 modifier = Modifier.testTag(SignupConsentTestTags.checkbox(kind)),
             )
-            Text(
-                text = stringResource(R.string.signup_consent_training_title),
-                style = LearnRunTheme.typography.title,
-                color = colors.textPrimary,
-                modifier = Modifier.weight(1f),
-            )
-            LearnRunRequirementTag(text = stringResource(R.string.signup_consent_optional), required = false)
-            Icon(
-                painter = painterResource(DesignR.drawable.ic_lucide_chevron_down),
-                contentDescription = null,
-                tint = colors.textSecondary,
-                modifier = Modifier.size(LearnRunTheme.sizes.iconSmall).rotate(rotation),
-            )
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(spacing.md),
+                modifier =
+                    Modifier
+                        .weight(1f)
+                        .clickable(role = Role.Button) { expanded = !expanded }
+                        .semantics {
+                            stateDescription = stateText
+                            if (expanded) {
+                                collapse { true.also { expanded = false } }
+                            } else {
+                                expand { true.also { expanded = true } }
+                            }
+                        }.testTag(SignupConsentTestTags.TRAINING_HEADER),
+            ) {
+                Text(
+                    text = stringResource(R.string.signup_consent_training_title),
+                    style = LearnRunTheme.typography.title,
+                    color = colors.textPrimary,
+                    modifier = Modifier.weight(1f),
+                )
+                LearnRunRequirementTag(text = stringResource(R.string.signup_consent_optional), required = false)
+                Icon(
+                    painter = painterResource(DesignR.drawable.ic_lucide_chevron_down),
+                    contentDescription = null,
+                    tint = colors.textSecondary,
+                    modifier = Modifier.size(LearnRunTheme.sizes.iconSmall).rotate(rotation),
+                )
+            }
         }
         AnimatedVisibility(visible = expanded) {
             OptionalTerms(Modifier.padding(top = spacing.sm).testTag(SignupConsentTestTags.TRAINING_TERMS))

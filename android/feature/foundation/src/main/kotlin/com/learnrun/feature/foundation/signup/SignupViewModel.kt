@@ -243,6 +243,22 @@ class SignupViewModel(
         }
     }
 
+    /** 바뀐 동의 문구를 받아 보여 주고 체크가 꺼진 이유를 알린다. 받지 못하면 "다시 시도"가 이 일을 다시 한다. */
+    private suspend fun loadChangedDocuments() {
+        when (val result = consentDocuments.load()) {
+            is DomainResult.Success -> {
+                mutableState.update { it.copy(documents = result.value, problem = SignupProblem.CONSENT_CHANGED) }
+            }
+
+            is DomainResult.Failure -> {
+                lastAction = ::retryChangedDocuments
+                fail(result.error)
+            }
+        }
+    }
+
+    private fun retryChangedDocuments() = launchAction(::retryChangedDocuments) { loadChangedDocuments() }
+
     fun setAiFeedbackAgreed(agreed: Boolean) =
         mutableState.update {
             it.copy(aiFeedbackAgreed = agreed, problem = it.problem.takeUnless { p -> agreed && p == SignupProblem.CONSENT_CHANGED })
@@ -362,16 +378,7 @@ class SignupViewModel(
             // loadDocuments()를 부르면 바로 끝나 옛 버전이 남으므로, 여기서 바로 받는다. 체크는 끄고 꺼진 이유를 알린다.
             error is DomainError.Conflict && error.code == CONSENT_VERSION_CHANGED -> {
                 mutableState.update { it.copy(aiFeedbackAgreed = false, trainingAgreed = false) }
-                when (val result = consentDocuments.load()) {
-                    is DomainResult.Success -> {
-                        mutableState.update { it.copy(documents = result.value, problem = SignupProblem.CONSENT_CHANGED) }
-                    }
-
-                    is DomainResult.Failure -> {
-                        lastAction = ::loadDocuments
-                        fail(result.error)
-                    }
-                }
+                loadChangedDocuments()
             }
 
             else -> {

@@ -250,6 +250,24 @@ class SignupViewModelTest {
     }
 
     @Test
+    fun `바뀐 동의 문구를 못 받았다가 다시 시도해 받으면 체크가 꺼진 이유를 알린다`() {
+        val vm = viewModel()
+        vm.toConsentStep()
+        documents.aiVersion = "v4"
+        documents.fail = DomainError.Offline
+        auth.nextFailure = DomainError.Conflict("CONSENT_VERSION_CHANGED")
+        vm.submitConsent()
+        assertEquals(SignupProblem.OFFLINE, vm.state.value.problem)
+        assertFalse(vm.state.value.aiFeedbackAgreed)
+
+        documents.fail = null
+        vm.retry()
+        assertEquals(SignupProblem.CONSENT_CHANGED, vm.state.value.problem)
+        val reloaded = vm.state.value.documents
+        assertEquals("v4", reloaded.single { it.kind == ConsentKind.AI_FEEDBACK }.textVersion)
+    }
+
+    @Test
     fun `동의 문구를 못 받으면 이유와 재시도를 보여 준다`() {
         documents.fail = DomainError.Offline
         val vm = viewModel()

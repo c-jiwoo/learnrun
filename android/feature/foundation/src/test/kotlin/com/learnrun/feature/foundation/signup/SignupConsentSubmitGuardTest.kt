@@ -6,6 +6,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.state.ToggleableState
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertIsEnabled
@@ -15,6 +16,7 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performSemanticsAction
 import com.learnrun.core.designsystem.theme.LearnRunTheme
 import com.learnrun.core.domain.model.consent.ConsentKind
 import org.junit.Assert.assertEquals
@@ -131,6 +133,28 @@ class SignupConsentSubmitGuardTest {
         composeRule.onNodeWithTag(SignupConsentTestTags.TRAINING_TERMS, useUnmergedTree = true).performClick()
         composeRule.waitForIdle()
         composeRule.onNodeWithTag(SignupConsentTestTags.TRAINING_TERMS, useUnmergedTree = true).assertExists()
+    }
+
+    @Test
+    fun `스크린리더에서 선택 동의 스위치와 펼치기가 따로 잡힌다`() {
+        toConsent()
+        composeRule
+            .onNodeWithTag(SignupConsentTestTags.checkbox(ConsentKind.TRAINING))
+            .assert(SemanticsMatcher.keyIsDefined(SemanticsProperties.ToggleableState))
+            .assert(SemanticsMatcher.keyIsDefined(SemanticsActions.OnClick))
+        composeRule
+            .onNodeWithTag(SignupConsentTestTags.TRAINING_HEADER)
+            .assert(SemanticsMatcher.keyNotDefined(SemanticsProperties.ToggleableState))
+            .assert(SemanticsMatcher.keyIsDefined(SemanticsActions.Expand))
+
+        composeRule
+            .onNodeWithTag(SignupConsentTestTags.checkbox(ConsentKind.TRAINING))
+            .performSemanticsAction(SemanticsActions.OnClick)
+        composeRule.waitForIdle()
+        composeRule
+            .onNodeWithTag(SignupConsentTestTags.checkbox(ConsentKind.TRAINING))
+            .assert(SemanticsMatcher.expectValue(SemanticsProperties.ToggleableState, ToggleableState.On))
+        composeRule.onNodeWithTag(SignupConsentTestTags.TRAINING_TERMS).assertDoesNotExist()
     }
 
     @Test
