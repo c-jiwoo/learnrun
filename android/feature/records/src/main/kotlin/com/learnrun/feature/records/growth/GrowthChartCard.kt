@@ -304,7 +304,7 @@ private fun valueRuns(shown: List<GrowthPoint>): List<List<Int>> {
     return runs
 }
 
-/** 고른 점 위의 말풍선. "10/13  3.95km  [통과]". 카드 가장자리에서는 안쪽으로 밀고 꼬리만 점을 가리킨다. */
+/** 고른 점 위의 말풍선. "10.13  3.95km  [통과]". 카드 가장자리에서는 안쪽으로 밀고 꼬리만 점을 가리킨다. */
 @Composable
 private fun GrowthPointTooltip(
     axis: Axis,

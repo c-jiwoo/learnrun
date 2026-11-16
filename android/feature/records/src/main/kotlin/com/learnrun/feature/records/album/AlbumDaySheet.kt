@@ -270,7 +270,8 @@ private fun RunRow(
                         runTitle(detail),
                         style = LearnRunTheme.typography.title,
                         color = LearnRunTheme.colors.textPrimary,
-                        maxLines = 1,
+                        // "늘리기 여정 스테이지 5 · 기록 유지"처럼 길어지면 잘리지 않게 두 줄까지 쓴다.
+                        maxLines = 2,
                         modifier = Modifier.weight(1f, fill = false),
                     )
                     detail?.verdict?.let { LearnRunStatusPill(stringResource(verdictTextRes(it)), tone = verdictTone(it), small = true) }

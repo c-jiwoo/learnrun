@@ -173,7 +173,7 @@
     <string name="growth_month_day">%1$d월 %2$d일</string>
     <string name="growth_month">%1$d월</string>
     <string name="growth_unit_km">km</string>
-    <string name="growth_unit_times">번</string>
+    <string name="growth_unit_times">회</string>
     <string name="growth_km">%1$skm</string>
     <string name="growth_minutes_seconds">%1$d분 %2$d초</string>
     <string name="growth_seconds">%1$d초</string>

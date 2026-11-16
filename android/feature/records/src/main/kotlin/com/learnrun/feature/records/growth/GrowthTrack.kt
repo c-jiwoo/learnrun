@@ -87,7 +87,7 @@ internal fun paceMark(secondsPerKm: Double): String {
     return String.format(Locale.US, "%d'%02d\"", total / SECONDS_PER_MINUTE, total % SECONDS_PER_MINUTE)
 }
 
-internal fun shortDate(date: LocalDate): String = "${date.monthValue}/${date.dayOfMonth}"
+internal fun shortDate(date: LocalDate): String = "${date.monthValue}.${date.dayOfMonth}"
 
 internal fun dotDate(date: LocalDate): String = "${date.monthValue}.${date.dayOfMonth}"
 
