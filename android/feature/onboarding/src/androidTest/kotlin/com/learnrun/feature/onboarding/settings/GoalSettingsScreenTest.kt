@@ -137,7 +137,7 @@ class GoalSettingsScreenTest {
     fun axisDescriptionFollowsValueAndShowsDashWhenBlank() {
         open()
         tag(GoalTestTags.DURATION_INPUT).performTextReplacement("")
-        tag(GoalSettingsTestTags.AXIS_DESCRIPTION).assertTextEquals("매일 –분 달리기")
+        tag(GoalSettingsTestTags.AXIS_DESCRIPTION).assertTextEquals("매일 – 분 달리기")
 
         tag(GoalSettingsTestTags.axis(Axis.DISTANCE)).performClick()
         tag(GoalTestTags.preset(21_097.5)).performClick()

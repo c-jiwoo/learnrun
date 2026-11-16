@@ -4,6 +4,7 @@ import androidx.annotation.DrawableRes
 import androidx.annotation.StringRes
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -24,6 +25,8 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
@@ -218,6 +221,8 @@ fun GoalSettingsScreen(
     val spacing = LearnRunTheme.spacing
     val showGoal = section != GoalSettingsSection.WEEKLY_FREQUENCY
     val showFrequency = section != GoalSettingsSection.GOAL
+    // 칸 밖 빈 곳을 누르면 초점을 풀어 키패드를 내리고 커서도 지운다(2026-11-16 사용자 결정).
+    val focusManager = LocalFocusManager.current
     LearnRunSettingsPage(
         title =
             stringResource(
@@ -229,7 +234,7 @@ fun GoalSettingsScreen(
             ),
         onBack = onBack,
         backContentDescription = stringResource(R.string.settings_goal_back),
-        modifier = modifier,
+        modifier = modifier.pointerInput(Unit) { detectTapGestures(onTap = { focusManager.clearFocus() }) },
         headerObject = if (showGoal) goalObjectOf(state.goal) else null,
         bottomBar = {
             LearnRunKeycapButton(
@@ -605,11 +610,13 @@ private fun axisDescription(
     goal: GoalUiState,
 ): AnnotatedString {
     val empty = stringResource(R.string.settings_goal_empty)
+    // 값이 비면 대시와 단위 사이를 띄워 "– 분", "– km"로 쓴다(숫자일 때는 "10분", "5km"처럼 붙인다).
+    val emptyValue = "$empty "
     val value =
         if (axis == Axis.DURATION) {
-            stringResource(R.string.settings_goal_howto_minutes, goal.durationMinutes.ifBlank { empty })
+            stringResource(R.string.settings_goal_howto_minutes, goal.durationMinutes.ifBlank { emptyValue })
         } else {
-            stringResource(R.string.settings_goal_howto_km, goal.distanceKm.toBigDecimalOrNull()?.let(::oneDecimalKm) ?: empty)
+            stringResource(R.string.settings_goal_howto_km, goal.distanceKm.toBigDecimalOrNull()?.let(::oneDecimalKm) ?: emptyValue)
         }
     val sentence = stringResource(R.string.settings_goal_howto, value)
     val start = sentence.indexOf(value)
