@@ -144,7 +144,7 @@
     <string name="settings_goal_reserve">변경 예약하기</string>
     <string name="settings_goal_axis_title">목표 설정</string>
     <!-- 축 아래 설명 칸. %1$s는 굵게 쓰는 값(settings_goal_howto_minutes·settings_goal_howto_km)이다. -->
-    <string name="settings_goal_howto">%1$s 달리기</string>
+    <string name="settings_goal_howto">매번 %1$s 달리기</string>
     <string name="settings_goal_howto_minutes">%1$s분</string>
     <string name="settings_goal_howto_km">%1$skm</string>
     <!-- 값이 비었을 때 숫자 자리에 쓰는 대시. -->

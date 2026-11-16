@@ -603,7 +603,7 @@ private fun AxisCard(
     }
 }
 
-/** "30분 달리기"·"5km 달리기". 값과 단위만 굵은 주요 글자색이고, 값이 비면 "–"를 쓴다. km는 소수 첫째 자리까지 보인다. */
+/** "매번 30분 달리기"·"매번 5km 달리기". 값과 단위만 굵은 주요 글자색이고, 값이 비면 "–"를 쓴다. km는 소수 첫째 자리까지 보인다. */
 @Composable
 private fun axisDescription(
     axis: Axis,
