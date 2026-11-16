@@ -34,6 +34,8 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Preview
@@ -340,7 +342,12 @@ private fun OnboardingOptionalField(
         isError = missing,
         inputFilter = filter,
         keyboardOptions = KeyboardOptions(keyboardType = if (decimal) KeyboardType.Decimal else KeyboardType.Number),
-        modifier = Modifier.fillMaxWidth().snapOnFocusLost(onFocusLost).testTag(tag),
+        modifier =
+            Modifier
+                .fillMaxWidth()
+                .snapOnFocusLost(onFocusLost)
+                .fieldName(stringResource(title))
+                .testTag(tag),
         minHeight = LearnRunTheme.sizes.touchTarget,
     )
     when {
@@ -421,6 +428,7 @@ private fun DistanceInput(
             onChange = actions.changeDistance,
             placeholder = R.string.onboarding_goal_distance_placeholder,
             unit = R.string.onboarding_goal_distance_unit,
+            name = R.string.onboarding_goal_distance_label,
             tag = GoalTestTags.DISTANCE_INPUT,
             filter = DISTANCE_FILTER,
             decimal = true,
@@ -465,6 +473,7 @@ private fun RecordTimeInput(
             },
             placeholder = R.string.onboarding_goal_record_placeholder,
             unit = R.string.onboarding_goal_record_unit,
+            name = R.string.onboarding_goal_record_label,
             tag = GoalTestTags.RECORD_MINUTES,
             filter = RECORD_MINUTES_FILTER,
             modifier = Modifier.fillMaxWidth(),
@@ -482,10 +491,15 @@ private fun RecordTimeInput(
     }
 }
 
+/**
+ * 숫자 입력 칸. 칸 이름은 칸 위 [FieldHeader]가 그리므로, 칸에는 접근성 이름으로 [name]을 붙여 화면 낭독기가
+ * "목표 기록, 30 분, 편집 상자"처럼 무엇을 넣는 칸인지 읽게 한다.
+ */
 @Composable
 private fun NumberField(
     value: String,
     onChange: (String) -> Unit,
+    @StringRes name: Int,
     tag: String,
     filter: TextInputFilter,
     modifier: Modifier = Modifier,
@@ -502,9 +516,12 @@ private fun NumberField(
         isError = isError,
         inputFilter = filter,
         keyboardOptions = KeyboardOptions(keyboardType = if (decimal) KeyboardType.Decimal else KeyboardType.Number),
-        modifier = modifier.testTag(tag),
+        modifier = modifier.fieldName(stringResource(name)).testTag(tag),
     )
 }
+
+/** 칸 위에 따로 그린 칸 이름을 입력 칸의 접근성 이름으로 붙인다. */
+private fun Modifier.fieldName(name: String): Modifier = semantics { contentDescription = name }
 
 @Composable
 private fun Hint(

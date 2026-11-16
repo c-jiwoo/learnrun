@@ -7,7 +7,6 @@ import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -88,17 +87,15 @@ fun FrequencyScreen(
             Modifier.padding(top = spacing.lg).fillMaxWidth().enterUp(delayMillis = LearnRunTheme.motion.staggerMillis),
             contentPadding = PaddingValues(horizontal = spacing.cardPadding, vertical = spacing.xxl),
         ) {
-            Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                FrequencyStepper(
-                    count = state.count,
-                    canDecrease = state.canDecrease,
-                    canIncrease = state.canIncrease,
-                    onDecrease = onDecrease,
-                    onIncrease = onIncrease,
-                    tags = FrequencyTestTags.stepper,
-                    unit = stringResource(R.string.onboarding_frequency_times),
-                )
-            }
+            FrequencyStepper(
+                count = state.count,
+                canDecrease = state.canDecrease,
+                canIncrease = state.canIncrease,
+                onDecrease = onDecrease,
+                onIncrease = onIncrease,
+                tags = FrequencyTestTags.stepper,
+                unit = stringResource(R.string.onboarding_frequency_times),
+            )
         }
         if (state.saveFailed) {
             OnboardingNotice(stringResource(R.string.onboarding_save_failed))
