@@ -167,7 +167,7 @@
     <string name="report_info_verdict_title">이렇게 통과 여부를 정해요</string>
     <string name="report_info_verdict_1">목표 거리·목표 시간·목표 페이스 유지·후반 페이스를 모두 지켜야 통과해요. 기록 유지와 기록 도전 모두 같은 기준이에요.</string>
     <string name="report_info_verdict_2">줄이기 여정은 목표 거리를 제한 시간 안에 다 달려야 해요. 늘리기 여정은 목표 시간 동안 끝까지 달리면서 목표 거리 이상을 채워야 해요. 버티기 여정은 목표 시간을 채워야 해요. 30초 넘게 멈추면 러닝이 끝나요.</string>
-    <string name="report_info_verdict_3">첫 3분을 뺀 시간의 70% 이상을 유지 기준(목표 범위 느린 쪽 + 5초)보다 빠르게 달려야 해요.</string>
+    <string name="report_info_verdict_3">첫 3분을 뺀 시간의 70% 이상을 유지 기준(목표 범위 느린 쪽 + 5초)보다 빠르게 달려야 해요. 6분보다 짧은 러닝은 첫 3분도 넣어 판정해요.</string>
     <string name="report_info_verdict_4">5분 평균 페이스가 후반 페이스 기준보다 한 번이라도 느려지면 통과하지 못해요. 마지막에 페이스가 크게 떨어지지 않았는지 보는 기준으로, 목표 범위의 느린 쪽에 30초를 더한 값이에요.</string>
     <string name="report_info_verdict_5">통과하지 못하면 네 조건 중 가장 먼저 걸린 조건을 실패 이유로 보여요.</string>
     <string name="report_info_pace_flow_title">페이스 그래프는 이렇게 읽어요</string>

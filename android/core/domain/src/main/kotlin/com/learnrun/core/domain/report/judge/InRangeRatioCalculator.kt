@@ -81,7 +81,7 @@ data class JudgementWindowRules(
 /**
  * 범위 안 시간 비율(research 2절, spec FR-001·FR-003). [MinutePaceSeries] 1분 창으로 계산한다.
  *
- * 1. 이동 시간 앞 [JudgementWindowRules.startExcludeMs]에 끝나는 창은 뺀다. 짧은 목표 러닝도 빼고, 남는 창이 없으면 비율은 null이다(009 FR-006).
+ * 1. 이동 시간 앞 [JudgementWindowRules.startExcludeMs]에 끝나는 창은 뺀다. 남는 시간이 뺀 시간보다 짧으면(짧은 목표 러닝) 빼지 않는다.
  * 2. 창마다 앞뒤 창을 합친 이동 평균 페이스(이동 시간 합 ÷ 거리 합)를 구한다. GPS 1분 오차가 범위 반폭보다 커서
  *    1분 창 그대로 세면 경계 근처에서 고르게 달린 러닝도 떨어진다.
  * 3. 평균 페이스가 `slow + 여유` 이하이면 그 창 이동 시간을 범위 안으로 센다. 빠른 쪽 경계는 판정에 쓰지 않는다.
@@ -206,11 +206,12 @@ object InRangeRatioCalculator {
                 elapsed += window.movingMs
                 elapsed > excludeMs
             }
-        // 출발 구간보다 짧은 러닝은 판정할 창이 없다. 짧은 목표를 채운 러닝도 첫 3분은 빼고, 남는 시간이 없으면 비율·통과를 비운다(009 FR-001·FR-006, 2026-11-16).
-        if (firstKept < 0) return emptyList()
+        if (firstKept < 0) return windows
         // 끊김으로 짧아진 창이 출발 구간 끝에 걸치면 그 창도 출발 구간으로 보고 다음 창부터 판정한다.
         val startAt = if (elapsed - windows[firstKept].movingMs >= excludeMs) firstKept else firstKept + 1
-        return windows.drop(startAt)
+        val kept = windows.drop(startAt)
+        val keptMs = kept.sumOf { it.movingMs }
+        return if (keptMs < excludeMs) windows else kept
     }
 
     // 창 i를 가운데에 둔 이동 평균 페이스(초/km). 양 끝은 있는 창만 쓴다. 거리 가중이라 짧은 창에 끌려가지 않는다.
