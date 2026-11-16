@@ -136,10 +136,10 @@ class AlbumScreenTest {
             compose.onAllNodesWithText("사진 카드 크게 보기").assertCountEquals(0)
             compose.onNodeWithTag("album_day_2026-10-23").performClick()
             // 하루 시트 A안(T260): 가운데 카드 한 장씩 좌우로 넘기고, 아래 러닝 줄이 지금 카드의 기록 상세로 간다.
-            compose.onNodeWithText("러닝 1 / 2").assertIsDisplayed()
+            compose.onNodeWithTag("album_run_row").assertIsDisplayed()
             compose.onNodeWithTag("album_run_row").performClick()
             compose.onNodeWithContentDescription("다음 러닝").performClick()
-            compose.onNodeWithText("러닝 2 / 2").assertIsDisplayed()
+            compose.onAllNodesWithContentDescription("다음 러닝").assertCountEquals(0)
             compose.onNodeWithTag("album_run_row").performClick()
             assertEquals(listOf(first, second), selected)
             // 카드를 누르면 어두운 크게 보기(T261)가 열린다.
@@ -147,7 +147,7 @@ class AlbumScreenTest {
             compose.waitUntil(5_000) { compose.onAllNodesWithContentDescription("저장된 카드 원본").fetchSemanticsNodes().isNotEmpty() }
             compose.onNodeWithContentDescription("저장된 카드 원본").assertIsDisplayed()
             compose.onNodeWithContentDescription("닫기").performClick()
-            compose.onNodeWithText("러닝 1 / 2").assertIsDisplayed()
+            compose.onNodeWithTag("album_run_row").assertIsDisplayed()
             compose.onNodeWithContentDescription("사진 카드 크게 보기").performClick()
             compose.waitUntil(5_000) { compose.onAllNodesWithContentDescription("저장된 카드 원본").fetchSemanticsNodes().isNotEmpty() }
             compose.onNodeWithContentDescription("닫기").performClick()
