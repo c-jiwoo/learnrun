@@ -482,12 +482,15 @@ private fun rangeText(range: JourneyGoalRange): String =
 // 분 단위 범위 값. 줄이기는 기록, 시간 버티기는 시간이다.
 private fun minutesOf(goal: Goal): Int = ((goal.targetTimeMs ?: goal.durationMs ?: 0L) / MS_PER_MINUTE).toInt()
 
-/** 목표 칸이 비었을 때 흐리게 보일 예상값. 측정이 없거나 고정값이 비어 환산하지 못하면 "–"다(T199). */
+/**
+ * 목표 칸이 비었을 때 흐리게 보일 글자. 목표 기록은 예상 기록이고 환산하지 못하면 "–"다(T199).
+ * 시간 고정의 목표 거리는 예상 거리 대신 늘 "–"로 둔다(2026-11-16 사용자 결정).
+ */
 @Composable
 private fun settingsGoalInput(state: GoalSettingsUiState): SettingsGoalInput {
     val empty = stringResource(R.string.settings_goal_empty)
     return SettingsGoalInput(
-        targetDistancePlaceholder = state.targetDistancePredictionMeters?.let { kmText(it) } ?: empty,
+        targetDistancePlaceholder = empty,
         recordPlaceholder = state.recordPredictionMinutes?.toString() ?: empty,
         targetRequired = state.targetRequired,
     )

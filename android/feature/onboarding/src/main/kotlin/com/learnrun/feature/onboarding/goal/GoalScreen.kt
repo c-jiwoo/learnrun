@@ -415,7 +415,7 @@ private fun durationRangePlaceholder(): String {
 
 /**
  * 설정 운동 목표의 칸 하나짜리 카드. 칸 이름이 곧 카드 제목이라 `title`로 쓰고 오른쪽에 "필수/선택" 알약을 둔다.
- * 칸은 값 바로 옆에 단위를 붙인 모양이다. [missing]이면 빨간 테두리와 [missingText]를 보인다. [below]는 칸 아래(칩·주의 문구)다.
+ * 칸은 값 바로 옆에 단위를 붙인 모양이다. [missing]이면 칸 아래에 [missingText]를 빨간 주의 문구로 보인다(칸 테두리는 평소 모양). [below]는 칸 아래(칩·주의 문구)다.
  */
 @Composable
 private fun SettingsFieldCard(
@@ -446,7 +446,9 @@ private fun SettingsFieldCard(
             onValueChange = onChange,
             placeholder = placeholder,
             suffix = stringResource(unit),
-            isError = missing,
+            // 빈 칸은 실수라기보다 아직 안 넣은 상태라 칸은 빨간 테두리 없이 평소(초점이면 보라 테두리·링) 모양을 두고,
+            // 아래 주의 문구만 빨간색으로 보인다(2026-11-16 사용자 결정).
+            isError = false,
             inputFilter = filter,
             keyboardOptions = KeyboardOptions(keyboardType = if (decimal) KeyboardType.Decimal else KeyboardType.Number),
             modifier =

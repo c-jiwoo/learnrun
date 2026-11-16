@@ -149,8 +149,8 @@
     <string name="settings_goal_howto_km">%1$skm</string>
     <!-- 값이 비었을 때 숫자 자리에 쓰는 대시. -->
     <string name="settings_goal_empty">–</string>
-    <string name="settings_goal_duration_placeholder">%1$d~%2$d분, %3$d분 단위로 넣어 주세요</string>
-    <string name="settings_goal_distance_placeholder">1~42.195km, 0.1km 단위로 넣어 주세요</string>
+    <string name="settings_goal_duration_placeholder">%1$d ~ %2$d분, %3$d분 단위로 입력해 주세요</string>
+    <string name="settings_goal_distance_placeholder">1 ~ 42.2km, 0.1km 단위로 입력해 주세요</string>
     <string name="settings_goal_missing_duration">고정 시간을 넣어 주세요</string>
     <string name="settings_goal_missing_distance">고정 거리를 넣어 주세요</string>
     <string name="settings_goal_missing_target_distance">목표 거리를 넣어 주세요</string>
