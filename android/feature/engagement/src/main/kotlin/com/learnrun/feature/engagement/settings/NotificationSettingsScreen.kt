@@ -16,10 +16,12 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.AnnotatedString
@@ -111,7 +113,6 @@ fun NotificationSettingsScreen(
                 state.enabled -> SettingsObjectKind.ClockOn
                 else -> SettingsObjectKind.ClockOff
             },
-        warm = state.enabled && !noPermission,
     ) {
         if (noPermission) PermissionBanner(onOpenNotificationSettings)
         SwitchCard(state, onEnabledChange, onOpenExactAlarmSettings)
@@ -145,7 +146,17 @@ private fun SwitchCard(
         Row(horizontalArrangement = Arrangement.spacedBy(spacing.md), verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(spacing.xxs)) {
                 Text(text = title, style = LearnRunTheme.typography.title, color = colors.textPrimary)
-                StatusLines(state)
+                Box {
+                    // 실제 글꼴의 두 줄 높이를 확보해 예정이 나타나도 아래 카드가 움직이지 않게 한다.
+                    // 공간 계산용 접두어에는 날짜를 넣지 않고, 화면·접근성에는 노출하지 않는다.
+                    Text(
+                        text = stringResource(R.string.engagement_reminder_next, ""),
+                        style = LearnRunTheme.typography.labelSmall,
+                        minLines = 2,
+                        modifier = Modifier.clearAndSetSemantics {}.drawWithContent {},
+                    )
+                    Column { StatusLines(state) }
+                }
             }
             LearnRunSwitch(
                 checked = state.enabled,
@@ -179,16 +190,7 @@ private fun StatusLines(state: NotificationSettingsUiState) {
         }
 
         !state.enabled -> {
-            Text(
-                text =
-                    stringResource(
-                        if (state.days.isEmpty()) R.string.engagement_reminder_off else R.string.engagement_reminder_off_retained,
-                    ),
-                style = LearnRunTheme.typography.caption,
-                color = colors.textSecondary,
-                // 시안 문구는 두 줄이다. spec 문구가 한 줄로 끝나도 카드 높이를 시안과 같게 둔다.
-                minLines = 2,
-            )
+            Unit
         }
 
         else -> {

@@ -25,8 +25,6 @@
     <!-- 알림 설정(012 FR-020·FR-021·FR-026, 시안 182~185:2). -->
     <string name="engagement_reminder_title">러닝 알림</string>
     <string name="engagement_reminder_back">뒤로</string>
-    <string name="engagement_reminder_off">꺼져 있어요. 요일을 고르면 알림이 켜져요</string>
-    <string name="engagement_reminder_off_retained">꺼져 있어요. 스위치나 요일을 누르면 기존 설정으로 켜져요</string>
     <string name="engagement_reminder_next">다음 알림: %1$s</string>
     <string name="engagement_reminder_week_done">이번 주 목표를 채워 알림을 쉬어요</string>
     <string name="engagement_reminder_no_permission">알림 권한이 없어 지금은 보내지 못해요</string>
