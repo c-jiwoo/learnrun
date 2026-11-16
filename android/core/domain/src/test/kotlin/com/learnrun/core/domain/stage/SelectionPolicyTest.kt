@@ -186,7 +186,7 @@ class SelectionPolicyTest {
     fun `30단계 또는 수치 상한이면 도전만 CHALLENGE_UNAVAILABLE이고 기록 유지는 가능하다`(): List<DynamicTest> =
         listOf(
             "스테이지 30" to ladder(firstGoal(Axis.DURATION)),
-            "시간 상한" to ladder(Goal(Axis.DURATION, durationMs = 7_200_000L)),
+            "시간 상한" to ladder(Goal(Axis.DURATION, durationMs = 14_400_000L)),
             "거리 상한" to ladder(Goal(Axis.DISTANCE, distanceMeters = 42_195.0)),
             "기록 하한" to ladder(Goal(Axis.RECORD, distanceMeters = 5_000.0, targetTimeMs = 1_000L)),
         ).map { (name, ladder) ->
