@@ -4,13 +4,16 @@ import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assert
+import androidx.compose.ui.test.assertIsFocused
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performImeAction
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTextClearance
 import androidx.compose.ui.test.performTextInput
+import androidx.compose.ui.test.performTextReplacement
 import androidx.compose.ui.text.AnnotatedString
 import com.learnrun.core.designsystem.theme.LearnRunTheme
 import org.junit.Assert.assertEquals
@@ -64,17 +67,19 @@ class LearnRunTimeInputSheetTest {
     @Test
     fun `직접 입력은 범위 밖 숫자를 막고 확인하면 그 시각이다`() {
         show()
-        compose.onNodeWithTag(LearnRunTimeInputTestTags.TAB_TYPING).performClick()
+        compose.onNodeWithTag(LearnRunTimeInputTestTags.HOUR_WHEEL).performClick()
         val hour = compose.onNodeWithTag(LearnRunTimeInputTestTags.HOUR_FIELD)
         val minute = compose.onNodeWithTag(LearnRunTimeInputTestTags.MINUTE_FIELD)
         hour.assert(editable("7"))
         hour.performTextClearance()
         "13".forEach { hour.performTextInput(it.toString()) }
         hour.assert(editable("1"))
+        hour.performImeAction()
+        minute.assertIsFocused()
         minute.performTextClearance()
         "61".forEach { minute.performTextInput(it.toString()) }
         minute.assert(editable("6"))
-        compose.onNodeWithTag(LearnRunTimeInputTestTags.MERIDIEM_PM).performClick()
+        compose.onNodeWithTag(LearnRunTimeInputTestTags.MERIDIEM_WHEEL).performSemanticsAction(SemanticsActions.SetProgress) { it(1f) }
         compose.onNodeWithTag(LearnRunTimeInputTestTags.CONFIRM).performClick()
         compose.runOnIdle { assertEquals(LocalTime.of(13, 6), confirmed) }
     }
@@ -82,9 +87,38 @@ class LearnRunTimeInputSheetTest {
     @Test
     fun `시를 비우면 확인이 잠긴다`() {
         show()
-        compose.onNodeWithTag(LearnRunTimeInputTestTags.TAB_TYPING).performClick()
+        compose.onNodeWithTag(LearnRunTimeInputTestTags.HOUR_WHEEL).performClick()
         compose.onNodeWithTag(LearnRunTimeInputTestTags.HOUR_FIELD).performTextClearance()
         compose.onNodeWithTag(LearnRunTimeInputTestTags.CONFIRM).assertIsNotEnabled()
+    }
+
+    @Test
+    fun `가운데 숫자를 눌러 입력하고 완료하면 같은 휠에 반영된다`() {
+        show()
+        compose.onNodeWithTag("learnrun_time_tab_wheel").assertDoesNotExist()
+        compose.onNodeWithTag("learnrun_time_tab_typing").assertDoesNotExist()
+        compose.onNodeWithTag(LearnRunTimeInputTestTags.MINUTE_WHEEL).performClick()
+        compose.onNodeWithTag(LearnRunTimeInputTestTags.MINUTE_FIELD).assertIsFocused().performTextReplacement("35")
+        compose.onNodeWithTag(LearnRunTimeInputTestTags.MINUTE_FIELD).performImeAction()
+        compose.onNodeWithTag(LearnRunTimeInputTestTags.MINUTE_FIELD).assertDoesNotExist()
+        compose
+            .onNodeWithTag(LearnRunTimeInputTestTags.MINUTE_WHEEL)
+            .assert(SemanticsMatcher.expectValue(SemanticsProperties.StateDescription, "35"))
+        compose.runOnIdle { assertNull(confirmed) }
+        compose.onNodeWithTag(LearnRunTimeInputTestTags.CONFIRM).performClick()
+        compose.runOnIdle { assertEquals(LocalTime.of(7, 35), confirmed) }
+    }
+
+    @Test
+    fun `시 입력 뒤 분을 눌러도 시 입력이 유지된다`() {
+        show(LocalTime.of(12, 59))
+        compose.onNodeWithTag(LearnRunTimeInputTestTags.HOUR_WHEEL).performClick()
+        compose.onNodeWithTag(LearnRunTimeInputTestTags.HOUR_FIELD).performTextReplacement("9")
+        compose.onNodeWithTag(LearnRunTimeInputTestTags.MINUTE_WHEEL).performClick()
+        compose.onNodeWithTag(LearnRunTimeInputTestTags.MINUTE_FIELD).performTextReplacement("05")
+        compose.onNodeWithTag(LearnRunTimeInputTestTags.MINUTE_FIELD).performImeAction()
+        compose.onNodeWithTag(LearnRunTimeInputTestTags.CONFIRM).performClick()
+        compose.runOnIdle { assertEquals(LocalTime.of(21, 5), confirmed) }
     }
 
     @Test
