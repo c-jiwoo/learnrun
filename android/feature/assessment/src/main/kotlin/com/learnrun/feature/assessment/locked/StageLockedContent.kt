@@ -2,12 +2,10 @@ package com.learnrun.feature.assessment.locked
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
@@ -33,9 +31,10 @@ fun StageLockedContent(
     modifier: Modifier = Modifier,
     onContinueSelection: (() -> Unit)? = null,
 ) {
+    // 화면 여백과 세로 위치는 부르는 쪽(홈 잠금 화면)이 정한다. 제목과 한 묶음으로 가운데에 두기 위해서다(2026-11-16).
     Column(
-        modifier = modifier.fillMaxSize().padding(AssessmentDimens.screenPadding).testTag(StageLockedTestTags.LOCKED),
-        verticalArrangement = Arrangement.spacedBy(AssessmentDimens.sectionGap, alignment = Alignment.CenterVertically),
+        modifier = modifier.fillMaxWidth().testTag(StageLockedTestTags.LOCKED),
+        verticalArrangement = Arrangement.spacedBy(AssessmentDimens.sectionGap),
     ) {
         // 측정을 마쳤으면 굵은 줄 자리에 "첫 여정을 정하면 열려요"를 두고, 따로 있던 아래 줄은 두지 않는다(2026-11-16).
         Text(

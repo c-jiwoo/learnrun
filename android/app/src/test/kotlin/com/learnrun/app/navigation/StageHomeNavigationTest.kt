@@ -6,6 +6,7 @@ import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.assertTextContains
+import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onNodeWithContentDescription
@@ -13,6 +14,7 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.unit.dp
 import androidx.navigation.NavDestination.Companion.hierarchy
 import androidx.navigation.NavHostController
 import androidx.navigation.compose.rememberNavController
@@ -297,6 +299,18 @@ class StageHomeNavigationTest {
         composeRule.onNodeWithTag("run_start_assessment_first").assertIsDisplayed()
         composeRule.onNodeWithTag("stage_selection_maintenance").assertDoesNotExist()
         composeRule.runOnIdle { assertEquals(LearnRunRoutes.FIRST_ASSESSMENT_START, navController.currentDestination?.route) }
+    }
+
+    @Test
+    fun `첫 측정 잠금은 제목과 문구·버튼을 한 묶음으로 화면 가운데에 둔다`() {
+        show(FakeTodayRunPlanReader(TodayRunPlan(1L, StageReadiness.NEEDS_FIRST_ASSESSMENT)))
+        val title = composeRule.onNodeWithText("스테이지가 아직 잠겨 있어요").getUnclippedBoundsInRoot()
+        val message = composeRule.onNodeWithText("첫 측정을 마치면 스테이지가 열려요").getUnclippedBoundsInRoot()
+        val screen = composeRule.onNodeWithTag(NavigationTestTags.STAGE_LOCKED).getUnclippedBoundsInRoot()
+
+        // 제목 바로 아래(8dp 안쪽)에 문구가 오고, 제목은 화면 맨 위가 아니라 묶음째 가운데로 내려와 있다(2026-11-16).
+        assertTrue(message.top - title.bottom <= 8.dp + 1.dp)
+        assertTrue(title.top - screen.top > 48.dp)
     }
 
     @Test

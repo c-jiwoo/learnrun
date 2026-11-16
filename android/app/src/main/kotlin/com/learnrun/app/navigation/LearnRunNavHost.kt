@@ -1955,6 +1955,7 @@ private fun PreRunStart(
 }
 
 // 잠금 문구와 측정 시작·선택 이어가기 버튼은 003 StageLockedContent가 제공한다(FR-016).
+// 제목·문구·버튼을 한 묶음으로 하단 메뉴 위 영역의 세로 가운데에 둔다. 제목만 위에 떨어져 가운데가 비던 배치를 고쳤다(2026-11-16).
 @Composable
 private fun LockedStageHome(
     onStart: () -> Unit,
@@ -1968,10 +1969,10 @@ private fun LockedStageHome(
                 .padding(bottom = LocalNavIslandInset.current)
                 .padding(LearnRunSpacing.screenHorizontal)
                 .testTag(NavigationTestTags.STAGE_LOCKED),
-        verticalArrangement = Arrangement.spacedBy(LearnRunSpacing.section, alignment = Alignment.CenterVertically),
+        verticalArrangement = Arrangement.spacedBy(LearnRunSpacing.element, alignment = Alignment.CenterVertically),
     ) {
         Text(text = stringResource(R.string.stage_locked_title), style = MaterialTheme.typography.headlineSmall)
-        StageLockedContent(onStart = onStart, onContinueSelection = onContinueSelection, modifier = Modifier.weight(1f))
+        StageLockedContent(onStart = onStart, onContinueSelection = onContinueSelection)
     }
 }
 
