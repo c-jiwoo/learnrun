@@ -49,6 +49,7 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.error
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
@@ -425,7 +426,7 @@ private fun BodyCard(
     }
 }
 
-/** 개인 정보 숫자 칸. 위에 칸 이름, 오목한 칸 오른쪽에 단위를 보인다. 누르면 휠 시트가 열린다. 값이 없으면 "선택 안 함"이다. */
+/** 개인 정보 숫자 칸. 위에 칸 이름, 오목한 칸 오른쪽에 단위를 보인다. 누르면 휠 시트가 열린다. 값이 없으면 "-"다. */
 @Composable
 private fun BodyPickerField(
     @StringRes label: Int,
@@ -439,6 +440,7 @@ private fun BodyPickerField(
     val colors = LearnRunTheme.colors
     val spacing = LearnRunTheme.spacing
     val labelText = stringResource(label)
+    val unsetDescription = stringResource(R.string.signup_body_unset_description)
     Column(modifier, verticalArrangement = Arrangement.spacedBy(spacing.xs)) {
         Text(
             text = labelText,
@@ -463,7 +465,8 @@ private fun BodyPickerField(
                 text = value.ifEmpty { stringResource(R.string.signup_body_unset) },
                 style = if (value.isEmpty()) LearnRunTheme.typography.title else LearnRunTheme.typography.numberMedium,
                 color = if (value.isEmpty()) colors.textDisabled else colors.textPrimary,
-                modifier = Modifier.weight(1f),
+                // 빈 값 "-"는 스크린리더가 읽지 못하므로 "선택 안 함"으로 읽힌다.
+                modifier = Modifier.weight(1f).semantics { if (value.isEmpty()) contentDescription = unsetDescription },
             )
             Text(text = stringResource(suffix), style = LearnRunTheme.typography.label, color = colors.textSecondary)
         }

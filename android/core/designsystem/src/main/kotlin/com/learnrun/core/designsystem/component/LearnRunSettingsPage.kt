@@ -336,6 +336,7 @@ fun LearnRunAvatar(
  * 흰 키 하나로 고르는 선택(요일·주간 횟수·목표 종류). 고르면 주요 색 키가 눌린 채로 내려앉고, [error]면 주의 색 테두리를 두른다.
  * [content] 안 글자와 아이콘은 `LocalContentColor`를 따르면 고른 상태에 맞는 색이 된다.
  * [checkbox]면 여러 개를 고르는 칸(요일)이고, 아니면 하나만 고르는 칸이다.
+ * [muted]는 선택을 유지한 채 쉬는 상태의 색이다. 다시 켜기 위해 누를 수 있어 [enabled]와 구분한다.
  */
 @Composable
 fun LearnRunToggleKey(
@@ -346,6 +347,7 @@ fun LearnRunToggleKey(
     error: Boolean = false,
     checkbox: Boolean = false,
     enabled: Boolean = true,
+    muted: Boolean = false,
     content: @Composable RowScope.() -> Unit,
 ) {
     val colors = LearnRunTheme.colors
@@ -362,7 +364,23 @@ fun LearnRunToggleKey(
         LearnRunTheme.motion.press.tween(),
         label = "toggleKeyPress",
     )
-    val contentColor = if (selected) colors.onAccent else colors.textStrong
+    val contentColor =
+        if (muted) {
+            colors.textDisabled
+        } else if (selected) {
+            colors.onAccent
+        } else {
+            colors.textStrong
+        }
+    val lipColor = if (muted) colors.keyDisabledLip else lerp(if (error) colors.warningLip else colors.keyLip, colors.primaryLip, fraction)
+    val background =
+        if (muted) {
+            SolidColor(if (selected) colors.keyDisabled else colors.surfaceSunken)
+        } else if (selected) {
+            colors.primary.brush()
+        } else {
+            SolidColor(colors.surface)
+        }
     Row(
         modifier =
             modifier
@@ -370,9 +388,9 @@ fun LearnRunToggleKey(
                     translationY = (rest.lip - keycap.lip).toPx()
                     scaleX = press
                     scaleY = press
-                }.keycap(shape, lerp(if (error) colors.warningLip else colors.keyLip, colors.primaryLip, fraction), keycap)
+                }.keycap(shape, lipColor, keycap)
                 .clip(shape)
-                .background(if (selected) colors.primary.brush() else SolidColor(colors.surface))
+                .background(background)
                 .then(
                     if (error &&
                         !selected
@@ -494,6 +512,11 @@ private const val PREVIEW_AVATAR_PX = 64
 @Composable
 private fun LearnRunToggleKeyPreview() {
     PreviewScreen {
+        Row(horizontalArrangement = Arrangement.spacedBy(LearnRunTheme.spacing.xs)) {
+            listOf(false, true).forEach { selected ->
+                LearnRunToggleKey(selected = selected, onClick = {}, muted = true, checkbox = true) { Text("월") }
+            }
+        }
         Row(horizontalArrangement = Arrangement.spacedBy(LearnRunTheme.spacing.xs)) {
             listOf("월" to false, "화" to true, "수" to false).forEach { (day, on) ->
                 LearnRunToggleKey(selected = on, onClick = {}, modifier = Modifier.weight(1f), checkbox = true) { Text(day) }

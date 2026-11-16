@@ -13,16 +13,15 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
@@ -44,7 +43,6 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.learnrun.core.designsystem.component.LearnRunCard
 import com.learnrun.core.designsystem.component.LearnRunChoiceChip
-import com.learnrun.core.designsystem.component.LearnRunRoundIconButton
 import com.learnrun.core.designsystem.component.LearnRunSoftIconTile
 import com.learnrun.core.designsystem.component.LearnRunSwitch
 import com.learnrun.core.designsystem.component.LearnRunTextLink
@@ -57,19 +55,32 @@ import com.learnrun.feature.onboarding.FirstRunDemo
 import com.learnrun.feature.onboarding.OnboardingFrame
 import com.learnrun.feature.onboarding.OnboardingHeading
 import com.learnrun.feature.onboarding.OnboardingNextButton
-import com.learnrun.feature.onboarding.OnboardingTestTags
+import com.learnrun.feature.onboarding.OnboardingNotice
 import com.learnrun.feature.onboarding.R
 import com.learnrun.core.designsystem.R as DesignR
 
 /**
- * 알림 단계(T051). 화면은 012 [reminderContent]가 그리고, 002는 결과 저장과 완료 처리만 한다.
+ * 알림 단계 화면 틀. 012 알림 안내가 아래 버튼 칸 [actions]와 내용 [content]를 넘기면 질문 1~4와 같은 틀(디오라마,
+ * 진행 막대 "질문 5 / 5", 뒤로 키)에 넣어 그린다. [modifier]는 틀(화면 전체)에 붙는다.
+ */
+typealias ReminderFrame = @Composable (
+    modifier: Modifier,
+    actions: @Composable ColumnScope.() -> Unit,
+    content: @Composable ColumnScope.() -> Unit,
+) -> Unit
+
+/** 알림 단계 slot. 012 알림 안내는 [ReminderFrame]으로 화면 틀을 받아 그 안에 그린다. 결과는 onDone·onSkip으로 넘긴다. */
+typealias ReminderContent = @Composable (onDone: () -> Unit, onSkip: () -> Unit, frame: ReminderFrame) -> Unit
+
+/**
+ * 알림 단계(T051). 화면은 012 [reminderContent]가 그리고, 002는 화면 틀과 결과 저장·완료 처리를 맡는다.
  * 완료를 저장하면 [onCompleted]로 앱에 다음 화면을 맡기고, 완료 조건에서 빠진 값이 있으면 [onMissingStep]으로 그 단계로 보낸다.
- * 012 화면에는 뒤로 키가 없어 [onBack]이 있으면 이 단계가 위에 뒤로 키를 그린다(019 FR-010).
+ * 012 화면은 이 단계가 넘기는 [ReminderFrame] 안에 그려서 질문 1~4와 같은 진행 막대·디오라마·뒤로 키를 갖는다(019 FR-010).
  */
 @Composable
 fun ReminderRoute(
     viewModel: ReminderStepViewModel,
-    reminderContent: @Composable (onDone: () -> Unit, onSkip: () -> Unit) -> Unit,
+    reminderContent: ReminderContent,
     onCompleted: () -> Unit,
     onMissingStep: (OnboardingStep) -> Unit = {},
     onBack: (() -> Unit)? = null,
@@ -81,29 +92,20 @@ fun ReminderRoute(
     LaunchedEffect(viewModel) {
         viewModel.backToStep.collect(onMissingStep)
     }
-    Column(modifier = Modifier.fillMaxSize()) {
-        if (onBack != null) {
-            LearnRunRoundIconButton(
-                icon = DesignR.drawable.ic_lucide_chevron_left,
-                contentDescription = stringResource(R.string.onboarding_back),
-                onClick = onBack,
-                modifier =
-                    Modifier
-                        .statusBarsPadding()
-                        .padding(start = LearnRunTheme.spacing.xl, top = LearnRunTheme.spacing.lg)
-                        .testTag(OnboardingTestTags.BACK),
-            )
+    val failed = state.failed
+    val frame: ReminderFrame = { frameModifier, actions, content ->
+        OnboardingFrame(
+            step = OnboardingStep.REMINDER,
+            scene = FirstRunScene.REMINDER,
+            bottomBar = actions,
+            modifier = frameModifier,
+            onBack = onBack,
+        ) {
+            content()
+            if (failed) OnboardingNotice(stringResource(R.string.onboarding_complete_failed))
         }
-        if (state.failed) {
-            Text(
-                text = stringResource(R.string.onboarding_complete_failed),
-                color = LearnRunTheme.colors.cautionText,
-                style = LearnRunTheme.typography.bodySmall,
-                modifier = Modifier.padding(LearnRunTheme.spacing.xl),
-            )
-        }
-        reminderContent(viewModel::onDone, viewModel::onSkip)
     }
+    reminderContent(viewModel::onDone, viewModel::onSkip, frame)
 }
 
 object ReminderTestTags {
@@ -136,7 +138,7 @@ private const val NOON_HOURS = 12
 /**
  * 온보딩 알림 단계 화면(Figma 210). 012 알림 화면이 붙기 전까지 [reminderContent] 자리에 그리는 테스트용 화면이다.
  * 켜기·시간·요일은 이 화면 안 상태로만 바뀌고 저장하지 않는다. 요일을 하나도 고르지 않으면 켤 수 없다.
- * "다음"은 [onDone], "건너뛰기"는 [onSkip]으로 002 완료 처리에 넘긴다.
+ * "다음"은 [onDone], "건너뛰기"는 [onSkip]으로 002 완료 처리에 넘긴다. 알림 단계에서는 [ReminderRoute]의 [frame] 안에 그린다.
  */
 @Composable
 fun ReminderScreen(
@@ -146,18 +148,25 @@ fun ReminderScreen(
     onBack: (() -> Unit)? = null,
     initialEnabled: Boolean = false,
     initialDays: Set<Int> = emptySet(),
+    frame: ReminderFrame = { frameModifier, actions, content ->
+        OnboardingFrame(
+            step = OnboardingStep.REMINDER,
+            scene = FirstRunScene.REMINDER,
+            bottomBar = actions,
+            modifier = frameModifier,
+            onBack = onBack,
+            content = content,
+        )
+    },
 ) {
     val colors = LearnRunTheme.colors
     val spacing = LearnRunTheme.spacing
     var enabled by rememberSaveable { mutableStateOf(initialEnabled && initialDays.isNotEmpty()) }
     var days by rememberSaveable { mutableStateOf(initialDays.toList()) }
     var minutes by rememberSaveable { mutableIntStateOf(FirstRunDemo.REMINDER_HOUR * MINUTES_PER_HOUR + FirstRunDemo.REMINDER_MINUTE) }
-    OnboardingFrame(
-        step = OnboardingStep.REMINDER,
-        scene = FirstRunScene.REMINDER,
-        modifier = modifier,
-        onBack = onBack,
-        bottomBar = {
+    frame(
+        modifier,
+        {
             OnboardingNextButton(enabled = true, tag = ReminderTestTags.NEXT, onClick = onDone)
             LearnRunTextLink(
                 text = stringResource(R.string.onboarding_reminder_skip),

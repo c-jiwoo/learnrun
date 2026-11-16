@@ -54,7 +54,7 @@ internal fun nicknameLine(
 internal fun nicknameErrorText(error: NicknameError): Int =
     when (error) {
         NicknameError.LENGTH -> R.string.signup_nickname_error_length
-        NicknameError.CHARSET -> R.string.nickname_error_charset
+        NicknameError.CHARSET -> R.string.nickname_charset_hint
         NicknameError.TAKEN -> R.string.nickname_error_taken
     }
 

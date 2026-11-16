@@ -475,11 +475,13 @@ fun LearnRunNavHost(
     },
     onOpenRecordGraph: ((Id) -> Unit)? = null,
     onboardingGraph: OnboardingGraph? = null,
-    onboardingReminder: @Composable (onDone: () -> Unit, onSkip: () -> Unit) -> Unit = { onDone, onSkip ->
+    // 002 알림 단계가 넘기는 화면 틀(진행 막대 "질문 5 / 5"·디오라마·뒤로 키) 안에 012 알림 안내를 그린다(S15P31E104-627).
+    onboardingReminder: com.learnrun.feature.onboarding.reminder.ReminderContent = { onDone, onSkip, frame ->
         com.learnrun.feature.engagement.onboarding.RunReminderPrompt(
             viewModel = hiltViewModel(),
             onDone = onDone,
             onSkip = onSkip,
+            frame = frame,
         )
     },
     onboardingCompleted: Flow<Boolean>? = null,
@@ -601,15 +603,6 @@ fun LearnRunNavHost(
                     recordsSummaryState?.let { it.summary != null || it.failed } == true &&
                     (cumulativeDistanceModel == null || recordsDistanceState?.let { it.card != null || it.failed } == true)
             )
-    // 앱을 켜거나 로그인해 계정이 열리면 기록 탭 카드를 다 받을 때까지 로딩 화면을 덮는다. 카드가 하나씩 들어오며 화면이 덜컥거리지
-    // 않게 한다. 저장소가 늦어도 [STARTUP_LOADING_MAX_MILLIS] 뒤에는 걷는다. 한 번 걷으면 이 계정에서는 다시 덮지 않는다.
-    var startupLoaded by remember(recordsOwner) { mutableStateOf(false) }
-    LaunchedEffect(recordsOwner) {
-        delay(STARTUP_LOADING_MAX_MILLIS)
-        startupLoaded = true
-    }
-    LaunchedEffect(recordsReady) { if (recordsReady) startupLoaded = true }
-    val showStartupLoading = !startupLoaded && !recordsReady
     val tabs = visibleTopLevelDestinations()
     // 시작 화면은 처음 한 번만 정한다. 바꾸면 NavHost가 그래프를 새로 만들어 가입 도중 화면이 홈으로 튄다.
     // 009 결과 화면을 닫을 때 갈 곳. runId가 Id 형식이 아니면 003 화면을 열 수 없어 스테이지 화면으로 간다.
@@ -641,8 +634,14 @@ fun LearnRunNavHost(
         }
     }
     // 로그아웃 동안에는 null을 모아 이전 계정 값을 지운다. 다시 로그인하면 새 계정 값이 올 때까지 게이트가 돌지 않는다.
+    // 계정이 바뀌면 새 계정 값이 올 때까지 모름(null)으로 되돌린다. 로그아웃을 거치지 않고 계정만 바뀌어도 같은 Flow라서
+    // 계정(stageAccountId)을 키로 상태를 새로 만든다. 이전 계정 값으로 판정하지 않게 한다(S15P31E104-628).
     val completedFlow = remember(onboardingCompleted, signedIn) { onboardingCompleted?.takeIf { signedIn } ?: flowOf(null) }
-    val completed by completedFlow.collectAsStateWithLifecycle(initialValue = null)
+    val completed =
+        key(stageAccountId, completedFlow) {
+            val value by completedFlow.collectAsStateWithLifecycle(initialValue = null)
+            value
+        }
     // 스테이지가 준비된 계정은 온보딩과 첫 측정을 이미 마쳤다. 다시 로그인해 받은 계정 DB에는 온보딩 진행 상태 행이 없어도
     // 온보딩·첫 측정으로 보내지 않는다(S15P31E104-549). 계획을 읽는 중이면 null이다.
     val stageReady = todayPlan?.let { it.readiness == StageReadiness.READY }
@@ -653,6 +652,24 @@ fun LearnRunNavHost(
         navController = navController,
         snackbarHostState = snackbarHostState,
     )
+    // 시작 화면인 홈이 보이는 동안(온보딩으로 넘어가는 전환 포함). 홈이 아직 그려지지 않았으면(route 없음) 곧 홈이 그려진다.
+    val visibleEntries by navController.visibleEntries.collectAsState()
+    val stageVisible = currentRoute == null || visibleEntries.any { it.destination.route == LearnRunRoutes.STAGE }
+    // 앱을 켜면 시작 화면이 홈이라, 온보딩 진행 상태를 읽기 전에 홈(잠긴 스테이지)을 먼저 그렸다가 [OnboardingGate]가 온보딩으로
+    // 돌렸다. 알림 단계에서 앱을 다시 켜면 홈이 2초쯤 보였고 그 사이 "측정 시작"과 하단 탭이 눌렸다(S15P31E104-628).
+    // 게이트가 아직 판정하지 못했거나 곧 온보딩으로 돌릴 때는 아래 시작 덮개를 걷지 않는다. 판정은 게이트와 같은 규칙이다.
+    val onboardingPending =
+        signedIn && onboardingCompleted != null && stageVisible && onboardingGatePending(LearnRunRoutes.STAGE, completed, stageReady)
+    // 앱을 켜거나 로그인해 계정이 열리면 기록 탭 카드를 다 받고 온보딩 판정이 끝날 때까지 로딩 화면을 덮는다. 카드가 하나씩
+    // 들어오며 화면이 덜컥거리거나 온보딩 전 홈이 잠깐 보이지 않게 한다. 저장소가 늦어도 [STARTUP_LOADING_MAX_MILLIS] 뒤에는 걷는다.
+    // 한 번 걷으면 이 계정에서는 다시 덮지 않는다.
+    var startupLoaded by remember(recordsOwner) { mutableStateOf(false) }
+    LaunchedEffect(recordsOwner) {
+        delay(STARTUP_LOADING_MAX_MILLIS)
+        startupLoaded = true
+    }
+    LaunchedEffect(recordsReady, onboardingPending) { if (recordsReady && !onboardingPending) startupLoaded = true }
+    val showStartupLoading = !startupLoaded && (!recordsReady || onboardingPending)
     // 아일랜드가 가리는 높이(내비게이션 바 포함). 홈 시트가 덮어 아일랜드가 내려가도 마지막 값을 둬서 홈이 다시 배치되지 않는다.
     var islandInset by remember { mutableStateOf(0.dp) }
     val underIsland = !hideBottomBar && LearnRunRoutes.drawsUnderNavIsland(currentRoute)
@@ -675,7 +692,12 @@ fun LearnRunNavHost(
         if (signedIn && stageAccountId != null && id != null) resultSeen?.markSeen(id, ViewOrigin.RESULT_SCREEN)
     }
     // 가입·온보딩이나 이어 달리기 화면은 덮지 않고, 앱을 켜서 홈으로 들어갈 때만 덮는다.
-    val coverStartup = showStartupLoading && (currentRoute == null || currentRoute == LearnRunRoutes.STAGE)
+    // 시작 덮개 상한(3초)이 지난 뒤 온보딩 미완료가 늦게 와도, 게이트가 온보딩으로 돌리는 동안 나가는 홈이 보이거나 눌리지 않게
+    // 그 전환 동안만 다시 덮는다(S15P31E104-628). 판정은 게이트와 같은 [needsOnboarding]이다.
+    val redirectingToOnboarding =
+        signedIn && onboardingCompleted != null && stageVisible && needsOnboarding(LearnRunRoutes.STAGE, completed, stageReady)
+    val coverStartup =
+        (showStartupLoading && (currentRoute == null || currentRoute == LearnRunRoutes.STAGE)) || redirectingToOnboarding
     Scaffold(
         modifier = modifier.startupCover(coverStartup, LearnRunTheme.colors.screen),
         // 화면이 바뀌는 사이 NavHost가 비는 프레임에도 기본 검은 바탕 대신 앱 화면 바탕이 보이게 한다(019 FR-013).
