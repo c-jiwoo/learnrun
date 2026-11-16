@@ -26,12 +26,15 @@ import com.learnrun.core.designsystem.theme.LearnRunTheme
  * 직접 치지 않고 눌러서 휠·선택기를 여는 칸(019 FR-004). 생김새는 쉬고 있는 [LearnRunTextField]와 같고, 누르면 [onClick]으로
  * 쓰는 쪽이 [LearnRunNumberWheelSheet]·[LearnRunTimeInputSheet] 같은 시트를 연다. 키보드가 뜨지 않아 범위 밖 값을 만들 수 없다.
  * [value]가 비면 [placeholder]를 흐리게 쓴다. [suffix]는 칸 안 오른쪽(단위)에 둔다.
+ * [modifier]는 칸 이름·칸·오류를 묶은 바깥에 붙어 `Row` 안의 `weight` 같은 배치를 받는다. 누르는 칸 자체에 붙일 test tag 등은
+ * [fieldModifier]로 넘긴다. 그 노드가 누르기 동작과 값을 가진다.
  */
 @Composable
 fun LearnRunPickerField(
     value: String,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
+    fieldModifier: Modifier = Modifier,
     label: String? = null,
     placeholder: String? = null,
     suffix: String? = null,
@@ -44,7 +47,7 @@ fun LearnRunPickerField(
     val sizes = LearnRunTheme.sizes
     val shape = LearnRunTheme.shapes.field
     val showError = isError || errorText != null
-    Column(verticalArrangement = Arrangement.spacedBy(LearnRunTheme.spacing.sm)) {
+    Column(modifier = modifier, verticalArrangement = Arrangement.spacedBy(LearnRunTheme.spacing.sm)) {
         if (label != null) {
             Text(text = label, style = LearnRunTheme.typography.labelSmall, color = colors.textSecondary)
         }
@@ -56,7 +59,7 @@ fun LearnRunPickerField(
             }
         Row(
             modifier =
-                modifier
+                fieldModifier
                     .fillMaxWidth()
                     .heightIn(min = minHeight)
                     .clip(shape)
@@ -97,5 +100,16 @@ private fun LearnRunPickerFieldPreview() {
         LearnRunPickerField(value = "", onClick = {}, label = "몸무게", placeholder = "선택 안 함", suffix = "kg")
         LearnRunPickerField(value = "", onClick = {}, label = "체중", placeholder = "골라 주세요", errorText = "체중을 골라 주세요")
         LearnRunPickerField(value = "65.0", onClick = {}, label = "몸무게", suffix = "kg", enabled = false)
+    }
+}
+
+@Preview(name = "가로로 나란히 · 값 있음·비어 있음")
+@Composable
+private fun LearnRunPickerFieldRowPreview() {
+    PreviewScreen {
+        Row(horizontalArrangement = Arrangement.spacedBy(LearnRunTheme.spacing.sm)) {
+            LearnRunPickerField(value = "65.0", onClick = {}, label = "체중(kg)", modifier = Modifier.weight(1f))
+            LearnRunPickerField(value = "", onClick = {}, label = "키(cm)", placeholder = "-", modifier = Modifier.weight(1f))
+        }
     }
 }
