@@ -128,14 +128,13 @@ object ResultTestTags {
 }
 
 /** i 버튼 설명 창 주제. */
-enum class ResultInfo { VERDICT, PACE_FLOW, FATIGUE }
+enum class ResultInfo { VERDICT, PACE_FLOW, FATIGUE, ASSESSMENT }
 
 /**
  * 다른 스펙·다른 스토리가 채우는 화면 자리. 비어 있으면 그 블록은 빠지고 나머지 순서는 그대로다(FR-013).
  * - [recordCard]: US5 오늘의 한 장. [ResultRoute]가 `RecordCardViewModel`을 받으면 자동 카드와 "오늘의 한 장" 버튼으로 채운다.
  * - [routeMap]: 경로 블록. 기본은 [RouteMap](카카오맵 또는 RouteCanvas).
  * - [onShareCard]: 아래 "공유하기" 키. 오늘의 한 장 카메라를 연다(T141). 없으면 키를 두지 않는다.
- * - [assessmentDetail]: 기록 상세 모드에서 측정 기록을 열었을 때 그릴 화면(011 측정 상세). 없으면 003 결과로 넘긴다.
  * 체감 강도(T052)는 상태([ResultUiState.Ready.asksPerceivedExertion])로 정해 [PerceivedExertionPicker]로 그린다.
  */
 class ResultScreenSlots(
@@ -144,7 +143,6 @@ class ResultScreenSlots(
     val onShareCard: (() -> Unit)? = null,
     // feature 간 의존 없이 app이 010 안내와 001 설정 이동을 연결한다.
     val aiFeedbackConsentNotice: (@Composable () -> Unit)? = null,
-    val assessmentDetail: (@Composable () -> Unit)? = null,
 )
 
 /**
@@ -215,7 +213,6 @@ fun ResultRoute(
                 routeMap = slots.routeMap,
                 onShareCard = card.pick,
                 aiFeedbackConsentNotice = slots.aiFeedbackConsentNotice,
-                assessmentDetail = slots.assessmentDetail,
             )
         }
     ResultScreen(
@@ -269,12 +266,26 @@ fun ResultScreen(
             }
         }
 
-        // 측정은 003이 유효·무효, 체감 강도, 사다리 선택을 맡는다. 무효면 003이 이유와 "다시 재기"만 보인다.
+        // 러닝 결과에서는 003이 유효·무효, 체감 강도, 사다리 선택을 맡는다. 무효면 003이 이유와 "다시 재기"만 보인다.
         is ResultUiState.Assessment -> {
-            // 기록 상세에서 연 측정 기록은 011 측정 상세를 그대로 그린다(측정 상세는 이번에 바꾸지 않는다).
-            val assessmentDetail = slots.assessmentDetail
-            if (mode == ResultScreenMode.DETAIL && assessmentDetail != null) {
-                assessmentDetail()
+            // 기록 상세에서 연 실력 측정은 다른 기록 상세와 같은 카드로 그린다(009 US7).
+            if (mode == ResultScreenMode.DETAIL) {
+                val detail = state.detail
+                if (detail == null) {
+                    Box(modifier = screenModifier)
+                } else {
+                    ReadyContent(
+                        state = detail,
+                        onKeep = onKeep,
+                        onDiscard = onDiscard,
+                        onClose = onClose,
+                        onPerceivedExertion = onPerceivedExertion,
+                        onAiFeedbackHelpful = onAiFeedbackHelpful,
+                        slots = slots,
+                        mode = mode,
+                        modifier = screenModifier,
+                    )
+                }
                 return
             }
             val open by rememberUpdatedState(onOpenAssessment)
@@ -328,10 +339,17 @@ private fun ReadyContent(
         TopBar(mode, onClose)
         Block(ResultBlock.HEADER, cardModifier) { KindCard(state) }
         Block(ResultBlock.SUMMARY, cardModifier) { SummaryBlock(state.summary) }
-        Block(ResultBlock.VERDICT, cardModifier) { VerdictCard(state, mode, onKeep, onDiscard) { info = ResultInfo.VERDICT } }
+        val assessment = state.assessment
+        if (state.hero?.kind == RunKind.ASSESSMENT) {
+            assessment?.let { Block(ResultBlock.VERDICT, cardModifier) { AssessmentResultCard(it) { info = ResultInfo.ASSESSMENT } } }
+        } else {
+            Block(ResultBlock.VERDICT, cardModifier) { VerdictCard(state, mode, onKeep, onDiscard) { info = ResultInfo.VERDICT } }
+        }
         if (!short) {
             state.paceFlow?.let {
-                Block(ResultBlock.PACE_FLOW, cardModifier) { PaceFlowBlock(state) { info = ResultInfo.PACE_FLOW } }
+                // 실력 측정은 목표 범위·기준선이 없어 읽는 법 설명을 두지 않는다.
+                val onInfo = if (state.hero?.kind == RunKind.ASSESSMENT) null else ({ info = ResultInfo.PACE_FLOW })
+                Block(ResultBlock.PACE_FLOW, cardModifier) { PaceFlowBlock(state, onInfo) }
             }
         }
         Block(ResultBlock.ROUTE, cardModifier) { RouteBlock(state, slots) }
@@ -340,7 +358,9 @@ private fun ReadyContent(
         }
         CoachCard(state, onAiFeedbackHelpful, slots.aiFeedbackConsentNotice, cardModifier)
         // 한 번 고르면 바꿀 수 없다. 고르지 않았으면 기록 상세에서 한 번 고를 수 있다(FR-015, 2026-11-16).
-        if (state.asksPerceivedExertion && !short) {
+        // 실력 측정은 003이 저장한 값을 읽기만 한다.
+        val readOnlyExertion = state.hero?.kind == RunKind.ASSESSMENT && state.perceivedExertion != null
+        if ((state.asksPerceivedExertion || readOnlyExertion) && !short) {
             Block(ResultBlock.PERCEIVED_EXERTION, cardModifier) {
                 PerceivedExertionPicker(state.perceivedExertion, onPerceivedExertion)
             }
@@ -412,6 +432,7 @@ private fun KindCard(state: ResultUiState.Ready) {
         when (state.hero?.kind) {
             RunKind.MAINTENANCE -> R.string.report_hero_kind_maintenance
             RunKind.CHALLENGE -> R.string.report_hero_kind_challenge
+            RunKind.ASSESSMENT -> R.string.report_hero_kind_assessment
             else -> null
         }
     LearnRunCard(
@@ -697,7 +718,7 @@ private fun RouteBlock(
 @Composable
 private fun PaceFlowBlock(
     state: ResultUiState.Ready,
-    onInfo: () -> Unit,
+    onInfo: (() -> Unit)?,
 ) {
     val model = state.paceFlow ?: return
     LearnRunCard(modifier = Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(LearnRunTheme.spacing.sm)) {
@@ -712,6 +733,7 @@ private fun PaceFlowBlock(
 @Composable
 private fun paceFlowText(line: PaceFlowLine): String =
     when (line.kind) {
+        PaceFlowLine.Kind.AVERAGE -> stringResource(R.string.report_flow_average, LocalTimeFormatter.current.pace(line.paceSecPerKm))
         PaceFlowLine.Kind.KEPT -> stringResource(R.string.report_flow_kept, line.percent ?: 0)
         PaceFlowLine.Kind.LATE_SLOWED -> stringResource(R.string.report_flow_late)
         PaceFlowLine.Kind.DISTANCE_SHORT -> stringResource(R.string.report_flow_distance_short)
@@ -845,7 +867,8 @@ private fun CoachCard(
     modifier: Modifier,
 ) {
     LearnRunCard(modifier = modifier, verticalArrangement = Arrangement.spacedBy(LearnRunTheme.spacing.xl)) {
-        Block(ResultBlock.IMPROVEMENT) { ImprovementBlock(state.improvement) }
+        // 실력 측정은 고칠 점·다음 러닝 제안 없이 AI 피드백만 둔다(009 US7).
+        if (state.hero?.kind != RunKind.ASSESSMENT) Block(ResultBlock.IMPROVEMENT) { ImprovementBlock(state.improvement) }
         state.recommendation?.let { line ->
             Block(ResultBlock.RECOMMENDATION) { RecommendationBlock(line) }
         }
@@ -898,6 +921,7 @@ private fun InfoSheet(
             ResultInfo.VERDICT -> R.string.report_info_verdict_title to INFO_VERDICT
             ResultInfo.PACE_FLOW -> R.string.report_info_pace_flow_title to INFO_PACE_FLOW
             ResultInfo.FATIGUE -> R.string.report_info_fatigue_title to INFO_FATIGUE
+            ResultInfo.ASSESSMENT -> R.string.report_info_assessment_title to INFO_ASSESSMENT
         }
     LearnRunInfoSheet(
         title = stringResource(title),
@@ -923,6 +947,14 @@ private val INFO_PACE_FLOW =
         R.string.report_info_pace_flow_2,
         R.string.report_info_pace_flow_3,
         R.string.report_info_pace_flow_4,
+    )
+
+private val INFO_ASSESSMENT =
+    listOf(
+        R.string.report_info_assessment_1,
+        R.string.report_info_assessment_2,
+        R.string.report_info_assessment_3,
+        R.string.report_info_assessment_4,
     )
 
 private val INFO_FATIGUE =
