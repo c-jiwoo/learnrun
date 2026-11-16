@@ -294,7 +294,7 @@ data class ResultHeader(
     val paceRange: PaceRange? = null,
 )
 
-/** 기록 카드 수치. null이면 "측정 안 됨"(FR-009). 총 시간·멈춤·체중 출처는 보이지 않는다(2026-11-16). */
+/** 기록 카드 수치. null이면 "-"(FR-009). 총 시간·멈춤·체중 출처는 보이지 않는다(2026-11-16). */
 data class ResultSummary(
     val distanceMeters: Double,
     val movingMs: Long,

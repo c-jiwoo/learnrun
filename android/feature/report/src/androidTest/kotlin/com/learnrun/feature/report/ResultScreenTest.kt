@@ -51,7 +51,7 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 
-// T027·T147: 결과 화면 카드 순서(2026-11-16 새 배치), 판정 카드 줄·실패 이유, 측정 안 됨, 판정 중, 측정 넘김, 짧은 기록, 기록 상세 모드, 빈 자리.
+// T027·T147: 결과 화면 카드 순서(2026-11-16 새 배치), 판정 카드 줄·실패 이유, 측정 안 됨("-"), 판정 중, 측정 넘김, 짧은 기록, 기록 상세 모드, 빈 자리.
 // 기기 테스트. 에뮬레이터가 없어 지금은 컴파일만 하고, 같은 내용을 test/의 Robolectric 테스트로 돌린다.
 @RunWith(AndroidJUnit4::class)
 class ResultScreenTest {
@@ -319,7 +319,7 @@ class ResultScreenTest {
     fun `케이던스가_없으면_케이던스와_걸음_수가_측정_안_됨이다`() {
         show(ready(record(tracking = tracking(cadence = false))))
 
-        composeRule.onAllNodesWithText("측정 안 됨").assertCountEquals(2)
+        composeRule.onAllNodesWithText("-").assertCountEquals(2)
         composeRule.onNodeWithText("5.00 km").assertExists()
     }
 

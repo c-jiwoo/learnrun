@@ -48,7 +48,8 @@ fun RecordsHeader(
     val spacing = LearnRunTheme.spacing
     LearnRunCard(
         modifier.fillMaxWidth().semantics(mergeDescendants = true) {}.testTag("records_header"),
-        contentPadding = PaddingValues(horizontal = spacing.md, vertical = spacing.md),
+        // 양옆은 아래 누적 거리 카드와 같은 안쪽 여백이다(2026-11-16 UI 검수).
+        contentPadding = PaddingValues(horizontal = spacing.cardPadding, vertical = spacing.md),
     ) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
             Text(

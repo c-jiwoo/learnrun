@@ -257,10 +257,10 @@ private fun DetailContent(
         )
         MetricRow("평균 페이스" to paceText(detail.averagePaceSecPerKm), "이동 시간" to durationText(detail.movingMs), accentFirst = true)
         MetricRow(
-            "케이던스" to (detail.cadence?.avgSpm?.let { "${it.roundToInt()} SPM" } ?: "측정 안 됨"),
-            "걸음 수" to (detail.stepCount?.let { "${it}걸음" } ?: "측정 안 됨"),
+            "케이던스" to (detail.cadence?.avgSpm?.let { "${it.roundToInt()} SPM" } ?: "-"),
+            "걸음 수" to (detail.stepCount?.let { "${it}걸음" } ?: "-"),
         )
-        MetricRow("칼로리 추정" to (detail.calories.kcal?.let { String.format(Locale.KOREA, "%.1f kcal", it) } ?: "측정 안 됨"), null)
+        MetricRow("칼로리 추정" to (detail.calories.kcal?.let { String.format(Locale.KOREA, "%.1f kcal", it) } ?: "-"), null)
         LearnRunTimeSummary(
             null,
             detail.resultSummary
@@ -285,7 +285,7 @@ private fun DetailContent(
     }
     LearnRunCard(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(spacing.md)) {
         RecordsCardTitle("1km 구간별 페이스", trailing = start.targetPace?.let { "초록 띠가 목표 범위" })
-        if (detail.splits.isEmpty()) RecordsMessage("측정 안 됨")
+        if (detail.splits.isEmpty()) RecordsMessage("-")
         SplitRows(detail.splits, start.targetPace?.fastSecPerKm, start.targetPace?.slowSecPerKm)
         LearnRunKeycapButton(
             "그래프 보기",
@@ -298,7 +298,7 @@ private fun DetailContent(
     LearnRunCard(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(spacing.xs)) {
         RecordsCardTitle("판정", Modifier.padding(bottom = spacing.xs))
         RecordsMessage(
-            "목표 페이스를 지킨 시간 ${report?.inRangeTimeRatio?.let { "${InRangeRatioCalculator.displayPercent(it)}%" } ?: "측정 안 됨"}",
+            "목표 페이스를 지킨 시간 ${report?.inRangeTimeRatio?.let { "${InRangeRatioCalculator.displayPercent(it)}%" } ?: "-"}",
         )
         detail.verdict?.let { RecordsMessage(stringResource(R.string.record_verdict_line, stringResource(verdictTextRes(it)))) }
         // 결과 화면의 "후반 페이스" 줄과 같다. 비율은 기준을 넘었는데 깊이 가드로 실패한 기록이다(009 FR-003).

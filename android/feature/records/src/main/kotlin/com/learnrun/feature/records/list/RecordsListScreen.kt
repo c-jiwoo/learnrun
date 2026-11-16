@@ -12,7 +12,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.HorizontalDivider
@@ -29,6 +28,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.layout
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
@@ -251,8 +251,12 @@ private fun Spaced(
 
 @Composable
 private fun RecordsTitle() {
+    // 설정 탭 제목과 같은 높이에 둔다(SettingsScreen의 위 여백 + 지운 머리말 줄 높이, 2026-11-16 UI 검수).
+    val spacing = LearnRunTheme.spacing
+    val eyebrowLineHeight = LearnRunTheme.typography.labelSmall.lineHeight
+    val eyebrowHeight = with(LocalDensity.current) { eyebrowLineHeight.toDp() }
     RecordsTitleText(
-        Modifier.fillMaxWidth().statusBarsPadding().padding(top = LearnRunTheme.spacing.xxl, bottom = LearnRunTheme.spacing.xxs),
+        Modifier.fillMaxWidth().padding(top = spacing.xxl + spacing.xl + spacing.sm + eyebrowHeight, bottom = spacing.xxs),
     )
 }
 

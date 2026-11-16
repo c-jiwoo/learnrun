@@ -44,10 +44,12 @@ import androidx.core.net.toUri
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.learnrun.core.designsystem.component.LearnRunCard
 import com.learnrun.core.designsystem.component.LearnRunKeycapButton
+import com.learnrun.core.designsystem.component.LearnRunKeycapStyle
 import com.learnrun.core.designsystem.component.LearnRunRoundIconButton
 import com.learnrun.core.designsystem.component.LearnRunSecondaryButton
 import com.learnrun.core.designsystem.component.LearnRunSheet
 import com.learnrun.core.designsystem.component.LearnRunSwitch
+import com.learnrun.core.designsystem.component.LocalNavIslandInset
 import com.learnrun.core.designsystem.theme.LearnRunTheme
 import com.learnrun.core.domain.report.card.CardContent
 import com.learnrun.feature.report.R
@@ -95,15 +97,19 @@ fun RecordCardSection(
         message?.let { CardMessageText(it) }
         Row(horizontalArrangement = Arrangement.spacedBy(LearnRunTheme.spacing.sm)) {
             onPickFromAlbum?.let {
-                LearnRunSecondaryButton(
+                LearnRunKeycapButton(
                     text = stringResource(R.string.report_card_pick_album),
                     onClick = it,
+                    style = LearnRunKeycapStyle.SECONDARY,
+                    leadingIcon = DesignR.drawable.ic_lucide_image,
                     modifier = Modifier.weight(1f).testTag(RecordCardTestTags.PICK_ALBUM),
                 )
             }
-            LearnRunSecondaryButton(
+            LearnRunKeycapButton(
                 text = stringResource(R.string.report_card_take_photo),
                 onClick = onPick,
+                style = LearnRunKeycapStyle.SECONDARY,
+                leadingIcon = DesignR.drawable.ic_lucide_camera,
                 modifier = Modifier.weight(1f).testTag(RecordCardTestTags.PICK),
             )
         }
@@ -145,7 +151,8 @@ fun RecordCardScreen(
         // 시트는 위쪽 하늘을 조금 남기고 화면 끝까지 채운다.
         LearnRunSheet(onDismissRequest = onBack, modifier = Modifier.statusBarsPadding().padding(top = spacing.xxl * 4).fillMaxHeight()) {
             Column(
-                modifier = Modifier.verticalScroll(rememberScrollState()),
+                // 기록 상세에서 열면 하단 탭 아일랜드가 시트 위에 떠 있어 끝을 그 높이만큼 띄운다. 러닝 직후 결과 화면에서는 0이다.
+                modifier = Modifier.verticalScroll(rememberScrollState()).padding(bottom = LocalNavIslandInset.current),
                 verticalArrangement = Arrangement.spacedBy(spacing.lg),
             ) {
                 Row(verticalAlignment = Alignment.CenterVertically) {

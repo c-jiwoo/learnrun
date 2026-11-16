@@ -31,7 +31,7 @@ internal fun recordStartedAtText(
     zoneId: ZoneId,
 ): String = recordStartedAtFormat.format(startedAt.atZone(zoneId))
 
-internal fun distanceText(meters: Double?): String = meters?.let { String.format(Locale.KOREA, "%.2f km", it / 1_000) } ?: "측정 안 됨"
+internal fun distanceText(meters: Double?): String = meters?.let { String.format(Locale.KOREA, "%.2f km", it / 1_000) } ?: "-"
 
 internal fun durationText(ms: Long?): String =
     ms?.let {
@@ -41,9 +41,9 @@ internal fun durationText(ms: Long?): String =
         } else {
             String.format(Locale.KOREA, "%d:%02d", seconds / 60, seconds % 60)
         }
-    } ?: "측정 안 됨"
+    } ?: "-"
 
-internal fun paceText(seconds: Double?): String = seconds?.let { "${durationText(it.roundToLong() * 1_000)}/km" } ?: "측정 안 됨"
+internal fun paceText(seconds: Double?): String = seconds?.let { "${durationText(it.roundToLong() * 1_000)}/km" } ?: "-"
 
 internal fun kindText(kind: RunKind): String =
     when (kind) {

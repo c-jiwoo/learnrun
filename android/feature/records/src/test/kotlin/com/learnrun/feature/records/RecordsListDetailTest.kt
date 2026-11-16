@@ -14,6 +14,7 @@ import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
@@ -428,7 +429,12 @@ class RecordsListDetailTest {
         val detail = detailOf(fixture(RecordsScenario.NO_CADENCE))
         showDetail(detail)
         visible("케이던스")
-        visible("측정 안 됨")
+        // 측정되지 않은 값은 "-"로 보인다(2026-11-16 UI 검수).
+        compose
+            .onAllNodesWithText("-")
+            .onFirst()
+            .performScrollTo()
+            .assertIsDisplayed()
         visible("목표 페이스를 지킨 시간 82%")
         visible("판정 통과")
     }

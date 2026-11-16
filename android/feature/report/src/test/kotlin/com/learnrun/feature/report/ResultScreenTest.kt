@@ -52,7 +52,7 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 
-// T027·T147: 결과 화면 카드 순서(2026-11-16 새 배치), 판정 카드 줄·실패 이유, 측정 안 됨, 판정 중, 측정 넘김, 짧은 기록, 기록 상세 모드, 빈 자리.
+// T027·T147: 결과 화면 카드 순서(2026-11-16 새 배치), 판정 카드 줄·실패 이유, 측정 안 됨("-"), 판정 중, 측정 넘김, 짧은 기록, 기록 상세 모드, 빈 자리.
 // 같은 내용의 기기 테스트는 androidTest/ResultScreenTest.kt이고, 에뮬레이터가 없어 여기 Robolectric으로 돌린다.
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [36], application = android.app.Application::class)
@@ -318,10 +318,10 @@ class ResultScreenTest {
     }
 
     @Test
-    fun `케이던스가 없으면 케이던스와 걸음 수가 측정 안 됨이다`() {
+    fun `케이던스가 없으면 케이던스와 걸음 수가 대시로 보인다`() {
         show(ready(record(tracking = tracking(cadence = false))))
 
-        composeRule.onAllNodesWithText("측정 안 됨").assertCountEquals(2)
+        composeRule.onAllNodesWithText("-").assertCountEquals(2)
         composeRule.onNodeWithText("5.00 km").assertExists()
     }
 

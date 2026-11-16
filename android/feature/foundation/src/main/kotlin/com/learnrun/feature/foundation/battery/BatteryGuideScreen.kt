@@ -13,9 +13,12 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.wrapContentHeight
@@ -151,9 +154,12 @@ fun BatteryGuideScreen(
     if (onBack != null) BackHandler(onBack = onBack)
     FirstRunScaffold(
         scene = FirstRunScene.BATTERY,
-        modifier = modifier,
+        // NavHost가 하단 탭 없는 화면의 아래를 내비게이션 바만큼 이미 띄운다. 여기서 다시 띄우면 3버튼 내비게이션에서
+        // "설정으로 가기"·"나중에" 아래가 48dp 더 빈다(2026-11-16 UI 검수).
+        modifier = modifier.consumeWindowInsets(WindowInsets.navigationBars),
         topBar = onBack?.let { readyTopBar(onBack = it) },
-        bottomBarBottomPadding = spacing.md,
+        // 기본 아래 여백(xl + xs = 26)보다 조금 줄인다(2026-11-16 UI 검수).
+        bottomBarBottomPadding = spacing.xl,
         bottomBar = {
             AnimatedContent(targetState = opened, transitionSpec = { fadeIn() togetherWith fadeOut() }, label = "batteryCta") { done ->
                 if (done) {
@@ -242,7 +248,7 @@ private fun StepRow(
         ) {
             Text(text = number.toString(), style = LearnRunTheme.typography.numberSmall, color = colors.onAccent)
         }
-        Text(text = text, style = LearnRunTheme.typography.bodySmall, color = colors.textPrimary)
+        Text(text = text, style = LearnRunTheme.typography.body, color = colors.textPrimary)
     }
 }
 
@@ -278,12 +284,14 @@ private fun SamsungNote(
                 ).testTag(BatteryGuideTestTags.OPEN_APP_DETAILS)
                 .padding(horizontal = spacing.section, vertical = spacing.md),
         horizontalArrangement = Arrangement.spacedBy(spacing.md),
+        // 아이콘을 안내 글자의 세로 가운데에 맞춘다(2026-11-16 UI 검수).
+        verticalAlignment = Alignment.CenterVertically,
     ) {
         Icon(
             painter = painterResource(DesignR.drawable.ic_lucide_smartphone),
             contentDescription = null,
             tint = colors.primaryText,
-            modifier = Modifier.padding(top = spacing.xxs).size(LearnRunTheme.sizes.icon),
+            modifier = Modifier.size(LearnRunTheme.sizes.icon),
         )
         Text(text = text, style = LearnRunTheme.typography.caption, color = colors.textStrong, modifier = Modifier.weight(1f))
     }

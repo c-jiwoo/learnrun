@@ -53,7 +53,7 @@
     <string name="report_summary_cadence">케이던스</string>
     <string name="report_summary_steps">걸음 수</string>
     <string name="report_summary_calories">예상 칼로리</string>
-    <string name="report_summary_not_measured">측정 안 됨</string>
+    <string name="report_summary_not_measured">-</string>
     <string name="report_summary_distance_value">%1$s km</string>
     <string name="report_summary_cadence_value">%1$d spm</string>
     <string name="report_summary_steps_value">%1$,d걸음</string>

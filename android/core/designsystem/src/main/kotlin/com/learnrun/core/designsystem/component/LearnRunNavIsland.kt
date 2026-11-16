@@ -105,10 +105,15 @@ fun ScrollToTopOnTabReselect(state: ScrollState) {
     LaunchedEffect(state, reselect, spec) {
         reselect.collectLatest {
             // 멈추기와 이동을 별도 스크롤로 나누지 않는다. 사용자 스크롤을 넘겨받은 같은 구간에서 끝까지 올린다.
-            state.scroll(MutatePriority.PreventUserInput) {
-                animate(state.value.toFloat(), 0f, animationSpec = spec) { value, _ ->
-                    scrollBy(value - state.value)
+            // 그래도 다른 스크롤에 밀리면 이번 신호만 버리고 다음 탭 신호는 계속 받는다(S15P31E104-619).
+            try {
+                state.scroll(MutatePriority.PreventUserInput) {
+                    animate(state.value.toFloat(), 0f, animationSpec = spec) { value, _ ->
+                        scrollBy(value - state.value)
+                    }
                 }
+            } catch (e: CancellationException) {
+                currentCoroutineContext().ensureActive()
             }
         }
     }

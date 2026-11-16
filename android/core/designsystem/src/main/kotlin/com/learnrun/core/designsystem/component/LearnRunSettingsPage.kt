@@ -196,7 +196,11 @@ enum class LearnRunNoteTone {
     WARNING,
 }
 
-/** 원본 `.note`. 아이콘과 짧은 안내를 옅은 면에 둔다. [extra]는 안내 아래 버튼 자리다. */
+/**
+ * 원본 `.note`. 아이콘과 짧은 안내를 옅은 면에 둔다. [extra]는 안내 아래 버튼 자리다.
+ * [centerIcon]이 true면 아이콘을 글자 영역의 세로 가운데에 둔다(설정 목표·주간 빈도의 적용 시점 안내, 2026-11-16).
+ * 기본은 아이콘을 첫 줄에 맞춘다.
+ */
 @Composable
 fun LearnRunSettingsNote(
     text: AnnotatedString,
@@ -205,6 +209,7 @@ fun LearnRunSettingsNote(
     tone: LearnRunNoteTone = LearnRunNoteTone.INFO,
     title: String? = null,
     textModifier: Modifier = Modifier,
+    centerIcon: Boolean = false,
     extra: (@Composable ColumnScope.() -> Unit)? = null,
 ) {
     val colors = LearnRunTheme.colors
@@ -229,7 +234,7 @@ fun LearnRunSettingsNote(
                 // lip 높이만큼 아래 여백을 줄여 전체 높이는 원본 그대로 둔다.
                 .padding(start = spacing.section, end = spacing.section, top = spacing.md, bottom = spacing.sm),
         horizontalArrangement = Arrangement.spacedBy(spacing.sm),
-        verticalAlignment = if (title == null && extra == null) Alignment.CenterVertically else Alignment.Top,
+        verticalAlignment = if (centerIcon) Alignment.CenterVertically else Alignment.Top,
     ) {
         Icon(
             painter = painterResource(icon),
@@ -237,7 +242,7 @@ fun LearnRunSettingsNote(
             tint = content,
             modifier =
                 Modifier
-                    .then(if (title != null || extra != null) Modifier.padding(top = spacing.xxs) else Modifier)
+                    .then(if (centerIcon) Modifier else Modifier.padding(top = spacing.xxs))
                     .size(LearnRunTheme.sizes.icon),
         )
         Column(Modifier.weight(1f)) {
@@ -470,6 +475,7 @@ private fun LearnRunSettingsPagePreview() {
             headerObject = SettingsObjectKind.Shield,
         ) {
             LearnRunSettingsNote(text = AnnotatedString("고른 요일 수는 주간 빈도와 달라도 돼요."), icon = R.drawable.ic_lucide_info)
+            LearnRunSettingsNote(text = AnnotatedString("바꾸면 11월 23일(월)부터 적용돼요"), icon = R.drawable.ic_lucide_clock, centerIcon = true)
             LearnRunSettingsNote(
                 text = AnnotatedString("켜 둔 요일이 와도 알림을 보낼 수 없어요."),
                 icon = R.drawable.ic_lucide_bell_off,
