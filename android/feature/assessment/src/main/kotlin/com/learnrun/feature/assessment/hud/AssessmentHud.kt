@@ -23,7 +23,7 @@ import com.learnrun.core.designsystem.component.LearnRunPrimaryButton
 import com.learnrun.core.designsystem.component.LearnRunTag
 import com.learnrun.core.designsystem.component.LearnRunTagTone
 import com.learnrun.core.designsystem.format.LocalTimeFormatter
-import com.learnrun.core.designsystem.theme.LearnRunTextStyles
+import com.learnrun.core.designsystem.theme.LearnRunTheme
 import com.learnrun.core.domain.assessment.AssessmentRules
 import com.learnrun.core.domain.assessment.model.AssessmentHudState
 import com.learnrun.core.domain.assessment.model.Remaining
@@ -134,7 +134,7 @@ private fun Metric(
     large: Boolean = false,
 ) {
     Column(horizontalAlignment = Alignment.CenterHorizontally) {
-        Text(text = value, style = if (large) LearnRunTextStyles.metricLarge else LearnRunTextStyles.metricMedium)
+        Text(text = value, style = if (large) LearnRunTheme.typography.numberBig else LearnRunTheme.typography.numberTitle)
         Text(text = label, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
 }

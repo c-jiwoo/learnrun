@@ -2,7 +2,6 @@ package com.learnrun.core.designsystem.theme
 
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Typography
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
@@ -10,15 +9,10 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.text.ExperimentalTextApi
 import androidx.compose.ui.text.TextStyle
-import androidx.compose.ui.text.font.Font
-import androidx.compose.ui.text.font.FontFamily
-import androidx.compose.ui.text.font.FontVariation
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
-import com.learnrun.core.designsystem.R
 import kotlin.math.abs
 import kotlin.math.cos
 import kotlin.math.sin
@@ -26,7 +20,7 @@ import kotlin.math.sin
 /** 기존 LearnRunTheme의 전역 팔레트는 유지하고 새 화면에 DESIGN.md를 적용한다. */
 @Composable
 fun WhiteGlassTheme(content: @Composable () -> Unit) {
-    MaterialTheme(colorScheme = WhiteGlassColors, typography = WhiteGlassTypography) {
+    MaterialTheme(colorScheme = WhiteGlassColors, typography = MaterialTypography) {
         CompositionLocalProvider(LocalContentColor provides MaterialTheme.colorScheme.onBackground, content = content)
     }
 }
@@ -55,7 +49,7 @@ object WhiteGlassStyle {
 
     val targetNumber by lazy {
         TextStyle(
-            fontFamily = Manrope,
+            fontFamily = NotoSansKrFamily,
             fontWeight = FontWeight.ExtraBold,
             fontSize = 56.sp,
             lineHeight = 56.sp,
@@ -73,35 +67,4 @@ private val WhiteGlassColors =
         surface = WhiteGlassStyle.glassFallback,
         onSurface = Color(0xFF141A2E),
         onSurfaceVariant = Color(0xFF56607A),
-    )
-
-@OptIn(ExperimentalTextApi::class)
-private fun notoFont(weight: FontWeight) =
-    Font(
-        resId = R.font.noto_sans_kr_variable,
-        weight = weight,
-        variationSettings = FontVariation.Settings(FontVariation.weight(weight.weight)),
-    )
-
-private val NotoSansKr = FontFamily(notoFont(FontWeight.Normal), notoFont(FontWeight.Medium), notoFont(FontWeight.Bold))
-
-@OptIn(ExperimentalTextApi::class)
-private val Manrope =
-    FontFamily(
-        Font(
-            resId = R.font.manrope_variable,
-            weight = FontWeight.ExtraBold,
-            variationSettings = FontVariation.Settings(FontVariation.weight(800)),
-        ),
-    )
-
-private val WhiteGlassTypography =
-    Typography(
-        headlineSmall = TextStyle(fontFamily = NotoSansKr, fontWeight = FontWeight.Bold, fontSize = 24.sp),
-        titleLarge = TextStyle(fontFamily = NotoSansKr, fontWeight = FontWeight.Bold, fontSize = 18.sp),
-        labelLarge = TextStyle(fontFamily = NotoSansKr, fontWeight = FontWeight.Bold, fontSize = 17.sp),
-        labelMedium = TextStyle(fontFamily = NotoSansKr, fontWeight = FontWeight.Bold, fontSize = 13.sp),
-        bodyLarge = TextStyle(fontFamily = NotoSansKr, fontWeight = FontWeight.Normal, fontSize = 15.sp),
-        bodyMedium = TextStyle(fontFamily = NotoSansKr, fontWeight = FontWeight.Normal, fontSize = 14.sp),
-        bodySmall = TextStyle(fontFamily = NotoSansKr, fontWeight = FontWeight.Normal, fontSize = 12.sp),
     )
