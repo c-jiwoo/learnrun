@@ -2,10 +2,6 @@ package com.learnrun.feature.onboarding.settings
 
 import androidx.annotation.DrawableRes
 import androidx.annotation.StringRes
-import androidx.compose.animation.AnimatedContent
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -588,14 +584,13 @@ private fun AxisCard(
             }
         }
         val axis = goal.axis?.fixedGoalAxis()?.takeIf { it == Axis.DURATION || it == Axis.DISTANCE }
-        AnimatedContent(targetState = axis, transitionSpec = { fadeIn() togetherWith fadeOut() }, label = "axisDescription") { shown ->
-            if (shown != null) {
-                // 축 키 아래 lip이 있어 키와 붙어 보이지 않게 lip 두께만큼 더 띄운다.
-                AxisDescription(
-                    text = axisDescription(shown, goal),
-                    modifier = Modifier.padding(top = spacing.lg + LearnRunTheme.elevation.choice.lip),
-                )
-            }
+        // 축을 바꿔도 설명 문장은 애니메이션 없이 바로 바뀐다(2026-11-16 사용자 결정).
+        if (axis != null) {
+            // 축 키 아래 lip이 있어 키와 붙어 보이지 않게 lip 두께만큼 더 띄운다.
+            AxisDescription(
+                text = axisDescription(axis, goal),
+                modifier = Modifier.padding(top = spacing.lg + LearnRunTheme.elevation.choice.lip),
+            )
         }
     }
 }
