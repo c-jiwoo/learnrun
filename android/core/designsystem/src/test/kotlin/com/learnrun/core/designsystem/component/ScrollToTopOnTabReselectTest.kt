@@ -131,6 +131,39 @@ class ScrollToTopOnTabReselectTest {
         compose.runOnIdle { assertEquals(0, state.value) }
     }
 
+    // MR !637 리뷰: 맨 위로 올리는 중에 같은 우선순위의 다른 스크롤이 끼어들어 이번 이동이 취소돼도 다음 탭 신호는 받는다.
+    @Test fun `scroll column still handles the next reselect after its scroll was cancelled`() {
+        val reselect = MutableSharedFlow<Unit>(extraBufferCapacity = 1)
+        lateinit var state: ScrollState
+        lateinit var scope: CoroutineScope
+        compose.setContent {
+            state = rememberScrollState()
+            scope = rememberCoroutineScope()
+            CompositionLocalProvider(LocalTabReselect provides reselect) {
+                ScrollToTopOnTabReselect(state)
+                Column(Modifier.height(200.dp).verticalScroll(state)) {
+                    repeat(100) { Text("row $it", Modifier.height(40.dp)) }
+                }
+            }
+        }
+        compose.runOnIdle { runBlocking { state.scrollTo(2_000) } }
+        compose.mainClock.autoAdvance = false
+        compose.runOnIdle { reselect.tryEmit(Unit) }
+        compose.mainClock.advanceTimeByFrame()
+        compose.mainClock.advanceTimeByFrame()
+        // 올리는 도중에 같은 우선순위 스크롤이 잡아 이번 이동을 취소시킨다.
+        val other = compose.runOnIdle { scope.launch { state.scroll(MutatePriority.PreventUserInput) { awaitCancellation() } } }
+        compose.mainClock.advanceTimeByFrame()
+        compose.runOnIdle { assertTrue(state.value > 0) }
+        compose.runOnIdle { other.cancel() }
+        compose.mainClock.autoAdvance = true
+        compose.waitForIdle()
+
+        compose.runOnIdle { reselect.tryEmit(Unit) }
+        compose.waitForIdle()
+        compose.runOnIdle { assertEquals(0, state.value) }
+    }
+
     @Test fun `scroll step uses what is left so it lands exactly on top at the end`() {
         assertEquals(0f, scrollToTopStep(remaining = 0f, previous = 0.3f, progress = 0.5f))
         assertEquals(50f, scrollToTopStep(remaining = 100f, previous = 0.5f, progress = 0.75f))

@@ -118,14 +118,19 @@ class RecordCardMaker
 
                 is DomainResult.Success -> {
                     // 이미지 파일이 없어졌으면(OS 정리·오류) 내용이 같아도 새 이미지로 바꾼다.
+                    // 비교 문구는 사진 없이 공유할 때만 넣는다([saveAutoForShare]). 문구만 다르면 공유한 카드를 앨범에 그대로 둔다.
                     val existing = auto.value
-                    if (existing?.content == content && images.exists(existing.imagePath)) return DomainResult.Success(null)
+                    val sameValues = existing?.content?.copy(comparisonText = null) == content
+                    if (existing != null && sameValues && images.exists(existing.imagePath)) return DomainResult.Success(null)
                 }
             }
             return save(run, CardKind.AUTO, content, image)
         }
 
-        /** 사진 없이 공유할 자동 카드를 저장한다. 같은 기록의 사진 카드는 유지한다. */
+        /**
+         * 사진 없이 공유할 자동 카드를 저장한다. 같은 기록의 사진 카드는 유지한다.
+         * 공유한 카드(비교 문구 포함)가 앨범 카드가 되고, 결과 화면을 떠날 때 [saveAutoIfNoPhoto]가 덮어쓰지 않는다.
+         */
         suspend fun saveAutoForShare(
             runId: RunId,
             comparisonText: String?,

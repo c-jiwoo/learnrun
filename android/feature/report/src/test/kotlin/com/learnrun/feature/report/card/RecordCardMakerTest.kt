@@ -55,6 +55,22 @@ class RecordCardMakerTest {
             assertEquals("photo", images.files.getValue(photo.imagePath).decodeToString())
         }
 
+    // MR !637 리뷰: 비교 문구를 넣어 공유한 자동 카드를 결과 화면을 떠날 때의 자동 저장이 문구 없는 카드로 덮어쓰면 안 된다.
+    @Test
+    fun `비교 문구를 넣어 공유한 자동 카드는 떠날 때 자동 저장이 덮어쓰지 않는다`() =
+        runTest {
+            val phrase = "에펠탑 높이의 12배를 달렸어요"
+            val saved = maker.saveAutoForShare(ResultFixtures.RUN_ID, phrase, fakeImage("shared"))
+            val shared = (saved as DomainResult.Success).value
+
+            val again = maker.saveAutoIfNoPhoto(ResultFixtures.RUN_ID, fakeImage("leave"))
+
+            assertEquals(DomainResult.Success(null), again)
+            assertEquals(listOf(shared), cards.cards.value)
+            assertEquals(phrase, shared.content.comparisonText)
+            assertEquals("shared", images.files.getValue(shared.imagePath).decodeToString())
+        }
+
     @Test
     fun `카드 내용은 기록 값으로 만들고 선택한 비교 문구만 넣는다`() =
         runTest {
