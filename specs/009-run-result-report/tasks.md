@@ -348,7 +348,7 @@ Epic: S15P31E104-180
 - [x] T155 [US7] spec·문서를 맞춘다: 009 US7, 011 기록 상세 FR, 003 용어 "실력 측정", `docs/design/screens.md` (`specs/009-run-result-report/spec.md`, `specs/011-my-records/spec.md`, `specs/003-first-assessment/spec.md`, `docs/design/screens.md`)
 - [x] T156 [US7] 테스트를 새 구성에 맞추고 에뮬레이터에서 첫 실력 측정·무효 측정·기록 도전 상세를 확인한다 (`android/feature/report/src/test/`, `android/feature/records/src/test/`, `android/app/src/test/`)
 - [x] T157 [US7] 실력 측정 상세에서 코치 카드에 그릴 AI 피드백이 없으면 빈 카드를 두지 않고 카드째 뺀다 (T154 변경) (`android/feature/report/src/main/kotlin/com/learnrun/feature/report/ResultScreen.kt`) (S15P31E104-655)
-- [ ] T158 [US7] 기록 목록·상세의 측정 줄이 종류 표시 "실력 측정"을 되풀이하지 않게, 유효하면 줄을 두지 않고 무효면 "무효 · 사유"만 보인다 (T152 변경) (`android/feature/records/src/main/kotlin/com/learnrun/feature/records/RecordText.kt`) (S15P31E104-655)
+- [x] T158 [US7] 기록 목록·상세의 측정 줄이 종류 표시 "실력 측정"을 되풀이하지 않게, 유효하면 줄을 두지 않고 무효면 "무효 · 사유"만 보인다 (T152 변경) (`android/feature/records/src/main/kotlin/com/learnrun/feature/records/RecordText.kt`) (S15P31E104-655)
 
 **Checkpoint**: 실력 측정 기록도 다른 기록 상세와 같은 카드 구성으로 보이고, 앱 어디에도 "첫 측정"·"재측정"이 남지 않는다.
 

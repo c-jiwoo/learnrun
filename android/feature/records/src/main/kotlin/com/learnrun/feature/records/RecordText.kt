@@ -134,12 +134,12 @@ internal fun goalText(goal: Goal?): String =
         null -> "정보 없음"
     }
 
-/** 측정 러닝 줄. 유효하면 "실력 측정"만, 무효일 때만 "실력 측정 · 무효 · 달린 시간 10분 미만"처럼 사유를 붙인다. */
-internal fun assessmentText(assessment: RecordAssessment): String {
-    // 처음 잰 것과 다시 잰 것 모두 "실력 측정"이라고 부른다(2026-11-16).
-    val type = "실력 측정"
-    return if (assessment.valid) type else "$type · 무효 · ${invalidReasonText(assessment.invalidReason)}"
-}
+/**
+ * 측정 러닝 줄. 종류("실력 측정")는 종류 표시가 이미 보이므로 되풀이하지 않는다(2026-11-16).
+ * 유효하면 줄이 없고(null), 무효일 때만 "무효 · 달린 시간 10분 미만"처럼 사유를 보인다.
+ */
+internal fun assessmentText(assessment: RecordAssessment): String? =
+    if (assessment.valid) null else "무효 · ${invalidReasonText(assessment.invalidReason)}"
 
 /**
  * 003 무효 사유 코드(001 MeasurementResult.invalidReason)를 사용자 말로 바꾼다. 코드를 그대로 보이지 않는다.
