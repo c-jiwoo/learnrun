@@ -122,6 +122,42 @@ class LearnRunTimeInputSheetTest {
     }
 
     @Test
+    fun `시를 비운 뒤 분 휠을 누르면 마지막 유효한 시로 복구한다`() {
+        show()
+        compose.onNodeWithTag(LearnRunTimeInputTestTags.HOUR_WHEEL).performClick()
+        compose.onNodeWithTag(LearnRunTimeInputTestTags.HOUR_FIELD).performTextClearance()
+        compose.onNodeWithTag(LearnRunTimeInputTestTags.MINUTE_WHEEL).performClick()
+        compose.onNodeWithTag(LearnRunTimeInputTestTags.MINUTE_FIELD).performTextReplacement("35")
+        compose.onNodeWithTag(LearnRunTimeInputTestTags.MINUTE_FIELD).performImeAction()
+        compose.onNodeWithTag(LearnRunTimeInputTestTags.MINUTE_FIELD).assertDoesNotExist()
+        compose.onNodeWithTag(LearnRunTimeInputTestTags.CONFIRM).performClick()
+        compose.runOnIdle { assertEquals(LocalTime.of(7, 35), confirmed) }
+    }
+
+    @Test
+    fun `시를 비운 뒤 다음과 완료를 눌러도 확인할 수 있다`() {
+        show(LocalTime.of(21, 15))
+        compose.onNodeWithTag(LearnRunTimeInputTestTags.HOUR_WHEEL).performClick()
+        compose.onNodeWithTag(LearnRunTimeInputTestTags.HOUR_FIELD).performTextClearance()
+        compose.onNodeWithTag(LearnRunTimeInputTestTags.HOUR_FIELD).performImeAction()
+        compose.onNodeWithTag(LearnRunTimeInputTestTags.MINUTE_FIELD).assertIsFocused().performImeAction()
+        compose.onNodeWithTag(LearnRunTimeInputTestTags.CONFIRM).performClick()
+        compose.runOnIdle { assertEquals(LocalTime.of(21, 15), confirmed) }
+    }
+
+    @Test
+    fun `시가 0인 채 다른 칸으로 옮기면 직전에 입력한 유효한 시를 유지한다`() {
+        show()
+        compose.onNodeWithTag(LearnRunTimeInputTestTags.HOUR_WHEEL).performClick()
+        compose.onNodeWithTag(LearnRunTimeInputTestTags.HOUR_FIELD).performTextReplacement("9")
+        compose.onNodeWithTag(LearnRunTimeInputTestTags.HOUR_FIELD).performTextReplacement("0")
+        compose.onNodeWithTag(LearnRunTimeInputTestTags.CONFIRM).assertIsNotEnabled()
+        compose.onNodeWithTag(LearnRunTimeInputTestTags.HOUR_FIELD).performImeAction()
+        compose.onNodeWithTag(LearnRunTimeInputTestTags.CONFIRM).performClick()
+        compose.runOnIdle { assertEquals(LocalTime.of(9, 0), confirmed) }
+    }
+
+    @Test
     fun `직접 입력 값을 해석한다`() {
         assertEquals(LocalTime.of(0, 5), typedTime("12", "05", pm = false))
         assertEquals(LocalTime.of(12, 0), typedTime("12", "", pm = true))

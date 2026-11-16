@@ -102,6 +102,36 @@ class NotificationSettingsRouteTest {
         compose.onNodeWithTag(NotificationSettingsTestTags.PREVIEW).assertDoesNotExist()
     }
 
+    @Test
+    fun `활성화 중 흐린 요일을 다시 눌러도 선택을 유지한다`() {
+        val gate = CompletableDeferred<Unit>()
+        saveGate = gate
+        show(granted = true)
+        compose.onNodeWithTag(NotificationSettingsTestTags.day(2)).performClick()
+        compose.onNodeWithTag(NotificationSettingsTestTags.TOGGLE).assertIsOff()
+        compose.onNodeWithTag(NotificationSettingsTestTags.day(2)).performClick()
+        compose.onNodeWithTag(NotificationSettingsTestTags.EVERY_DAY).performClick()
+        compose.onNodeWithTag(NotificationSettingsTestTags.day(2)).assertIsSelected()
+        compose.runOnIdle { gate.complete(Unit) }
+        compose.onNodeWithTag(NotificationSettingsTestTags.TOGGLE).assertIsOn()
+        compose.onNodeWithTag(NotificationSettingsTestTags.day(2)).assertIsSelected()
+        compose.runOnIdle { assertEquals(1, permissionRequests) }
+    }
+
+    @Test
+    fun `활성화 대기 중 꺼져 보이는 스위치를 다시 누르면 켜기를 취소한다`() {
+        val gate = CompletableDeferred<Unit>()
+        saveGate = gate
+        show(granted = true)
+        compose.onNodeWithTag(NotificationSettingsTestTags.day(2)).performClick()
+        compose.onNodeWithTag(NotificationSettingsTestTags.TOGGLE).assertIsOff().performClick()
+        compose.runOnIdle { gate.complete(Unit) }
+        compose.onNodeWithTag(NotificationSettingsTestTags.TOGGLE).assertIsOff()
+        compose.onNodeWithTag(NotificationSettingsTestTags.NEXT).assertDoesNotExist()
+        compose.onNodeWithTag(NotificationSettingsTestTags.PREVIEW).assertDoesNotExist()
+        compose.runOnIdle { assertEquals(1, permissionRequests) }
+    }
+
     private fun show(granted: Boolean) {
         val repository =
             object : NotificationSettingsRepository {

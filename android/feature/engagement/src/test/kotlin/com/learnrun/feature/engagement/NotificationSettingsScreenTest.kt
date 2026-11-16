@@ -2,6 +2,9 @@ package com.learnrun.feature.engagement
 
 import androidx.activity.ComponentActivity
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotSelected
@@ -64,6 +67,9 @@ class NotificationSettingsScreenTest {
         show(NotificationSettingsUiState.initial().copy(days = setOf(2, 4)))
 
         composeRule.onNodeWithText("꺼져 있어요. 스위치나 요일을 누르면 기존 설정으로 켜져요").assertDoesNotExist()
+        composeRule
+            .onNodeWithTag(NotificationSettingsTestTags.DAYS)
+            .assert(SemanticsMatcher.expectValue(SemanticsProperties.StateDescription, "러닝 알림 꺼짐"))
         composeRule
             .onNodeWithTag(NotificationSettingsTestTags.day(2))
             .assertIsSelected()

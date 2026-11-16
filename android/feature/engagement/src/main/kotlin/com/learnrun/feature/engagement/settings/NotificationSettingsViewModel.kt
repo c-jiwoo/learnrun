@@ -74,13 +74,15 @@ class NotificationSettingsViewModel
         /** 꺼짐에서 켜짐으로 바뀔 때 true. 요일 선택도 스위치와 같은 권한 요청 경로를 쓴다. */
         fun toggleDay(day: Int): Boolean {
             val current = _state.value
+            // 켜짐 화면이 준비되기 전 추가 요일 탭은 선택을 바꾸지 않는다.
+            if (current.activationPending) return false
             // 꺼진 요일의 첫 탭은 기존 선택을 바꾸지 않고 알림만 켠다.
             if (!current.enabled && current.days.isNotEmpty()) return setEnabled(true)
             val days = if (day in current.days) current.days - day else current.days + day
             return selectDays(days)
         }
 
-        fun selectEveryDay(): Boolean = selectDays(ALL_DAYS)
+        fun selectEveryDay(): Boolean = if (_state.value.activationPending) false else selectDays(ALL_DAYS)
 
         private fun selectDays(days: Set<Int>): Boolean {
             val current = _state.value
@@ -146,8 +148,10 @@ class NotificationSettingsViewModel
                                 retainedDays = emptySet()
                                 _state.value = NotificationSettingsUiState.initial()
                             }
-                        } else if (observed != null && change == SettingsChange(observed.enabled, observed.time, observed.days)) {
-                            // 같은 값은 재방출되지 않으므로 요청과 일치하는 관찰값에서 안내를 복원한다.
+                        } else if (observed != null &&
+                            (_state.value.activationPending || change == SettingsChange(observed.enabled, observed.time, observed.days))
+                        ) {
+                            // 활성화 후 새 조회값은 정규화·외부 갱신으로 달라져도 최종 상태로 반영하고 대기를 끝낸다.
                             lastObserved = observed
                             applyObserved(observed)
                         }

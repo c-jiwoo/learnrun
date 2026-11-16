@@ -24,6 +24,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.AnnotatedString
 import com.learnrun.core.designsystem.component.LearnRunCard
 import com.learnrun.core.designsystem.component.LearnRunCautionButton
@@ -42,6 +43,7 @@ import com.learnrun.core.designsystem.R as DesignR
 
 object NotificationSettingsTestTags {
     const val TOGGLE = "engagement_reminder_toggle"
+    const val DAYS = "engagement_reminder_days"
     const val TIME = "engagement_reminder_time"
     const val EVERY_DAY = "engagement_reminder_every_day"
     const val NEXT = "engagement_reminder_next"
@@ -284,7 +286,13 @@ private fun DaysCard(
     onEveryDay: () -> Unit,
 ) {
     val spacing = LearnRunTheme.spacing
-    LearnRunCard(Modifier.fillMaxWidth(), contentPadding = PaddingValues(spacing.lg)) {
+    val status = if (state.enabled) "" else stringResource(R.string.engagement_reminder_days_off_accessibility)
+    LearnRunCard(
+        Modifier.fillMaxWidth().testTag(NotificationSettingsTestTags.DAYS).semantics {
+            if (status.isNotEmpty()) stateDescription = status
+        },
+        contentPadding = PaddingValues(spacing.lg),
+    ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text(
                 text = stringResource(R.string.engagement_reminder_days_title),

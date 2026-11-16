@@ -136,14 +136,24 @@ fun LearnRunTimeInputPanel(
     var editing by rememberSaveable { mutableStateOf<String?>(null) }
     val focus = LocalFocusManager.current
     val result = typedTime(hour, minute, time.hour >= 12)
+    // 편집을 떠날 때 미완성인 시는 마지막 유효한 휠 값으로 복구한다. 숨겨진 빈 값이 확인을 막지 않게 한다.
+    val commitInput = {
+        val committed =
+            typedTime(hour, minute, time.hour >= 12)
+                ?: typedTime(time.hour.toHour12().toString(), minute, time.hour >= 12)
+                ?: time
+        minuteOfDay = committed.hour * 60 + committed.minute
+        hour = committed.hour.toHour12().toString()
+        minute = committed.minute.toString().padStart(2, '0')
+    }
+    val edit: (String) -> Unit = { target ->
+        if (editing != target) commitInput()
+        editing = target
+    }
     val finish = {
-        if (result != null) {
-            minuteOfDay = result.hour * 60 + result.minute
-            hour = result.hour.toHour12().toString()
-            minute = result.minute.toString().padStart(2, '0')
-            editing = null
-            focus.clearFocus()
-        }
+        commitInput()
+        editing = null
+        focus.clearFocus()
     }
     Column(modifier = modifier, verticalArrangement = Arrangement.spacedBy(LearnRunTheme.spacing.lg)) {
         Text(text = title, style = LearnRunTheme.typography.headlineSmall, color = LearnRunTheme.colors.textPrimary)
@@ -156,8 +166,8 @@ fun LearnRunTimeInputPanel(
                 editing = null
                 focus.clearFocus()
             },
-            onHourClick = { editing = LearnRunTimeInputTestTags.HOUR_FIELD },
-            onMinuteClick = { editing = LearnRunTimeInputTestTags.MINUTE_FIELD },
+            onHourClick = { edit(LearnRunTimeInputTestTags.HOUR_FIELD) },
+            onMinuteClick = { edit(LearnRunTimeInputTestTags.MINUTE_FIELD) },
             hourEditor =
                 if (editing == LearnRunTimeInputTestTags.HOUR_FIELD) {
                     {
@@ -171,7 +181,7 @@ fun LearnRunTimeInputPanel(
                             tag = LearnRunTimeInputTestTags.HOUR_FIELD,
                             label = stringResource(R.string.time_hour_label),
                             imeAction = ImeAction.Next,
-                            onImeAction = { editing = LearnRunTimeInputTestTags.MINUTE_FIELD },
+                            onImeAction = { edit(LearnRunTimeInputTestTags.MINUTE_FIELD) },
                         )
                     }
                 } else {

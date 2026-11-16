@@ -61,6 +61,7 @@ class NotificationSettingsViewModelTest {
             assertTrue(model.toggleDay(2))
             assertTrue(model.state.value.enabled)
             assertEquals(setOf(2), model.state.value.days)
+            runCurrent()
             assertFalse(model.toggleDay(4))
             advanceUntilIdle()
             assertEquals(listOf(setOf(2), setOf(2, 4)), repository.saves.map { it.days })
@@ -199,6 +200,7 @@ class NotificationSettingsViewModelTest {
         runTest(dispatcher) {
             val gate = CompletableDeferred<Unit>()
             repository.firstSaveGate = gate
+            repository.view.value = view(enabled = true, days = setOf(1), time = LocalTime.of(19, 0))
             val model = NotificationSettingsViewModel(repository, scheduler)
             runCurrent()
             model.toggleDay(2)
@@ -208,8 +210,8 @@ class NotificationSettingsViewModelTest {
             assertEquals(1, repository.saves.size)
             gate.complete(Unit)
             advanceUntilIdle()
-            assertEquals(listOf(setOf(2), setOf(2, 4)), repository.saves.map { it.days })
-            assertEquals(setOf(2, 4), model.state.value.days)
+            assertEquals(listOf(setOf(1, 2), setOf(1, 2, 4)), repository.saves.map { it.days })
+            assertEquals(setOf(1, 2, 4), model.state.value.days)
             assertTrue(model.state.value.enabled)
         }
 
@@ -315,15 +317,19 @@ class NotificationSettingsViewModelTest {
         }
 
     @Test
-    fun `저장 관찰값이 합쳐져도 완료 뒤 외부 설정 변경을 막지 않는다`() =
+    fun `저장 성공 뒤 조회값이 요청과 달라도 대기를 풀고 외부 설정 변경을 받는다`() =
         runTest(dispatcher) {
             repository.publishAfterSave = false
             val model = NotificationSettingsViewModel(repository, scheduler)
             runCurrent()
             model.toggleDay(2)
             advanceUntilIdle()
-            assertTrue(model.state.value.enabled)
-            assertEquals(setOf(2), model.state.value.days)
+            assertFalse(model.state.value.enabled)
+            assertFalse(model.state.value.activationPending)
+            assertTrue(
+                model.state.value.days
+                    .isEmpty(),
+            )
             repository.view.value = view(enabled = true, days = setOf(6), time = LocalTime.of(20, 0))
             advanceUntilIdle()
             assertEquals(setOf(6), model.state.value.days)
@@ -378,6 +384,49 @@ class NotificationSettingsViewModelTest {
             assertFalse(model.state.value.enabled)
             assertFalse(model.state.value.activationPending)
             assertEquals(listOf(true, false), repository.saves.map { it.enabled })
+        }
+
+    @Test
+    fun `활성화 대기 중 요일과 매일을 다시 눌러도 기존 선택을 해제하지 않는다`() =
+        runTest(dispatcher) {
+            val gate = CompletableDeferred<Unit>()
+            repository.firstSaveGate = gate
+            repository.view.value = view(enabled = false, days = setOf(2, 4), time = LocalTime.of(19, 0))
+            val model = NotificationSettingsViewModel(repository, scheduler)
+            runCurrent()
+            assertTrue(model.setEnabled(true))
+            runCurrent()
+            assertTrue(model.state.value.activationPending)
+            assertFalse(model.toggleDay(2))
+            assertFalse(model.toggleDay(6))
+            assertFalse(model.selectEveryDay())
+            assertEquals(setOf(2, 4), model.state.value.days)
+            gate.complete(Unit)
+            advanceUntilIdle()
+            assertEquals(listOf(Saved(true, LocalTime.of(19, 0), setOf(2, 4))), repository.saves)
+            assertTrue(model.state.value.enabled)
+            assertFalse(model.state.value.activationPending)
+        }
+
+    @Test
+    fun `활성화 완료 시 정규화된 조회값을 화면 전체에 반영하고 대기를 끝낸다`() =
+        runTest(dispatcher) {
+            val next = ZonedDateTime.parse("2026-11-20T20:00:00+09:00[Asia/Seoul]")
+            repository.completedView =
+                view(enabled = true, days = setOf(5), time = next.toLocalTime()).copy(
+                    nextAt = next,
+                    preview = ReminderPreview(next.toLocalDate(), next.toLocalTime(), "달리러 가요", null),
+                )
+            val model = NotificationSettingsViewModel(repository, scheduler)
+            runCurrent()
+            model.toggleDay(2)
+            advanceUntilIdle()
+            assertTrue(model.state.value.enabled)
+            assertFalse(model.state.value.activationPending)
+            assertEquals(setOf(5), model.state.value.days)
+            assertEquals(next.toLocalTime(), model.state.value.time)
+            assertEquals(next, model.state.value.nextAt)
+            assertEquals(repository.completedView!!.preview, model.state.value.preview)
         }
 
     private data class Saved(
