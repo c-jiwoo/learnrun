@@ -16,12 +16,15 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.AnnotatedString
 import com.learnrun.core.designsystem.component.LearnRunCard
 import com.learnrun.core.designsystem.component.LearnRunCautionButton
@@ -40,6 +43,7 @@ import com.learnrun.core.designsystem.R as DesignR
 
 object NotificationSettingsTestTags {
     const val TOGGLE = "engagement_reminder_toggle"
+    const val DAYS = "engagement_reminder_days"
     const val TIME = "engagement_reminder_time"
     const val EVERY_DAY = "engagement_reminder_every_day"
     const val NEXT = "engagement_reminder_next"
@@ -53,6 +57,7 @@ object NotificationSettingsTestTags {
 /**
  * 알림 설정 화면 상태. [time]은 저장 전에도 선택기에 보이는 값이고 초깃값은 07:00이다(FR-020).
  * [daysRequired]는 요일 없이 켜려 했을 때 안내다(FR-021).
+ * [activationPending]이면 선택은 저장 중이고, route는 다음 예정·미리보기가 준비될 때까지 꺼짐 화면을 유지한다.
  */
 data class NotificationSettingsUiState(
     val enabled: Boolean,
@@ -64,6 +69,7 @@ data class NotificationSettingsUiState(
     val preview: ReminderPreview?,
     val daysRequired: Boolean,
     val saveFailed: Boolean = false,
+    val activationPending: Boolean = false,
 ) {
     companion object {
         val DEFAULT_TIME: LocalTime = LocalTime.of(7, 0)
@@ -111,7 +117,6 @@ fun NotificationSettingsScreen(
                 state.enabled -> SettingsObjectKind.ClockOn
                 else -> SettingsObjectKind.ClockOff
             },
-        warm = state.enabled && !noPermission,
     ) {
         if (noPermission) PermissionBanner(onOpenNotificationSettings)
         SwitchCard(state, onEnabledChange, onOpenExactAlarmSettings)
@@ -143,9 +148,26 @@ private fun SwitchCard(
     val title = stringResource(R.string.engagement_reminder_title)
     LearnRunCard(Modifier.fillMaxWidth(), contentPadding = PaddingValues(horizontal = spacing.lg, vertical = spacing.md)) {
         Row(horizontalArrangement = Arrangement.spacedBy(spacing.md), verticalAlignment = Alignment.CenterVertically) {
-            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(spacing.xxs)) {
-                Text(text = title, style = LearnRunTheme.typography.title, color = colors.textPrimary)
-                StatusLines(state)
+            Box(Modifier.weight(1f)) {
+                // 카드 높이를 유지할 공간만 측정한다. 공간 계산용 글자는 화면·접근성에 노출하지 않는다.
+                Column(
+                    modifier = Modifier.clearAndSetSemantics {}.drawWithContent {},
+                    verticalArrangement = Arrangement.spacedBy(spacing.xxs),
+                ) {
+                    Text(text = title, style = LearnRunTheme.typography.title)
+                    Text(
+                        text = stringResource(R.string.engagement_reminder_next, ""),
+                        style = LearnRunTheme.typography.labelSmall,
+                        minLines = 2,
+                    )
+                }
+                Column(
+                    modifier = Modifier.align(Alignment.CenterStart),
+                    verticalArrangement = Arrangement.spacedBy(spacing.xxs),
+                ) {
+                    Text(text = title, style = LearnRunTheme.typography.title, color = colors.textPrimary)
+                    StatusLines(state)
+                }
             }
             LearnRunSwitch(
                 checked = state.enabled,
@@ -179,13 +201,7 @@ private fun StatusLines(state: NotificationSettingsUiState) {
         }
 
         !state.enabled -> {
-            Text(
-                text = stringResource(R.string.engagement_reminder_off),
-                style = LearnRunTheme.typography.caption,
-                color = colors.textSecondary,
-                // 시안 문구는 두 줄이다. spec 문구가 한 줄로 끝나도 카드 높이를 시안과 같게 둔다.
-                minLines = 2,
-            )
+            Unit
         }
 
         else -> {
@@ -270,7 +286,13 @@ private fun DaysCard(
     onEveryDay: () -> Unit,
 ) {
     val spacing = LearnRunTheme.spacing
-    LearnRunCard(Modifier.fillMaxWidth(), contentPadding = PaddingValues(spacing.lg)) {
+    val status = if (state.enabled) "" else stringResource(R.string.engagement_reminder_days_off_accessibility)
+    LearnRunCard(
+        Modifier.fillMaxWidth().testTag(NotificationSettingsTestTags.DAYS).semantics {
+            if (status.isNotEmpty()) stateDescription = status
+        },
+        contentPadding = PaddingValues(spacing.lg),
+    ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text(
                 text = stringResource(R.string.engagement_reminder_days_title),
@@ -280,6 +302,7 @@ private fun DaysCard(
             )
             ReminderEveryDayChip(
                 selected = state.days == ALL_DAYS,
+                muted = !state.enabled,
                 onClick = onEveryDay,
                 modifier = Modifier.testTag(NotificationSettingsTestTags.EVERY_DAY),
             )
@@ -289,6 +312,7 @@ private fun DaysCard(
             onDayToggle = onDayToggle,
             dayTag = NotificationSettingsTestTags::day,
             error = state.daysRequired,
+            muted = !state.enabled && !state.daysRequired,
             modifier = Modifier.padding(top = spacing.md),
         )
     }

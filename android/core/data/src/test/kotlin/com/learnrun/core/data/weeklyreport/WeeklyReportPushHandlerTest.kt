@@ -2,6 +2,7 @@ package com.learnrun.core.data.weeklyreport
 
 import android.app.Application
 import android.app.NotificationManager
+import androidx.core.app.NotificationCompat
 import androidx.test.core.app.ApplicationProvider
 import com.learnrun.core.data.auth.StoredAccountOpener
 import com.learnrun.core.data.weeklyreport.WeeklyReportPushHandler.Outcome
@@ -41,7 +42,7 @@ import java.time.ZoneId
 import java.util.Optional
 import java.util.UUID
 
-// T068: schema·phraseKey → accountHint → 로컬 토글 → 알림 권한 순서로 거르고, 통과하면 weekly_report 채널에 띄우며 탭하면 그 주 상세로 간다.
+// T068: schema·phraseKey → accountHint → 로컬 토글 → 알림 권한 순서로 거르고, 통과하면 weekly_report_v2 채널에 띄우며 탭하면 그 주 상세로 간다.
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [36])
 class WeeklyReportPushHandlerTest {
@@ -135,7 +136,7 @@ class WeeklyReportPushHandlerTest {
         }
 
     @Test
-    fun `통과하면 weekly_report 채널에 알림 하나를 띄우고 탭하면 그 주 상세로 가며 syncChanges를 건다`() =
+    fun `통과하면 weekly_report_v2 채널에 알림 하나를 띄우고 탭하면 그 주 상세로 가며 syncChanges를 건다`() =
         runBlocking {
             assertEquals(Outcome.SHOWN, handler.handle(ready()))
             assertEquals(Outcome.SHOWN, handler.handle(ready()))
@@ -154,7 +155,9 @@ class WeeklyReportPushHandlerTest {
                     .getSystemService(NotificationManager::class.java)
                     .getNotificationChannel(WeeklyReportNotificationPublisher.CHANNEL_ID)
             assertEquals("주간 리포트", channel.name)
-            assertEquals(NotificationManager.IMPORTANCE_DEFAULT, channel.importance)
+            assertEquals(NotificationManager.IMPORTANCE_HIGH, channel.importance)
+            @Suppress("DEPRECATION")
+            assertEquals(NotificationCompat.PRIORITY_HIGH, shown.priority)
             assertEquals(2, refreshes)
         }
 

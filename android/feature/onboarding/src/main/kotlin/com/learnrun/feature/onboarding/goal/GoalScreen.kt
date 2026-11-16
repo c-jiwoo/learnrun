@@ -34,6 +34,8 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Preview
@@ -160,26 +162,13 @@ fun GoalScreen(
             label = "goalInput",
             modifier = Modifier.enterUp(delayMillis = motion.staggerMillis * 2),
         ) { axis ->
-            Column(verticalArrangement = Arrangement.spacedBy(spacing.md)) {
-                if (axis != null) AxisHowTo(axis)
-                GoalAxisInput(axis, state, actions)
-            }
+            // 고른 축의 설명은 카드 안 "더 멀리"·"더 빠르게"와 같은 말이라 따로 두지 않는다.
+            GoalAxisInput(axis, state, actions)
         }
         if (state.saveFailed) {
             OnboardingNotice(stringResource(R.string.onboarding_save_failed))
         }
     }
-}
-
-/** 고른 축이 목표를 어떻게 이루는지 한 줄로 알려 준다. */
-@Composable
-private fun AxisHowTo(axis: Axis) {
-    Text(
-        text = stringResource(axis.howTo()),
-        style = LearnRunTheme.typography.bodySmall,
-        color = LearnRunTheme.colors.textSecondary,
-        modifier = Modifier.padding(horizontal = LearnRunTheme.spacing.sm),
-    )
 }
 
 /**
@@ -207,6 +196,7 @@ internal fun GoalAxisInput(
                         placeholder = R.string.onboarding_goal_duration_placeholder,
                         unit = R.string.onboarding_goal_duration_unit,
                         help = R.string.onboarding_goal_duration_help,
+                        requiredHelp = R.string.onboarding_goal_duration_help_required,
                         tag = GoalTestTags.DURATION_INPUT,
                         filter = DURATION_FILTER,
                         required = GoalRequiredField.DURATION in state.requiredFields(),
@@ -322,7 +312,8 @@ private fun OnboardingAxisCard(
 
 /**
  * 시간 고정 입력 한 칸(Figma 208): "고정 시간 · 선택" 머리, 칸 안 단위, 아래 도움말. 고정 시간과 목표 거리가 같이 쓴다.
- * [required]면 머리 알약이 "필수"로 바뀌고, [missing]이면 도움말 대신 [missingText]를 주의 색으로 보인다(019 FR-005).
+ * [required]면 머리 알약이 "필수"로 바뀌고 도움말은 비울 때의 기본값을 뺀 [requiredHelp]로 바꾼다. [missing]이면 도움말 대신
+ * [missingText]를 주의 색으로 보인다(019 FR-005).
  * [filter]는 입력 순간 범위·자릿수를 막고, [onFocusLost]는 초점이 빠질 때 단위를 맞춘다.
  */
 @Composable
@@ -337,6 +328,7 @@ private fun OnboardingOptionalField(
     filter: TextInputFilter,
     decimal: Boolean = false,
     required: Boolean = false,
+    @StringRes requiredHelp: Int = help,
     missing: Boolean = false,
     @StringRes missingText: Int? = null,
     onFocusLost: () -> Unit = {},
@@ -350,10 +342,19 @@ private fun OnboardingOptionalField(
         isError = missing,
         inputFilter = filter,
         keyboardOptions = KeyboardOptions(keyboardType = if (decimal) KeyboardType.Decimal else KeyboardType.Number),
-        modifier = Modifier.fillMaxWidth().snapOnFocusLost(onFocusLost).testTag(tag),
+        modifier =
+            Modifier
+                .fillMaxWidth()
+                .snapOnFocusLost(onFocusLost)
+                .fieldName(stringResource(title))
+                .testTag(tag),
         minHeight = LearnRunTheme.sizes.touchTarget,
     )
-    if (missing && missingText != null) MissingText(missingText) else Hint(help)
+    when {
+        missing && missingText != null -> MissingText(missingText)
+        required -> Hint(requiredHelp)
+        else -> Hint(help)
+    }
 }
 
 /** 칸 이름과 "필수/선택" 알약. */
@@ -418,13 +419,16 @@ private fun DistanceInput(
     actions: GoalActions,
 ) {
     val missing = state.missingRequired() == GoalRequiredField.DISTANCE
+    val required = GoalRequiredField.DISTANCE in state.requiredFields()
     // 거리 프리셋은 입력 칸 바로 아래에 붙인다.
     Column(verticalArrangement = Arrangement.spacedBy(LearnRunTheme.spacing.sm)) {
-        FieldHeader(R.string.onboarding_goal_distance_label, required = GoalRequiredField.DISTANCE in state.requiredFields())
+        FieldHeader(R.string.onboarding_goal_distance_label, required = required)
         NumberField(
             value = state.distanceKm,
             onChange = actions.changeDistance,
             placeholder = R.string.onboarding_goal_distance_placeholder,
+            unit = R.string.onboarding_goal_distance_unit,
+            name = R.string.onboarding_goal_distance_label,
             tag = GoalTestTags.DISTANCE_INPUT,
             filter = DISTANCE_FILTER,
             decimal = true,
@@ -445,7 +449,11 @@ private fun DistanceInput(
             }
         }
     }
-    if (missing) MissingText(R.string.onboarding_goal_error_fixed_distance_required) else Hint(R.string.onboarding_goal_distance_hint)
+    when {
+        missing -> MissingText(R.string.onboarding_goal_error_fixed_distance_required)
+        required -> Hint(R.string.onboarding_goal_distance_hint_required)
+        else -> Hint(R.string.onboarding_goal_distance_hint)
+    }
 }
 
 @Composable
@@ -454,19 +462,23 @@ private fun RecordTimeInput(
     actions: GoalActions,
 ) {
     // 목표 기록은 분 단위로만 받는다. 저장돼 있던 초는 분을 고치면 지운다(FR-008).
-    NumberField(
-        value = state.recordMinutes,
-        onChange = {
-            actions.changeRecordMinutes(it)
-            actions.changeRecordSeconds("")
-        },
-        label = R.string.onboarding_goal_record_label,
-        placeholder = R.string.onboarding_goal_record_placeholder,
-        tag = GoalTestTags.RECORD_MINUTES,
-        filter = RECORD_MINUTES_FILTER,
-        modifier = Modifier.fillMaxWidth(),
-    )
-    Hint(R.string.onboarding_goal_record_hint)
+    // 시간 고정의 목표 거리처럼 칸 이름 옆 "선택" 알약과 칸 안 단위로 그린다. 목표 기록은 필수가 되지 않는다.
+    Column(verticalArrangement = Arrangement.spacedBy(LearnRunTheme.spacing.sm)) {
+        FieldHeader(R.string.onboarding_goal_record_label, required = false)
+        NumberField(
+            value = state.recordMinutes,
+            onChange = {
+                actions.changeRecordMinutes(it)
+                actions.changeRecordSeconds("")
+            },
+            placeholder = R.string.onboarding_goal_record_placeholder,
+            unit = R.string.onboarding_goal_record_unit,
+            name = R.string.onboarding_goal_record_label,
+            tag = GoalTestTags.RECORD_MINUTES,
+            filter = RECORD_MINUTES_FILTER,
+            modifier = Modifier.fillMaxWidth(),
+        )
+    }
     // 예전에 초까지 저장한 목표 기록은 칸에 분만 보이므로 저장된 값을 그대로 한 줄 더 보여 준다.
     val legacySeconds = state.recordSeconds.toIntOrNull()?.takeIf { it > 0 }
     if (legacySeconds != null) {
@@ -479,29 +491,37 @@ private fun RecordTimeInput(
     }
 }
 
+/**
+ * 숫자 입력 칸. 칸 이름은 칸 위 [FieldHeader]가 그리므로, 칸에는 접근성 이름으로 [name]을 붙여 화면 낭독기가
+ * "목표 기록, 30 분, 편집 상자"처럼 무엇을 넣는 칸인지 읽게 한다.
+ */
 @Composable
 private fun NumberField(
     value: String,
     onChange: (String) -> Unit,
+    @StringRes name: Int,
     tag: String,
     filter: TextInputFilter,
     modifier: Modifier = Modifier,
-    @StringRes label: Int? = null,
     @StringRes placeholder: Int? = null,
+    @StringRes unit: Int? = null,
     decimal: Boolean = false,
     isError: Boolean = false,
 ) {
     LearnRunTextField(
         value = value,
         onValueChange = onChange,
-        label = label?.let { stringResource(it) },
         placeholder = placeholder?.let { stringResource(it) },
+        suffix = unit?.let { stringResource(it) },
         isError = isError,
         inputFilter = filter,
         keyboardOptions = KeyboardOptions(keyboardType = if (decimal) KeyboardType.Decimal else KeyboardType.Number),
-        modifier = modifier.testTag(tag),
+        modifier = modifier.fieldName(stringResource(name)).testTag(tag),
     )
 }
+
+/** 칸 위에 따로 그린 칸 이름을 입력 칸의 접근성 이름으로 붙인다. */
+private fun Modifier.fieldName(name: String): Modifier = semantics { contentDescription = name }
 
 @Composable
 private fun Hint(
@@ -557,14 +577,6 @@ private fun Axis.cardDescription(): Int =
     when (this) {
         Axis.DISTANCE, Axis.RECORD -> R.string.onboarding_goal_card_distance_desc
         Axis.DURATION, Axis.WEIGHT -> R.string.onboarding_goal_card_duration_desc
-    }
-
-// 고른 축 아래 설명. 여정이 어떻게 바뀌는지 한 줄로 알려 준다(FR-004).
-@StringRes
-private fun Axis.howTo(): Int =
-    when (this) {
-        Axis.DISTANCE, Axis.RECORD -> R.string.onboarding_goal_howto_distance
-        Axis.DURATION, Axis.WEIGHT -> R.string.onboarding_goal_howto_duration
     }
 
 @StringRes

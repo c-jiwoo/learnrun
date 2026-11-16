@@ -104,7 +104,7 @@
     <string name="settings_desc_weekly_report_blocked">알림 권한이 없어 받을 수 없어요</string>
     <string name="settings_desc_watch">워치 심박 · Health Connect 체중</string>
     <string name="settings_desc_battery">배터리 최적화에서 런런 빼기</string>
-    <string name="settings_desc_consent">AI 피드백 · 개인화 학습</string>
+    <string name="settings_desc_consent">AI 피드백 · 서비스 개선</string>
     <!-- 운동 목표 행: 온보딩 카드 이름 · 고정값 · 최종 목표(002 FR-028·029) -->
     <string name="settings_value_goal_fixed_duration">시간 고정</string>
     <string name="settings_value_goal_fixed_distance">거리 고정</string>

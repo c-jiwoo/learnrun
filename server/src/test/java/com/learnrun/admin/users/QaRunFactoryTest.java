@@ -68,6 +68,11 @@ class QaRunFactoryTest {
             null,
             null,
             null,
+            null,
+            null,
+            null,
+            null,
+            null,
             org.mockito.Mockito.mock(
                 org.springframework.transaction.PlatformTransactionManager.class));
     var request = new ActionRequests.InjectRuns(Instant.EPOCH, 5.0, 30, 1, 1, false, "QA");

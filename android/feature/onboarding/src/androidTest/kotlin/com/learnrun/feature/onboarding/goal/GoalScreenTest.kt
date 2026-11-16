@@ -74,7 +74,8 @@ class GoalScreenTest {
         // 기록 줄이기(2026-11-09)와 체중 줄이기(2026-10-30)는 목표로 고르지 않는다.
         composeRule.onNodeWithTag(GoalTestTags.axis(Axis.RECORD)).assertDoesNotExist()
         composeRule.onNodeWithTag(GoalTestTags.axis(Axis.WEIGHT)).assertDoesNotExist()
-        composeRule.onNodeWithText(string(R.string.onboarding_goal_howto_distance)).assertExists()
+        // 고른 축 설명은 카드의 "더 빠르게"와 같은 말이라 온보딩에는 두지 않는다.
+        composeRule.onNodeWithText(string(R.string.onboarding_goal_howto_distance)).assertDoesNotExist()
     }
 
     @Test
@@ -82,7 +83,7 @@ class GoalScreenTest {
         setGoal(Experience.NEW)
 
         tag(GoalTestTags.axis(Axis.DURATION)).assertIsSelected()
-        composeRule.onNodeWithText(string(R.string.onboarding_goal_howto_duration)).assertExists()
+        composeRule.onNodeWithText(string(R.string.onboarding_goal_howto_duration)).assertDoesNotExist()
     }
 
     @Test
