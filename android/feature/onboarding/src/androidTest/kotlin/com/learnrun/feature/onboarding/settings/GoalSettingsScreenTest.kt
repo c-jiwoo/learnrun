@@ -2,10 +2,14 @@ package com.learnrun.feature.onboarding.settings
 
 import androidx.activity.ComponentActivity
 import androidx.annotation.StringRes
+import androidx.compose.ui.test.assertCountEquals
+import androidx.compose.ui.test.assertIsEnabled
+import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.assertTextContains
 import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -49,8 +53,9 @@ import java.time.LocalDate
 import java.time.ZoneId
 import java.util.UUID
 
-// T073·T103. quickstart US5 5-1·5-2·5-4·5-5·5-6·5-7·5-10. 고정 clock 2026-10-21(수), 다음 주 월요일은 10월 26일이다.
+// T073·T103·T200. quickstart US5 5-1·5-2·5-4·5-5·5-6·5-7·5-10. 고정 clock 2026-10-21(수), 다음 주 월요일은 10월 26일이다.
 // 체중 줄이기는 목표로 고르지 않는다(2026-10-30).
+// T199: 고정 시간·고정 거리는 늘 필수, 목표 거리·목표 기록은 유효 측정이 있을 때만 필수다. 빈 칸 오류는 같은 축에서 값을 지운 뒤에만 보인다.
 
 @RunWith(AndroidJUnit4::class)
 class GoalSettingsScreenTest {
@@ -122,7 +127,105 @@ class GoalSettingsScreenTest {
         tag(GoalSettingsTestTags.NOTICE).assertTextContains("다음 주 월요일(10월 26일)", substring = true)
         tag(GoalSettingsTestTags.axis(Axis.DURATION)).assertIsSelected()
         composeRule.onNodeWithTag(GoalSettingsTestTags.axis(Axis.WEIGHT)).assertDoesNotExist()
-        tag(GoalSettingsTestTags.AXIS_DESCRIPTION).assertTextEquals(string(R.string.onboarding_goal_howto_duration))
+        composeRule.onNodeWithText(string(R.string.settings_goal_axis_title)).assertExists()
+        // 축 아래 설명 칸은 지금 값으로 쓴다. 값만 굵게 쓰고 글자는 이어진 한 문장이다.
+        tag(GoalSettingsTestTags.AXIS_DESCRIPTION).assertTextEquals("매일 30분 달리기")
+        tag(GoalSettingsTestTags.MEASUREMENT).assertTextContains("실력 재측정", substring = true)
+    }
+
+    @Test
+    fun axisDescriptionFollowsValueAndShowsDashWhenBlank() {
+        open()
+        tag(GoalTestTags.DURATION_INPUT).performTextReplacement("")
+        tag(GoalSettingsTestTags.AXIS_DESCRIPTION).assertTextEquals("매일 –분 달리기")
+
+        tag(GoalSettingsTestTags.axis(Axis.DISTANCE)).performClick()
+        tag(GoalTestTags.preset(21_097.5)).performClick()
+        // km는 소수 첫째 자리까지만 보인다.
+        tag(GoalSettingsTestTags.AXIS_DESCRIPTION).assertTextEquals("매일 21.1km 달리기")
+    }
+
+    @Test
+    fun beforeMeasurementTargetsAreOptionalAndSaveStaysOpen() {
+        open()
+
+        composeRule.onAllNodesWithTag(GoalTestTags.REQUIRED).assertCountEquals(1)
+        composeRule.onAllNodesWithTag(GoalTestTags.OPTIONAL).assertCountEquals(1)
+        tag(GoalSettingsTestTags.SAVE).assertIsEnabled()
+
+        tag(GoalSettingsTestTags.axis(Axis.DISTANCE)).performClick()
+        tag(GoalTestTags.DISTANCE_INPUT).performTextReplacement("5")
+        composeRule.onAllNodesWithTag(GoalTestTags.REQUIRED).assertCountEquals(1)
+        composeRule.onAllNodesWithTag(GoalTestTags.OPTIONAL).assertCountEquals(1)
+        // 첫 측정 전에는 목표 기록을 비워도 저장할 수 있다.
+        tag(GoalSettingsTestTags.SAVE).assertIsEnabled()
+    }
+
+    @Test
+    fun afterMeasurementAllFourFieldsAreRequired() {
+        settings.lastValidMeasurement.value = measurement(estimatedTargetTimeMs = Duration.ofMinutes(31).toMillis())
+        open()
+
+        // 시간 고정: 고정 시간·목표 거리 둘 다 필수. 목표 거리가 비어 저장이 잠기지만 처음에는 오류를 보이지 않는다.
+        composeRule.onAllNodesWithTag(GoalTestTags.REQUIRED).assertCountEquals(2)
+        composeRule.onAllNodesWithTag(GoalTestTags.OPTIONAL).assertCountEquals(0)
+        tag(GoalSettingsTestTags.SAVE).assertIsNotEnabled()
+        composeRule.onNodeWithTag(GoalTestTags.MISSING).assertDoesNotExist()
+
+        tag(GoalTestTags.TARGET_DISTANCE).performTextReplacement("5")
+        tag(GoalSettingsTestTags.SAVE).assertIsEnabled()
+
+        // 거리 고정: 고정 거리·목표 기록 둘 다 필수.
+        tag(GoalSettingsTestTags.axis(Axis.DISTANCE)).performClick()
+        composeRule.onAllNodesWithTag(GoalTestTags.REQUIRED).assertCountEquals(2)
+        composeRule.onAllNodesWithTag(GoalTestTags.OPTIONAL).assertCountEquals(0)
+        tag(GoalSettingsTestTags.SAVE).assertIsNotEnabled()
+        tag(GoalTestTags.DISTANCE_INPUT).performTextReplacement("5")
+        tag(GoalSettingsTestTags.SAVE).assertIsNotEnabled()
+        tag(GoalTestTags.RECORD_MINUTES).performTextReplacement("30")
+        tag(GoalSettingsTestTags.SAVE).assertIsEnabled()
+    }
+
+    @Test
+    fun clearingRequiredFieldShowsErrorAndLocksSave() {
+        settings.lastValidMeasurement.value = measurement(estimatedTargetTimeMs = Duration.ofMinutes(31).toMillis())
+        open()
+        tag(GoalTestTags.TARGET_DISTANCE).performTextReplacement("5")
+
+        tag(GoalTestTags.DURATION_INPUT).performTextReplacement("")
+        tag(GoalTestTags.MISSING).assertTextEquals(string(R.string.settings_goal_missing_duration))
+        tag(GoalSettingsTestTags.SAVE).assertIsNotEnabled()
+        tag(GoalTestTags.DURATION_INPUT).performTextReplacement("30")
+        composeRule.onNodeWithTag(GoalTestTags.MISSING).assertDoesNotExist()
+
+        tag(GoalTestTags.TARGET_DISTANCE).performTextReplacement("")
+        tag(GoalTestTags.MISSING).assertTextEquals(string(R.string.settings_goal_missing_target_distance))
+        tag(GoalSettingsTestTags.SAVE).assertIsNotEnabled()
+    }
+
+    @Test
+    fun switchingAxisDoesNotShowBlankFieldErrors() {
+        settings.lastValidMeasurement.value = measurement(estimatedTargetTimeMs = Duration.ofMinutes(31).toMillis())
+        open()
+        tag(GoalTestTags.DURATION_INPUT).performTextReplacement("")
+        tag(GoalTestTags.MISSING).assertExists()
+
+        // 축을 바꾸면 지운 기록을 비운다. 바뀐 축의 빈 칸은 저장만 잠그고 오류는 보이지 않는다.
+        tag(GoalSettingsTestTags.axis(Axis.DISTANCE)).performClick()
+        composeRule.onNodeWithTag(GoalTestTags.MISSING).assertDoesNotExist()
+        tag(GoalSettingsTestTags.SAVE).assertIsNotEnabled()
+
+        tag(GoalSettingsTestTags.axis(Axis.DURATION)).performClick()
+        composeRule.onNodeWithTag(GoalTestTags.MISSING).assertDoesNotExist()
+
+        tag(GoalSettingsTestTags.axis(Axis.DISTANCE)).performClick()
+        tag(GoalTestTags.DISTANCE_INPUT).performTextReplacement("5")
+        tag(GoalTestTags.DISTANCE_INPUT).performTextReplacement("")
+        tag(GoalTestTags.MISSING).assertTextEquals(string(R.string.settings_goal_missing_distance))
+        tag(GoalTestTags.RECORD_MINUTES).performTextReplacement("30")
+        tag(GoalTestTags.RECORD_MINUTES).performTextReplacement("")
+        // 문구는 칸마다 하나씩 보인다.
+        composeRule.onAllNodesWithTag(GoalTestTags.MISSING).assertCountEquals(2)
     }
 
     @Test
@@ -242,15 +345,19 @@ class GoalSettingsScreenTest {
     }
 
     @Test
-    fun blankGoalWithStageIsSavedImmediately() {
+    fun blankFixedDistanceLocksSaveUntilFilled() {
         open()
         tag(GoalSettingsTestTags.axis(Axis.DISTANCE)).performClick()
-        // 고정 거리 칸을 비워 두면 5km로 본다는 안내만 보이고 값은 비운 채 저장한다(FR-028).
+        // 설정에서는 고정 거리가 필수다(T199). 비어 있으면 저장이 잠기고, 지운 적이 없으니 오류는 보이지 않는다.
+        tag(GoalSettingsTestTags.SAVE).assertIsNotEnabled()
+        composeRule.onNodeWithTag(GoalTestTags.MISSING).assertDoesNotExist()
+        composeRule.onNodeWithTag(GoalTestTags.ERROR).assertDoesNotExist()
+
+        tag(GoalTestTags.preset(5_000.0)).performClick()
         tag(GoalSettingsTestTags.SAVE).performClick()
         composeRule.waitUntil { storedProfile().axis == Axis.DISTANCE }
-        assertEquals(null, storedProfile().goal)
+        assertEquals(5_000.0, storedProfile().goal?.distanceMeters)
         assertTrue(pending().isEmpty())
-        composeRule.onNodeWithTag(GoalTestTags.ERROR).assertDoesNotExist()
         tag(GoalSettingsTestTags.SAVED).assertTextEquals(string(R.string.settings_goal_saved_applied))
     }
 
@@ -277,12 +384,17 @@ class GoalSettingsScreenTest {
         tag(GoalTestTags.RECORD_MINUTES).performTextReplacement("")
 
         tag(GoalTestTags.RECORD_SUGGESTION).assertTextContains("31:30", substring = true)
+        // 측정 뒤라 목표 기록은 필수다. 지웠으니 오류가 보이고 저장이 잠긴다.
+        tag(GoalTestTags.MISSING).assertTextEquals(string(R.string.settings_goal_missing_record))
+        tag(GoalSettingsTestTags.SAVE).assertIsNotEnabled()
         tag(GoalTestTags.RECORD_SUGGESTION).performClick()
 
         // 목표 기록은 분만 받는다(2026-11-09, FR-008). 31분 30초는 32분으로 올려 넣는다.
         tag(GoalTestTags.RECORD_MINUTES).assertTextContains("32")
         composeRule.onNodeWithTag(GoalTestTags.RECORD_SECONDS).assertDoesNotExist()
         composeRule.onNodeWithTag(GoalTestTags.RECORD_SUGGESTION).assertDoesNotExist()
+        composeRule.onNodeWithTag(GoalTestTags.MISSING).assertDoesNotExist()
+        tag(GoalSettingsTestTags.SAVE).assertIsEnabled()
     }
 
     @Test
