@@ -1,7 +1,14 @@
 package com.learnrun.feature.engagement
 
 import androidx.activity.ComponentActivity
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsEnabled
+import androidx.compose.ui.test.assertIsNotSelected
+import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
@@ -40,7 +47,7 @@ class NotificationSettingsScreenTest {
         show(NotificationSettingsUiState.initial())
 
         composeRule.onNodeWithText("오전 7:00").assertIsDisplayed()
-        composeRule.onNodeWithText("꺼져 있어요. 요일을 고르면 알림이 켜져요").assertIsDisplayed()
+        composeRule.onNodeWithText("꺼져 있어요. 요일을 고르면 알림이 켜져요").assertDoesNotExist()
         composeRule.onNodeWithTag(NotificationSettingsTestTags.PREVIEW).assertDoesNotExist()
         composeRule.onNodeWithTag(NotificationSettingsTestTags.NEXT).assertDoesNotExist()
     }
@@ -53,6 +60,25 @@ class NotificationSettingsScreenTest {
         composeRule.onNodeWithTag(NotificationSettingsTestTags.day(2)).performClick()
 
         assertEquals(listOf("everyDay", "day:2"), events)
+    }
+
+    @Test
+    fun `꺼져도 기존 선택 요일을 표시하고 다시 켜기 위해 누를 수 있다`() {
+        show(NotificationSettingsUiState.initial().copy(days = setOf(2, 4)))
+
+        composeRule.onNodeWithText("꺼져 있어요. 스위치나 요일을 누르면 기존 설정으로 켜져요").assertDoesNotExist()
+        composeRule
+            .onNodeWithTag(NotificationSettingsTestTags.DAYS)
+            .assert(SemanticsMatcher.expectValue(SemanticsProperties.StateDescription, "러닝 알림 꺼짐"))
+        composeRule
+            .onNodeWithTag(NotificationSettingsTestTags.day(2))
+            .assertIsSelected()
+            .assertIsEnabled()
+            .performClick()
+        composeRule.onNodeWithTag(NotificationSettingsTestTags.day(6)).assertIsNotSelected().assertIsEnabled()
+        composeRule.onNodeWithTag(NotificationSettingsTestTags.EVERY_DAY).assertIsEnabled()
+        composeRule.onNodeWithTag(NotificationSettingsTestTags.TOGGLE).performClick()
+        assertEquals(listOf("day:2", "enabled:true"), events)
     }
 
     @Test
@@ -129,11 +155,65 @@ class NotificationSettingsScreenTest {
         composeRule.onNodeWithText("이 기기로 받기").assertDoesNotExist()
     }
 
-    private fun show(state: NotificationSettingsUiState) {
+    @Test
+    fun `온오프와 다음 예정 갱신으로 시간과 요일 카드가 위아래로 튀지 않는다`() {
+        val next = ZonedDateTime.of(tuesday, LocalTime.of(19, 0), zone)
+        val state = mutableStateOf(NotificationSettingsUiState.initial().copy(enabled = true, days = setOf(2), nextAt = next))
+        show { state.value }
+        val timeTop =
+            composeRule
+                .onNodeWithTag(NotificationSettingsTestTags.TIME)
+                .fetchSemanticsNode()
+                .boundsInRoot.top
+        val dayTop =
+            composeRule
+                .onNodeWithTag(NotificationSettingsTestTags.day(2))
+                .fetchSemanticsNode()
+                .boundsInRoot.top
+        composeRule.runOnIdle { state.value = state.value.copy(enabled = false, nextAt = null) }
+        assertEquals(
+            timeTop,
+            composeRule
+                .onNodeWithTag(NotificationSettingsTestTags.TIME)
+                .fetchSemanticsNode()
+                .boundsInRoot.top,
+            1f,
+        )
+        assertEquals(
+            dayTop,
+            composeRule
+                .onNodeWithTag(NotificationSettingsTestTags.day(2))
+                .fetchSemanticsNode()
+                .boundsInRoot.top,
+            1f,
+        )
+        composeRule.runOnIdle { state.value = state.value.copy(enabled = true) }
+        assertEquals(
+            timeTop,
+            composeRule
+                .onNodeWithTag(NotificationSettingsTestTags.TIME)
+                .fetchSemanticsNode()
+                .boundsInRoot.top,
+            1f,
+        )
+        composeRule.runOnIdle { state.value = state.value.copy(nextAt = next) }
+        assertEquals(
+            timeTop,
+            composeRule
+                .onNodeWithTag(NotificationSettingsTestTags.TIME)
+                .fetchSemanticsNode()
+                .boundsInRoot.top,
+            1f,
+        )
+    }
+
+    private fun show(state: NotificationSettingsUiState) = show { state }
+
+    private fun show(state: () -> NotificationSettingsUiState) {
         composeRule.setContent {
             LearnRunTheme(darkTheme = false) {
                 NotificationSettingsScreen(
-                    state = state,
+                    state = state(),
                     onEnabledChange = { events += "enabled:$it" },
                     onTimeClick = { events += "time" },
                     onDayToggle = { events += "day:$it" },
