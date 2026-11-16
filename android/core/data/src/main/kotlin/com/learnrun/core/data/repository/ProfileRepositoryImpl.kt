@@ -163,7 +163,6 @@ private fun ProfilePatch.hasChanges(): Boolean =
         heightCm,
         sex,
         weeklyReportNotificationReceive,
-        watchConnected,
     ).any { it is Patch.Set<*> }
 
 private fun UserProfile.applyPatch(patch: ProfilePatch): UserProfile =
@@ -182,7 +181,6 @@ private fun UserProfile.applyPatch(patch: ProfilePatch): UserProfile =
         heightCm = patch.heightCm.or(heightCm),
         sex = patch.sex.or(sex),
         weeklyReportNotificationReceive = patch.weeklyReportNotificationReceive.or(weeklyReportNotificationReceive),
-        watchConnected = patch.watchConnected.or(watchConnected),
     )
 
 private fun <T> Patch<T>.or(current: T): T =

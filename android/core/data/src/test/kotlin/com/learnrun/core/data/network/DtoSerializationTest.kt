@@ -47,7 +47,6 @@ import com.learnrun.core.fixtures.SampleRunGenerator
 import com.learnrun.core.fixtures.SampleScenario
 import com.learnrun.core.fixtures.fake.FixedClock
 import kotlinx.serialization.json.JsonNull
-import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.encodeToJsonElement
 import kotlinx.serialization.json.int
@@ -457,15 +456,6 @@ class DtoSerializationTest {
     }
 
     @Test
-    fun `워치 연결 여부는 fields의 watchConnected로 보낸다`() {
-        val dto = ProfilePatch(watchConnected = Patch.Set(true)).toPatchDto(UUID.fromString("bbbbbbbb-bbbb-4bbb-8bbb-000000000013"))
-        val fields = json.encodeToJsonElement(dto).jsonObject["fields"]!!.jsonObject
-
-        assertEquals(setOf("watchConnected"), fields.keys)
-        assertEquals(JsonPrimitive(true), fields["watchConnected"])
-    }
-
-    @Test
     fun `서버가 구버전 호환용 친구 필드를 보내도 무시하고 읽는다`() {
         val withFriends =
             profileView(defaultPhonePosition = "null").replace(
@@ -656,7 +646,7 @@ class DtoSerializationTest {
              "goal":{"axis":"RECORD","distanceMeters":5000},"weeklyFrequency":3,"currentWeightKg":null,"birthYear":1995,
              "defaultRunMode":"PHONE","defaultPhonePosition":$defaultPhonePosition,"notificationTime":"07:30:00",
              "notificationDays":[1,3,5],"friendNotificationPublic":false},
-           "watchConnected":false,"revision":4,"updatedAt":"2026-10-19T00:00:00Z"}}
+           "revision":4,"updatedAt":"2026-10-19T00:00:00Z"}}
         """.trimIndent()
 
     private val foundation =

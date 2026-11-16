@@ -86,7 +86,7 @@ class WeightPaceNoticeMigrationTest {
                         snapshot(old, tables, columns)
                     }
                 val db = provider.open(userId)
-                assertEquals(31, db.openHelper.writableDatabase.version)
+                assertEquals(32, db.openHelper.writableDatabase.version)
                 assertEquals(before, snapshot(db.openHelper.readableDatabase, tables, columns))
                 provider.lock()
                 assertEquals(before, snapshot(provider.open(userId).openHelper.writableDatabase, tables, columns))
@@ -239,4 +239,5 @@ private val REMOVED_COLUMNS =
         "friend_share_prompted_at",
         "continuous_run_answer_minutes",
         "run_answer_choice",
+        "watch_connected",
     )

@@ -223,7 +223,6 @@ internal class SampleFactory(
             defaultPhonePosition = PhonePosition.POCKET,
             notificationTime = LocalTime.of(7, 0),
             notificationDays = setOf(1, 3, 5),
-            watchConnected = false,
         )
     }
 

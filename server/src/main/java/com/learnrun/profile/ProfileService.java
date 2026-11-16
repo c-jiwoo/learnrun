@@ -54,8 +54,8 @@ import org.springframework.transaction.annotation.Transactional;
  *   <li>축·목표·목표 거리를 바꾸면 저장 전에 002 GoalInputPolicy로 범위를 검사한다. 위반은 422이고 error.code·details.code는
  *       GoalValidationCode, details.field는 프로필 필드 경로다(T156).
  *   <li>같은 mutationId 재전송은 MutationLedger가 원래 응답을 돌려준다.
- *   <li>친구 기능(014)·맞춤 질문 답 등 쓰지 않아 뺀 {@link #RETIRED_FIELDS}는 이미 설치된 구버전 앱이 보낼 수 있어 400 없이 무시한다.
- *       응답에는 넣지 않는다.
+ *   <li>친구 기능(014)·맞춤 질문 답·워치 연결 이력 등 쓰지 않아 뺀 {@link #RETIRED_FIELDS}는 이미 설치된 구버전 앱이 보낼 수 있어 400 없이
+ *       무시한다. 응답에는 넣지 않는다.
  *   <li>{@code heightCm}(1.3.0)은 100~250cm, 0.1cm 단위다. {@code sex}는 MALE·FEMALE·UNSPECIFIED이고 null은
  *       아직 받지 않은 값이다.
  *   <li>{@code weeklyReportNotificationReceive}(1.5.0, 018)는 012 {@code notification_settings}와 따로
@@ -70,13 +70,14 @@ public class ProfileService {
   private static final String WEEKLY_FREQUENCY = "weeklyFrequency";
   private static final Set<String> GOAL_FIELDS = Set.of("axis", "goal", "targetDistanceMeters");
 
-  /** 지운 필드. 친구 기능(014)과 온보딩 맞춤 질문 답(S15P31E104-622)이다. 구버전 앱이 보내도 받기만 하고 버린다. */
+  /** 지운 필드. 친구 기능(014)과 온보딩 맞춤 질문 답·워치 연결 이력(S15P31E104-622)이다. 구버전 앱이 보내도 받기만 하고 버린다. */
   static final Set<String> RETIRED_FIELDS =
       Set.of(
           "friendNotificationPublic",
           "friendNotificationReceive",
           "friendSharePromptedAt",
-          "continuousRunAnswerMinutes");
+          "continuousRunAnswerMinutes",
+          "watchConnected");
 
   private static final String CURRENT_WEIGHT = "currentWeightKg";
   private static final Set<String> EXPERIENCES = Set.of("NEW", "PAST", "CURRENT");
@@ -145,7 +146,6 @@ public class ProfileService {
                     default_run_mode = ?, default_phone_position = ?, notification_time = ?,
                     notification_days = CAST(? AS smallint[]), height_cm = ?, sex = ?,
                     weekly_report_notification_receive = ?,
-                    watch_connected = COALESCE(CAST(? AS boolean), watch_connected),
                     revision = revision + 1, updated_at = ?
                 WHERE user_id = ?
                 RETURNING revision
@@ -171,8 +171,6 @@ public class ProfileService {
                 merged.heightCm() == null ? null : BigDecimal.valueOf(merged.heightCm()),
                 merged.sex(),
                 merged.weeklyReportNotificationReceive(),
-                // ProfileFields가 아니라 Profile에 있는 값이라 merge에 넣지 않는다. 보내지 않으면 null로 두고 유지한다.
-                changes.get("watchConnected"),
                 now,
                 userId));
     if (changes.containsKey("nickname")) {
@@ -248,7 +246,6 @@ public class ProfileService {
         new Profile(
             user.id(),
             fields,
-            rs.getBoolean("watch_connected"),
             rs.getLong("revision"),
             rs.getObject("updated_at", OffsetDateTime.class).toInstant());
     return new ProfileView(user, profile);
@@ -286,8 +283,7 @@ public class ProfileService {
             case "defaultRunMode" -> enumOf(required(name, node), name, RUN_MODES);
             case "defaultPhonePosition" ->
                 value == null ? null : enumOf(value, name, PHONE_POSITIONS);
-            case "weeklyReportNotificationReceive", "watchConnected" ->
-                booleanOf(required(name, node), name);
+            case "weeklyReportNotificationReceive" -> booleanOf(required(name, node), name);
             case "notificationTime" -> value == null ? null : timeOf(value, name);
             case "notificationDays" -> days(required(name, node));
             case "heightCm" -> value == null ? null : heightOf(value, name);

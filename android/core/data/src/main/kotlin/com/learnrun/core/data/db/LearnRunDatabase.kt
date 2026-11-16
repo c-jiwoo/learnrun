@@ -132,9 +132,10 @@ import com.learnrun.core.data.weeklyreport.WeeklyReportEntity
  * - 30: 011 주간 감량 속도 안내 제거. weight_pace_notices 표를 지운다(AutoMigration + [WeightPaceNoticeRemovalMigrationSpec]).
  * - 31: 002 온보딩 맞춤 질문 제거. user_profiles.continuous_run_answer_minutes·onboarding_progress.run_answer_choice 열을 지우고
  *   RUN_ANSWER까지 저장한 진행 상태를 EXPERIENCE로 바꾼다(AutoMigration + [RunAnswerRemovalMigrationSpec]).
+ * - 32: 001 프로필 워치 연결 이력 제거. user_profiles.watch_connected 열을 지운다(AutoMigration + [WatchConnectedRemovalMigrationSpec]).
  */
 @Database(
-    version = 31,
+    version = 32,
     exportSchema = true,
     views = [CompletedRecordView::class],
     autoMigrations = [
@@ -160,6 +161,7 @@ import com.learnrun.core.data.weeklyreport.WeeklyReportEntity
         AutoMigration(from = 28, to = 29),
         AutoMigration(from = 29, to = 30, spec = WeightPaceNoticeRemovalMigrationSpec::class),
         AutoMigration(from = 30, to = 31, spec = RunAnswerRemovalMigrationSpec::class),
+        AutoMigration(from = 31, to = 32, spec = WatchConnectedRemovalMigrationSpec::class),
     ],
     entities = [
         UserEntity::class,

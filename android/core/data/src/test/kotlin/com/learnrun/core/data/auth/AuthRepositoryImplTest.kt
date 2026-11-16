@@ -1093,7 +1093,7 @@ class AuthRepositoryImplTest {
                 Response.success(
                     ProfileViewDto(
                         UserDto(userId, "GOOGLE", "러너01", RunFixtures.START, null, "ACTIVE", dataResetAt, avatarUrls[userId]),
-                        ProfileDto(userId, fieldsOf(userId), watchConnected = false, revision = 3, updatedAt = RunFixtures.START),
+                        ProfileDto(userId, fieldsOf(userId), revision = 3, updatedAt = RunFixtures.START),
                     ),
                 )
             }

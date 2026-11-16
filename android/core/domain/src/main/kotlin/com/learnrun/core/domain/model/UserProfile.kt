@@ -36,7 +36,6 @@ data class UserProfile(
     val defaultPhonePosition: PhonePosition?,
     val notificationTime: LocalTime?,
     val notificationDays: Set<Int>,
-    val watchConnected: Boolean,
     // 1.3.0. 신장(cm, 0.1 단위)과 성별. 둘 다 선택값이다.
     val heightCm: Double? = null,
     val sex: Sex? = null,
@@ -89,7 +88,6 @@ data class UserProfile(
                 defaultPhonePosition = null,
                 notificationTime = null,
                 notificationDays = emptySet(),
-                watchConnected = false,
                 heightCm = null,
                 sex = null,
             )

@@ -198,7 +198,6 @@ class CommonTypesTest {
             val initial = profile()
             assertEquals(RunMode.PHONE, initial.defaultRunMode)
             assertNull(initial.defaultPhonePosition)
-            assertEquals(false, initial.watchConnected)
             assertEquals(emptySet<Int>(), initial.notificationDays)
         }
     }

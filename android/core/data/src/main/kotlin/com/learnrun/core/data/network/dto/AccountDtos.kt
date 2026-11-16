@@ -178,7 +178,6 @@ data class ProfileFieldsDto(
 data class ProfileDto(
     val userId: UUID,
     val fields: ProfileFieldsDto,
-    val watchConnected: Boolean,
     val revision: Long,
     val updatedAt: Instant,
 )
@@ -352,7 +351,6 @@ fun ProfileViewDto.toDomain(
                     defaultPhonePosition = codeOrNull<PhonePosition>(fields.defaultPhonePosition, "defaultPhonePosition"),
                     notificationTime = fields.notificationTime,
                     notificationDays = fields.notificationDays.toSet(),
-                    watchConnected = profile.watchConnected,
                     heightCm = fields.heightCm,
                     sex = codeOrNull<Sex>(fields.sex, "sex"),
                     weeklyReportNotificationReceive = fields.weeklyReportNotificationReceive,
@@ -388,8 +386,6 @@ fun ProfilePatch.toPatchDto(mutationId: UUID): ProfilePatchDto {
     put("heightCm", heightCm, Double.serializer().nullable)
     put("sex", sex.map { it?.name }, String.serializer().nullable)
     put("weeklyReportNotificationReceive", weeklyReportNotificationReceive, Boolean.serializer())
-    // openapi에서는 ProfileFields로 보내지만 응답은 ProfileDto.watchConnected로 돌아온다.
-    put("watchConnected", watchConnected, Boolean.serializer())
     return ProfilePatchDto(mutationId, JsonObject(fields))
 }
 
