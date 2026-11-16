@@ -1,9 +1,12 @@
 package com.learnrun.feature.report
 
+import com.learnrun.core.designsystem.chart.ChartPoint
 import com.learnrun.core.designsystem.chart.PaceFlowChartModel
 import com.learnrun.core.designsystem.route.RouteMapData
 import com.learnrun.core.designsystem.route.RoutePaceTone
 import com.learnrun.core.designsystem.route.RouteSample
+import com.learnrun.core.domain.assessment.AssessmentRules
+import com.learnrun.core.domain.assessment.model.InvalidReason
 import com.learnrun.core.domain.model.Axis
 import com.learnrun.core.domain.model.Goal
 import com.learnrun.core.domain.model.PaceRange
@@ -16,6 +19,9 @@ import com.learnrun.core.domain.model.run.TrackSegmentKind
 import com.learnrun.core.domain.model.run.Tracking
 import com.learnrun.core.domain.model.run.TrackingEndReason
 import com.learnrun.core.domain.model.stage.JourneyKind
+import com.learnrun.core.domain.model.stage.LadderReservationStatus
+import com.learnrun.core.domain.model.stage.MeasurementType
+import com.learnrun.core.domain.report.AssessmentRecord
 import com.learnrun.core.domain.report.ReportDetail
 import com.learnrun.core.domain.report.ReportRuleSet
 import com.learnrun.core.domain.report.ReportRules
@@ -55,9 +61,13 @@ sealed interface ResultUiState {
     /** run이 없다. "버리기"로 지웠거나 다른 계정 기록이다. */
     data object Missing : ResultUiState
 
-    /** 측정 기록. 003 결과 흐름(유효·무효, 체감 강도, 사다리 선택)으로 넘긴다(FR-008·FR-037). 무효 측정에는 체감 강도를 묻지 않는다. */
+    /**
+     * 실력 측정 기록. 러닝 결과에서는 003 결과 흐름(유효·무효, 체감 강도, 사다리 선택)으로 넘긴다(FR-008·FR-037).
+     * 기록 상세에서는 [detail]을 다른 기록 상세와 같은 카드로 그린다(009 US7). 판정 카드 자리에 [Ready.assessment]가 있다.
+     */
     data class Assessment(
         val runId: String,
+        val detail: Ready? = null,
     ) : ResultUiState
 
     data class Ready(
@@ -91,6 +101,8 @@ sealed interface ResultUiState {
         val zoneId: ZoneId? = null,
         // 피로도 카드의 심박수·케이던스 그래프. 워치 없이 달려 심박수가 없으면 null이다(2026-11-16).
         val vitals: ResultVitals? = null,
+        // 실력 측정 기록이면 판정 카드 대신 그리는 측정 결과(009 US7). 측정 결과가 아직 저장되지 않았으면 null이다.
+        val assessment: AssessmentResult? = null,
     ) : ResultUiState {
         val fatigue: FatigueSectionModel? get() = slots[ResultSlot.FATIGUE] as? FatigueSectionModel
         val aiFeedback: AiFeedbackSlot? get() = slots[ResultSlot.AI_FEEDBACK] as? AiFeedbackSlot
@@ -235,8 +247,12 @@ sealed interface JudgeCheckValue {
 data class PaceFlowLine(
     val kind: Kind,
     val percent: Int? = null,
+    val paceSecPerKm: Double? = null,
 ) {
     enum class Kind {
+        // 실력 측정. "평균 7'13\" /km로 달렸어요"
+        AVERAGE,
+
         // "목표 페이스를 84% 유지했어요"
         KEPT,
 
@@ -249,6 +265,53 @@ data class PaceFlowLine(
         // 줄이기 기록만 늦었다. "페이스는 지켰지만 목표 기록보다 느려요"
         TIME_OVER,
     }
+}
+
+/**
+ * 실력 측정 결과 카드(009 US7). 쉬지 않고 달린 시간을 크게 보이고, 유효 기준 두 줄과 이 측정으로 정해진 것을 보인다.
+ * 저장된 측정 결과·추천 기록만 옮긴다. 재측정 수준은 저장하지 않아 다시 계산하지 않는다.
+ */
+data class AssessmentResult(
+    val valid: Boolean,
+    val sustainedMs: Long,
+    val checks: List<AssessmentCheck>,
+    // 값이 없으면(추천 기록 없음·답하기 전) 상자를 그리지 않는다.
+    val outcome: AssessmentOutcomeLine?,
+)
+
+/** 유효 기준 한 줄. [value]·[threshold]는 이동 시간이면 ms, 거리면 m다. */
+data class AssessmentCheck(
+    val kind: Kind,
+    val met: Boolean,
+    val value: Double,
+    val threshold: Double,
+) {
+    enum class Kind { MOVING_TIME, DISTANCE }
+}
+
+/** 측정 결과 카드 아래 상자. */
+sealed interface AssessmentOutcomeLine {
+    /** 첫 실력 측정으로 시작한 첫 여정. */
+    data class FirstJourney(
+        val journey: JourneyKind?,
+        val goal: Goal,
+        val pace: PaceRange?,
+    ) : AssessmentOutcomeLine
+
+    /** 다시 잰 실력 측정으로 새 여정을 시작했다. */
+    data class NewJourney(
+        val journey: JourneyKind?,
+        val goal: Goal,
+        val pace: PaceRange?,
+    ) : AssessmentOutcomeLine
+
+    /** 다시 잰 뒤 "지금 여정 계속"을 골랐다. */
+    data object KeptJourney : AssessmentOutcomeLine
+
+    /** 무효. [reason]이 모르는 코드면 null이다. */
+    data class Invalid(
+        val reason: InvalidReason?,
+    ) : AssessmentOutcomeLine
 }
 
 /** 피로도 카드 그래프 한 줄. x는 이동 시간(분), y는 값. [average]·[max]는 제목 옆 숫자다. */
@@ -340,10 +403,13 @@ object ResultUiStateFactory {
         xp: XpBadge?,
         rules: ReportRuleSet = ReportRuleSet.Default,
         finalize: FinalizeStatus = FinalizeStatus.DONE,
+        assessment: AssessmentRecord? = null,
     ): ResultUiState {
         if (record == null) return ResultUiState.Missing
         val runId = record.id.toString()
-        if (record.kind == RunKind.ASSESSMENT) return ResultUiState.Assessment(runId)
+        if (record.kind == RunKind.ASSESSMENT) {
+            return ResultUiState.Assessment(runId, assessmentDetail(record, assessment, fatigue, aiFeedback, xp, rules))
+        }
         val shortRun = shortRunNotice(record, held, answer, rules)
         // 페이스 흐름 그래프와 경로 색이 같은 판정 계산 하나를 나눠 쓴다.
         val chart = judgementChart(record, rules)
@@ -373,6 +439,113 @@ object ResultUiStateFactory {
             zoneId = record.start.zoneId,
             vitals = vitals(record),
         )
+    }
+
+    /**
+     * 실력 측정 기록 상세(009 US7). 다른 기록 상세와 같은 카드를 쓰되 판정·목표 범위·고칠 점·추천·오늘의 한 장은 없다.
+     * 체감 강도는 측정 결과에 저장된 값을 읽기만 한다(무효는 없음).
+     */
+    private fun assessmentDetail(
+        record: RunRecord,
+        stored: AssessmentRecord?,
+        fatigue: FatigueSectionModel?,
+        aiFeedback: AiFeedbackSlot,
+        xp: XpBadge?,
+        rules: ReportRuleSet,
+    ): ResultUiState.Ready {
+        val summary = summary(record)
+        val reportRules = ReportRules.from(rules)
+        val line = PaceJudgementChartBuilder.averageLine(record.tracking, reportRules)
+        val measurement = stored?.measurement
+        return ResultUiState.Ready(
+            runId = record.id.toString(),
+            header =
+                ResultHeader(
+                    verdict = Verdict.NONE,
+                    ratioPercent = null,
+                    thresholdPercent = floorPercent(rules.passRatio),
+                    shortRun = null,
+                ),
+            route = route(record, null),
+            summary = summary,
+            slots =
+                mapOf(
+                    ResultSlot.FATIGUE to fatigue,
+                    ResultSlot.AI_FEEDBACK to aiFeedback,
+                    ResultSlot.XP to xp?.takeIf { it.amount > 0 },
+                ),
+            improvement = improvement(record, fatigue),
+            recommendation = null,
+            perceivedExertion = measurement?.takeIf { it.valid }?.perceivedExertion,
+            asksPerceivedExertion = false,
+            hero = ResultHero(kind = RunKind.ASSESSMENT, stage = null),
+            heartRateSparse = HeartRatePolicy.hasSparseSamples(record.tracking.heartRateSamples.orEmpty()),
+            paceFlow =
+                line?.let { points ->
+                    PaceFlowChartModel(
+                        points = points.map { ChartPoint(it.minute, it.paceSecPerKm) },
+                        fastSecPerKm = null,
+                        slowSecPerKm = null,
+                        smoothingMinutes = reportRules.judgementWindow.smoothingWindows,
+                    )
+                },
+            paceFlowLine = summary.averagePaceSecPerKm?.let { PaceFlowLine(PaceFlowLine.Kind.AVERAGE, paceSecPerKm = it) },
+            startedAt = record.startedAt,
+            zoneId = record.start.zoneId,
+            vitals = vitals(record),
+            assessment = stored?.let { assessmentResult(it, summary) },
+        )
+    }
+
+    /** 측정 결과 카드. 측정 결과가 없으면 null이다. 이동 시간은 기록 카드와 같은 값, 거리는 003이 판정에 쓴 거리다. */
+    fun assessmentResult(
+        stored: AssessmentRecord,
+        summary: ResultSummary,
+    ): AssessmentResult? {
+        val measurement = stored.measurement ?: return null
+        val minMoving = AssessmentRules.MIN_MOVING_MS.toDouble()
+        val minDistance = AssessmentRules.MIN_DISTANCE_METERS
+        val checks =
+            listOf(
+                AssessmentCheck(AssessmentCheck.Kind.MOVING_TIME, summary.movingMs >= minMoving, summary.movingMs.toDouble(), minMoving),
+                AssessmentCheck(
+                    AssessmentCheck.Kind.DISTANCE,
+                    measurement.distanceMeters >= minDistance,
+                    measurement.distanceMeters,
+                    minDistance,
+                ),
+            )
+        val reservation = stored.reservation
+        val first = measurement.type == MeasurementType.FIRST
+        val outcome =
+            when {
+                !measurement.valid -> {
+                    AssessmentOutcomeLine.Invalid(InvalidReason.parse(measurement.invalidReason))
+                }
+
+                reservation == null -> {
+                    null
+                }
+
+                reservation.status == LadderReservationStatus.APPLIED -> {
+                    val goal = reservation.selectedFirstGoal ?: reservation.recommendedFirstGoal
+                    if (first) {
+                        AssessmentOutcomeLine.FirstJourney(reservation.journeyKind, goal, reservation.recommendedPace)
+                    } else {
+                        AssessmentOutcomeLine.NewJourney(reservation.journeyKind, goal, reservation.recommendedPace)
+                    }
+                }
+
+                !first && reservation.status == LadderReservationStatus.CANCELLED -> {
+                    AssessmentOutcomeLine.KeptJourney
+                }
+
+                // 답하기 전(AWAITING_SELECTION)이나 이전 규칙의 예약은 정해진 것이 없어 상자를 두지 않는다.
+                else -> {
+                    null
+                }
+            }
+        return AssessmentResult(measurement.valid, measurement.sustainedMs, checks, outcome)
     }
 
     // 상태가 다시 나올 때마다(체감 강도·AI 피드백 등) 경로를 다시 훑지 않게 같은 기록이면 앞의 결과를 쓴다.
