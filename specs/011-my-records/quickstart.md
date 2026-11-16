@@ -83,7 +83,7 @@ Debug UI 측정은 병목 조사에만 쓰고 위 성능 판정과 구분한다.
 | `CONFIG_SPLIT` | WALK_RUN 측정 10분, COMFORTABLE 재측정 12분, 사다리 교체 | 구성별 선 2개, 각 구성의 "최근 측정" 표시, 교체 이력(적용 주·시작 번호) 표시, XP·연속 기록 불변 |
 | `SINGLE_POINT` | 유효 첫 측정 1개 | 한 점 + 기록 부족 안내. 재측정 요구·알림 생성 0건 |
 | `MISSING_INFO` | 측정 configuration 또는 sustainedMs 결측 | 목록·상세에는 남고 비교 선에서 제외, 정보 부족 안내 |
-| `INVALID_REASSESS` | 무효 재측정 | 목록에 무효 이유, 비교 기준 불변 |
+| `INVALID_REASSESS` | 무효 재측정 | 목록에 "무효" 배지(이유는 상세), 비교 기준 불변 |
 | `KEEP_LADDER` | 유효 재측정 후 KEEP | 이전 점 유지, 새 측정 "최근 측정" |
 | `LOWER_STAGE_KEEP` | current 6에서 스테이지 5 기록 유지 완료 | 성장 점 없음, 승급·도전 결과로 표시 안 함 |
 | `LATE_OLD_LADDER` | 교체 뒤 이전 사다리 도전 판정 도착 | 이전 기록 판정만 갱신, 새 사다리 스테이지·목표 불변 |

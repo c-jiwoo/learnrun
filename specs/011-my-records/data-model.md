@@ -106,7 +106,7 @@
 | 공통 | report 없음(`report_rule_version` null) 또는 기록 도전의 004 판정 `PENDING` | `PENDING`("판정 중") |
 | 기록 도전 | 001 judgement.status(004) | `PASSED`("통과") / `FAILED`("실패") |
 | 기록 유지 | 009 `report.passed` | `PASSED` / `FAILED`, null이면 표시 없음 |
-| 측정 | 없음 | 표시 없음. 유효·무효와 선택은 `assessment`로 보인다 |
+| 측정 | 없음 | 표시 없음. `assessment.valid = false`면 목록에 "무효" 배지만 붙이고 `invalidReason`은 상세에서 보인다 |
 
 004의 `NOT_APPLICABLE`은 표시 값으로 쓰지 않는다. "판정 대상 아님" 문구는 없다.
 
@@ -114,7 +114,7 @@
 
 001 RunRecord·start snapshot·report·judgement 값을 그대로 담는다. 추가 계산 없이 다음만 조합한다.
 
-- `startConditions`: 당시 축·여정(`journeyId`·`journeyKind`, 001 계약 1.6.0)·현재 스테이지·선택 스테이지·도전 대상·목표(001 snapshot). 스테이지 번호는 그 여정 안 번호라 화면에 여정 종류와 함께 보인다. 현재 stage로 바꾸지 않는다.
+- `startConditions`: 당시 축·여정(`journeyId`·`journeyKind`, 001 계약 1.6.0)·현재 스테이지·선택 스테이지·도전 대상·목표(001 snapshot). 스테이지 번호는 그 여정 안 번호라 기록 상세에서는 여정 종류와 함께 보인다. 최근 러닝 목록에는 스테이지를 보이지 않고, 앨범 하루 시트 러닝 줄은 번호만 쓴다(2026-11-16). 현재 stage로 바꾸지 않는다.
 - `distance`, `elapsedMs`, `movingMs`, `averagePace?`, `splits`(1km·잔여), `stepCount?`, `cadence?`(RunCadenceSummary, 없으면 "측정 안 됨"), `calories: {kcal?, weightSource}`("추정" 표시).
 - `durationAxis?`: 시간 고정(늘리기·버티기 여정, 1.6.0 전 `DURATION` 축)이면 `{movingMs, maxContinuousMovingMs?, durationGoalAchieved?}`. 과거 null은 "정보 없음".
 - `fixedTimeDistance?`: (1.6.0) 늘리기 여정이면 `CALCULATING`(report 없음) / `MEASURED(distanceMeters, targetDistanceMeters)` / `INCOMPLETE`(report 있고 행 없음 = 고정 시간 미달). 001 `FixedTimeDistanceMeasurement`를 읽기만 한다.
