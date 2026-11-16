@@ -70,7 +70,7 @@ class GoalViewModelTest {
         }
 
     @Test
-    fun `시간 칸에서 초점이 빠지면 5분 단위와 10~120분으로 맞춘다`() =
+    fun `시간 칸에서 초점이 빠지면 5분 단위와 10~240분으로 맞춘다`() =
         runTest {
             val viewModel = viewModel()
 
