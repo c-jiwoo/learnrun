@@ -1,5 +1,7 @@
 # Contract: 005 러닝 준비와 013 워치 경계
 
+> (2026-11-16, S15P31E104-622) "워치만"(`RunMode.WATCH`) 러닝 방식을 없앴다. 아래의 WATCH·워치만·`SendToWatch`·워치 준비 전달 관련 내용은 이전 설계이며 새 러닝에는 쓰지 않는다. 러닝 방식은 PHONE·PHONE_WATCH 두 가지다.
+
 ## 1. 워치 상태
 
 ```kotlin

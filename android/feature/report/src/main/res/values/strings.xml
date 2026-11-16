@@ -124,7 +124,6 @@
     <string name="report_band_target_range">목표 페이스 범위</string>
     <string name="report_band_first_km">처음 1km</string>
     <string name="report_band_after_fatigue">피로 시작 이후</string>
-    <string name="report_band_headwind">맞바람 안내</string>
     <string name="report_band_pause">멈춘 구간</string>
     <string name="report_metrics_display_smoothing">곡선은 보기 쉽게 보정했어요. 선택한 수치는 원래 지표 값이에요.</string>
     <string name="report_metrics_time_range">시간  %1$s – %2$s</string>

@@ -197,9 +197,6 @@ data class TrackSegmentDto(
     val kind: String,
     val startedAt: Instant,
     val endedAt: Instant?,
-    val headingDegrees: Double?,
-    val headwindMps: Double?,
-    val announced: Boolean,
 )
 
 @Serializable
@@ -493,9 +490,7 @@ fun Tracking.toDto(): TrackingDto =
             },
         trackingEndReason = trackingEndReason?.name,
         segments =
-            segments.map {
-                TrackSegmentDto(it.seq, it.kind.name, it.startedAt, it.endedAt, it.headingDegrees, it.headwindMps, it.announced)
-            },
+            segments.map { TrackSegmentDto(it.seq, it.kind.name, it.startedAt, it.endedAt) },
         completed = completed,
         goalCompletedAt = goalCompletedAt,
         cadenceValid = cadenceValid,
@@ -720,9 +715,6 @@ private fun WireScope.tracking(dto: TrackingDto) =
                     code<TrackSegmentKind>(it.kind, "kind"),
                     it.startedAt,
                     it.endedAt,
-                    it.headingDegrees,
-                    it.headwindMps,
-                    it.announced,
                 )
             },
         completed = dto.completed,

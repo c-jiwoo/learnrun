@@ -82,7 +82,6 @@ enum class BandKind {
     TARGET_RANGE,
     FIRST_KM,
     AFTER_FATIGUE,
-    HEADWIND,
     PAUSE,
 }
 

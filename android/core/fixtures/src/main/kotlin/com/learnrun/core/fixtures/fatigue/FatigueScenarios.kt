@@ -173,7 +173,7 @@ class FatigueRunBuilder internal constructor() {
                 }
                 signalLost.forEach { add(Triple(TrackSegmentKind.SIGNAL_LOST, timeline.wall(it.first), timeline.wall(it.last))) }
             }.sortedBy { it.second }
-                .mapIndexed { seq, (kind, start, end) -> TrackSegment(seq, kind, start, end, null, null, announced = false) }
+                .mapIndexed { seq, (kind, start, end) -> TrackSegment(seq, kind, start, end) }
         val checkIn =
             checkIn?.let {
                 CheckIn(
@@ -326,6 +326,7 @@ object FatigueScenarios {
             )
         }
 
+    /** 예전 "워치만" 기록(이전 기록 읽기용 [com.learnrun.core.domain.model.RunMode.WATCH]). 새로 만드는 경로는 없다(S15P31E104-622). */
     fun watchOnly(): FatigueScenario =
         highHeartRate().let {
             it.copy(name = "WATCH_ONLY", run = it.run.copy(mode = com.learnrun.core.domain.model.RunMode.WATCH))

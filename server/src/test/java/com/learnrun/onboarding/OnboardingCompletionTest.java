@@ -111,7 +111,6 @@ class OnboardingCompletionTest extends EmbeddedPostgresSpringTest {
   private Map<String, Object> required() {
     Map<String, Object> fields = new LinkedHashMap<>();
     fields.put("experience", "NEW");
-    fields.put("continuousRunAnswerMinutes", 5);
     fields.put("axis", "DURATION");
     fields.put("weeklyFrequency", 2);
     return fields;
@@ -129,7 +128,6 @@ class OnboardingCompletionTest extends EmbeddedPostgresSpringTest {
     progress.put("startedAt", "2026-11-02T03:00:00Z");
     progress.put("lastSavedAt", "2026-11-02T03:04:00Z");
     progress.put("completedAt", "2026-11-02T03:05:00Z");
-    progress.put("runAnswerChoice", "FROM_5_TO_10");
     progress.put("recommendedAxis", "DURATION");
     progress.put("axisKeptDefault", true);
     progress.put("recommendedWeeklyFrequency", 2);

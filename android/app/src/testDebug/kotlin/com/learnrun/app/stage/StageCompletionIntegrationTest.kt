@@ -55,7 +55,6 @@ import com.learnrun.core.fixtures.tracking.ReplayClock
 import com.learnrun.feature.report.usecase.FinalizeOutcome
 import com.learnrun.feature.report.usecase.FinalizeRunResultUseCase
 import com.learnrun.feature.report.usecase.StageJudgementRequest
-import com.learnrun.feature.report.usecase.WatchReceiptStatus
 import com.learnrun.feature.tracking.engine.RunContext
 import com.learnrun.feature.tracking.engine.TrackingFinalizer
 import kotlinx.coroutines.CoroutineExceptionHandler
@@ -146,7 +145,6 @@ class StageCompletionIntegrationTest {
             finalize =
                 FinalizeRunResultUseCase(
                     runs,
-                    WatchReceiptStatus { true },
                     FakeElevationRepository(FakeElevationRepository.Behavior.Unavailable),
                     object : FatigueFinalizer {
                         override suspend fun finish(runId: Id) = DomainResult.Failure(DomainError.Unavailable())

@@ -11,7 +11,6 @@ enum class SampleScenario(
     CHALLENGE_FAIL("줄이기 여정 도전 미완료, 승급 없음"),
     FATIGUE("피로 신호와 피로 판정 요약"),
     HIGH_HEART_RATE("고심박 신호와 안전 문구"),
-    WATCH_ONLY("워치만 달리기, 신호 끊김 구간"),
     NO_CADENCE("동작 권한 거절, 케이던스 없음"),
     PERMISSION_REVOKED("달리는 중 위치 권한 회수, 앱 공백 구간"),
     NO_WEIGHT("체중 미입력, 기본 체중 65kg"),

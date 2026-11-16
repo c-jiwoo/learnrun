@@ -4,7 +4,6 @@ import com.learnrun.core.domain.common.DomainError
 import com.learnrun.core.domain.model.Experience
 import com.learnrun.core.domain.model.UserProfile
 import com.learnrun.core.domain.onboarding.OnboardingStepInput
-import com.learnrun.core.domain.onboarding.RunAnswerChoice
 import com.learnrun.core.domain.port.Patch
 import com.learnrun.core.domain.port.ProfilePatch
 import com.learnrun.core.domain.port.ProfileRepository
@@ -25,13 +24,12 @@ import kotlinx.coroutines.test.setMain
 import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
-import org.junit.jupiter.api.Assertions.assertNull
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
 import java.time.ZoneId
 
-// 리뷰 반영: 프로필을 불러오기 전 선택, 불러온 경험에서 허용되지 않는 답, 저장소의 RUN_ANSWER_INVALID.
+// 리뷰 반영: 프로필을 불러오기 전 선택, 불러온 경험 미리 고르기, 저장 실패 안내.
 @OptIn(ExperimentalCoroutinesApi::class)
 class ExperienceViewModelTest {
     private val clock = FixedClock(OnboardingFixtures.STARTED_AT, ZoneId.of("Asia/Seoul"))
@@ -48,59 +46,46 @@ class ExperienceViewModelTest {
     }
 
     @Test
-    fun `프로필을 불러오기 전에는 잘 모르겠어요를 보여 주지 않고 고르거나 넘어갈 수 없다`() =
+    fun `프로필을 불러오기 전에는 고르거나 넘어갈 수 없다`() =
         runTest {
             val gated = GatedProfiles(profiles)
             val onboarding = FakeOnboardingRepository(profiles)
             val viewModel = ExperienceViewModel(onboarding, gated)
 
-            viewModel.selectRunAnswer(RunAnswerChoice.UNKNOWN)
-            viewModel.submitRunAnswer()
+            viewModel.selectExperience(Experience.NEW)
+            viewModel.submitExperience()
 
             val state = viewModel.state.value
             assertFalse(state.loaded)
-            assertFalse(RunAnswerChoice.UNKNOWN in state.runAnswerChoices)
-            assertNull(state.runAnswer)
+            assertEquals(null, state.experience)
             assertEquals(emptyList<OnboardingStepInput>(), onboarding.saved)
         }
 
     @Test
-    fun `불러온 경험이 처음 달려요가 아니면 잘 모르겠어요가 없다`() =
+    fun `저장된 경험이 있으면 미리 고른 상태로 보여 준다`() =
         runTest {
             withExperience(Experience.CURRENT)
 
             val state = ExperienceViewModel(FakeOnboardingRepository(profiles), profiles).state.value
 
             assertTrue(state.loaded)
-            assertEquals(RunAnswerChoice.entries - RunAnswerChoice.UNKNOWN, state.runAnswerChoices)
+            assertEquals(Experience.CURRENT, state.experience)
         }
 
     @Test
-    fun `저장된 답이 불러온 경험에서 허용되지 않으면 미리 고르지 않는다`() =
+    fun `저장에 실패하면 고른 경험을 두고 다시 시도하라고 안내한다`() =
         runTest {
-            withExperience(Experience.CURRENT)
-            val saved = OnboardingFixtures.interruptedAt(null).progress.copy(runAnswerChoice = RunAnswerChoice.UNKNOWN)
-
-            val state = ExperienceViewModel(FakeOnboardingRepository(profiles, saved), profiles).state.value
-
-            assertNull(state.runAnswer)
-        }
-
-    @Test
-    fun `저장소가 RUN_ANSWER_INVALID를 돌려주면 답을 지우고 다시 고르라고 안내한다`() =
-        runTest {
-            withExperience(Experience.NEW)
             val onboarding = FakeOnboardingRepository(profiles)
-            onboarding.failNext = DomainError.Validation(RunAnswerChoice.RUN_ANSWER_INVALID, "runAnswerChoice")
+            onboarding.failNext = DomainError.Validation("REQUIRED", "experience")
             val viewModel = ExperienceViewModel(onboarding, profiles)
 
-            viewModel.selectRunAnswer(RunAnswerChoice.UNKNOWN)
-            viewModel.submitRunAnswer()
+            viewModel.selectExperience(Experience.NEW)
+            viewModel.submitExperience()
 
             val state = viewModel.state.value
-            assertNull(state.runAnswer)
-            assertTrue(state.invalidAnswer)
-            assertFalse(state.saveFailed)
+            assertEquals(Experience.NEW, state.experience)
+            assertTrue(state.saveFailed)
+            assertFalse(state.saving)
         }
 
     /** [release] 전까지 observe()가 값을 내보내지 않는 프로필 저장소. */

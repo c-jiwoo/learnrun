@@ -3,9 +3,7 @@ package com.learnrun.feature.fatigue
 import com.learnrun.core.domain.common.DomainError
 import com.learnrun.core.domain.common.DomainResult
 import com.learnrun.core.domain.model.RunId
-import com.learnrun.core.domain.model.RunMode
 import com.learnrun.core.domain.model.run.FatigueSignal
-import com.learnrun.core.domain.model.run.Tracking
 import com.learnrun.core.domain.port.RunRepository
 import com.learnrun.core.domain.tracking.GuidanceRequest
 import com.learnrun.core.domain.tracking.GuidanceResult
@@ -109,28 +107,6 @@ class FatigueSessionStabilityTest {
                     .stored()
                     .tracking.fatigueSignals.size,
             )
-        }
-
-    @Test
-    fun `snapshot이 null인 워치 기록은 휴대폰 세션으로 시작하지 않는다`() =
-        runTest(UnconfinedTestDispatcher()) {
-            val harness = SessionHarness(backgroundScope, FatigueScenarios.cadenceDrop15Min())
-            harness.start(
-                mode = RunMode.WATCH,
-                stored =
-                    harness.scenario.run.copy(
-                        mode = RunMode.WATCH,
-                        tracking = Tracking.empty(),
-                        report = null,
-                        supplementedGroups = emptySet(),
-                    ),
-            )
-            harness.reader.finish(harness.scenario.run.id)
-            harness.reader.emit(RunEvent.Started(harness.scenario.run.id))
-            runCurrent()
-            harness.run()
-            assertTrue(harness.voice.requests.isEmpty())
-            assertTrue(harness.events.isEmpty())
         }
 
     @Test

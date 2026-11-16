@@ -122,9 +122,6 @@ enum class FinalizeStatus {
     // 끝났거나(이미 끝난 기록 포함) 부를 필요가 없다(기록 목록 재열람).
     DONE,
 
-    // "워치만" 기록의 013 수신이 끝나지 않아 report를 쓰지 않았다. "판정 중"·"계산 중"을 보인다.
-    AWAITING_WATCH_DATA,
-
     // 종료 처리가 실패했다. report가 없으니 "판정 중"·"계산 중"을 보인다.
     FAILED,
 }
@@ -449,7 +446,7 @@ object ResultUiStateFactory {
             record.tracking.trackingEndReason != TrackingEndReason.START_FAILED &&
             ShortRunPolicy.isShort(record.tracking, ShortRunRules(rules.minDistanceMeters.toDouble(), rules.minMovingMs))
 
-    // hold가 있을 때만 묻는다(data-model 5절). hold 여부는 매번 Room에서 읽은 값이다. "워치만" 짧은 기록은 hold가 없어 묻지 않는다.
+    // hold가 있을 때만 묻는다(data-model 5절). hold 여부는 매번 Room에서 읽은 값이다. hold가 없는 짧은 기록은 묻지 않는다.
     private fun shortRunNotice(
         record: RunRecord,
         held: Boolean,
@@ -472,7 +469,7 @@ object ResultUiStateFactory {
         chart: PaceJudgementChart?,
     ): ResultHeader {
         val report = record.report
-        // 종료 처리가 아직 report를 쓰지 않았으면(진행 중·"워치만" 수신 대기·실패) "판정 중"·"계산 중"이다(contracts/result-values.md).
+        // 종료 처리가 아직 report를 쓰지 않았으면(진행 중·실패) "판정 중"·"계산 중"이다(contracts/result-values.md).
         // 상태 대신 Room의 report로 정해, 늦게라도 report가 쓰이면 바로 결과를 보인다.
         val pending = report == null || (record.kind == RunKind.CHALLENGE && record.judgement.status == JudgementStatus.PENDING)
         val verdict =

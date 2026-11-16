@@ -1,6 +1,5 @@
 package com.learnrun.feature.prerun
 
-import androidx.compose.material3.Text
 import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
@@ -19,20 +18,13 @@ import com.learnrun.core.domain.model.RunMode
 import com.learnrun.core.domain.prerun.PreRunPhrases
 import com.learnrun.core.domain.prerun.model.GpsStatus
 import com.learnrun.core.domain.watch.WatchStatus
-import com.learnrun.core.fixtures.fake.InMemoryProfileRepository
-import com.learnrun.core.fixtures.fake.InMemoryRunRepository
-import com.learnrun.core.fixtures.fake.InMemoryStageRepository
 import com.learnrun.core.fixtures.prerun.FakeRunSessionController
 import com.learnrun.core.fixtures.prerun.FakeTodayRunPlanReader
-import com.learnrun.core.fixtures.watch.FakeWatchPrepSender
 import com.learnrun.core.fixtures.watch.FakeWatchStatusProvider
 import com.learnrun.feature.prerun.usecase.ObservePreRunState
 import com.learnrun.feature.prerun.usecase.PreRunDraftSession
 import com.learnrun.feature.prerun.usecase.RunModeFixture
-import com.learnrun.feature.prerun.usecase.SendToWatch
 import com.learnrun.feature.prerun.usecase.StartRun
-import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.flowOf
 import org.junit.Assert.assertEquals
 import org.junit.Rule
@@ -54,8 +46,6 @@ class RunModeSectionTest {
         mode: RunMode = RunMode.PHONE,
         position: PhonePosition? = null,
         watch: WatchStatus = WatchStatus.NOT_PAIRED,
-        battery: Flow<Int?> = flowOf(null),
-        watchSender: SendToWatch? = null,
     ) {
         val profile = f.profile.copy(defaultRunMode = mode, defaultPhonePosition = position)
         val provider = FakeWatchStatusProvider(watch)
@@ -66,12 +56,10 @@ class RunModeSectionTest {
                     FakeTodayRunPlanReader(requireNotNull(f.state.todayPlan)),
                     profiles = flowOf(profile),
                     watchStatuses = provider.observe(),
-                    watchBattery = battery,
                 ),
                 PreRunDraftSession(profile.userId, PreRunRoute.stage(), f.drafts, f.clock, f.ids),
                 StartRun(FakeRunSessionController(f.ids), f.drafts),
                 profiles = flowOf(profile),
-                sendToWatch = watchSender,
                 gps = flowOf(GpsStatus.READY),
             )
         rule.setContent {
@@ -86,32 +74,6 @@ class RunModeSectionTest {
             }
         }
         rule.waitUntil { vm.state.value != null }
-    }
-
-    @Test fun `배터리 부족 안내는 시작을 막지 않고 잔량과 방식 변경을 반영한다`() {
-        val battery = MutableStateFlow<Int?>(19)
-        val owner = f.profile.userId
-        val sender =
-            SendToWatch(
-                InMemoryStageRepository(owner, f.clock, InMemoryRunRepository(owner, f.clock, f.ids)),
-                FakeWatchPrepSender(f.clock),
-                f.drafts,
-                InMemoryProfileRepository(owner, f.clock, f.ids),
-                f.ids,
-            )
-        show(mode = RunMode.WATCH, watch = WatchStatus.CONNECTED, battery = battery, watchSender = sender)
-        rule.onNodeWithText("워치 배터리가 부족해요").performScrollTo().assertExists()
-        rule.onNodeWithTag(PreRunTestTags.PRIMARY_ACTION).assertIsEnabled()
-        rule.runOnIdle { battery.value = 20 }
-        rule.onNodeWithText("워치 배터리가 부족해요").assertDoesNotExist()
-        rule.runOnIdle { battery.value = null }
-        rule.onNodeWithText("워치 배터리가 부족해요").assertDoesNotExist()
-        rule.runOnIdle { battery.value = 19 }
-        rule.onNodeWithText("워치 배터리가 부족해요").assertExists()
-        rule.onNodeWithTag("prerun_mode_summary").performScrollTo().performClick()
-        rule.onNodeWithTag("prerun_mode_PHONE_WATCH").performScrollTo().performClick()
-        rule.onNodeWithText("워치 배터리가 부족해요").assertDoesNotExist()
-        rule.onNodeWithTag(PreRunTestTags.PRIMARY_ACTION).assertIsEnabled()
     }
 
     @Test fun `첫 PHONE 사용자는 위치 미선택으로 펼치고 선택 전 시작을 막는다`() {
@@ -139,6 +101,8 @@ class RunModeSectionTest {
     @Test fun `PHONE_WATCH는 휴대폰 위치를 숨기고 워치 측정 안내를 보여 준다`() {
         show(mode = RunMode.PHONE_WATCH, position = PhonePosition.ARMBAND, watch = WatchStatus.CONNECTED)
         rule.onNodeWithTag("prerun_mode_summary").performScrollTo().performClick()
+        // "워치만"은 없앴다(S15P31E104-622).
+        rule.onNodeWithTag("prerun_mode_WATCH").assertDoesNotExist()
         rule.onNodeWithTag("prerun_position_ARMBAND").assertDoesNotExist()
         rule.onNodeWithText("케이던스와 심박은 워치로 재요").assertExists()
         rule.onNodeWithTag("prerun_mode_PHONE").performScrollTo().performClick()
@@ -152,10 +116,9 @@ class RunModeSectionTest {
     }
 
     // S15P31E104-597: 워치 측정 권한이 없어 잠겼으면 설정으로 보내지 않고 그 자리에서 워치 앱을 열어 묻는다(013 FR-003).
-    @Test fun `권한 없는 WATCH 기본값은 잠긴 채 펼치고 그 자리에서 워치 권한을 묻는다`() {
-        show(mode = RunMode.WATCH, watch = WatchStatus.NO_PERMISSION)
-        rule.onNodeWithTag("prerun_mode_WATCH").performScrollTo().assertIsNotEnabled()
-        rule.onNodeWithTag("prerun_mode_PHONE_WATCH").assertIsNotEnabled()
+    @Test fun `권한 없는 휴대폰+워치 기본값은 잠긴 채 펼치고 그 자리에서 워치 권한을 묻는다`() {
+        show(mode = RunMode.PHONE_WATCH, watch = WatchStatus.NO_PERMISSION)
+        rule.onNodeWithTag("prerun_mode_PHONE_WATCH").performScrollTo().assertIsNotEnabled()
         rule.onNodeWithText(PreRunPhrases.text(PreRunPhrases.WATCH_PERMISSION_LOCK)).assertExists()
         rule.onNodeWithTag("prerun_watch_settings").assertDoesNotExist()
         rule.onNodeWithTag("prerun_watch_permission").performScrollTo().performClick()
@@ -185,7 +148,7 @@ class RunModeSectionTest {
     }
 
     @Test
-    fun `측정은 WATCH 잠금 이유와 휴대폰 워치 선택지를 보여 준다`() {
+    fun `측정 화면에서 저장된 워치만 기본값은 연결된 워치면 휴대폰+워치로 고른다`() {
         val policy =
             com.learnrun.core.domain.prerun.RunModePolicy.evaluate(
                 f.profile.copy(defaultRunMode = RunMode.WATCH),
@@ -196,11 +159,12 @@ class RunModeSectionTest {
         rule.setContent {
             LearnRunTheme {
                 com.learnrun.feature.prerun.section
-                    .RunModeSummary(policy.summary, policy.options, {}, {}, {}, {})
+                    .RunModeSummary(policy.summary.copy(expanded = true), policy.options, {}, {}, {}, {})
             }
         }
-        rule.onNodeWithText(PreRunPhrases.text(PreRunPhrases.ASSESSMENT_NEEDS_PHONE_LOCK)).assertExists()
-        rule.onNodeWithTag("prerun_mode_WATCH").assertIsNotEnabled()
+        rule.onNodeWithTag("prerun_mode_WATCH").assertDoesNotExist()
         rule.onNodeWithTag("prerun_mode_PHONE_WATCH").assertIsEnabled()
+        rule.onNodeWithTag("prerun_mode_PHONE").assertIsEnabled()
+        assertEquals(RunMode.PHONE_WATCH, policy.summary.mode)
     }
 }

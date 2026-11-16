@@ -18,7 +18,7 @@ class AssessmentMovingTimeTest {
         kind: TrackSegmentKind,
         from: Long,
         to: Long?,
-    ) = TrackSegment(0, kind, at(from), to?.let(::at), null, null, false)
+    ) = TrackSegment(0, kind, at(from), to?.let(::at))
 
     @Test fun `재개 확정이 늦어도 실제 재개 시각까지만 멈춤으로 뺀다`() {
         val stops = listOf(segment(TrackSegmentKind.STOPPED_EXCLUDED, 5_000, 8_000))

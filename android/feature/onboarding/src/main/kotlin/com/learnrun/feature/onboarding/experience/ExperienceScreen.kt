@@ -36,7 +36,7 @@ object ExperienceTestTags {
     fun option(experience: Experience) = "onboarding_experience_${experience.name}"
 }
 
-/** "달려 본 적 있어요?" 단계(T028). 저장을 마치면 [onNext]로 맞춤 질문으로 넘어간다. */
+/** "달려 본 적 있어요?" 단계(T028). 저장을 마치면 [onNext]로 목표 단계로 넘어간다. */
 @Composable
 fun ExperienceRoute(
     viewModel: ExperienceViewModel,
@@ -94,7 +94,7 @@ fun ExperienceScreen(
 }
 
 /**
- * 질문 하나와 하나만 고르는 옵션 목록, 안내, 다음 키. 경험·맞춤 질문 화면이 같이 쓴다. [enabled]가 아니면 다음을 누를 수 없다.
+ * 질문 하나와 하나만 고르는 옵션 목록, 안내, 다음 키. [enabled]가 아니면 다음을 누를 수 없다.
  * 맨 위에는 단계 [step]의 진행 막대와 디오라마 [scene]을 둔다.
  */
 @Composable

@@ -62,7 +62,6 @@ import com.learnrun.feature.report.usecase.MilestoneCelebration
 import com.learnrun.feature.report.usecase.MilestoneForRun
 import com.learnrun.feature.report.usecase.RunResultFinalizer
 import com.learnrun.feature.report.usecase.StageJudgementRequest
-import com.learnrun.feature.report.usecase.WatchReceiptStatus
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -73,7 +72,6 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.advanceUntilIdle
@@ -148,7 +146,6 @@ class ResultViewModelTest {
     private var exertionWriter: PerceivedExertionWriter = RunRepositoryPerceivedExertionWriter(runRepository)
 
     // 종료 처리 fake 상태. writer는 Room처럼 runs에 report를 채운다.
-    private var receiptComplete = true
     private var writeFailure: DomainError? = null
     private var writes = 0
 
@@ -159,7 +156,6 @@ class ResultViewModelTest {
     private val finalize =
         FinalizeRunResultUseCase(
             runs = runRepository,
-            watchReceipt = WatchReceiptStatus { receiptComplete },
             elevation = FakeElevationRepository(),
             fatigueFinalizer =
                 object : FatigueFinalizer {
@@ -523,19 +519,6 @@ class ResultViewModelTest {
             assertEquals(1, writes)
             assertEquals(FinalizeStatus.DONE, first.ready().finalize)
             assertEquals(FinalizeStatus.DONE, second.ready().finalize)
-        }
-
-    @Test
-    fun `워치만 기록의 수신이 끝나지 않았으면 판정 중과 계산 중을 보인다`() =
-        runTest(dispatcher) {
-            receiptComplete = false
-            runs.value = record(mode = RunMode.WATCH, axis = Axis.RECORD, report = null)
-            val vm = viewModel(handle())
-
-            assertEquals(0, writes)
-            assertEquals(FinalizeStatus.AWAITING_WATCH_DATA, vm.ready().finalize)
-            assertEquals(Verdict.PENDING, vm.ready().header.verdict)
-            assertEquals(JudgeCheckValue.Calculating, vm.ready().header.check(JudgeCheckKind.GOAL_TIME))
         }
 
     @Test

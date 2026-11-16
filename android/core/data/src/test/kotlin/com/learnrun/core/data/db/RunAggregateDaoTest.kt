@@ -102,7 +102,7 @@ class RunAggregateDaoTest {
 
             val stored = runDao.getAggregate(record.id.toString())!!
             assertEquals(
-                listOf(TrackSegmentKind.SIGNAL_LOST, TrackSegmentKind.HEADWIND),
+                listOf(TrackSegmentKind.SIGNAL_LOST, TrackSegmentKind.STOPPED_EXCLUDED),
                 stored.segments.sortedBy { it.seq }.map { it.kind },
             )
             assertEquals("008-1", stored.fatigueEvaluation!!.ruleVersion)

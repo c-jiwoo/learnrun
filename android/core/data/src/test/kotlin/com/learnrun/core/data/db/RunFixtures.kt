@@ -144,8 +144,8 @@ object RunFixtures {
                 trackingEndReason = TrackingEndReason.GOAL,
                 segments =
                     listOf(
-                        TrackSegment(0, TrackSegmentKind.SIGNAL_LOST, at(200), at(230), null, null, announced = false),
-                        TrackSegment(1, TrackSegmentKind.HEADWIND, at(400), at(500), 182.5, 4.1, announced = true),
+                        TrackSegment(0, TrackSegmentKind.SIGNAL_LOST, at(200), at(230)),
+                        TrackSegment(1, TrackSegmentKind.STOPPED_EXCLUDED, at(400), at(500)),
                     ),
                 completed = true,
                 goalCompletedAt = at(1700),

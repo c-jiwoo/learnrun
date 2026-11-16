@@ -84,7 +84,6 @@
     <string name="weight_save">저장</string>
     <string name="weight_saving">저장 중</string>
     <string name="weight_cancel">취소</string>
-    <string name="weight_ok">확인</string>
     <string name="weight_invalid_date">날짜를 다시 골라 주세요</string>
     <string name="weight_invalid_time">없는 시각이에요. 다시 골라 주세요</string>
     <string name="weight_invalid_kg">체중을 골라 주세요</string>
@@ -101,8 +100,6 @@
     <string name="weight_trend">일별 체중 추이</string>
     <string name="weight_last_week">지난주 마지막 체중 %1$s kg</string>
     <string name="weight_this_week">이번 주 마지막 체중 %1$s kg</string>
-    <string name="weight_notice_title">체중이 빨리 줄고 있어요</string>
-    <string name="weight_notice">무리하지 말고 천천히 가요</string>
     <string name="weight_unavailable">칼로리·체중 기록을 연결하지 못했어요. 다시 로그인한 뒤 확인해 주세요</string>
     <!-- 018 주간 리포트 -->
     <string name="weekly_report_title">주간 리포트</string>

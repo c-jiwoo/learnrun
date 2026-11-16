@@ -149,10 +149,12 @@ class PreRunStartRequestFactoryTest {
     }
 
     @Test
-    fun `휴대폰 워치는 휴대폰 위치를 제거하고 WATCH는 휴대폰 시작 경로에서 거절한다`() {
+    fun `휴대폰 워치는 휴대폰 위치를 제거하고 WATCH 요청은 만들지 않는다`() {
         val request = factory.create(draft.copy(runMode = RunMode.PHONE_WATCH), state, profile).getOrNull()!!
         assertNull(request.start.phonePosition)
-        assertTrue(factory.create(draft.copy(runMode = RunMode.WATCH), state, profile) is DomainResult.Failure)
+        // 예전 초안의 "워치만"은 휴대폰만으로 바꿔 만든다(S15P31E104-622).
+        val legacy = factory.create(draft.copy(runMode = RunMode.WATCH), state.copy(runModeSummary = null), profile)
+        assertEquals(RunMode.PHONE, legacy.getOrNull()?.start?.mode)
     }
 
     @Test
@@ -192,8 +194,13 @@ class PreRunStartRequestFactoryTest {
                 assertNull(request.start.checkIn)
             }
             val watch = measurement.copy(runMode = RunMode.WATCH)
-            assertTrue(factory.create(watch, ready, profile) is DomainResult.Failure)
-            assertTrue(factory.createForWatch(watch, ready, profile) is DomainResult.Failure)
+            assertTrue(
+                factory
+                    .create(watch, ready, profile)
+                    .getOrNull()
+                    ?.start
+                    ?.mode != RunMode.WATCH,
+            )
             assertTrue(
                 factory.create(
                     measurement.copy(runMode = RunMode.PHONE),

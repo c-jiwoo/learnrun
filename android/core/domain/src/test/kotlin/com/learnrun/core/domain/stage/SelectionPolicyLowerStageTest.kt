@@ -88,7 +88,6 @@ class SelectionPolicyLowerStageTest {
                     val profile =
                         UserProfile.initial(userId).copy(
                             experience = Experience.CURRENT,
-                            continuousRunAnswerMinutes = 20,
                             axis = ladder.axis,
                             goal = firstGoal,
                             targetDistanceMeters = ladder.targetDistanceMeters,

@@ -42,7 +42,6 @@ fun UserProfile.toEntity(
     UserProfileEntity(
         userId = userId.toString(),
         experience = experience,
-        continuousRunAnswerMinutes = continuousRunAnswerMinutes,
         axis = axis,
         targetDistanceMeters = targetDistanceMeters,
         goal = goal?.toColumns(),
@@ -53,7 +52,6 @@ fun UserProfile.toEntity(
         defaultPhonePosition = defaultPhonePosition,
         notificationTime = notificationTime,
         notificationDays = notificationDays,
-        watchConnected = watchConnected,
         heightCm = heightCm,
         sex = sex,
         weeklyReportNotificationReceive = weeklyReportNotificationReceive,
@@ -65,7 +63,6 @@ fun UserProfileEntity.toDomain(): UserProfile =
     UserProfile(
         userId = userId.toId(),
         experience = experience,
-        continuousRunAnswerMinutes = continuousRunAnswerMinutes,
         axis = axis,
         targetDistanceMeters = targetDistanceMeters,
         goal = goal?.toDomain(),
@@ -76,7 +73,6 @@ fun UserProfileEntity.toDomain(): UserProfile =
         defaultPhonePosition = defaultPhonePosition,
         notificationTime = notificationTime,
         notificationDays = notificationDays,
-        watchConnected = watchConnected,
         heightCm = heightCm,
         sex = sex,
         weeklyReportNotificationReceive = weeklyReportNotificationReceive,

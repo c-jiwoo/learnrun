@@ -229,10 +229,7 @@ public final class RunSamples {
         seq,
         kind,
         STARTED_AT.plusSeconds(fromSec),
-        toSec == null ? null : STARTED_AT.plusSeconds(toSec),
-        kind == TrackSegmentKind.HEADWIND ? 90.0 : null,
-        kind == TrackSegmentKind.HEADWIND ? 3.0 : null,
-        false);
+        toSec == null ? null : STARTED_AT.plusSeconds(toSec));
   }
 
   public static FatigueSignal fatigueSignal() {

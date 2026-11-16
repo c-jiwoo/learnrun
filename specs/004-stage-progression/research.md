@@ -73,8 +73,8 @@
 | 경우 | 근거 기록 | 1단계 |
 | --- | --- | --- |
 | 첫 여정, 재측정 새 여정, 긴 휴식 뒤 다시 잰 다음 여정 | 유효 측정(쉬지 않고 달린 거리·시간) | VDOT 환산 × 0.9(시간 고정 거리 10m 내림) 또는 ÷ 0.9(거리 고정 기록 1초 올림). 목표 페이스가 1km당 8분 30초보다 느리면 버티기(§12. 2026-11-09부터 처음 달려요 예외 없음) |
-| 다음 여정(같은 고정값) | 직전 여정 마지막 단계를 깬 run | 그 run의 실제 값(늘리기 = 판정 거리(`gapDistanceMeters ?: distanceMeters`, 경사 보정 우선), 줄이기 = 목표 거리 실측 기록, 버티기 = 고정값을 쉬지 않고 달린 거리·기록). 0.9 없음 |
-| 다음 여정(다른 고정값) | 같은 run | 그 run의 VDOT로 새 고정값 환산(늘리기 거리는 위와 같은 판정 거리). 0.9 없음 |
+| 다음 여정(같은 고정값) | 직전 여정 마지막 단계를 깬 run | 그 run의 실제 값(늘리기 = 고정 시간 안 실제 거리 `distanceMeters`(2026-11-16 변경), 줄이기 = 목표 거리 실측 기록, 버티기 = 고정값을 쉬지 않고 달린 거리·기록). 0.9 없음 |
+| 다음 여정(다른 고정값) | 같은 run | 그 run의 VDOT로 새 고정값 환산(늘리기 거리는 위와 같은 실제 거리). 0.9 없음 |
 | 목표 변경 | 가장 최근 PASSED CHALLENGE run(여정 무관), 없으면 마지막 적용 측정 | 새 고정값 이상을 쉬지 않고 달린 기록이 있으면 VDOT 환산값 그대로, 없으면 × 0.9 / ÷ 0.9와 버티기 조건 |
 | 기존 계정 처리 | 마지막 적용 측정(`StageState.assessmentId`) | 첫 여정과 같다 |
 
@@ -107,7 +107,7 @@
 
 ## 11. 서버 검증 범위
 
-- **Decision**: 서버 `com.learnrun.stage.rule`은 (1) 여정 생성 입력과 `ruleVersion`, `firstStageNumber = 1`, `journeyIndex = 직전 여정 + 1`, 단계 수·첫 칸을 같은 규칙으로 다시 풀어 일치하는지, (2) `promotionApplied = true` judgement가 같은 여정이고 `challengeStageNumber > 판정 직전 current`이며 `challengeStageNumber ≤ maxStageNumber`인지, (3) 늘리기 유지·도전 통과의 판정 거리 ≥ 그 러닝 목표 거리 × 0.99와 저장된 거리 근거가 맞는지(009 FR-043과 같은 일관성 검사, 경사 보정값이 없으면 실제 거리 사용), (4) guide에 넣는 run이 같은 계정·같은 `belongingWeek`·`stageRunRecognized = true`인지 검사한다. `intermediateGoal = true`인 여정은 사용자가 고른 `journeyGoal`이 30단계 안에 닿는 범위 안인지 확인하고 그 값으로 첫 칸·단계 수를 다시 푼다. 목표 기록·목표 거리는 §17 기준으로 검사한다. 위반은 422 `STAGE_RULE_VIOLATION`.
+- **Decision**: 서버 `com.learnrun.stage.rule`은 (1) 여정 생성 입력과 `ruleVersion`, `firstStageNumber = 1`, `journeyIndex = 직전 여정 + 1`, 단계 수·첫 칸을 같은 규칙으로 다시 풀어 일치하는지, (2) `promotionApplied = true` judgement가 같은 여정이고 `challengeStageNumber > 판정 직전 current`이며 `challengeStageNumber ≤ maxStageNumber`인지, (3) 늘리기 유지·도전 통과의 고정 시간 안 실제 거리 ≥ 그 러닝 목표 거리(2026-11-16 변경, 0.99 여유 폐기)와 저장된 거리 근거가 맞는지(009 FR-043과 같은 일관성 검사), (4) guide에 넣는 run이 같은 계정·같은 `belongingWeek`·`stageRunRecognized = true`인지 검사한다. `intermediateGoal = true`인 여정은 사용자가 고른 `journeyGoal`이 30단계 안에 닿는 범위 안인지 확인하고 그 값으로 첫 칸·단계 수를 다시 푼다. 목표 기록·목표 거리는 §17 기준으로 검사한다. 위반은 422 `STAGE_RULE_VIOLATION`.
 - 1.6.0 서버와 앱은 같이 배포한다. 서버만 먼저 올려 두는 기간이 없으므로 배포 첫날부터 `stage-1.x` 여정 생성과 RECORD 스테이지 축을 422로 거절한다. 이미 저장된 `stage-1.x` 사다리는 조회용으로만 돌려주고, 테스트 계정은 앱이 §15로 처리한다.
 - **Rationale**: 001 `foundation:sync`의 "임의 승급은 거절"을 실제로 수행하려면 서버에도 규칙이 필요하다. 계산은 client가 하고 서버는 검증만 해 오프라인 출발과 충돌하지 않는다.
 - **Alternatives considered**: 서버가 단독 계산하면 오프라인에서 승급이 다음 러닝에 반영되지 않는다(SC-003 위반).
@@ -127,7 +127,7 @@
 
 ## 14. 결과 수준 안내 계산
 
-- **Decision**: `ResultLevelRule.evaluate`는 009 report의 통과 재료(범위 안 70% + 깊이 가드)를 만족한 run에서 수준 값(버티기 = 최대 연속 이동 시간·거리, 늘리기 = 판정 거리(`gapDistanceMeters ?: distanceMeters`, 경사 보정 우선), 줄이기 = 목표 거리 실측 기록)을 읽고, 지금 여정 1~maxStageNumber 단계 중 목표를 채우는 가장 높은 단계를 고른다. 004는 이 결과를 저장하지 않는다. 009가 report 확정 마지막 단계(004 판정·승급 반영 뒤)에 이 순수 함수를 불러 승급 뒤 현재 스테이지와 견준 결과를 009 report에 저장하고, 억제 조건만 009가 적용한다.
+- **Decision**: `ResultLevelRule.evaluate`는 009 report의 통과 재료(범위 안 70% + 깊이 가드)를 만족한 run에서 수준 값(버티기 = 최대 연속 이동 시간·거리, 늘리기 = 고정 시간 안 실제 거리 `distanceMeters`(2026-11-16 변경), 줄이기 = 목표 거리 실측 기록)을 읽고, 지금 여정 1~maxStageNumber 단계 중 목표를 채우는 가장 높은 단계를 고른다. 004는 이 결과를 저장하지 않는다. 009가 report 확정 마지막 단계(004 판정·승급 반영 뒤)에 이 순수 함수를 불러 승급 뒤 현재 스테이지와 견준 결과를 009 report에 저장하고, 억제 조건만 009가 적용한다.
 - **Rationale**: 승급은 도전 대상까지만 하고(spec FR-012) 더 높은 수준은 안내만 하므로 저장할 상태가 없다.
 
 ## 15. 기존 계정 처리
@@ -146,7 +146,7 @@
 | 001 Goal의 WEIGHT 규칙 | 프로필의 체중 목표는 여정 입력이 아니다. | `Goal{axis=WEIGHT}`의 체중·기간 필드는 유지하고 여정에서는 시간 고정 30분으로 본다. |
 | 001 Journey와 StageLadder | 001 1.6.0이 여정 머리(`Journey`)를 두고 004가 단계 계산 값(`StageLadder`)을 둔다. | 1:1로 만들고 `journeyId`로 잇는다. 여정 번호(`journeyIndex`)는 StageLadder에만 있어 001 `Journey`에 두는 것이 개정 후보다. 시작 조건의 여정 종류는 001 1.6.0 RunStart `journeyKind`를 읽는다. |
 | 완료 여부 저장 위치 | 006 FR-039 완료 여부. | 001 계약 1.1.0 `Tracking.completed`를 006이 쓰고 004는 읽는다(§5). 거리 버티기는 001 1.6.0 `Tracking.maxContinuousDistanceMeters`를 쓰며 006 완료 규칙 개정이 필요하다. |
-| 늘리기 고정 시간 안 거리 | 009가 계산해 report에 저장한다. | 001 1.6.0 `Report.fixedTimeDistanceMeasurement`. 001 1.7.0의 선택 필드 `gapDistanceMeters`가 있으면 그 값을, 없으면 `distanceMeters`를 판정 거리로 읽는다. 통과는 `report.passed`를 읽고, 결과 수준 안내(§14)와 다음 여정 1단계(§9)도 같은 판정 거리를 쓴다. |
+| 늘리기 고정 시간 안 거리 | 009가 계산해 report에 저장한다. | 001 1.6.0 `Report.fixedTimeDistanceMeasurement`. `distanceMeters`만 읽는다(2026-11-16 변경, 001 1.7.0 `gapDistanceMeters`는 쓰지 않음). 통과는 `report.passed`를 읽고, 결과 수준 안내(§14)와 다음 여정 1단계(§9)도 같은 판정 거리를 쓴다. |
 | 기록 유지의 judgementStatus | 001은 "stage 비대상은 NOT_APPLICABLE"이라고만 한다. | §4 표대로 NOT_APPLICABLE. 001 data-model에 명시하는 개정 후보로 남는다. |
 | 주간 안내 동기화 | 001 FoundationMutation에 주간 안내·여정 자리가 없다. | 004 전용 endpoint를 추가했다([contracts/stage-api.yaml](contracts/stage-api.yaml)). |
 | 001 LadderReservation RESERVED | 재측정 교체 예약을 쓰지 않는다. | 새로 만들지 않는다. 이전 버전이 남긴 RESERVED 예약은 다음 조회에서 CANCELLED로 정리한다. |

@@ -286,6 +286,5 @@ private fun BandKind.labelRes(): Int =
         BandKind.TARGET_RANGE -> R.string.report_band_target_range
         BandKind.FIRST_KM -> R.string.report_band_first_km
         BandKind.AFTER_FATIGUE -> R.string.report_band_after_fatigue
-        BandKind.HEADWIND -> R.string.report_band_headwind
         BandKind.PAUSE -> R.string.report_band_pause
     }

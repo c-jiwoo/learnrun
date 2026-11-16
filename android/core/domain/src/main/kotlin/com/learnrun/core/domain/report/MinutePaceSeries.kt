@@ -29,7 +29,6 @@ data class MinutePace(
  *
  * - 자동·수동 일시정지와 `STOPPED_EXCLUDED`는 빼고 시계를 멈춘다. 창은 끊지 않는다.
  * - `SIGNAL_LOST`·`APP_GAP`에서는 창을 끊고 그 구간을 어느 창에도 넣지 않는다. 위치를 잃은 시간·거리는 빠진다.
- * - `HEADWIND`는 계산에 영향이 없다.
  * - 마지막 창과 끊기기 직전 창은 1분을 못 채워도 실제 길이로 넣는다.
  */
 object MinutePaceSeries {

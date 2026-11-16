@@ -6,7 +6,6 @@ import com.learnrun.core.domain.common.ValidationCodes
 import com.learnrun.core.domain.common.getOrNull
 import com.learnrun.core.domain.fatigue.FatigueFinalizer
 import com.learnrun.core.domain.model.RunId
-import com.learnrun.core.domain.model.RunMode
 import com.learnrun.core.domain.model.run.ElevationProfile
 import com.learnrun.core.domain.model.run.JudgementStatus
 import com.learnrun.core.domain.model.run.RunRecord
@@ -29,7 +28,7 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.withTimeoutOrNull
 import javax.inject.Inject
 
-/** [FinalizeRunResultUseCase] 결과. 결과 화면은 [Finalized]·[AlreadyFinalized]면 Room 값을 그리고, [AwaitingWatchData]면 "판정 중"을 보인다. */
+/** [FinalizeRunResultUseCase] 결과. 결과 화면은 [Finalized]·[AlreadyFinalized]면 Room 값을 그린다. */
 sealed interface FinalizeOutcome {
     data class Finalized(
         val result: ReportResult,
@@ -37,9 +36,6 @@ sealed interface FinalizeOutcome {
 
     /** report가 이미 있다. 종료 처리를 다시 하지 않는다. */
     data object AlreadyFinalized : FinalizeOutcome
-
-    /** "워치만" 기록의 013 수신이 끝나지 않았다. report를 쓰지 않았고 004는 `PENDING`이다. */
-    data object AwaitingWatchData : FinalizeOutcome
 
     data class Failed(
         val error: DomainError,
@@ -50,7 +46,7 @@ sealed interface FinalizeOutcome {
  * 종료 처리 순서(contracts/result-values.md, gap-elevation.md). [RunResultFinalizer]가 앱 범위에서 부른다.
  * 결과 화면(종료 직후)과 앱 시작 마무리가 부른다.
  *
- * 1. "워치만" 기록이면 013 수신 완료를 확인한다. 미완료면 report를 쓰지 않고 6으로 건너뛴다.
+ * 1. "워치만" 기록의 013 수신 확인 단계는 "워치만" 러닝과 함께 없앴다(S15P31E104-622). 번호는 contracts/result-values.md와 맞춘다.
  * 2. 경로를 10m 간격으로 뽑아 DEM을 한 번 조회한다(1.5초, 재시도 없음).
  * 3. [FinalGapResolver] 결과를 `supplementTracking(Gap)`으로 한 번 쓴다. 확정 `gapSplits`의 유일한 writer다.
  * 4. 008 [FatigueFinalizer.finish]를 한 번 부른다.
@@ -66,7 +62,6 @@ class FinalizeRunResultUseCase
     @Inject
     constructor(
         private val runs: RunRepository,
-        private val watchReceipt: WatchReceiptStatus,
         private val elevation: ElevationRepository,
         private val fatigueFinalizer: FatigueFinalizer,
         private val engine: ReportJudgementEngine,
@@ -80,12 +75,6 @@ class FinalizeRunResultUseCase
             val run = runs.observe(runId).first() ?: return failed(ValidationCodes.REQUIRED, "runId")
             if (run.inProgress) return failed(ValidationCodes.NOT_ALLOWED, "tracking.endedAt")
             if (run.report != null) return FinalizeOutcome.AlreadyFinalized
-
-            // 1. 013 수신 확인
-            if (run.mode == RunMode.WATCH && !watchReceipt.isReceiveComplete(runId)) {
-                stageJudgement.request(runId)
-                return FinalizeOutcome.AwaitingWatchData
-            }
 
             // 2·3. DEM 조회와 확정 gapSplits 쓰기. 이미 썼으면 저장된 값으로 복원하고 DEM은 조회하지 않는다.
             val profile: ElevationProfile?

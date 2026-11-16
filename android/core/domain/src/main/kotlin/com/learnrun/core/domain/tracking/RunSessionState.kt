@@ -186,6 +186,14 @@ sealed interface RunEvent {
         val state: PaceState,
     ) : RunEvent
 
+    /**
+     * 페이스 음성 안내([phraseKey])가 실제로 재생되기 시작했다. 휴대폰+워치면 워치가 같은 때 진동으로 알린다(S15P31E104-622).
+     * 반복 제한은 이미 음성 판정이 지켰다. 음성을 껐거나 재생하지 못한 안내는 나오지 않는다.
+     */
+    data class PaceCueSpoken(
+        val phraseKey: String,
+    ) : RunEvent
+
     data object GoalCompleted : RunEvent
 
     data object HeadwindEntered : RunEvent

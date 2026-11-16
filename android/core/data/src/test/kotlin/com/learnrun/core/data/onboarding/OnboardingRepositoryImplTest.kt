@@ -17,7 +17,6 @@ import com.learnrun.core.domain.model.Goal
 import com.learnrun.core.domain.onboarding.OnboardingStep
 import com.learnrun.core.domain.onboarding.OnboardingStepInput
 import com.learnrun.core.domain.onboarding.ReminderOutcome
-import com.learnrun.core.domain.onboarding.RunAnswerChoice
 import com.learnrun.core.domain.port.Patch
 import com.learnrun.core.domain.port.ProfilePatch
 import com.learnrun.core.fixtures.fake.FixedClock
@@ -74,7 +73,6 @@ class OnboardingRepositoryImplTest {
 
     private suspend fun saveThroughGoal(experience: Experience = Experience.NEW) {
         repository.saveStep(OnboardingStepInput.ExperienceAnswer(experience))
-        repository.saveStep(OnboardingStepInput.RunAnswer(RunAnswerChoice.FROM_5_TO_10))
         repository.saveStep(
             OnboardingStepInput.GoalAnswer(
                 axis = Axis.DURATION,
@@ -85,7 +83,7 @@ class OnboardingRepositoryImplTest {
         )
     }
 
-    // 완료 조건(경험·맞춤 질문·달리기 축·주간 빈도)을 모두 채운다.
+    // 완료 조건(경험·달리기 축·주간 빈도)을 모두 채운다.
     private suspend fun saveAllSteps() {
         saveThroughGoal()
         repository.saveStep(OnboardingStepInput.WeeklyFrequencyAnswer(count = 2, recommended = 2))
@@ -130,66 +128,6 @@ class OnboardingRepositoryImplTest {
             assertNull(profile()?.experience)
             assertEquals(0, profileOutbox().size)
             assertNull(progress()!!.lastSavedStep)
-        }
-
-    @Test
-    fun `맞춤 질문 답이 경험과 맞지 않으면 아무것도 저장하지 않는다`() =
-        runTest {
-            repository.saveStep(OnboardingStepInput.ExperienceAnswer(Experience.PAST))
-
-            val result = repository.saveStep(OnboardingStepInput.RunAnswer(RunAnswerChoice.UNKNOWN))
-
-            assertEquals(DomainError.Validation(RunAnswerChoice.RUN_ANSWER_INVALID, "runAnswerChoice"), result.errorOrNull())
-            assertNull(profile()!!.continuousRunAnswerMinutes)
-            assertEquals(OnboardingStep.EXPERIENCE, progress()!!.lastSavedStep)
-            assertEquals(1, profileOutbox().size)
-        }
-
-    @Test
-    fun `경험을 바꿔 기존 맞춤 질문 답이 허용되지 않으면 답과 프로필 분을 비우고 맞춤 질문부터 이어 간다`() =
-        runTest {
-            repository.saveStep(OnboardingStepInput.ExperienceAnswer(Experience.NEW))
-            repository.saveStep(OnboardingStepInput.RunAnswer(RunAnswerChoice.UNKNOWN))
-
-            repository.saveStep(OnboardingStepInput.ExperienceAnswer(Experience.PAST))
-
-            assertEquals(Experience.PAST, profile()!!.experience)
-            assertNull(profile()!!.continuousRunAnswerMinutes)
-            assertNull(progress()!!.runAnswerChoice)
-            assertEquals(OnboardingStep.RUN_ANSWER, progress()!!.lastSavedStep)
-            assertEquals(OnboardingStep.RUN_ANSWER, newRepository().observe().first().resumeStep())
-        }
-
-    @Test
-    fun `경험을 바꿔도 허용되는 맞춤 질문 답은 그대로 둔다`() =
-        runTest {
-            repository.saveStep(OnboardingStepInput.ExperienceAnswer(Experience.NEW))
-            repository.saveStep(OnboardingStepInput.RunAnswer(RunAnswerChoice.FROM_5_TO_10))
-
-            repository.saveStep(OnboardingStepInput.ExperienceAnswer(Experience.CURRENT))
-
-            assertEquals(5, profile()!!.continuousRunAnswerMinutes)
-            assertEquals(RunAnswerChoice.FROM_5_TO_10, progress()!!.runAnswerChoice)
-            assertEquals(OnboardingStep.GOAL, newRepository().observe().first().resumeStep())
-        }
-
-    @Test
-    fun `경험을 먼저 저장하지 않으면 맞춤 질문 답을 받지 않는다`() =
-        runTest {
-            val result = repository.saveStep(OnboardingStepInput.RunAnswer(RunAnswerChoice.UNDER_5))
-
-            assertEquals(DomainError.Validation(ValidationCodes.REQUIRED, "experience"), result.errorOrNull())
-            assertEquals(0, profileOutbox().size)
-        }
-
-    @Test
-    fun `맞춤 질문 답은 분으로 프로필에, 선택지 원문은 진행 상태에 남긴다`() =
-        runTest {
-            repository.saveStep(OnboardingStepInput.ExperienceAnswer(Experience.NEW))
-            repository.saveStep(OnboardingStepInput.RunAnswer(RunAnswerChoice.UNKNOWN))
-
-            assertEquals(0, profile()!!.continuousRunAnswerMinutes)
-            assertEquals(RunAnswerChoice.UNKNOWN, progress()!!.runAnswerChoice)
         }
 
     @Test
@@ -385,7 +323,6 @@ class OnboardingRepositoryImplTest {
             startedAt = RunFixtures.START.minusSeconds(7200),
             lastSavedAt = RunFixtures.START.minusSeconds(3600),
             completedAt = null,
-            runAnswerChoice = RunAnswerChoice.FROM_5_TO_10.name,
             recommendedAxis = Axis.DURATION.name,
             axisKeptDefault = true,
             recommendedWeeklyFrequency = null,

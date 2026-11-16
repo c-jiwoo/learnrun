@@ -1,6 +1,8 @@
-# 008 → 009 피로 구간 섹션 계약 1.0.0
+# 008 → 009 피로도 카드 계약 1.0.0
 
-009 결과 화면의 피로 구간 섹션(RP-09)과 "다음에 고칠 점"(009 FR-017·FR-018)에 넘기는 값이다. 009는 [../../009-run-result-report/contracts/screen-slots.md](../../009-run-result-report/contracts/screen-slots.md)의 `FATIGUE` 자리에 이 모델을 그린다. 008은 화면 배치를 정하지 않는다.
+009 결과 화면의 피로도 카드(RP-09, 이전 이름 피로 구간 섹션)와 "다음에 고칠 점"(009 FR-017·FR-018)에 넘기는 값이다. 009는 [../../009-run-result-report/contracts/screen-slots.md](../../009-run-result-report/contracts/screen-slots.md)의 `FATIGUE` 자리에 이 모델을 그린다. 008은 화면 배치를 정하지 않는다.
+
+(2026-11-16, S15P31E104-622) 워치 없이 달린 기록은 009가 이 모델의 신호 문구 대신 "워치를 차고 달리면 피로도를 볼 수 있어요"만 그린다(009 FR-049). 이 모델의 `firstSignal`·`improvementHint`는 워치 여부와 상관없이 만들어 고칠 점에 쓴다. 화면은 `HeartRateLine`의 `decouplingPct`·`overloadTotalMs` 숫자를 표시하지 않는다(008 FR-028).
 
 ## 제공 함수
 
@@ -10,11 +12,11 @@
 
 | 필드 | 타입 | 규칙 |
 | --- | --- | --- |
-| `state` | `NOT_EVALUATED` / `NO_SIGNAL` / `HAS_SIGNAL` / `PENDING` | `PENDING`은 판정 요약이 아직 없는 상태로, "워치만" 기록이 넘어온 직후도 포함한다. |
+| `state` | `NOT_EVALUATED` / `NO_SIGNAL` / `HAS_SIGNAL` / `PENDING` | `PENDING`은 판정 요약이 아직 없는 상태다("워치만" 기록 수신 직후 경우는 2026-11-16 삭제). |
 | `notEvaluatedText?` | String | `TOO_SHORT` → "판정할 만큼 길지 않았어요", `NO_PACE_DATA` → "페이스 정보가 부족해 판정하지 못했어요". `NOT_EVALUATED`일 때만. |
 | `noSignalText?` | String | "이번엔 피로 신호가 없었어요". `NO_SIGNAL`일 때만. |
 | `firstSignal?` | `FirstSignalLine` | 첫 `FATIGUE` 신호. 없으면 첫 `OVERLOAD`. |
-| `heartRate?` | `HeartRateLine` | 판정 완료했고 심박 시계열이 있는 기록만. 미판정·대기 또는 시계열이 없으면 null이고 화면에서 숨긴다(FR-028, SC-005). |
+| `heartRate?` | `HeartRateLine` | 판정 완료했고 심박 시계열이 있는 기록만. 미판정·대기 또는 시계열이 없으면 null이다. 숫자는 화면에 표시하지 않는다(FR-028, 2026-11-16). |
 | `improvementHint?` | `ImprovementHint` | 009 고칠 점 1순위 입력. 첫 `FATIGUE` 신호가 있을 때만. |
 | `ruleVersion` | String | |
 
