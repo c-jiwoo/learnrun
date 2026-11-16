@@ -144,18 +144,25 @@ private fun SwitchCard(
     val title = stringResource(R.string.engagement_reminder_title)
     LearnRunCard(Modifier.fillMaxWidth(), contentPadding = PaddingValues(horizontal = spacing.lg, vertical = spacing.md)) {
         Row(horizontalArrangement = Arrangement.spacedBy(spacing.md), verticalAlignment = Alignment.CenterVertically) {
-            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(spacing.xxs)) {
-                Text(text = title, style = LearnRunTheme.typography.title, color = colors.textPrimary)
-                Box {
-                    // 실제 글꼴의 두 줄 높이를 확보해 예정이 나타나도 아래 카드가 움직이지 않게 한다.
-                    // 공간 계산용 접두어에는 날짜를 넣지 않고, 화면·접근성에는 노출하지 않는다.
+            Box(Modifier.weight(1f)) {
+                // 카드 높이를 유지할 공간만 측정한다. 공간 계산용 글자는 화면·접근성에 노출하지 않는다.
+                Column(
+                    modifier = Modifier.clearAndSetSemantics {}.drawWithContent {},
+                    verticalArrangement = Arrangement.spacedBy(spacing.xxs),
+                ) {
+                    Text(text = title, style = LearnRunTheme.typography.title)
                     Text(
                         text = stringResource(R.string.engagement_reminder_next, ""),
                         style = LearnRunTheme.typography.labelSmall,
                         minLines = 2,
-                        modifier = Modifier.clearAndSetSemantics {}.drawWithContent {},
                     )
-                    Column { StatusLines(state) }
+                }
+                Column(
+                    modifier = Modifier.align(Alignment.CenterStart),
+                    verticalArrangement = Arrangement.spacedBy(spacing.xxs),
+                ) {
+                    Text(text = title, style = LearnRunTheme.typography.title, color = colors.textPrimary)
+                    StatusLines(state)
                 }
             }
             LearnRunSwitch(
