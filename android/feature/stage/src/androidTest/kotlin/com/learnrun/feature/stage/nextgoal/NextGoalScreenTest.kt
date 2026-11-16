@@ -139,7 +139,7 @@ class NextGoalScreenTest {
         show(NextGoalUiState(loading = false, fixedText = "200", error = NextGoalError.OUT_OF_RANGE))
 
         composeRule.onNodeWithTag("next_goal_error").assertExists()
-        composeRule.onNodeWithText("120분", substring = true, useUnmergedTree = true).assertExists()
+        composeRule.onNodeWithText("240분", substring = true, useUnmergedTree = true).assertExists()
         composeRule.onNodeWithTag("next_goal_retry").assertDoesNotExist()
         composeRule.onNodeWithTag("next_goal_start").performScrollTo().assertIsNotEnabled()
     }

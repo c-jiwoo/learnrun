@@ -205,7 +205,7 @@ class StageMigrationEmbeddedPostgresTest {
             "first_stage_goal = '{}'",
             "first_stage_goal = '{\"axis\":\"DISTANCE\",\"distanceMeters\":3000}'",
             "first_stage_goal = '{\"axis\":\"DURATION\",\"durationMs\":59999}'",
-            "first_stage_goal = '{\"axis\":\"DURATION\",\"durationMs\":7200001}'",
+            "first_stage_goal = '{\"axis\":\"DURATION\",\"durationMs\":14400001}'",
             "first_stage_goal = '{\"axis\":\"DURATION\",\"durationMs\":null}'",
             "first_stage_goal ="
                 + " '{\"axis\":\"DURATION\",\"durationMs\":1200000,\"distanceMeters\":3000}'",
@@ -245,7 +245,7 @@ class StageMigrationEmbeddedPostgresTest {
             "goal_change_reservation_id = '" + other.goalChange() + "'")) {
       rejectsUpdate(jdbc, "stage_ladders", assignment, "id", record);
     }
-    for (long duration : List.of(60000L, 7200000L)) {
+    for (long duration : List.of(60000L, 14400000L)) {
       jdbc.update(
           "UPDATE stage_ladders SET first_stage_goal = ?::jsonb WHERE id = ?",
           "{\"axis\":\"DURATION\",\"durationMs\":" + duration + "}",

@@ -151,23 +151,18 @@ class GoalSettingsPickTest {
         }
 
     @Test
-    fun `여정 도중 최종 목표를 비우고 바꾸면 기본 여정 목표를 최종 목표로 채워 확인을 받고 취소하면 비운다`() =
+    fun `첫 측정 뒤 여정 도중 최종 목표를 비우면 저장하지 않는다`() =
         runTest {
+            // 첫 측정 뒤에는 목표 기록이 필수라(T199) 비운 채로는 고르기 창이나 여정 종료 확인으로 넘어가지 않는다.
+            // 예전에는 기본 여정 목표로 채워 확인을 받았다(T191). 이제 설정에서는 이 경우가 생기지 않는다.
             val vm = given()
-            val expected =
-                GoalReachability()
-                    .preview(basis, ProfileStageTarget(Axis.DISTANCE, Goal(Axis.DISTANCE, distanceMeters = 5_000.0), null))
-                    ?.defaultIntermediate
-                    ?.targetTimeMs
             vm.changeDistance("5")
             assertEquals("", vm.state.value.goal.recordMinutes)
 
             vm.submit()
+            assertTrue(vm.state.value.missingRequired)
             assertNull(vm.state.value.goalPick)
-            assertTrue(vm.state.value.confirmJourneyEnd)
-            assertEquals((requireNotNull(expected) / 60_000).toString(), vm.state.value.goal.recordMinutes)
-
-            vm.dismissJourneyEnd()
+            assertFalse(vm.state.value.confirmJourneyEnd)
             assertEquals("", vm.state.value.goal.recordMinutes)
         }
 

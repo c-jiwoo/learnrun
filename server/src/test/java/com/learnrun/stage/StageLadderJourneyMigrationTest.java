@@ -128,6 +128,10 @@ class StageLadderJourneyMigrationTest {
             "intermediate_goal = NULL",
             "fixed_duration_ms = NULL",
             "fixed_duration_ms = 59999",
+            // 고정 시간 상한은 240분이다(V60)
+            "fixed_duration_ms = 14400001",
+            "journey_goal = '{\"axis\": \"DURATION\", \"durationMs\": 14400001,"
+                + " \"distanceMeters\": 5000}'",
             "final_target_record_ms = 1800000",
             "target_distance_meters = 5000",
             // 늘리기·줄이기는 시작 VDOT가 있고 칸은 1.0 이하
@@ -142,6 +146,15 @@ class StageLadderJourneyMigrationTest {
             "previous_ladder_id = id")) {
       rejectsUpdate(jdbc, assignment, first);
     }
+    // 240분 고정은 받는다.
+    jdbc.update(
+        """
+        UPDATE stage_ladders SET fixed_duration_ms = 14400000,
+            first_stage_goal = '{"axis": "DURATION", "durationMs": 14400000, "distanceMeters": 3970}',
+            journey_goal = '{"axis": "DURATION", "durationMs": 14400000, "distanceMeters": 5000}'
+        WHERE id = ?
+        """,
+        first);
     for (String assignment :
         List.of(
             // 다음 여정은 직전 여정이 있어야 하고 첫 여정 번호를 쓸 수 없다

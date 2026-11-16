@@ -99,7 +99,7 @@ class GoalViewModel
 
         fun changeRecordSeconds(text: String) = edit { it.withRecordSeconds(text) }
 
-        /** 시간 칸에서 초점이 빠지면 5분 단위·10~120분으로 맞춘다(019 research R19). */
+        /** 시간 칸에서 초점이 빠지면 5분 단위·10~240분으로 맞춘다(019 research R19). */
         fun snapDuration() = edit { it.withSnappedDuration() }
 
         /** 거리 칸에서 초점이 빠지면 0.1km 단위·1~42.195km로 맞춘다. 프리셋 값은 그대로 둔다. */
@@ -137,7 +137,7 @@ class GoalViewModel
     }
 
 // 온보딩 목표 단계와 설정(US5)이 같이 쓰는 입력 변경. 화면 칸과 같은 필터(019 FR-001, data-model "입력 필터")로 넘치는 값을 버린다.
-// 시간은 120분까지, 목표 기록 분은 풀코스 1km당 15분(632분)까지, 초는 59까지다.
+// 시간은 240분까지, 목표 기록 분은 풀코스 1km당 15분(632분)까지, 초는 59까지다.
 // 거리는 하프 "21.0975"까지 받으려고 소수 네 자리, 42.195km까지다. 시간 고정 목표 거리는 0.1km 단위라 소수 한 자리다(FR-029).
 private const val RECORD_MINUTES_MAX = 632
 private const val DISTANCE_MAX_KM = 42.195
@@ -170,7 +170,7 @@ internal fun GoalUiState.withRecordMinutes(text: String): GoalUiState =
 internal fun GoalUiState.withRecordSeconds(text: String): GoalUiState =
     copy(recordSeconds = RECORD_SECONDS_FILTER(recordSeconds, text) ?: recordSeconds)
 
-/** 시간을 가장 가까운 5분 단위로 맞추고 10~120분 안에 넣는다. 비었거나 숫자가 아니면 그대로 둔다. */
+/** 시간을 가장 가까운 5분 단위로 맞추고 10~240분 안에 넣는다. 비었거나 숫자가 아니면 그대로 둔다. */
 internal fun GoalUiState.withSnappedDuration(): GoalUiState {
     val minutes = durationMinutes.toIntOrNull() ?: return this
     val step = OnboardingRules.DURATION_STEP_MINUTES
