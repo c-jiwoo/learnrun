@@ -65,7 +65,6 @@ class WearMessageRouter(
     private val onDeleteAccount: suspend (DeleteAccountData) -> AccountDeletionAck? = { null },
     private val canReceivePrep: () -> Boolean = { true },
     private val onPrepStored: () -> Unit = {},
-    private val onStartAckDelivered: (Boolean) -> Unit = {},
     private val onAccountState: suspend (WatchAccountState) -> Unit = {},
     // 휴대폰이 워치 연결을 끊어 "워치만" 준비를 거둔다(S15P31E104-598).
     private val onPrepCancel: suspend (WatchPrepCancel) -> Unit = {},
@@ -96,10 +95,7 @@ class WearMessageRouter(
                     logger.info("워치 명령 수신 type=${message.type} seq=${message.commandSeq}")
                     val ack = handle(message)
                     logger.info("워치 명령 처리 type=${message.type} result=${ack.result}")
-                    val delivered = reply(ack)
-                    if (message.type == WatchRunCommandType.START_MEASUREMENT && ack.result != WatchCommandResult.REJECTED) {
-                        onStartAckDelivered(delivered)
-                    }
+                    reply(ack)
                 }
 
                 is WatchClockPing -> {
