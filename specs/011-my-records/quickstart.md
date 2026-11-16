@@ -78,7 +78,7 @@ Debug UI 측정은 병목 조사에만 쓰고 위 성능 판정과 구분한다.
 | --- | --- | --- |
 | `DISTANCE_LINE` | 거리 축 첫 측정 2.0km, 도전 2.4·2.8·3.0km | `DISTANCE` 계열 하나, 첫 측정이 출발점 |
 | `RECORD_SPLIT` | 기록 줄이기 5km. 3km 측정(예상 5km 32:10), 5km 실측 31:20, 4km 미완주 | `RECORD_ACTUAL` 선은 31:20 한 점, 예상은 "예상"·측정 거리 3km 별도 점, 4km는 미완주(SC-010) |
-| `RECORD_CALCULATING` | 워치만 기록 줄이기 도전, report 없음, judgement PENDING | 값 자리 "계산 중", 판정 "판정 중", 선 연결 없음. report 반영 후 연결 |
+| `RECORD_CALCULATING` | 줄이기 도전, report 없음, judgement PENDING | 값 자리 "계산 중", 판정 "판정 중", 선 연결 없음. report 반영 후 연결 |
 | `DURATION_SPLIT` | 측정 sustained 10분(COMFORTABLE), 도전 10분 이동·5분 휴식·10분 이동 | 측정 지속 시간 10분, 별도 영역 도전 이동 시간 20분. 두 점 연결·"두 배" 표현 없음(SC-012) |
 | `CONFIG_SPLIT` | WALK_RUN 측정 10분, COMFORTABLE 재측정 12분, 사다리 교체 | 구성별 선 2개, 각 구성의 "최근 측정" 표시, 교체 이력(적용 주·시작 번호) 표시, XP·연속 기록 불변 |
 | `SINGLE_POINT` | 유효 첫 측정 1개 | 한 점 + 기록 부족 안내. 재측정 요구·알림 생성 0건 |
@@ -134,7 +134,7 @@ Debug UI 측정은 병목 조사에만 쓰고 위 성능 판정과 구분한다.
 | `KCAL_MISSING` | 위 + caloriesKcal=null run 1개 | 830kcal + 제외 1개 표시 |
 | `WEIGHT_MIXED` | 직접 입력 3개, HC 2개(다른 날) | 일별 대표 선 하나, 점마다 출처 |
 | `WEIGHT_SAME_DAY` | 10-22 08:00 직접 70.5kg, 10-22 21:00 HC 70.1kg | 대표 70.5kg(직접), 원본 2개 보존. 프로필 현재 체중 70.5kg |
-| `WEIGHT_TOO_FAST` | 지난주 마지막 72.0kg, 이번 주 마지막 70.5kg | 안내 1회. 같은 주 재진입 시 다시 안 뜸 |
+| `WEIGHT_TOO_FAST` | 지난주 마지막 72.0kg, 이번 주 마지막 70.5kg | 감량 속도 안내 없음(FR-026 2026-11-16 삭제, S15P31E104-622). 체중 추이만 보임 |
 | `WEIGHT_INSUFFICIENT` | 지난주 체중 없음 | "비교할 기록이 부족해요", 경고 없음 |
 | `WEIGHT_EMPTY` | 체중 없음 | 입력·워치 연결 안내만 |
 | `WEIGHT_TOGGLE` | 축 DISTANCE·DURATION·RECORD 각각, 체중 기록 있음·없음 | 주간 칼로리 표시, 체중 영역 기본 접힘. 펼치면 축과 무관하게 기록 추이 또는 입력 안내 표시 |

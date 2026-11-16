@@ -6,7 +6,7 @@
 
 ## Summary
 
-가입 직후 러닝 경험 → 맞춤 질문 → 목표 종류·값 → 주간 빈도 → 선택적 러닝 알림의 다섯 단계를 받아 001 사용자 프로필을 채우고, 설정에서 목표·주간 빈도를 바꾸는 흐름(SE-01)을 만든다.
+가입 직후 러닝 경험 → 목표 종류·값 → 주간 빈도 → 선택적 러닝 알림의 네 단계를 받아 001 사용자 프로필을 채우고, 설정에서 목표·주간 빈도를 바꾸는 흐름(SE-01)을 만든다. 경험 다음에 묻던 맞춤 질문은 2026-11-16에 없앴다(S15P31E104-622).
 
 - 단계마다 Room에 먼저 저장하고 001 outbox로 서버에 반영한다. 중간에 나가면 마지막 저장 단계의 다음 화면부터 이어 간다. 이를 위해 이 spec의 엔티티인 `OnboardingProgress`를 둔다.
 - 경험별 기본 추천(축·주간 빈도)과 목표 값 범위·단위 검사는 `core/domain`의 순수 함수로 두고 서버에서도 같은 범위를 다시 검사한다.
@@ -32,7 +32,7 @@
 
 **Constraints**: offline-first(spec Edge Case, 001 FR-019). 날짜 계산은 사용자 시간대 기준 다음 주 월요일(001 data-model §3). 식단·섭취 칼로리를 묻지 않고 의료·영양 진단 문구를 쓰지 않는다(FR-013). 초안 값은 한 곳(`OnboardingRules`)에 모은다.
 
-**Scale/Scope**: 화면 6개(경험, 맞춤 질문, 목표, 체중 입력, 주간 빈도, 설정 "목표·주간 빈도")와 012 알림 안내 composable을 넣는 마지막 단계, FR-001~026, SC-001~006.
+**Scale/Scope**: 화면 6개(경험, 맞춤 질문(2026-11-16 삭제), 목표, 체중 입력(2026-10-30 철회), 주간 빈도, 설정 "목표·주간 빈도")와 012 알림 안내 composable을 넣는 마지막 단계, FR-001~026, SC-001~006.
 
 ## Constitution Check
 
@@ -74,7 +74,7 @@ specs/002-onboarding-goals/
 android/
 ├── feature/onboarding/src/main/kotlin/com/learnrun/feature/onboarding/
 │   ├── OnboardingNavGraph.kt              # 단계 라우팅·이어 가기 진입점, 알림 단계 slot
-│   ├── experience/                        # 러닝 경험·맞춤 질문 화면
+│   ├── experience/                        # 러닝 경험 화면(맞춤 질문 화면은 2026-11-16 삭제)
 │   ├── goal/                              # 목표 종류·값, 체중 입력 화면
 │   ├── frequency/                         # 주간 빈도 −/+ 화면
 │   ├── reminder/ReminderStepViewModel.kt  # 012 알림 안내 slot 결과(onDone/onSkip) 저장

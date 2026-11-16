@@ -9,7 +9,7 @@
 | 저장 | 체중 기록 `WeightRecord` | Room·PostgreSQL `weight_records` | outbox + cursor |
 | 저장 | 누적 거리 이정표 `DistanceMilestone` | Room·PostgreSQL `distance_milestones` | outbox + cursor |
 | 저장 | 결과 열람 `RunResultView` | Room `run_result_views` | 없음 |
-| 저장 | 감량 안내 표시 `WeightPaceNotice` | Room `weight_pace_notices` | 없음 |
+| ~~저장~~ | ~~감량 안내 표시 `WeightPaceNotice`~~ (2026-11-16 삭제, S15P31E104-622) | ~~Room `weight_pace_notices`~~ 표 삭제 | 없음 |
 | 파생 | 기록별 케이던스 요약 `RunCadenceSummary` | Room `run_cadence_summaries` | 없음(재생성 가능) |
 | 서버 전용 | 학습용 기록 `TrainingRecord` | PostgreSQL `training.training_records` | 앱 노출 없음 |
 | 서버 전용 | 가명 대응표 `PseudonymLink`, `PseudonymRunLink` | PostgreSQL `training_link.*` | 앱 노출 없음 |
@@ -61,6 +61,8 @@
 - 서버 전체 복원 트랜잭션에서 받은 run은 `origin = RESTORE`로 함께 넣는다.
 
 ## 4. 감량 안내 표시 — WeightPaceNotice (Room 전용)
+
+(2026-11-16 삭제, S15P31E104-622) 주간 감량 속도 안내(FR-026)를 없애 이 표도 Room 마이그레이션으로 지웠다. 아래는 이전 정의다.
 
 필드: `userId: Id`, `belongingWeek: LocalDate`(PK 일부), `shownAt: Instant`, `lossKg: Double`. 같은 주에 행이 있으면 안내를 다시 보여 주지 않는다.
 

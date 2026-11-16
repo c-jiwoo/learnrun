@@ -16,7 +16,7 @@
 
 **Primary Dependencies**: 001의 Compose·Hilt·Room·WorkManager·Retrofit 스택에 더해 Paging 3(`androidx.paging`, `room-paging`)를 쓴다. 정확한 버전은 구현 때 `gradle/libs.versions.toml`에 고정한다. 그래프는 외부 차트 라이브러리 없이 011이 `core/designsystem/chart`에 만드는 Compose Canvas `LineChart`·`BarChart` 기본형을 쓰고, 009가 이를 재사용·확장한다(research §14). 서버는 001 스택에 Spring `@Scheduled` job만 더한다.
 
-**Storage**: Room — 001의 `runs` 계열 표와 `measurement_results`·`ladder_replacement_history`를 읽고, 011 소유 표 `weight_records`, `distance_milestones`, `run_result_views`, `weight_pace_notices`와 파생 표 `run_cadence_summaries`를 둔다. PostgreSQL — `weight_records`, `distance_milestones`는 기본 schema, 학습용 기록은 `training` schema, 가명 대응표는 `training_link` schema에 두고 DB role을 나눈다. 상세는 [data-model.md](data-model.md).
+**Storage**: Room — 001의 `runs` 계열 표와 `measurement_results`·`ladder_replacement_history`를 읽고, 011 소유 표 `weight_records`, `distance_milestones`, `run_result_views`와 파생 표 `run_cadence_summaries`를 둔다. PostgreSQL — `weight_records`, `distance_milestones`는 기본 schema, 학습용 기록은 `training` schema, 가명 대응표는 `training_link` schema에 두고 DB role을 나눈다. 상세는 [data-model.md](data-model.md).
 
 **Testing**: 001과 같다. 집계 SQL은 Room in-memory + fixture로, 문구·성장선·체중 규칙은 `core/domain` 순수 단위 테스트로, 학습용 기록 수집·삭제는 Testcontainers로 검증한다. 시나리오와 기대값은 [quickstart.md](quickstart.md).
 
@@ -83,7 +83,7 @@ android/
 │   │   ├── MilestoneDetector.kt            # FR-019
 │   │   ├── DailyWeightSelector.kt          # FR-025
 │   │   ├── CurrentWeightPolicy.kt          # FR-038, 013 FR-028
-│   │   └── WeightPaceNoticeRule.kt         # FR-026
+│   │   └── WeightPaceNoticeRule.kt         # FR-026(2026-11-16 삭제, S15P31E104-622)
 │   ├── designsystem/src/main/kotlin/com/learnrun/core/designsystem/chart/
 │   │   └── LineChart.kt / BarChart.kt     # 그래프 기본형(011 소유, 009 재사용·확장)
 │   ├── data/src/main/kotlin/com/learnrun/core/data/records/

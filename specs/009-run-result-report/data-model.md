@@ -51,13 +51,15 @@
 ```text
 (없음) ──종료 처리──▶ FINALIZED ──화면 이탈──▶ FINALIZED + recommendationClosedAt
                 │
-                └─ "워치만" 기록·데이터 수신 전 ─▶ (report 없음, 004 judgement=PENDING) ──수신 완료──▶ FINALIZED
+                └─ (2026-11-16 폐기) "워치만" 기록·데이터 수신 전 ─▶ (report 없음, 004 judgement=PENDING) ──수신 완료──▶ FINALIZED
 ```
 
 - FINALIZED 뒤 `inRangeTimeRatio`, `splitPaceCv`, `passed`, `paceCollapsed`(1.7.0), `targetDistanceMeasurement`, `fixedTimeDistanceMeasurement`(1.6.0), `calories`, `gapSource`, `improvement`, `elevationProfile`과 tracking의 확정 `gapSplits`는 바꾸지 않는다. 서버는 바꾸려는 mutation을 001 계약대로 409 `INVALID_TRANSITION`(reason `REPORT_FINALIZED`)으로 거절한다. 비율과 통과가 서로 어긋나는 report는 422 `INVALID_TRANSITION`(reason `REPORT_INCONSISTENT`)이다. (1.6.0) 서버는 시작 조건의 `journeyKind`로 여정별 조건도 맞춰 본다. `EXTEND`인데 `passed=true`이면서 `fixedTimeDistanceMeasurement`가 없거나 실제 거리가 목표 거리보다 짧은 report(report-1.3.0부터), `fixedTimeDistanceMeasurement.fixedDurationMs`가 목표 `durationMs`와 다른 report, `EXTEND`가 아닌데 `fixedTimeDistanceMeasurement`가 있는 report는 같은 422다. `REDUCE`의 `targetDistanceMeasurement`도 같은 방식으로 맞춰 본다. `paceCollapsed`·`gapDistanceMeters` 검사와 `report-1.4.0`은 2026-11-16 폐기해 만들지 않았다(S15P31E104-622). 1.3.0 전 report는 예전 규칙으로 검사하고 다시 판정하지 않는다.
 - `perceivedExertion`은 언제든 바꿀 수 있다. `recommendation.kind`·`reason`·`levelGuidance`는 `recommendationClosedAt` 전까지만 다시 계산한다. `userChoice`는 닫힌 뒤에도 011에서 바꾸지 않는다.
 
 ## 2. 지표 그래프 데이터 — ChartData
+
+(2026-11-16: 별도 지표 그래프 화면은 spec에서 폐기했다(FR-012·FR-022~FR-028). `HEADWIND` 띠는 맞바람 구간 저장 폐기(S15P31E104-622)로 없앴다.)
 
 저장하지 않는 파생 값이다. `ChartSeriesBuilder`가 001 기록과 아래 고도 프로필로 매번 만든다.
 
@@ -67,10 +69,10 @@
 | `Series.display` | List<(at: Instant, value: Double)> | 페이스는 5초 이동 평균 후 LTTB 600점 이하. |
 | `Series.raw` | List<(at: Instant, value: Double)> | 커서 값 조회용 원본. 심박은 `trusted` 샘플만. |
 | `Series.gaps` | List<TimeRange> | 값이 없는 구간(심박 끊김, `SIGNAL_LOST`·`APP_GAP`). 선을 끊는다. |
-| `bands` | List<Band> | `Band(kind, start, end)`. `kind` = `TARGET_RANGE`(페이스 차트 y 범위 띠), `FIRST_KM`, `AFTER_FATIGUE`, `HEADWIND`, `PAUSE`. |
+| `bands` | List<Band> | `Band(kind, start, end)`. `kind` = `TARGET_RANGE`(페이스 차트 y 범위 띠), `FIRST_KM`, `AFTER_FATIGUE`, `PAUSE`. |
 | `timeAxis` | `(start: Instant, end: Instant)` | 모든 차트 공용. 시작 ~ 종료 경과 시각. 심박 시각은 013이 휴대폰 기준으로 보정해 저장한 값을 그대로 쓰고 009가 다시 보정하지 않는다(FR-027). |
 
-띠 원천: `FIRST_KM`는 누적 거리 1000m 도달 시각까지, `AFTER_FATIGUE`는 첫 `FATIGUE` 신호 `startedAt`부터 종료까지, `PAUSE`는 001 `pauses`와 `Tracking.segments`의 `STOPPED_EXCLUDED`, `HEADWIND`는 `Tracking.segments`의 `HEADWIND`.
+띠 원천: `FIRST_KM`는 누적 거리 1000m 도달 시각까지, `AFTER_FATIGUE`는 첫 `FATIGUE` 신호 `startedAt`부터 종료까지, `PAUSE`는 001 `pauses`와 `Tracking.segments`의 `STOPPED_EXCLUDED`.
 
 ### 고도 프로필 — ElevationProfile (저장)
 
@@ -118,7 +120,7 @@ DEM 조회가 실패하면 행이 없고 고도 그래프는 "없음"이다.
 | `runId` | Id | PK, FK → run. 행이 있으면 001 sync가 그 run의 `START`를 뺀 영역 outbox 행을 보내지 않는다. |
 | `heldAt` | Instant | 006 종료 저장 시각. 같은 트랜잭션에서 넣는다. |
 
-만드는 조건: `ShortRunPolicy.shouldHold`가 true(거리 < 500m 또는 이동 < 3분, 004 배치 목표 미달성, 측정·`START_FAILED` 아님). "워치만" 기록은 만들지 않는다(013이 정하기 전까지 임시).
+만드는 조건: `ShortRunPolicy.shouldHold`가 true(거리 < 500m 또는 이동 < 3분, 004 배치 목표 미달성, 측정·`START_FAILED` 아님). 이동 3분 미만 기록은 그 전에 `ShortRunPolicy.shouldDiscard`로 006 종료 저장 직후 지우므로, 실제로 hold가 남는 기록은 이동 3분 이상·거리 0.5km 미만이다(spec FR-006). ("워치만" 기록 예외는 2026-11-16 "워치만" 방식 삭제로 없앴다.)
 
 "저장할까요?"를 묻는 조건(`ResultViewModel`): hold 행이 있을 때다. hold 여부는 화면이 다시 만들어질 때마다 Room에서 읽고 캐시하지 않는다. 그래서 hold가 풀린 뒤 복원된 결과 화면에는 질문이 없다. ("워치만" 짧은 기록 예외는 2026-11-16 워치만 방식 삭제로 없앴다.) 결과 알림 진입(`entry=NOTIFICATION`)에서만 묻던 규칙은 진입 경로 구분을 빼면서 같이 뺐다(2026-11-06).
 
@@ -131,14 +133,14 @@ DEM 조회가 실패하면 행이 없고 고도 그래프는 "없음"이다.
 ```
 
 - 해제는 hold 행만 지운다. report(비율·통과 null, `judgementSkippedReason=TOO_SHORT`)는 종료 처리(`FinalizeRunResultUseCase`)가 묻기 전에 이미 로컬에 썼고, 그 outbox 행이 해제와 함께 나간다.
-- "버리기"는 001 "outbox 삭제는 ack 반영 트랜잭션에서만" 규칙의 유일한 예외다. 종료 tracking 영역이 이미 서버에 ack된 기록과 "워치만" 기록은 지우지 않고 "보관"과 같이 처리하며 "판정 없이 보관" 문구를 보인다.
+- "버리기"는 001 "outbox 삭제는 ack 반영 트랜잭션에서만" 규칙의 유일한 예외다. 종료 tracking 영역이 이미 서버에 ack된 기록은 지우지 않고 "보관"과 같이 처리하며 "판정 없이 보관" 문구를 보인다.
 - "버리기"는 `PENDING` outbox 행만 지우고 `SYNCING` 행(전송 중인 `START` 등)은 남긴다. 그 뒤 ack가 왔을 때 대상 outbox 행이나 run 행이 없으면 001 sync는 오류 없이 무시한다.
 - "버리기" 뒤 서버에는 시작 영역만 있는 미종료 run이 남는다. 정리(삭제·만료) 방식은 확인 필요(001 담당, [research.md](research.md) 15절, tasks T090)다.
 
 ## 6. 001과의 관계
 
 - 읽기: 시작 조건(`targetPace`, `axis`, `journeyId`·`journeyKind`(1.6.0), `goalSnapshot.goal`, `challengeGoal`, `weightKg`), tracking 영역 전체, 체크인, 004 `judgement`. 결과 수준 안내(FR-044)는 004 `ResultLevelRule.evaluate`가 계산한 `ResultLevelGuide`를 받아 억제 조건만 거쳐 쓴다. 009는 스테이지 목표 목록과 비교해 결과 수준을 다시 계산하지 않는다.
-- 구간: tracking의 `pauses`, `segments`(`STOPPED_EXCLUDED`·`SIGNAL_LOST`·`APP_GAP`·`HEADWIND`). 멈춤·끊김·맞바람은 006이 기록하고 009는 읽기만 한다.
+- 구간: tracking의 `pauses`, `segments`(`STOPPED_EXCLUDED`·`SIGNAL_LOST`·`APP_GAP`). 멈춤·끊김은 006이 기록하고 009는 읽기만 한다. 맞바람 구간(`HEADWIND`)은 2026-11-16 저장을 없앴다(S15P31E104-622).
 - 쓰기: report 영역, `CalorieEstimate`, `TargetDistanceMeasurement`, `FixedTimeDistanceMeasurement`(1.6.0), `run_upload_holds`(해제·버리기. 만들기는 006 종료 저장). `RunRepository.supplementReport`로 쓰고 영역 revision은 001 규칙을 따른다. tracking의 확정 `gapSplits`는 종료 처리에서 한 번만 쓴다(유일한 writer, [contracts/gap-elevation.md](contracts/gap-elevation.md)).
 - 008의 `FatigueEvaluation`(`tracking.fatigueEvaluation`)는 읽기만 하고 다시 계산하지 않는다. `FatigueEvaluation`은 종료 처리에서 008 `FatigueFinalizer.finish(runId)`를 불러 얻는다.
 

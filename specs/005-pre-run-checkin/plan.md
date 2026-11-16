@@ -1,5 +1,7 @@
 # Implementation Plan: 러닝 전 준비 — 체크인·GPS·날씨
 
+> (2026-11-16, S15P31E104-622) "워치만"(`RunMode.WATCH`) 러닝 방식을 없앴다. 러닝 방식은 PHONE·PHONE_WATCH 두 가지이고, 예전에 저장한 기본값·초안이 WATCH면 워치가 연결돼 있을 때 PHONE_WATCH, 아니면 PHONE으로 미리 고른다(`RunModePolicy.forNewRun`). 아래의 WATCH·워치만·`SendToWatch`·워치 준비 전달 관련 내용은 이전 설계다.
+
 **Branch**: `docs/S15P31E104-73` | **Date**: 2026-10-19 | **Spec**: [spec.md](spec.md)
 
 **Input**: `specs/005-pre-run-checkin/spec.md`와 001 FOUNDATION 결정([plan](../001-foundation/plan.md), [research](../001-foundation/research.md), [data-model](../001-foundation/data-model.md), [contracts](../001-foundation/contracts/))
@@ -27,7 +29,7 @@
 
 **Testing**: 001 도구 + `GpsReadinessEvaluator`·`WeatherFreshnessPolicy`·`PreRunValidator` 순수 단위 테스트, `FakeLocationUpdates`(006 `LocationUpdates` fake)로 GPS 상태 전이 테스트, 013 `FakeWatchStatusProvider`·`FakeWatchPrepSender`(core/fixtures `watch`)로 방식 잠금·워치 전달 테스트, Compose UI test로 접힘·펼침·권한 카드·잠금 상태와 PHONE 휴대폰 위치 미선택 시작 차단을 확인한다. `PreRunStartRequestFactory`는 위치 없는 PHONE 요청을 거부하는지 별도로 검사한다. 서버는 WireMock으로 기상청 응답을 고정하고 격자 변환·캐시·장애 응답을 검사한다.
 
-**Target Platform**: phone(minSdk 28). 워치만 방식은 준비 값 전달까지이며 워치 GPS 대기·시작은 013.
+**Target Platform**: phone(minSdk 28). 워치는 휴대폰+워치 측정에만 쓴다(워치만 방식과 준비 값 전달은 2026-11-16 폐기).
 
 **Project Type**: 001의 Android phone·watch + REST API monorepo.
 

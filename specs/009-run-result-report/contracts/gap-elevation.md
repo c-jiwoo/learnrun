@@ -9,7 +9,7 @@
 | signature | 규칙 |
 | --- | --- |
 | 006 `GapCalculator` | Minetti, 경사 ±0.25, 수평 30m 평활. 고도 목록을 받아 점 사이 GAP 거리와 1km `gapSplits`를 만든다. 정의는 006 계약을 따른다. |
-| `MinutePaceSeries.build(route: List<RoutePoint>, pauses: List<Pause>, segments: List<TrackSegment>, gapDistances: List<Double?>?): List<MinutePace>` | 이동 시간 1분 창. `MinutePace(startAt, endAt, movingMs, distanceMeters, gapDistanceMeters?)`. `pauses`와 `STOPPED_EXCLUDED`는 빼고 시계를 멈춘다. `SIGNAL_LOST`·`APP_GAP`에서는 창을 끊는다. `HEADWIND`는 계산에 영향이 없다. `gapDistances`는 경로 점 사이 GAP 거리(호출하는 쪽이 `GapCalculator`로 만듦)이고 null이면 원 거리만 쓴다. 008·009 공용. |
+| `MinutePaceSeries.build(route: List<RoutePoint>, pauses: List<Pause>, segments: List<TrackSegment>, gapDistances: List<Double?>?): List<MinutePace>` | 이동 시간 1분 창. `MinutePace(startAt, endAt, movingMs, distanceMeters, gapDistanceMeters?)`. `pauses`와 `STOPPED_EXCLUDED`는 빼고 시계를 멈춘다. `SIGNAL_LOST`·`APP_GAP`에서는 창을 끊는다. (맞바람 구간 `HEADWIND`는 2026-11-16 저장을 없앴다.) `gapDistances`는 경로 점 사이 GAP 거리(호출하는 쪽이 `GapCalculator`로 만듦)이고 null이면 원 거리만 쓴다. 008·009 공용. |
 | `FinalGapResolver.resolve(run, elevation: ElevationProfile?): FinalGap` | 종료 처리용. DEM 고도가 있으면 `GapCalculator`로 `gapSplits`와 점 사이 GAP 거리를 다시 만들고 `gapSource=DEM`. 없으면 006이 쓴 `gapSplits`를 그대로 두고 기기 고도로 점 사이 GAP 거리를 만든다(`DEVICE`). 006 `gapSplits`도 비어 있으면 `NONE`과 null. |
 
 ## 고도 출처

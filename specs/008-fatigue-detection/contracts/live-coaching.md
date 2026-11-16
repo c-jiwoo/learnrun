@@ -59,7 +59,7 @@
 
 처음 1km 과강도: 008은 거리와 관계없이 `fatigue.overload`를 요청한다. 거리 1km 전이면 006이 `pace.first_km_overload`("처음부터 너무 빨라요, 속도를 줄이세요")로 바꿔 재생하고 결과를 같은 ticket에 `Spoken`으로 돌려준다(006 FR-019, 008 FR-025). 008은 이 경우를 따로 처리하지 않는다.
 
-"워치만" 기록은 `FatigueSession`을 만들지 않으므로 이 요청이 없다.
+"워치만" 러닝 방식은 2026-11-16 없앴다(S15P31E104-622). 예전 `mode=WATCH` 기록에는 `FatigueSession`이 없었으므로 이 요청도 없다.
 
 ## 008 → 006·009: 신호
 
@@ -78,7 +78,7 @@
 
 - `FatigueSession`은 `RunSessionReader.events`의 `Started`에서 `FatigueContextLoader.load(runId)`로 `FatigueContext`(체크인, 직전 기록 체감 강도·직전 스테이지 통과, 경험, 생년)를 한 번 고정하고 시작한다.
 - `Finished(runId)`에서 `FatigueSession.finish()`는 구독을 끊고 메모리 상태만 정리한다. 열린 신호 닫기, `later*` 확정, `fatigueEvaluation` 저장은 하지 않는다.
-- 초기화·복원은 이벤트 수집과 별도 job으로 실행한다. `Finished`나 다음 `Started`에서 취소하고, 세대 번호를 확인해 취소된 초기화가 뒤늦게 구독을 만들지 못하게 한다. snapshot이 아직 없으면 저장된 run의 모드로 확인하며 워치 전용 기록은 시작하지 않는다.
+- 초기화·복원은 이벤트 수집과 별도 job으로 실행한다. `Finished`나 다음 `Started`에서 취소하고, 세대 번호를 확인해 취소된 초기화가 뒤늦게 구독을 만들지 못하게 한다. snapshot이 아직 없으면 저장된 run의 모드로 확인하며 예전 `mode=WATCH` 기록이면 시작하지 않는다.
 - 프로세스가 죽었다가 006이 복구하면 `FatigueSession`은 중간 저장된 기록을 재생해 엔진 상태를 되살린 뒤 이어서 구독한다. 같은 신호 id를 유지하고 이미 재생한 시각까지의 샘플은 중복 처리하지 않는다. 발화 로그로 안내 횟수·간격을 복원하며 `spoken=true`만 있고 로그가 아직 없으면 같은 신호의 안내는 보수적으로 막는다.
 - 일시 저장 실패는 최신 신호 상태를 id별로 남겨 다음 프레임에 재시도한다. 세션 종료 전까지 저장에 계속 실패하는 경우 디스크 저장은 보장할 수 없다.
 
@@ -86,7 +86,7 @@
 
 `FatigueFinalizer.finish(runId): DomainResult<FatigueEvaluation>`(port는 `core/domain/fatigue`, 구현은 `feature/fatigue`). 009 `FinalizeRunResultUseCase`가 DEM GAP 확정 뒤 한 번 부른다([../../009-run-result-report/contracts/result-values.md](../../009-run-result-report/contracts/result-values.md)).
 
-- `mode=WATCH`이면 저장 기록을 재생해 신호를 만든다. 그 밖에는 달리는 중 저장된 신호를 그대로 두고 열린 신호를 `run.endedAt`으로 닫는다.
+- `mode=WATCH`(2026-11-16 없앤 "워치만" 방식의 이전 기록, 읽기용)이면 저장 기록을 재생해 신호를 만든다. 그 밖에는 달리는 중 저장된 신호를 그대로 두고 열린 신호를 `run.endedAt`으로 닫는다.
 - `later*` 근거 값, 미판정 사유, 디커플링·드리프트·과강도 누적을 계산해 `fatigueSignals`와 001 1.1.0 `Tracking.fatigueEvaluation`을 001 `RunRepository.supplementTracking(runId, TrackingSupplement.Fatigue(fatigueSignals, fatigueEvaluation))` 한 번으로 쓴다. 001은 이 묶음을 종료 뒤 한 번만 받으므로 이미 저장됐으면 저장값을 돌려준다.
 - 같은 runId로 다시 부르면 저장된 값을 돌려주고 다시 쓰지 않는다.
 

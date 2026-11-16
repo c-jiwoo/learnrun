@@ -1,8 +1,10 @@
 # Data Model: 갤럭시 워치·Health Connect 연동
 
+> (2026-11-16, S15P31E104-622) "워치만"(`RunMode.WATCH`) 러닝 방식과 US6(FR-021~FR-026·FR-036), 심박 구간·최대 심박 추정(FR-031), 프로필 워치 연결 여부(FR-004)를 없앴다. 러닝 방식은 휴대폰만·휴대폰+워치 두 가지이고, 휴대폰+워치에서는 휴대폰이 페이스 안내를 낼 때 워치가 빠름·느림·범위 안을 진동으로 함께 알린다(FR-037, 메시지 protocol 1.4 `WatchPaceCue`). 아래의 WATCH 준비 전달·워치 단독 기록·전송·워치 배터리 경고 설명은 이전 설계다. `RunMode.WATCH`는 이전 기록 읽기용으로만 남는다.
+
 ## 1. WatchStatus
 
-005와 설정 화면이 구독하는 현재 런타임 상태다. `UserProfile.watchConnected`와 별개다.
+005와 설정 화면이 구독하는 현재 런타임 상태다. 001 프로필의 `watchConnected`는 2026-11-16 없앴다(FR-004).
 
 | 값 | 의미 |
 | --- | --- |
@@ -11,7 +13,7 @@
 | `DISCONNECTED` | 등록된 워치와 현재 통신할 수 없음 |
 | `CONNECTED` | 지원 워치 앱과 측정 권한을 사용할 수 있음 |
 
-`CONNECTED`일 때만 `PHONE_WATCH`, `WATCH`를 선택할 수 있다.
+`CONNECTED`일 때만 `PHONE_WATCH`를 선택할 수 있다(`WATCH`는 2026-11-16 폐기).
 
 ## 2. WatchCapabilities
 
@@ -25,11 +27,13 @@
 | `healthConnectHeartRate` | phone의 Health Connect 심박 읽기 권한 |
 | `healthConnectWeight` | phone의 Health Connect 체중 읽기 권한 |
 | `lastConnectedAt` | 마지막 연결 시각 |
-| `batteryPercent` | 선택한 워치가 마지막으로 보고한 배터리 잔량(0~100), 미보고·알 수 없음은 null |
+| `batteryPercent` | 선택한 워치가 마지막으로 보고한 배터리 잔량(0~100), 미보고·알 수 없음은 null. 이 값을 쓰던 "워치만" 배터리 경고는 2026-11-16 없앴다 |
 
 두 개 이상이면 마지막으로 연결한 지원 워치를 활성 node로 사용한다.
 
 ## 3. WatchPrepEnvelope
+
+(2026-11-16 폐기, S15P31E104-622: 워치 준비 전달이 없다. 아래는 이전 설계다.)
 
 새 시작 모델을 만들지 않고 기존 타입을 감싼 전송 단위다.
 
@@ -73,6 +77,8 @@ phone은 연결 시 계산한 시각 오프셋으로 기존 `WatchLiveSample.ela
 
 각 명령은 `runId`, 증가하는 `commandSeq`, protocol version을 가진다. watch는 같은 명령을 중복 적용하지 않는다.
 
+protocol 1.4(2026-11-16, S15P31E104-622)는 준비값·준비 취소·계정 상태·종료 기록 메시지를 지우고 `WatchPaceCue(runId, kind = FAST | SLOW | IN_RANGE)`를 더했다. 휴대폰+워치에서 휴대폰이 페이스 음성 안내를 실제로 재생한 순간 한 번 보내고 답은 받지 않는다. 반복 제한은 휴대폰 006 판정이 지키고, 워치는 지금 측정 중인 `runId`가 아니면 버린다(FR-037). 1.3 워치는 모르는 종류로 버린다.
+
 protocol 1.1의 `START_MEASUREMENT`에는 선택적 `maxHeartRateBpm: Int?`(양수)를 포함한다. phone의 기존 나이 기반 정책으로 계산하며 생년 미입력 시 190이다. watch의 PHONE_WATCH 표시 상태는 이 최대값과 최신 심박의 신뢰 상태를 보관하고, `heartRateProgress`를 0~1 또는 결측(null)으로 계산한다. 종료·새 시작 때 이전 표시 기준을 버리고 구버전 명령에서 누락된 최대값을 임의로 복원하지 않는다.
 
 ## 6. WatchAccountCommand와 PendingWatchDeletion
@@ -114,8 +120,8 @@ DeleteAccountData(deletionRequestId, protocolVersion)
 | --- | --- |
 | 신뢰 범위 | 0 이하는 결측·측정 실패로 제외. 양수 중 30~230bpm 밖의 값은 `trusted=false`로 남김(001 bpm >0) |
 | 드문 샘플 | 인접 샘플 간격이 10초를 넘으면 끊긴 구간으로 표시 |
-| 최대 심박 | 프로필 생년으로 계산한 나이가 있으면 `220 - 나이`, 없으면 190을 사용하고 추정값임을 표시 |
-| zone 경계 | spec.md FR-031의 최대 심박 대비 비율을 사용 |
+| 최대 심박 | 프로필 생년으로 계산한 나이가 있으면 `220 - 나이`, 없으면 190을 사용하고 추정값임을 표시. 워치 심박 게이지 표시에만 쓰고 저장하지 않는다(최대 심박 추정 저장은 2026-11-16 삭제, FR-031) |
+| ~~zone 경계~~ | 2026-11-16 삭제(FR-031). 심박 구간은 계산하지 않는다 |
 
 임계값은 모두 초안이므로 실기기 검증 결과에 따라 다시 조정할 수 있어야 한다.
 
@@ -143,6 +149,8 @@ DeleteAccountData(deletionRequestId, protocolVersion)
 유효 원본은 모두 011 `WeightRecordRepository.upsertFromHealthConnect`로 넘긴다. 가장 최근 값을 프로필 현재 체중에 반영할지는 011 `CurrentWeightPolicy`가 같은 날 직접 입력을 우선해 정하며, 013은 `currentWeightKg`를 직접 patch하지 않는다(011 data-model 1절). 체중 줄이기 목표 축은 만들지 않는다.
 
 ## 11. StoredWatchRun
+
+(2026-11-16 폐기, S15P31E104-622: 워치 단독 기록이 없다. 아래는 이전 설계다.)
 
 WATCH 러닝의 전송 전 원본이다.
 
@@ -175,4 +183,4 @@ PREPARED → RECORDING ↔ PAUSED → COMPLETED → TRANSFER_PENDING → TRANSFE
 - `FakeWatchStatusProvider`: 현재 상태와 상태 전환 Flow
 - `FakeWatchPrepSender`: 호출 순서, 요청·snapshot, 다음 성공·실패 결과
 - `FakeWatchDataLayer`: phone↔watch 메시지, 연결/해제, ACK, 재전송 제어
-- `WatchScenarios`: 실시간 정상, 3분 단절, 권한 거절, WATCH 400m×5바퀴, 미전송 복구 표본
+- `WatchScenarios`: 실시간 정상, 3분 단절, 권한 거절 표본(WATCH 400m×5바퀴·미전송 복구 표본은 2026-11-16 "워치만" 폐기로 뺐다)

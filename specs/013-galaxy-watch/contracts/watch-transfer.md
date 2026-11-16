@@ -1,5 +1,7 @@
 # Contract: WATCH 준비·기록 전송
 
+> (2026-11-16 폐기, S15P31E104-622) "워치만" 러닝 방식을 없애 이 계약 전체를 더 쓰지 않는다. 탈퇴 요청(`DeleteAccountData`) 규칙만 유효하다. 메시지 protocol 1.4는 준비값·준비 취소·종료 기록 메시지를 지웠다. 저장된 예전 `mode=WATCH` 기록은 다른 기록처럼 읽는다.
+
 ## 1. 준비 수신
 
 - phone은 [watch-prerun.md](watch-prerun.md)의 요청과 snapshot을 하나의 versioned envelope로 보낸다.

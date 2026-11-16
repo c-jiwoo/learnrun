@@ -49,7 +49,7 @@ docker compose -f compose.yaml up -d
 | 13 | US2-4, FR-010 | 도전 실패(인정)로 3회 | 주 결과 | success |
 | 14 | US2-5 | `LADDER_REPLACED` 주 포함 | 주 행 | 이전 주 결과·best 그대로 |
 | 15 | US2-6, FR-009 | 수요일에 빈도 3→4 예약 | 이번 주·다음 주 행 | 이번 주 `weeklyFrequency=3`, 다음 주 4 |
-| 16 | US2-7, FR-024 | `WATCH_ONLY` 일요일 run이 3일 뒤 도착 | 지난주 행 | EVALUATED false → true, current 복구 |
+| 16 | US2-7, FR-024 | 일요일에 오프라인으로 달린 run이 3일 뒤 서버에 반영 | 지난주 행 | EVALUATED false → true, current 복구 |
 | 17 | US2-7 | 같은 run이 8일 뒤 도착 | 지난주 행·XP | FINAL 그대로, XP만 적립 |
 | 18 | Edge(자정 걸침) | 일 23:50 시작·월 00:20 종료 | 소속 주 | 일요일 주에 포함 |
 | 19 | FR-012 | 앱 3주 꺼둔 뒤 실행 | 주 행 | 지난 주를 순서대로 판정, 2주 이상 실패면 0. 매 실행 결과 동일 |

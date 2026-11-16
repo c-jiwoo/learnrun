@@ -4,7 +4,7 @@
 
 ## 1. 피로·과강도 신호 — 001 `FatigueSignal`
 
-저장: 001 그대로(Room `run_signals`, 서버 `tracking.fatigueSignals`). 달리는 중에는 `FatigueSession`이 신호를 열고 닫을 때마다 `RunRepository.appendTracking`으로 쓰고, 종료 뒤 `FatigueFinalizer.finish`가 열린 신호를 닫고 `later*`를 채워 `RunRepository.supplementTracking(runId, TrackingSupplement.Fatigue(...))`로 한 번 쓴다. "워치만" 기록은 `FatigueFinalizer.finish`가 재생으로 만든다.
+저장: 001 그대로(Room `run_signals`, 서버 `tracking.fatigueSignals`). 달리는 중에는 `FatigueSession`이 신호를 열고 닫을 때마다 `RunRepository.appendTracking`으로 쓰고, 종료 뒤 `FatigueFinalizer.finish`가 열린 신호를 닫고 `later*`를 채워 `RunRepository.supplementTracking(runId, TrackingSupplement.Fatigue(...))`로 한 번 쓴다. 예전 "워치만"(`mode=WATCH`, 2026-11-16 폐기·읽기용) 기록은 `FatigueFinalizer.finish`가 재생으로 만든다.
 
 | 필드 | 008 규칙 |
 | --- | --- |
@@ -14,7 +14,7 @@
 | `causes` | `CADENCE_DROP`, `PACE_SLOWDOWN`, `PACE_UNSTABLE`, `HR_OVER_LIMIT`, `HR_DRIFT` 중 1개 이상, 중복 없음, 위 순서로 정렬. `FATIGUE`는 앞 세 개만, `OVERLOAD`는 `HR_OVER_LIMIT`, `DRIFT`는 `HR_DRIFT`. 케이던스가 없는 기록에는 `CADENCE_DROP`이 없다(FR-009). |
 | `evidence` | 아래 키 표. 값은 유한한 Double, 단위는 키 접미사로 나타낸다. 비율은 0~∞의 배수(1.10 = 10% 느림). |
 | `sensitive` | 민감 기준 적용 여부(FR-008). 같은 기록의 모든 신호에 같은 값. |
-| `spoken` | 이 신호로 발화한 안내가 하나라도 있으면 true. 3회 상한·"워치만"이면 false. |
+| `spoken` | 이 신호로 발화한 안내가 하나라도 있으면 true. 3회 상한이나 예전 "워치만"(`mode=WATCH`) 기록이면 false. |
 | `ruleVersion` | `fatigue-1.0.0` 형식. 기록 안에서 모두 같다. |
 
 `evidence` 키:
@@ -64,7 +64,7 @@
 | `decouplingPct?` | Double | `evaluated=true`이고 심박·앞뒤 절반 GAP 속도를 계산할 수 있을 때만. 미판정이면 null. |
 | `driftDetected?` | Boolean | `evaluated=true`이고 드리프트를 계산할 수 있는 심박 기록만. 미판정이면 null. |
 | `overloadTotalMs?` | Long ≥0 | 심박 기록만. 0은 측정했는데 없었다는 뜻이다. FR-017·FR-028의 측정값이므로 미판정이어도 유효 심박 창의 상한 초과 이동 시간은 남긴다. |
-| `liveEvaluated` | Boolean | 달리는 중 판정했으면 true, "워치만"은 false. |
+| `liveEvaluated` | Boolean | 달리는 중 판정했으면 true, 예전 "워치만"(`mode=WATCH`) 기록은 false. |
 | `evaluatedAt` | Instant | 확정 시각. |
 
 상태 전이: 없음(달리는 중) → `FINAL`(009 `FinalizeRunResultUseCase`가 부른 `FatigueFinalizer.finish`에서 한 번 저장). `FatigueSession.finish()`는 이 값을 쓰지 않는다. 013이 심박을 나중에 채우면 심박 요약과 파생 DRIFT 신호를 원자적으로 다시 계산한다. DRIFT는 결과에 따라 추가·갱신·제거하고 FATIGUE·OVERLOAD 신호와 음성·비심박 판정 값은 유지한다. 휴대폰 규칙 신호는 다시 판정하지 않는다(013 US3-1).

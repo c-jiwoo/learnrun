@@ -45,7 +45,7 @@ data class LiveRoutePoint(
 | startEpochMs | Long | segments.startedAt을 epoch ms로 변환 |
 | endEpochMs | Long? | 열려 있으면 null, 닫히면 시작 이상 |
 
-열린 SIGNAL_LOST는 끝이 없는 범위로 보고 이후 점과의 연결을 막는다. 종료 시점이 정해지면 해당 범위와 겹치는 조각만 다시 계산한다. HEADWIND 같은 다른 segment는 gap으로 취급하지 않는다. APP_GAP은 복원 전 마지막 저장과 재개 사이를 그대로 남긴다.
+열린 SIGNAL_LOST는 끝이 없는 범위로 보고 이후 점과의 연결을 막는다. 종료 시점이 정해지면 해당 범위와 겹치는 조각만 다시 계산한다. 그 밖의 segment는 gap으로 취급하지 않는다(맞바람 `HEADWIND` 구간은 2026-11-16 저장을 없앴다, S15P31E104-622). APP_GAP은 복원 전 마지막 저장과 재개 사이를 그대로 남긴다.
 
 ### LiveRouteKilometer
 
