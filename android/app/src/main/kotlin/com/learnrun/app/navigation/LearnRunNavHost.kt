@@ -697,13 +697,15 @@ fun LearnRunNavHost(
         NavHost(
             navController = navController,
             startDestination = startDestination,
+            // 화면이 바뀌는 동안 버튼 연타로 같은 화면이 여러 겹 쌓이지 않게 터치를 막는다(S15P31E104-617).
             modifier =
-                Modifier.padding(
-                    start = innerPadding.calculateStartPadding(layoutDirection),
-                    top = innerPadding.calculateTopPadding(),
-                    end = innerPadding.calculateEndPadding(layoutDirection),
-                    bottom = if (underIsland) 0.dp else innerPadding.calculateBottomPadding(),
-                ),
+                Modifier
+                    .padding(
+                        start = innerPadding.calculateStartPadding(layoutDirection),
+                        top = innerPadding.calculateTopPadding(),
+                        end = innerPadding.calculateEndPadding(layoutDirection),
+                        bottom = if (underIsland) 0.dp else innerPadding.calculateBottomPadding(),
+                    ).blockTouchesWhileNavigating(navController),
             // 하단 탭으로 탭 첫 화면끼리 바꿀 때만 겹쳐 보이지 않게 바로 바꾼다. 나머지는 NavHost 기본 crossfade 그대로다.
             // 홈 탭으로 갈 때는 popUpTo로 홈까지 되돌아가는 pop이라 pop 전환에도 같은 조건을 건다.
             // 뒤로 가기는 navigate를 거치지 않아 tabSwitch가 비어 있으므로 예전처럼 crossfade한다.
