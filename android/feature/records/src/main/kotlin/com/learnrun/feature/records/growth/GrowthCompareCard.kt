@@ -54,7 +54,8 @@ internal fun growthCardArrangement(): Arrangement.Vertical = Arrangement.spacedB
 /**
  * 변화 카드. 시간 고정은 "거리 변화", 거리 고정은 "시간 변화"다. 값이 있는 첫 점과 마지막 점을 나란히 두고,
  * 첫 값 밑에 "처음 기록", 마지막 값 밑에 차이를 둔다.
- * 값이 아직 없으면 지금 화면은 첫 스테이지 목표([startGoal]), 이전 목표 화면([startGoal]이 null)은 빈 안내를 보인다.
+ * 값이 하나 이하면 지금 화면은 첫 스테이지 목표([startGoal])를 보인다. 이전 목표 화면([startGoal]이 null)은 값이 하나면 그 값을,
+ * 없으면 빈 안내를 보인다.
  */
 @Composable
 internal fun GrowthCompareCard(
@@ -64,9 +65,11 @@ internal fun GrowthCompareCard(
     val values = track.values
     LearnRunCard(Modifier.fillMaxWidth().testTag("growth_compare"), verticalArrangement = growthCardArrangement()) {
         GrowthCardHeader(stringResource(compareTitle(track.metric)))
+        // 비교는 값이 두 개부터 한다. 하나 이하면 지금 화면은 첫 스테이지 목표를 보인다(2026-11-17).
         when {
-            values.isNotEmpty() -> CompareValues(track.metric, values.first(), values.last())
+            values.size >= 2 -> CompareValues(track.metric, values.first(), values.last())
             startGoal != null -> FirstGoal(track.metric, startGoal)
+            values.isNotEmpty() -> CompareValues(track.metric, values.first(), values.last())
             else -> GrowthNote(stringResource(R.string.growth_past_empty))
         }
     }

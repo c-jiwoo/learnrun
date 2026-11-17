@@ -113,6 +113,8 @@ private fun GrowthChartPages(track: GrowthTrack) {
     // y 눈금 글자는 그리기 단계에서 만들어 지므로 "4.5km" 형식을 미리 받아 둔다.
     val kmLabel = stringResource(R.string.growth_km, KM_SLOT)
     val swipe = with(LocalDensity.current) { spacing.xxl.toPx() }
+    // 그릴 점이 하나뿐이면 곡선 대신 내 첫 점과 다음 기록 자리를 보인다(US3, 2026-11-17).
+    val single = points.size == 1
     Box(
         Modifier
             .fillMaxWidth()
@@ -154,7 +156,8 @@ private fun GrowthChartPages(track: GrowthTrack) {
             modifier = Modifier.testTag("growth_chart"),
             xAxis =
                 ChartAxis(
-                    range = xRange(shown.size),
+                    // 점이 하나뿐이면 오른쪽에 다음 기록 자리를 비워 둔다.
+                    range = xRange(if (single) 2 else shown.size),
                     formatter = { dotDate(shown[nearestIndex(shown.size, it)].date()) },
                 ),
             yAxis =
@@ -176,6 +179,7 @@ private fun GrowthChartPages(track: GrowthTrack) {
         )
         plot?.let { drawn ->
             val centers = remember(drawn, shown) { markCenters(drawn, shown) }
+            if (single) GrowthNextSlot(drawn, centers.first())
             GrowthChartMarks(centers, shown, highlighted, track.connectPoints) { index ->
                 selectedId = index?.let { shown[it].sourceRunId }
             }
@@ -249,6 +253,46 @@ private fun BoxScope.GrowthChartMarks(
             }
         }
     }
+}
+
+/**
+ * 점이 하나뿐일 때 오른쪽 다음 기록 자리. 흐린 점선과 점선 빈 원, 그 아래 "다음 기록"을 둔다.
+ * 다음 값을 예상하지 않으므로 빈 원은 값 자리가 아니라 첫 점보다 조금 위의 그림 자리다.
+ */
+@Composable
+private fun BoxScope.GrowthNextSlot(
+    plot: ChartPlot,
+    first: Offset,
+) {
+    val colors = LearnRunTheme.colors
+    val sizes = LearnRunTheme.sizes
+    val spacing = LearnRunTheme.spacing
+    val density = LocalDensity.current
+    val slot = Offset(plot.position(1.0, plot.yRange.min).x, first.y - plot.bounds.height * NEXT_SLOT_RISE)
+    val radius = with(density) { sizes.chartMarker.toPx() / 2 }
+    val gap = with(density) { spacing.xs.toPx() }
+    Canvas(Modifier.matchParentSize().testTag("growth_chart_next_slot")) {
+        val dash = PathEffect.dashPathEffect(floatArrayOf(spacing.xs.toPx(), spacing.xs.toPx()))
+        drawLine(colors.controlBorder, first, slot, sizes.chartGapStroke.toPx(), StrokeCap.Round, pathEffect = dash)
+        drawCircle(colors.surface, radius, slot)
+        drawCircle(
+            colors.textDisabled,
+            radius,
+            slot,
+            style = Stroke(sizes.chartStroke.toPx(), pathEffect = PathEffect.dashPathEffect(floatArrayOf(gap / 2, gap / 2))),
+        )
+    }
+    Text(
+        stringResource(R.string.growth_chart_next_record),
+        Modifier.layout { measurable, constraints ->
+            val placeable = measurable.measure(constraints.copy(minWidth = 0, minHeight = 0))
+            layout(placeable.width, placeable.height) {
+                placeable.place((slot.x - placeable.width / 2f).roundToInt(), (slot.y + radius + gap).roundToInt())
+            }
+        },
+        style = LearnRunTheme.typography.caption,
+        color = colors.textSecondary,
+    )
 }
 
 /** 값이 있는 점은 값 위치, 값이 없는 점은 앞뒤 값 있는 점을 잇는 선 위(한쪽만 있으면 그 높이)에 둔다. */
@@ -571,6 +615,9 @@ private const val X_PADDING = 0.45
 private const val Y_PADDING = 0.2
 private const val Y_PADDING_SINGLE = 0.05
 private const val HALO_ALPHA = 0.18f
+
+// 다음 기록 빈 원을 첫 점보다 그림 높이의 이만큼 위에 둔다(시안 H-B).
+private const val NEXT_SLOT_RISE = 0.12f
 private const val GOAL_LINE_ALPHA = 0.7f
 
 // 미리보기 비율은 시안(높이 150 중 눈금 20·70·120, 안내 상자 가운데 105)을 따른다.

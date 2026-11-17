@@ -210,14 +210,44 @@ class GrowthScreenTest {
     }
 
     @Test
-    fun `single value shows first record pill and asks for one more record instead of a delta`() {
+    fun `single value keeps the stage 1 goal and draws the point with a next record slot`() {
         val base = GrowthSamples.duration()
         val line = base.series.single()
         show(base.copy(series = listOf(line.copy(points = line.points.takeLast(1)))))
-        textIn("growth_compare", "4.48").assertExists()
-        textIn("growth_compare", "처음 기록").assertExists()
-        textIn("growth_compare", "기록이 하나 더 쌓이면 처음과 비교해 볼 수 있어요").assertExists()
+        // 비교는 값이 두 개부터라 변화 카드는 기록이 없을 때처럼 첫 스테이지 목표를 보인다.
+        textIn("growth_first_goal", "스테이지 1 목표").assertExists()
+        textIn("growth_first_goal", "4.15").assertExists()
+        textIn("growth_compare", "처음 기록").assertDoesNotExist()
         compose.onNodeWithTag("growth_compare_delta", useUnmergedTree = true).assertDoesNotExist()
+        // 곡선 카드는 빈 상태가 아니라 내 점과 다음 기록 자리다. 안내 문구는 없다.
+        compose.onNodeWithTag("growth_chart").assertExists()
+        compose.onNodeWithTag("growth_chart_preview").assertDoesNotExist()
+        compose.onNodeWithTag("growth_chart_next_slot").assertExists()
+        textIn("growth_chart_card", "다음 기록").assertExists()
+        textIn("growth_chart_card", "이어져요", substring = true).assertDoesNotExist()
+    }
+
+    @Test
+    fun `two values draw the curve without a next record slot`() {
+        val base = GrowthSamples.duration()
+        val line = base.series.single()
+        show(base.copy(series = listOf(line.copy(points = line.points.takeLast(2)))))
+        compose.onNodeWithTag("growth_chart_next_slot").assertDoesNotExist()
+        textIn("growth_chart_card", "다음 기록").assertDoesNotExist()
+        compose.onNodeWithTag("growth_first_goal").assertDoesNotExist()
+    }
+
+    @Test
+    fun `past goal screen with one value still shows that value as its first record`() {
+        val loaded = GrowthSamples.past()
+        val past = checkNotNull(loaded.past)
+        val view = checkNotNull(past.view)
+        val line = view.series.single()
+        show(loaded.copy(past = past.copy(view = view.copy(series = listOf(line.copy(points = line.points.takeLast(1)))))))
+        textIn("growth_compare_first", "33:40").assertDoesNotExist()
+        textIn("growth_compare", "33:40").assertExists()
+        textIn("growth_compare", "처음 기록").assertExists()
+        compose.onNodeWithTag("growth_chart_next_slot").assertExists()
     }
 
     @Test

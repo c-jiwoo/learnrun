@@ -197,6 +197,7 @@
     <string name="growth_past_empty">이 목표로 남긴 기록이 없어요</string>
     <string name="growth_chart_title">성장 곡선</string>
     <string name="growth_chart_swipe">옆으로 밀면 이전 기록을 볼 수 있어요</string>
+    <string name="growth_chart_next_record">다음 기록</string>
     <string name="growth_value_missing_info">측정 정보가 부족해요</string>
     <string name="growth_preview_wait_challenge">첫 기록 도전을 기다리고 있어요</string>
     <string name="growth_preview_wait_finish">첫 완주를 기다리고 있어요</string>
