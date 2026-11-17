@@ -21,7 +21,6 @@
 
     <!-- 섬 위 추천 알약 -->
     <string name="stage_home_pick_today">오늘 추천</string>
-    <string name="stage_home_pick_start">여기서 출발해요</string>
     <string name="stage_home_pick_more">더 달린다면 · 기록 유지</string>
     <string name="stage_home_pick_top">최고 스테이지 · 기록 유지</string>
     <string name="stage_home_pick_new_zone">새 지형 · %1$s</string>
@@ -32,11 +31,6 @@
     <string name="stage_home_card_minimize">안내 접기</string>
     <string name="stage_home_card_expand">안내 펼치기</string>
     <string name="stage_home_card_week">%1$d / %2$d</string>
-    <string name="stage_home_card_first_cap">실력 측정 완료</string>
-    <string name="stage_home_card_xp">+%1$d XP</string>
-    <string name="stage_home_card_first_title">여정이 시작됐어요</string>
-    <string name="stage_home_card_first_body">실력 측정으로 %1$s 스테이지 %2$d에서 출발해요. 스테이지 %2$d 섬을 눌러 %3$s 이어 달리기를 시작해요.</string>
-    <string name="stage_home_card_first_week">이번 주 1번 달리면 연속 %1$d주</string>
     <string name="stage_home_card_week_done_cap">이번 주 %1$d / %2$d</string>
     <string name="stage_home_card_week_done_title">이번 주 목표를 채웠어요</string>
     <string name="stage_home_card_week_done_body">일요일이 지나면 %1$d주 연속이 돼요. 이번 주 러닝 알림은 쉬어요.</string>

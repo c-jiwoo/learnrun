@@ -622,10 +622,6 @@ private fun pickFor(
     val current = plan.current()
     val challengeNext = challengeNext(plan)
     return when (card) {
-        HomeCardKind.FIRST -> {
-            StageIslandPick(StageIslandRole.CURRENT, stringResource(R.string.stage_home_pick_start))
-        }
-
         HomeCardKind.WEEK_DONE -> {
             StageIslandPick(StageIslandRole.CURRENT, stringResource(R.string.stage_home_pick_more))
         }
