@@ -479,6 +479,31 @@ class StageHomeScreenTest {
         composeRule.onNodeWithTag("stage_selection_target").assertTextEquals("3.97km")
     }
 
+    // FR-004(2026-11-17): 홈 아래 안내 자리에 여정 목표·진행·남은 양을 보이는 내 목표 카드를 늘 둔다.
+    @Test
+    fun homeShowsJourneyGoalCard() {
+        show(
+            journeyPlan(
+                kind = JourneyKind.EXTEND,
+                fixedGoal = Goal(axis = Axis.DURATION, durationMs = THIRTY_MINUTES),
+                journeyGoal = Goal(axis = Axis.DURATION, durationMs = THIRTY_MINUTES, distanceMeters = 5_000.0),
+                currentGoal = Goal(axis = Axis.DURATION, durationMs = THIRTY_MINUTES, distanceMeters = 3_970.0),
+            ),
+        )
+
+        composeRule.onNodeWithTag("stage_home_goal_card").assertExists()
+        composeRule.onNodeWithTag("stage_home_goal_text", useUnmergedTree = true).assertTextEquals("30분 동안 5km")
+        composeRule.onNodeWithTag("stage_home_goal_remaining", useUnmergedTree = true).assertTextContains("1.03km", substring = true)
+        composeRule.onNodeWithTag("stage_home_goal_stages", useUnmergedTree = true).assertTextContains("14단계", substring = true)
+    }
+
+    @Test
+    fun homeHidesJourneyGoalCardWithoutJourney() {
+        show(readyPlan())
+
+        composeRule.onNodeWithTag("stage_home_goal_card").assertDoesNotExist()
+    }
+
     @Test
     fun reduceJourneyGoalShowsDistanceAndTargetTime() {
         val fixed = Goal(axis = Axis.DISTANCE, distanceMeters = 10_000.0)
