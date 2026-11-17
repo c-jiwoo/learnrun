@@ -2,8 +2,9 @@ package com.learnrun.app.navigation
 
 import androidx.activity.ComponentActivity
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
-import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performClick
 import androidx.navigation.compose.rememberNavController
 import com.learnrun.core.designsystem.theme.LearnRunTheme
 import com.learnrun.feature.stage.home.HomeProgress
@@ -13,9 +14,7 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 
-/**
- * S15P31E104-497: 첫 측정 직후 홈 안내 카드는 004 테스트용 값이 아니라 012 연속 기록(위 줄과 같은 값)으로 "연속 N주"를 쓴다.
- */
+/** S15P31E104-653: 첫 여정 홈은 안내 카드·복원 아이콘 없이 기존 스테이지 시트에서 출발한다. */
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [36], application = android.app.Application::class, qualifiers = "w411dp-h891dp")
 class FirstJourneyHomeCardTest {
@@ -36,10 +35,15 @@ class FirstJourneyHomeCardTest {
     }
 
     @Test
-    fun `새 계정의 첫 안내 카드는 연속 1주를 약속하고 테스트용 연속 값을 쓰지 않는다`() {
+    fun `새 계정의 첫 여정 홈은 안내 카드와 복원 아이콘 없이 러닝을 준비한다`() {
         show(HomeProgress(xp = 10, streakWeeks = 0))
 
-        composeRule.onNodeWithText("연속 1주", substring = true).performScrollTo()
+        composeRule.onNodeWithTag("stage_home_card").assertDoesNotExist()
+        composeRule.onNodeWithTag("stage_home_card_toggle").assertDoesNotExist()
+        composeRule.onNodeWithText("여정이 시작됐어요").assertDoesNotExist()
+        composeRule.onNodeWithText("연속 1주", substring = true).assertDoesNotExist()
         composeRule.onNodeWithText("연속 5주", substring = true).assertDoesNotExist()
+        composeRule.onNodeWithTag("stage_node_current").performClick()
+        composeRule.onNodeWithTag("stage_start_run").assertExists()
     }
 }

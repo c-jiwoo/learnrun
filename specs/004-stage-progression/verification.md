@@ -130,3 +130,19 @@ dev에 새 홈 화면(디오라마 섬 지도, !243)이 들어와 `feature/stage
 ### 남은 것
 
 - 5절 SC-006(4주 승급률)은 운영 데이터 집계로 측정하며 앱 테스트 범위가 아니다.
+
+### T227 홈 여정 시작 안내 제거 (S15P31E104-653, 2026-11-17)
+
+- `origin/dev` `ed174905c` 기준. `HomeCardKind.FIRST`와 전용 문구·표시용 XP 상수를 제거했다. 첫 단계는 기본 "오늘 추천"을 사용한다. 안내 카드와 복원 아이콘은 생성되지 않으며 기존 스테이지 선택 → "이 스테이지로 달리기" 시작 방식은 유지한다.
+- 004 US1·FR-004·SC-001과 화면 문서를 맞췄다. 완료 수/N은 011 FR-009의 기록 탭 상단에서 확인한다. 주간 목표 달성·새 지형·정상·다음 목표 안내, 여정 생성·승급·주간 횟수·XP 계산, DB/API 계약은 변경하지 않았다.
+- `:feature:stage:testDebugUnitTest`: 42개 통과. `:feature:stage:ktlintCheck`와 `:feature:stage:assembleDebugAndroidTest` 통과.
+- Android 15 `learnrun_api35` 에뮬레이터: 관련 UI 테스트 4개 통과(최초 실행 3개 통과, 테스트의 불필요한 스크롤 요청을 수정한 뒤 나머지 1개 재실행 통과). 첫 여정 카드·아이콘 부재와 기존 러닝 시작, 주간 목표 카드 접기·복원 및 첫 여정으로 전환 시 아이콘 제거, 첫 단계의 다음 목표 카드 유지, 기존 다음 목표 카드·시트 시작 동작을 확인했다.
+- Galaxy S24+ Android 17에서는 Espresso 초기화가 `InputManager.getInstance()`의 `NoSuchMethodException`으로 실패해 UI 검증을 진행하지 못했다. 검증을 위해 앱 의존성은 바꾸지 않았다. 휴대폰의 서비스 APK는 이번 검증으로 업데이트하지 않았다.
+- Figma 192:2는 접근 권한 오류로 원본을 열지 못했다. 새 디자인 요소 없이 사용자 결정과 기존 코드·스펙을 기준으로 제거했다.
+
+### T229 Jenkins #1191 앱 테스트 실패 수정 (S15P31E104-653, 2026-11-17)
+
+- `:app:testFakeDebugUnitTest`에서 실패한 두 테스트는 제거된 첫 여정 카드를 여전히 전제로 했다. `FirstJourneyHomeCardTest`를 첫 카드·복원 아이콘 부재와 기존 스테이지 시트 출발 준비 검증으로 바꿨다. `StageHomeCardToggleTest`의 접기·복원 검사는 유지되는 주간 목표 카드를 사용한다.
+- 최신 dev `e627358c8`을 병합하면서 첫 카드 문구 변경과의 충돌을 해결했다. 첫 카드 제거는 유지하고, 다른 카드·새 접기 애니메이션·조사 처리 등의 dev 변경은 유지했다. 새 접기 애니메이션 테스트도 주간 목표 카드로 검증하도록 맞췄다.
+- 관련 테스트 3개 통과 후 `:app:testFakeDebugUnitTest` 전체 395개와 `:feature:stage:testDebugUnitTest` 44개 통과(실패·오류·건너뜀 0). `:app:ktlintCheck`, `:feature:stage:ktlintCheck`, `:feature:stage:lintDebug`, `git diff --check` 통과.
+- 666 문구 제거 변경은 별도 stash·패치에 보존했으며 이 수정에 포함하지 않았다. Jenkins 서버·파이프라인 설정은 변경하지 않았다.

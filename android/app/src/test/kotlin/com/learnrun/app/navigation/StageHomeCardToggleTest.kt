@@ -4,6 +4,7 @@ import androidx.activity.ComponentActivity
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.navigation.compose.rememberNavController
 import com.learnrun.core.designsystem.theme.LearnRunTheme
@@ -13,7 +14,7 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 
-/** 홈 안내 카드는 닫지 않고 접는다. 접으면 오른쪽 아래 토글 버튼이 남고, 그 버튼으로 다시 펼친다. */
+/** 첫 여정 안내는 제거됐지만 주간 목표 등 다른 카드의 접기·복원과 전환 애니메이션은 유지한다. */
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [36], application = android.app.Application::class)
 class StageHomeCardToggleTest {
@@ -21,17 +22,18 @@ class StageHomeCardToggleTest {
     val composeRule = createAndroidComposeRule<ComponentActivity>()
 
     @Test
-    fun `안내 카드를 접으면 토글 버튼이 남고 버튼을 누르면 다시 펼친다`() {
+    fun `주간 목표 카드를 접으면 토글 버튼이 남고 버튼을 누르면 다시 펼친다`() {
         composeRule.setContent {
             LearnRunTheme(darkTheme = false) {
                 LearnRunNavHost(
                     hasValidMeasurement = false,
-                    todayRunPlanReader = FakeTodayRunPlanReader(readyStagePlan(completedRuns = 0, current = 1)),
+                    todayRunPlanReader = FakeTodayRunPlanReader(readyStagePlan(completedRuns = 3, current = 5)),
                     navController = rememberNavController(),
                 )
             }
         }
         composeRule.waitForIdle()
+        composeRule.onNodeWithText("이번 주 목표를 채웠어요").assertExists()
         composeRule.onNodeWithTag("stage_home_card").assertExists()
         composeRule.onNodeWithTag("stage_home_card_toggle").assertDoesNotExist()
 
@@ -52,7 +54,7 @@ class StageHomeCardToggleTest {
             LearnRunTheme(darkTheme = false) {
                 LearnRunNavHost(
                     hasValidMeasurement = false,
-                    todayRunPlanReader = FakeTodayRunPlanReader(readyStagePlan(completedRuns = 0, current = 1)),
+                    todayRunPlanReader = FakeTodayRunPlanReader(readyStagePlan(completedRuns = 3, current = 5)),
                     navController = rememberNavController(),
                 )
             }

@@ -55,9 +55,6 @@ import com.learnrun.core.designsystem.R as DesignR
 
 /** 홈 아래 안내 카드 종류. 한 번에 하나만, 이 순서로 앞선 것을 띄운다. */
 internal enum class HomeCardKind {
-    /** 첫 측정을 마치고 처음 들어온 홈. */
-    FIRST,
-
     /** 이번 주 목표 횟수를 채웠다. */
     WEEK_DONE,
 
@@ -78,8 +75,6 @@ internal fun homeCardKind(plan: TodayRunPlan): HomeCardKind? {
     val completed = requireNotNull(plan.completedRuns)
     val frequency = requireNotNull(plan.weeklyFrequency)
     return when {
-        current == 1 && completed == 0 && plan.lowerStageTargets.isEmpty() -> HomeCardKind.FIRST
-
         // 다음 목표를 정해야 새 여정이 열리므로 이번 주 목표 달성보다 먼저 안내한다.
         plan.maxReached() -> HomeCardKind.NEXT_GOAL
 
@@ -115,13 +110,8 @@ internal fun HomeStatusCard(
     val completed = requireNotNull(plan.completedRuns)
     val frequency = requireNotNull(plan.weeklyFrequency)
     val goal = plan.goalText(requireNotNull(plan.maintenance).goal)
-    // 첫 여정 카드는 "+10 XP" 알약만 둔다. 측정을 마쳤다는 말은 제목과 겹친다(2026-11-16).
     val (cap, tone) =
         when (kind) {
-            HomeCardKind.FIRST -> {
-                null to LearnRunStatusPillTone.BLUE
-            }
-
             HomeCardKind.WEEK_DONE -> {
                 stringResource(R.string.stage_home_card_week_done_cap, completed, frequency) to
                     LearnRunStatusPillTone.ORANGE
@@ -150,7 +140,6 @@ internal fun HomeStatusCard(
         }
     val title =
         when (kind) {
-            HomeCardKind.FIRST -> stringResource(R.string.stage_home_card_first_title)
             HomeCardKind.WEEK_DONE -> stringResource(R.string.stage_home_card_week_done_title)
             HomeCardKind.NEXT_GOAL -> stringResource(R.string.stage_home_card_top_title)
             HomeCardKind.NEW_ZONE -> stringResource(R.string.stage_home_card_zone_title, zoneName)
@@ -158,10 +147,6 @@ internal fun HomeStatusCard(
         }
     val body =
         when (kind) {
-            HomeCardKind.FIRST -> {
-                stringResource(R.string.stage_home_card_first_body, current)
-            }
-
             HomeCardKind.WEEK_DONE -> {
                 stringResource(R.string.stage_home_card_week_done_body, progress.streakWeeks + 1)
             }
@@ -198,13 +183,7 @@ internal fun HomeStatusCard(
     ) {
         Box(Modifier.fillMaxWidth()) {
             Row(horizontalArrangement = Arrangement.spacedBy(spacing.xs), verticalAlignment = Alignment.CenterVertically) {
-                if (cap != null) LearnRunStatusPill(cap, tone = tone)
-                if (kind == HomeCardKind.FIRST) {
-                    LearnRunStatusPill(
-                        stringResource(R.string.stage_home_card_xp, HomeDemo.FIRST_MEASUREMENT_XP),
-                        tone = LearnRunStatusPillTone.AMBER,
-                    )
-                }
+                LearnRunStatusPill(cap, tone = tone)
             }
             LearnRunSmallRoundIconButton(
                 icon = DesignR.drawable.ic_lucide_minus,
@@ -221,14 +200,9 @@ internal fun HomeStatusCard(
         )
         Text(body, color = colors.textStrong, style = LearnRunTheme.typography.bodySmall, modifier = Modifier.padding(top = spacing.xs))
         when (kind) {
-            HomeCardKind.FIRST, HomeCardKind.WEEK_DONE -> {
+            HomeCardKind.WEEK_DONE -> {
                 val done = min(completed, frequency)
-                val note =
-                    if (kind == HomeCardKind.FIRST) {
-                        stringResource(R.string.stage_home_card_first_week, progress.streakWeeks + 1)
-                    } else {
-                        stringResource(R.string.stage_home_card_week_done_flags, done)
-                    }
+                val note = stringResource(R.string.stage_home_card_week_done_flags, done)
                 Row(
                     modifier = Modifier.padding(top = spacing.md),
                     horizontalArrangement = Arrangement.spacedBy(spacing.md),
