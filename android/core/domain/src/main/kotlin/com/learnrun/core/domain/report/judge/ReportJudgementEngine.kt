@@ -118,7 +118,11 @@ class ReportJudgementEngine(
         val t = tracking.tracking
         val now = clock.now()
         val gap = finalGap ?: FinalGapResolver.resolve(t, elevation, trackingConfig)
-        val variation = SplitPaceVariation(rules.splitPaceVariationRules()).evaluate(gap.gapSplits, t.splits)
+        // 자동 종료를 끄고 목표 뒤에 더 달린 기록은 코칭 값을 목표 시점까지로 자른다(FR-003, 2026-11-17). 아니면 null이라 그대로다.
+        val cut = GoalCut.of(t)
+        val coached = cut?.tracking(t) ?: t
+        val variation =
+            SplitPaceVariation(rules.splitPaceVariationRules()).evaluate(cut?.splits(gap.gapSplits) ?: gap.gapSplits, coached.splits)
         val measurement = measureTargetDistance(kind, start, t, startedAt, now, rules)
         val fixedMeasurement =
             if (kind != RunKind.ASSESSMENT && start.journeyKind == JourneyKind.EXTEND) {
@@ -193,12 +197,12 @@ class ReportJudgementEngine(
                 improvementSelector.select(
                     ImprovementInput(
                         kind,
-                        t.fatigueSignals,
+                        coached.fatigueSignals,
                         fatigue,
                         variation,
                         inRange,
                         rules,
-                        improvementHintProvider.hintFor(t, fatigue, startedAt),
+                        improvementHintProvider.hintFor(coached, fatigue, startedAt),
                     ),
                 ),
             gapSource = gap.gapSource,
@@ -208,7 +212,7 @@ class ReportJudgementEngine(
                     RecommendationInput(
                         kind = kind,
                         inRangeTimeRatio = ratio,
-                        hasFatigueOrOverload = RecommendationPolicy.hasFatigueOrOverload(t.fatigueSignals),
+                        hasFatigueOrOverload = RecommendationPolicy.hasFatigueOrOverload(coached.fatigueSignals),
                         perceivedExertion = null,
                         checkInFatigue = checkInFatigue,
                     ),

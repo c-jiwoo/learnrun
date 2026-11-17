@@ -6,6 +6,7 @@ import com.learnrun.core.domain.model.run.RunRecord
 import com.learnrun.core.domain.report.ReportRules
 import com.learnrun.core.domain.report.coaching.RecommendationInput
 import com.learnrun.core.domain.report.coaching.RecommendationPolicy
+import com.learnrun.core.domain.report.judge.GoalCut
 
 /**
  * 결과 화면에서 바꾸는 추천 값(T059, data-model 1절). 저장된 기록을 받아 바뀐 report를 돌려주고, 바꿀 것이 없으면 null이다.
@@ -30,7 +31,8 @@ object RecommendationUpdates {
                 RecommendationInput(
                     kind = record.kind,
                     inRangeTimeRatio = report.inRangeTimeRatio,
-                    hasFatigueOrOverload = RecommendationPolicy.hasFatigueOrOverload(record.tracking.fatigueSignals),
+                    // 종료 처리와 같이 목표 뒤에 더 달린 구간의 신호는 보지 않는다(009 FR-003, 2026-11-17).
+                    hasFatigueOrOverload = RecommendationPolicy.hasFatigueOrOverload(GoalCut.apply(record.tracking).fatigueSignals),
                     perceivedExertion = report.perceivedExertion,
                     checkInFatigue = record.checkIn?.fatigue,
                     levelGuide = levelGuide,
