@@ -180,34 +180,23 @@
     <!-- 실력 측정 기록 상세(009 US7, 2026-11-16) -->
     <string name="report_hero_kind_assessment">실력 측정</string>
     <string name="report_flow_average">평균 %1$s /km로 달렸어요</string>
-    <string name="report_assessment_title">측정 결과</string>
-    <string name="report_assessment_sustained">쉬지 않고 달린 시간</string>
+    <string name="report_assessment_sustained">러닝 시간</string>
     <string name="report_assessment_valid">유효</string>
     <string name="report_assessment_invalid">무효</string>
-    <string name="report_assessment_moving">이동 시간</string>
-    <string name="report_assessment_moving_met">%1$s · %2$d분 이상</string>
+    <string name="report_assessment_moving">총 소요 시간</string>
     <string name="report_assessment_moving_short">%1$s · %2$d분을 못 채웠어요</string>
     <string name="report_assessment_distance">달린 거리</string>
-    <string name="report_assessment_distance_met">%1$skm · %2$dm 이상</string>
     <string name="report_assessment_distance_short">%1$skm · %2$dm를 못 채웠어요</string>
-    <string name="report_assessment_first_journey">첫 여정</string>
-    <string name="report_assessment_new_journey">새 여정</string>
-    <string name="report_assessment_new_journey_started">새 여정을 시작했어요</string>
+    <string name="report_assessment_distance_value">%1$skm</string>
+    <!-- 유효 측정으로 정해진 다음 러닝 목표 상자(2026-11-17). 칸 안은 숫자만 쓴다. -->
+    <string name="report_assessment_next_goal">다음 러닝 목표</string>
+    <string name="report_assessment_goal_pair">%1$s · %2$s</string>
+    <string name="report_assessment_pace_range">%1$s~%2$s</string>
     <string name="report_assessment_remeasured">다시 잰 결과</string>
     <string name="report_assessment_kept_journey">지금 여정을 이어 가요</string>
     <string name="report_assessment_next_try">다음에 해 볼 것</string>
-    <string name="report_assessment_journey_extend">늘리기</string>
-    <string name="report_assessment_journey_reduce">줄이기</string>
-    <string name="report_assessment_journey_hold">버티기</string>
-    <!-- "늘리기 여정 1단계 · 30분 동안 3.97km" -->
-    <string name="report_assessment_journey_stage_one">%1$s 여정 1단계 · %2$s</string>
-    <string name="report_assessment_stage_one">1단계 · %1$s</string>
-    <string name="report_assessment_goal_extend">%1$s 동안 %2$s</string>
-    <string name="report_assessment_goal_reduce">%1$s를 %2$s 안에</string>
-    <string name="report_assessment_goal_hold">쉬지 않고 %1$s</string>
     <string name="report_assessment_minutes">%1$d분</string>
     <string name="report_assessment_minutes_seconds">%1$d분 %2$d초</string>
-    <string name="report_assessment_pace">목표 페이스 %1$s~%2$s /km</string>
     <string name="report_assessment_reason_short_distance">달린 거리가 300m가 안 됐어요</string>
     <string name="report_assessment_reason_poor_gps">GPS 신호가 약해 기록이 고르지 않았어요</string>
     <string name="report_assessment_reason_permission">달리는 중 위치 권한이 꺼졌어요</string>
@@ -220,6 +209,6 @@
     <string name="report_info_assessment_title">실력 측정은 이렇게 봐요</string>
     <string name="report_info_assessment_1">이동 시간 10분 이상, 거리 300m 이상을 달려야 측정이 인정돼요. 걷기는 멈춤으로 보지 않아요.</string>
     <string name="report_info_assessment_2">GPS 신호가 약한 구간이 절반을 넘거나 달리는 중 위치 권한이 꺼지면 측정이 인정되지 않아요.</string>
-    <string name="report_info_assessment_3">쉬지 않고 달린 시간은 출발부터 처음 20초 넘게 멈춘 때까지예요. 이 시간과 거리로 지금 실력을 가늠해요.</string>
+    <string name="report_info_assessment_3">러닝 시간은 출발부터 처음 20초 넘게 멈춘 때까지예요. 이 시간과 거리로 지금 실력을 가늠해요.</string>
     <string name="report_info_assessment_4">첫 여정 1단계는 이번 기록으로 예상한 실력의 90% 정도로 잡아요. 처음부터 무리하지 않고 단계마다 조금씩 올려요.</string>
 </resources>
