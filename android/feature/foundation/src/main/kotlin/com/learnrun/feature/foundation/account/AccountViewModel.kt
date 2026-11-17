@@ -85,6 +85,25 @@ enum class AvatarProblem {
     FAILED,
 }
 
+/** 프로필 "내 정보" 줄을 누르면 여는 시트. 시트 하나가 칸 하나만 바꾸고 저장한다. */
+enum class ProfileSheet {
+    NICKNAME,
+    WEIGHT,
+    HEIGHT,
+    SEX,
+}
+
+/** 저장을 마친 뒤 한 번 띄우는 토스트. 저장소가 성공을 돌려준 뒤에만 낸다. 실패는 문제 대화상자로 알린다. */
+enum class ProfileNotice {
+    NICKNAME_SAVED,
+    WEIGHT_SAVED,
+    HEIGHT_SAVED,
+    HEIGHT_CLEARED,
+    SEX_SAVED,
+    AVATAR_CHANGED,
+    AVATAR_DELETED,
+}
+
 /** 받은 프로필 사진. 같은 주소면 같은 사진이라 [url]로만 비교한다. */
 class AvatarImage(
     val url: String,
@@ -104,11 +123,13 @@ data class AccountUiState(
     // 입력을 멈춘 뒤 받은 중복 확인 결과와 "한글·영문·숫자만" 안내(019 FR-002·003). 가입 화면과 같다.
     val nicknameCheck: NicknameCheck? = null,
     val nicknameCharsetHint: Boolean = false,
-    val nicknameSaved: Boolean = false,
-    // 개인 정보(체중·키·성별) 입력 칸. 저장 전에는 화면 안 상태다.
+    // 개인 정보(체중·키·성별) 입력 칸. 시트를 열 때 저장된 값으로 다시 채우고, 시트에서 고른 칸만 저장한다.
     val body: ProfileBodyForm = ProfileBodyForm(),
     val bodyErrors: Set<BodyError> = emptySet(),
-    val bodySaved: Boolean = false,
+    // 지금 열린 "내 정보" 시트. 없으면 null.
+    val profileSheet: ProfileSheet? = null,
+    // 저장을 마쳤다는 토스트. 화면이 띄운 뒤 [AccountViewModel.onNoticeShown]으로 지운다.
+    val notice: ProfileNotice? = null,
     // 프로필 사진(019 FR-019). 사진이 없거나 아직 받지 못했으면 null이고 화면은 첫 글자 아바타를 그린다.
     val avatar: AvatarImage? = null,
     val avatarMenu: Boolean = false,
@@ -124,7 +145,19 @@ data class AccountUiState(
     // 초기화를 마쳤다. 화면이 온보딩으로 보낸 뒤 [AccountViewModel.onDataResetHandled]로 지운다.
     val dataResetCompleted: Boolean = false,
     val problem: AccountProblem? = null,
-)
+) {
+    /**
+     * 닉네임 시트의 "저장"을 켤지. 저장된 닉네임과 다르고, 글자 규칙에 맞고, 중복 확인에서 쓸 수 있다고 받았을 때만 켠다.
+     * 지금 내 닉네임의 대소문자만 바꾼 값은 서버에 묻지 않으므로 확인 결과 없이 켠다.
+     */
+    val nicknameSavable: Boolean
+        get() {
+            val saved = account.nickname.orEmpty()
+            val normalized = User.normalizeNickname(nickname)
+            if (normalized == saved || nicknameError != null || User.nicknameViolation(normalized) != null) return false
+            return nicknameCheck == NicknameCheck.AVAILABLE || normalized.equals(saved, ignoreCase = true)
+        }
+}
 
 /**
  * 설정 계정 그룹(T098, FR-002·FR-004): 닉네임 변경, 로그아웃, 계정 삭제, 기록 초기화(US7, FR-030).
@@ -201,22 +234,28 @@ class AccountViewModel(
     fun dismissAvatarMenu() = mutableState.update { it.copy(avatarMenu = false) }
 
     /** 기기에서 정사각형 JPEG로 줄인 사진을 올린다. 실패하면 이유를 알리고 이전 사진을 그대로 둔다. */
-    fun uploadAvatar(jpeg: ByteArray) = avatarAction { avatars.upload(jpeg) }
+    fun uploadAvatar(jpeg: ByteArray) = avatarAction(ProfileNotice.AVATAR_CHANGED) { avatars.upload(jpeg) }
 
-    fun deleteAvatar() = avatarAction { avatars.delete() }
+    fun deleteAvatar() = avatarAction(ProfileNotice.AVATAR_DELETED) { avatars.delete() }
 
     /** 고른 사진을 열거나 줄이지 못했다(지원하지 않는 형식 등). */
     fun onAvatarUnreadable() = mutableState.update { it.copy(avatarMenu = false, avatarProblem = AvatarProblem.UNREADABLE) }
 
     fun dismissAvatarProblem() = mutableState.update { it.copy(avatarProblem = null) }
 
-    private fun avatarAction(block: suspend () -> DomainResult<Unit>) {
+    private fun avatarAction(
+        success: ProfileNotice,
+        block: suspend () -> DomainResult<Unit>,
+    ) {
         if (state.value.avatarBusy) return
         mutableState.update { it.copy(avatarBusy = true, avatarMenu = false, avatarProblem = null) }
         viewModelScope.launch {
             val result = block()
             mutableState.update {
-                it.copy(avatarBusy = false, avatarProblem = (result as? DomainResult.Failure)?.error?.let(::avatarProblemOf))
+                when (result) {
+                    is DomainResult.Success -> it.copy(avatarBusy = false, notice = success)
+                    is DomainResult.Failure -> it.copy(avatarBusy = false, avatarProblem = avatarProblemOf(result.error))
+                }
             }
         }
     }
@@ -229,9 +268,37 @@ class AccountViewModel(
             else -> AvatarProblem.FAILED
         }
 
+    /** "내 정보" 줄을 눌러 시트를 연다. 입력 칸은 늘 저장된 값에서 시작해, 전에 고치다 닫은 값은 버린다. */
+    fun openProfileSheet(sheet: ProfileSheet) {
+        nicknameTracker.cancel()
+        charsetHintJob?.cancel()
+        nicknameEdited = false
+        bodyEdited = false
+        mutableState.update {
+            it.copy(
+                profileSheet = sheet,
+                nickname = it.account.nickname.orEmpty(),
+                nicknameError = null,
+                nicknameCheck = null,
+                nicknameCharsetHint = false,
+                body = it.account.bodyForm(),
+                bodyErrors = emptySet(),
+            )
+        }
+    }
+
+    /** 시트를 닫는다. 저장하지 않은 입력은 다음에 열 때 저장된 값으로 덮는다. */
+    fun dismissProfileSheet() {
+        nicknameTracker.cancel()
+        mutableState.update { it.copy(profileSheet = null) }
+    }
+
+    /** 화면이 토스트를 띄웠다. */
+    fun onNoticeShown() = mutableState.update { it.copy(notice = null) }
+
     fun onNicknameChange(value: String) {
         nicknameEdited = true
-        mutableState.update { it.copy(nickname = value, nicknameError = null, nicknameSaved = false) }
+        mutableState.update { it.copy(nickname = value, nicknameError = null) }
         // 지금 쓰는 닉네임(대소문자만 다른 것 포함)은 내 것이라 묻지 않는다.
         nicknameTracker.onChange(value) {
             it.equals(
@@ -294,7 +361,15 @@ class AccountViewModel(
             when (val result = profiles.patch(ProfilePatch(nickname = Patch.Set(normalized)))) {
                 is DomainResult.Success -> {
                     nicknameEdited = false
-                    mutableState.update { it.copy(nickname = normalized, nicknameSaved = true, nicknameCheck = null) }
+                    mutableState.update {
+                        it.copy(
+                            nickname = normalized,
+                            nicknameCheck = null,
+                            // 저장하는 동안 다른 시트를 열었으면 그 시트는 그대로 둔다.
+                            profileSheet = it.profileSheet.takeUnless { open -> open == ProfileSheet.NICKNAME },
+                            notice = ProfileNotice.NICKNAME_SAVED,
+                        )
+                    }
                 }
 
                 is DomainResult.Failure -> {
@@ -308,30 +383,51 @@ class AccountViewModel(
 
     fun onWeightChange(value: String) = editBody(BodyError.WEIGHT) { it.copy(weightKg = bodyNumberText(value)) }
 
-    /**
-     * 성별은 셋 중 하나를 고른다. 넣지 않은 계정은 "선택 안 함"이 골라진 모양이라(비어 있음과 같다), 저장된 값이 비어 있을 때
-     * "선택 안 함"을 고르면 비운 채로 둔다.
-     */
-    fun onSexChange(value: Sex) =
-        editBody(null) {
-            it.copy(sex = value.takeUnless { sex -> sex == Sex.UNSPECIFIED && state.value.account.sex == null })
-        }
+    /** 성별은 셋 중 하나를 고른다. 넣지 않은 계정(null)은 아무것도 골라지지 않은 모양이고, "선택 안 함"을 고르면 그 값으로 저장한다. */
+    fun onSexChange(value: Sex) = editBody(null) { it.copy(sex = value) }
 
-    /** 저장된 값과 다른 칸만 저장한다. 범위 밖 칸이 있으면 저장하지 않고 그 칸에 오류를 보인다. */
+    /** 체중 휠에서 고른 값을 바로 저장한다. 저장하면 011 체중 기록에 한 건이 남는다(019 FR-018). */
+    fun saveWeight(value: String) {
+        onWeightChange(value)
+        saveBody()
+    }
+
+    /** 키 휠에서 고른 값을 바로 저장한다. 빈 값이면 키를 지운다(001 FR-005a). */
+    fun saveHeight(value: String) {
+        onHeightChange(value)
+        saveBody()
+    }
+
+    /**
+     * 저장된 값과 다른 칸만 저장한다. 시트가 열려 있으면 그 시트의 칸만 저장하고, 범위 밖 칸이 있으면 저장하지 않고 그 칸에 오류를 남긴다.
+     * 저장에 성공하면 시트를 닫고 토스트를 낸다. 바뀐 것이 없으면 저장 없이 시트만 닫는다.
+     */
     fun saveBody() {
         val current = state.value
-        val errors = current.body.errors()
+        // 열린 시트의 칸만 범위를 본다. 다른 칸 값이 범위 밖이어도(예: 예전에 들어온 체중) 이 시트의 저장은 막지 않는다.
+        val sheet = current.profileSheet
+        val errors =
+            current.body
+                .errors()
+                .filter { sheet == null || it == sheet.bodyError() }
+                .toSet()
         if (errors.isNotEmpty()) {
             mutableState.update { it.copy(bodyErrors = errors) }
             return
         }
-        val change = current.body.changeFrom(current.account)
-        if (change.isEmpty) return
+        val change = current.body.changeFrom(current.account).only(current.profileSheet)
+        if (change.isEmpty) {
+            mutableState.update { it.copy(profileSheet = null) }
+            return
+        }
         launchAction {
             when (val result = bodyWriter.save(change)) {
                 is DomainResult.Success -> {
                     bodyEdited = false
-                    mutableState.update { it.copy(bodySaved = true) }
+                    // 저장하는 동안 다른 시트를 열었으면 그 시트는 그대로 둔다.
+                    mutableState.update {
+                        it.copy(profileSheet = it.profileSheet.takeUnless { open -> open == sheet }, notice = change.notice())
+                    }
                 }
 
                 is DomainResult.Failure -> {
@@ -346,7 +442,7 @@ class AccountViewModel(
         edit: (ProfileBodyForm) -> ProfileBodyForm,
     ) {
         bodyEdited = true
-        mutableState.update { it.copy(body = edit(it.body), bodyErrors = it.bodyErrors - setOfNotNull(clears), bodySaved = false) }
+        mutableState.update { it.copy(body = edit(it.body), bodyErrors = it.bodyErrors - setOfNotNull(clears)) }
     }
 
     fun requestLogout() =

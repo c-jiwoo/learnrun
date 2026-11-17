@@ -53,10 +53,10 @@
     <string name="signup_nickname_error_length">닉네임은 2~12자로 정해 주세요</string>
     <string name="signup_nickname_help">한글·영문·숫자 2~12자</string>
     <!-- 019 FR-002·003 닉네임 글자 규칙과 중복 확인. 가입과 프로필이 같이 쓴다. -->
-    <string name="nickname_error_taken">이미 쓰는 닉네임이에요</string>
+    <string name="nickname_error_taken">이미 사용하고 있는 닉네임이에요</string>
     <string name="nickname_charset_hint">한글·영문·숫자만 쓸 수 있어요</string>
-    <string name="nickname_checking">쓸 수 있는지 확인하고 있어요</string>
-    <string name="nickname_available">쓸 수 있는 닉네임이에요</string>
+    <string name="nickname_checking">사용할 수 있는지 확인하고 있어요</string>
+    <string name="nickname_available">사용할 수 있는 닉네임이에요</string>
     <string name="signup_nickname_count">%1$d / %2$d</string>
 
     <string name="signup_birth_title">생년월일을 알려 주세요</string>
@@ -122,8 +122,11 @@
     <!-- 설정 계정 그룹 (FR-002·FR-004, T098) -->
     <string name="profile_title">프로필</string>
     <string name="profile_back">설정으로 돌아가기</string>
-    <string name="profile_place">%1$s · 스테이지 %2$d</string>
-    <string name="profile_body_title">개인 정보</string>
+    <string name="profile_section_info">내 정보</string>
+    <string name="profile_section_account">계정</string>
+    <string name="profile_value_unset">입력해 주세요</string>
+    <!-- 내 정보 줄 값. 68.5 kg, 172 cm -->
+    <string name="profile_body_value">%1$s %2$s</string>
     <string name="profile_avatar_change">프로필 사진 바꾸기</string>
     <string name="profile_avatar_title">프로필 사진</string>
     <string name="profile_avatar_message">다른 사람에게는 보이지 않아요</string>
@@ -139,10 +142,12 @@
     <string name="profile_height">키</string>
     <string name="profile_height_unit">cm</string>
     <string name="profile_body_save">저장</string>
-    <string name="profile_body_saved">개인 정보를 저장했어요</string>
-    <string name="profile_body_help">바꾼 체중은 기록 탭에도 남아요</string>
-    <string name="profile_login_account">로그인 계정</string>
-    <string name="profile_login_provider_google">Google</string>
+    <string name="profile_notice_weight">체중을 저장했어요</string>
+    <string name="profile_notice_height">키를 저장했어요</string>
+    <string name="profile_notice_height_cleared">키를 지웠어요</string>
+    <string name="profile_notice_sex">성별을 저장했어요</string>
+    <string name="profile_notice_avatar_changed">프로필 사진을 바꿨어요</string>
+    <string name="profile_notice_avatar_deleted">프로필 사진을 지웠어요</string>
     <string name="account_nickname_save">저장</string>
     <string name="account_nickname_saved">닉네임을 바꿨어요</string>
     <string name="account_nickname_help">한글·영문·숫자 2~12자</string>
@@ -172,18 +177,29 @@
     <string name="account_delete_step">탈퇴 · %1$d/%2$d</string>
 
     <string name="account_reset_button">기록 초기화</string>
-    <string name="account_reset_step">기록 초기화 · %1$d/%2$d</string>
-    <string name="account_reset_first_title">기록을 처음부터 다시 시작할까요?</string>
-    <string name="account_reset_first_message">지우고 나면 온보딩부터 다시 시작해요</string>
-    <string name="account_reset_deleted_label">지워지는 것</string>
-    <string name="account_reset_deleted_runs">러닝 기록, 스테이지, 측정 결과</string>
-    <string name="account_reset_deleted_rewards">XP, 연속 기록, 주간 가이드</string>
-    <string name="account_reset_deleted_profile">목표, 체중 기록, 알림 설정, AI 피드백</string>
-    <string name="account_reset_kept_label">남는 것</string>
-    <string name="account_reset_kept_account">로그인 계정, 닉네임, 프로필 사진</string>
-    <string name="account_reset_kept_body">생년, 키, 성별, 현재 체중</string>
-    <string name="account_reset_kept_consent">가입할 때 한 동의</string>
-    <string name="account_reset_pending">아직 올라가지 않은 기록 %1$d건도 함께 지워져요</string>
+    <string name="account_reset_step">%1$d/%2$d</string>
+    <string name="account_reset_first_title">기록을 처음부터\n다시 시작할까요?</string>
+    <string name="account_reset_deleted_label">지워져요</string>
+    <string name="account_reset_deleted_runs">러닝 기록</string>
+    <string name="account_reset_deleted_stage">스테이지</string>
+    <string name="account_reset_deleted_measurements">측정 결과</string>
+    <string name="account_reset_deleted_xp">XP</string>
+    <string name="account_reset_deleted_streak">연속 기록</string>
+    <string name="account_reset_deleted_weekly_guide">주간 가이드</string>
+    <string name="account_reset_deleted_goal">목표</string>
+    <string name="account_reset_deleted_weights">체중 기록</string>
+    <string name="account_reset_deleted_notifications">알림 설정</string>
+    <string name="account_reset_deleted_feedback">AI 피드백</string>
+    <string name="account_reset_kept_label">그대로 남아요</string>
+    <string name="account_reset_kept_account">로그인 계정</string>
+    <string name="account_reset_kept_nickname">닉네임</string>
+    <string name="account_reset_kept_avatar">프로필 사진</string>
+    <string name="account_reset_kept_birth_year">생년</string>
+    <string name="account_reset_kept_height">키</string>
+    <string name="account_reset_kept_sex">성별</string>
+    <string name="account_reset_kept_weight">현재 체중</string>
+    <string name="account_reset_kept_consent">가입 동의</string>
+    <string name="account_reset_pending">안 올린 기록 %1$d건도 함께 지워져요</string>
     <string name="account_reset_continue">계속하기</string>
     <string name="account_reset_final_title">정말 초기화할까요?</string>
     <string name="account_reset_fact_undo">지운 기록은 되돌릴 수 없어요</string>
