@@ -347,10 +347,20 @@ private fun MonthCard(
                         stringResource(R.string.album_stat_distance),
                     stringResource(R.string.album_stat_photos_value, album.photoCards) to stringResource(R.string.album_photo),
                 )
-            Row(horizontalArrangement = Arrangement.spacedBy(spacing.sm)) {
+            // 세 칸은 같은 폭으로 나누고, 칸마다 숫자와 설명을 가운데 맞춘다(S15P31E104-672).
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(spacing.sm)) {
                 stats.forEach { (value, label) ->
-                    LearnRunInsetTile(Modifier.weight(1f), contentPadding = PaddingValues(horizontal = spacing.md, vertical = spacing.sm)) {
-                        RecordStat(value, label, valueStyle = LearnRunTheme.typography.numberMedium)
+                    LearnRunInsetTile(
+                        Modifier.weight(1f).testTag("album_stat"),
+                        contentPadding = PaddingValues(horizontal = spacing.md, vertical = spacing.sm),
+                    ) {
+                        RecordStat(
+                            value,
+                            label,
+                            Modifier.fillMaxWidth(),
+                            valueStyle = LearnRunTheme.typography.numberMedium,
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                        )
                     }
                 }
             }

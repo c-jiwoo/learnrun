@@ -11,6 +11,7 @@ import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasTestTag
+import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onAllNodesWithText
@@ -84,6 +85,28 @@ class AlbumScreenTest {
         compose.onNodeWithText("앨범을 불러오고 있어요").assertIsDisplayed()
         compose.runOnIdle { state = state.copy(album = AlbumMonth(month.plusMonths(1), emptyList())) }
         compose.onNodeWithText("달린 기록이 없어요").assertIsDisplayed()
+    }
+
+    @Test fun `달 카드 통계 세 칸은 같은 폭이고 숫자와 설명이 칸 가운데에 있다`() {
+        val cells = (31 downTo 15).map { cell(it) }
+        val state = AlbumState(AlbumSelection(month), AlbumMonth(month, cells, photoCards = 2))
+        compose.setContent { LearnRunTheme { AlbumScreen(state, {}, {}, {}, {}) } }
+
+        val tiles = compose.onAllNodesWithTag("album_stat").fetchSemanticsNodes()
+        assertEquals(3, tiles.size)
+        val widths = tiles.map { it.boundsInRoot.width }
+        widths.forEach { assertEquals(widths.first(), it, 1f) }
+        listOf("17일" to "달린 날", "34.0km" to "총 거리", "2장" to "사진 카드").forEachIndexed { index, (value, label) ->
+            val tileCenter = tiles[index].boundsInRoot.center.x
+            listOf(value, label).forEach { text ->
+                val bounds =
+                    compose
+                        .onNode(hasText(text) and hasAnyAncestor(hasTestTag("album_month")), useUnmergedTree = true)
+                        .fetchSemanticsNode()
+                        .boundsInRoot
+                assertEquals(text, tileCenter, bounds.center.x, 1f)
+            }
+        }
     }
 
     @Test fun `뒤로 키는 공용 위 막대 키이고 달 이동 키는 달 이름 옆에 따로 있으며 끝 달에서 막힌다`() {
