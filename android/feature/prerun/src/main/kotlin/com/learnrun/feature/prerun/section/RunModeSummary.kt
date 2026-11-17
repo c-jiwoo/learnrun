@@ -2,6 +2,7 @@ package com.learnrun.feature.prerun.section
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -11,6 +12,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
@@ -24,6 +26,7 @@ import com.learnrun.core.designsystem.component.LearnRunSegmentOption
 import com.learnrun.core.designsystem.component.LearnRunSegmented
 import com.learnrun.core.designsystem.component.LearnRunSwitch
 import com.learnrun.core.designsystem.component.LearnRunTextLink
+import com.learnrun.core.designsystem.component.ShapedPressIndication
 import com.learnrun.core.designsystem.theme.LearnRunTheme
 import com.learnrun.core.domain.model.PhonePosition
 import com.learnrun.core.domain.model.RunMode
@@ -59,20 +62,27 @@ fun RunModeSummary(
             }.joinToString(" · ")
         if (!summary.expanded) {
             // 접힌 상태: 지난 값 요약 줄 전체를 눌러 펼친다.
-            Row(
-                Modifier.fillMaxWidth().clickable(role = Role.Button, onClick = onToggle).testTag("prerun_mode_summary"),
-                verticalAlignment = Alignment.CenterVertically,
+            // 눌림 물결은 둥근 칸 안에만 그린다. 글자가 칸 끝에 붙어 있어 겹 칸만 자른다(S15P31E104-670).
+            val interaction = remember { MutableInteractionSource() }
+            Box(
+                Modifier
+                    .fillMaxWidth()
+                    .clickable(interaction, indication = null, role = Role.Button, onClick = onToggle)
+                    .testTag("prerun_mode_summary"),
             ) {
-                Column(Modifier.weight(1f)) {
-                    SectionTitle()
-                    Text(
-                        text,
-                        style = LearnRunTheme.typography.bodySmall,
-                        color = colors.textSecondary,
-                        modifier = Modifier.padding(top = spacing.xxs),
-                    )
+                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                    Column(Modifier.weight(1f)) {
+                        SectionTitle()
+                        Text(
+                            text,
+                            style = LearnRunTheme.typography.bodySmall,
+                            color = colors.textSecondary,
+                            modifier = Modifier.padding(top = spacing.xxs),
+                        )
+                    }
+                    Text(stringResource(R.string.start_method_change), style = LearnRunTheme.typography.label, color = colors.primaryText)
                 }
-                Text(stringResource(R.string.start_method_change), style = LearnRunTheme.typography.label, color = colors.primaryText)
+                ShapedPressIndication(interaction, LearnRunTheme.shapes.inset)
             }
             return@LearnRunCard
         }

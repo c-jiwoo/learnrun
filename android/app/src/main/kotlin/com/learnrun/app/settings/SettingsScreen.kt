@@ -3,7 +3,6 @@ package com.learnrun.app.settings
 import android.graphics.BitmapFactory
 import androidx.annotation.DrawableRes
 import androidx.annotation.StringRes
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -30,7 +29,6 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.AnnotatedString
@@ -221,8 +219,9 @@ private fun ProfileCard(
         modifier =
             Modifier
                 .fillMaxWidth()
-                .clickable(role = Role.Button, onClick = onClick)
                 .testTag(SettingsTestTags.item(SettingsItem.PROFILE)),
+        // 눌림 물결이 카드 모양 밖으로 네모나게 번지지 않도록 카드의 onClick을 쓴다(S15P31E104-670).
+        onClick = onClick,
         contentPadding = PaddingValues(start = spacing.sm, end = spacing.lg, top = spacing.sm, bottom = spacing.sm),
     ) {
         Row(horizontalArrangement = Arrangement.spacedBy(spacing.md), verticalAlignment = Alignment.CenterVertically) {

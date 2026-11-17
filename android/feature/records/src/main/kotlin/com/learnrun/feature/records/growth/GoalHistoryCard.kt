@@ -2,7 +2,9 @@ package com.learnrun.feature.records.growth
 
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -17,6 +19,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -32,6 +35,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.tooling.preview.Preview
 import com.learnrun.core.designsystem.component.LearnRunCard
+import com.learnrun.core.designsystem.component.ShapedPressIndication
 import com.learnrun.core.designsystem.theme.LearnRunTheme
 import com.learnrun.core.domain.model.Axis
 import com.learnrun.core.domain.model.Goal
@@ -144,34 +148,42 @@ private fun HistoryRow(
     val openLabel = stringResource(R.string.growth_history_open, phrase.plain)
     val start = dotDate(journey.startedAt.localDate())
     val period = journey.endedAt?.let { stringResource(R.string.growth_history_period, start, dotDate(it.localDate())) } ?: start
-    Row(
+    // 눌림 물결은 둥근 칸 안에만 그린다. 글자가 줄 끝에 붙어 있어 내용 대신 겹 칸만 자른다(S15P31E104-670).
+    val interaction = remember { MutableInteractionSource() }
+    Box(
         modifier
             .fillMaxWidth()
-            .clickable(onClickLabel = openLabel, role = Role.Button) { onOpenPastGoal(journey.id) }
-            .padding(vertical = spacing.md),
-        horizontalArrangement = Arrangement.spacedBy(spacing.sm),
-        verticalAlignment = Alignment.CenterVertically,
+            .clickable(interaction, indication = null, onClickLabel = openLabel, role = Role.Button) { onOpenPastGoal(journey.id) },
     ) {
-        Row(Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically) {
-            Text(phrase.lead, style = typography.label, color = colors.textStrong, maxLines = 1)
-            if (phrase.record != null) {
-                Text(
-                    phrase.record,
-                    Modifier.padding(horizontal = spacing.xxs),
-                    style = typography.numberStat,
-                    color = colors.primaryText,
-                    maxLines = 1,
-                )
-                if (phrase.tail.isNotEmpty()) Text(phrase.tail, style = typography.label, color = colors.textStrong, maxLines = 1)
+        Row(
+            Modifier
+                .fillMaxWidth()
+                .padding(vertical = spacing.md),
+            horizontalArrangement = Arrangement.spacedBy(spacing.sm),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Row(Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically) {
+                Text(phrase.lead, style = typography.label, color = colors.textStrong, maxLines = 1)
+                if (phrase.record != null) {
+                    Text(
+                        phrase.record,
+                        Modifier.padding(horizontal = spacing.xxs),
+                        style = typography.numberStat,
+                        color = colors.primaryText,
+                        maxLines = 1,
+                    )
+                    if (phrase.tail.isNotEmpty()) Text(phrase.tail, style = typography.label, color = colors.textStrong, maxLines = 1)
+                }
             }
+            Text(period, style = typography.numberSmall, color = colors.textSecondary, maxLines = 1)
+            Icon(
+                painterResource(DesignR.drawable.ic_lucide_chevron_right),
+                contentDescription = null,
+                tint = colors.textDisabled,
+                modifier = Modifier.size(LearnRunTheme.sizes.iconSmall),
+            )
         }
-        Text(period, style = typography.numberSmall, color = colors.textSecondary, maxLines = 1)
-        Icon(
-            painterResource(DesignR.drawable.ic_lucide_chevron_right),
-            contentDescription = null,
-            tint = colors.textDisabled,
-            modifier = Modifier.size(LearnRunTheme.sizes.iconSmall),
-        )
+        ShapedPressIndication(interaction, LearnRunTheme.shapes.badge)
     }
 }
 

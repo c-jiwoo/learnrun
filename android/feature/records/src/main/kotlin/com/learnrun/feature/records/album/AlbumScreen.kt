@@ -4,10 +4,13 @@ import android.graphics.BitmapFactory
 import android.util.LruCache
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.Image
+import androidx.compose.foundation.LocalIndication
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.snapping.rememberSnapFlingBehavior
+import androidx.compose.foundation.indication
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -352,11 +355,13 @@ private fun AlbumCell(
             (if (cell.runIds.size > 1) stringResource(R.string.album_cell_runs, cell.runIds.size) else "") +
             (if (cell.isToday) stringResource(R.string.album_cell_today) else "")
     // 칸 하나를 한 번에 읽는다. 안쪽 날짜 알약은 라벨에 이미 있어 다시 읽지 않는다.
+    // 눌림 물결은 칸 네모가 아니라 앞 카드 모양 안에만 그린다(S15P31E104-670).
+    val interaction = remember { MutableInteractionSource() }
     Box(
         Modifier
             .fillMaxWidth()
             .testTag("album_day_${cell.localDate}")
-            .clickable(onClick = onClick)
+            .clickable(interaction, indication = null, onClick = onClick)
             .clearAndSetSemantics { contentDescription = label },
     ) {
         if (cell.runIds.size > 1) {
@@ -378,7 +383,8 @@ private fun AlbumCell(
                 .aspectRatio(CELL_RATIO)
                 .keycap(shape, colors.cardLip, LearnRunTheme.elevation.option)
                 .then(if (cell.isToday) Modifier.border(LearnRunTheme.sizes.selectionBorder, colors.primary.mid, shape) else Modifier)
-                .clip(shape),
+                .clip(shape)
+                .indication(interaction, LocalIndication.current),
         ) {
             AlbumThumbnail(cell, Modifier.fillMaxSize())
             LearnRunStatusPill(
@@ -578,7 +584,8 @@ private fun PickerWheel(
                 Modifier
                     .fillMaxWidth()
                     .height(row)
-                    .clickable { scope.launch { list.animateScrollToItem(index) } }
+                    // 휠 줄은 공용 휠(LearnRunWheelPicker)처럼 눌림 물결 없이 가운데로 굴린다(S15P31E104-670).
+                    .clickable(interactionSource = null, indication = null) { scope.launch { list.animateScrollToItem(index) } }
                     .testTag(tag(value)),
                 horizontalArrangement = Arrangement.spacedBy(spacing.xs, Alignment.CenterHorizontally),
                 verticalAlignment = Alignment.CenterVertically,

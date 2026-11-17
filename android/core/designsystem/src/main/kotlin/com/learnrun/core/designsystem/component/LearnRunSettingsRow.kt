@@ -2,7 +2,9 @@ package com.learnrun.core.designsystem.component
 
 import androidx.annotation.DrawableRes
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.PaddingValues
@@ -15,6 +17,7 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -89,7 +92,8 @@ fun LearnRunSettingsGroupHeader(
 
 /**
  * 설정 카드 안 한 줄. 제목 아래 [description]을, 오른쪽에 [value]와 [trailing](스위치 등)을 둔다.
- * [onClick]이 있으면 줄 전체를 누를 수 있고 오른쪽 끝에 꺾쇠를 보인다. [leading]은 제목 앞 아이콘 키 자리다.
+ * [onClick]이 있으면 줄 전체를 누를 수 있고 오른쪽 끝에 꺾쇠를 보인다([chevron]으로 끌 수 있다). [leading]은 제목 앞 아이콘 키 자리다.
+ * 눌림 물결은 행 둘레를 `inset` 모양으로 둥글게 감싼다.
  */
 @Composable
 fun LearnRunSettingsRow(
@@ -106,46 +110,61 @@ fun LearnRunSettingsRow(
     onClick: (() -> Unit)? = null,
     leading: (@Composable () -> Unit)? = null,
     trailing: (@Composable () -> Unit)? = null,
+    chevron: Boolean = onClick != null,
 ) {
     val colors = LearnRunTheme.colors
     val spacing = LearnRunTheme.spacing
     Column(modifier.fillMaxWidth()) {
         if (divider) HorizontalDivider(color = colors.line)
-        Row(
-            modifier =
-                Modifier
-                    .fillMaxWidth()
-                    .then(if (onClick != null) Modifier.clickable(enabled = enabled, role = Role.Button, onClick = onClick) else Modifier)
-                    .heightIn(min = LearnRunTheme.sizes.settingsRow)
-                    .padding(horizontal = spacing.xxs),
-            horizontalArrangement = Arrangement.spacedBy(spacing.md),
-            verticalAlignment = Alignment.CenterVertically,
+        // 눌림 물결은 둥근 칸 안에만 그린다. 앞 아이콘 키의 lip·그림자는 자르지 않도록 겹 칸만 자른다(S15P31E104-670).
+        val interaction = remember { MutableInteractionSource() }
+        Box(
+            Modifier
+                .fillMaxWidth()
+                .then(
+                    if (onClick != null) {
+                        Modifier.clickable(interaction, indication = null, enabled = enabled, role = Role.Button, onClick = onClick)
+                    } else {
+                        Modifier
+                    },
+                ),
         ) {
-            leading?.invoke()
-            // 원본 `.sr`의 위아래 10px. 글자 상자가 원본 줄 높이보다 커서 여백을 줄여 두 줄 행을 원본 높이(약 60)에 맞춘다.
-            // 여백은 글자 쪽에만 두어 스위치 터치 영역(48)이 줄 높이를 키우지 않게 한다.
-            Column(Modifier.weight(1f).padding(vertical = spacing.sm)) {
-                Text(
-                    text = title,
-                    style = LearnRunTheme.typography.body.let { if (titleBold) it.copy(fontWeight = FontWeight.Bold) else it },
-                    color = if (enabled) titleColor else colors.textDisabled,
-                )
-                if (description != null) {
-                    Text(text = description, style = LearnRunTheme.typography.caption, color = descriptionColor)
+            Row(
+                modifier =
+                    Modifier
+                        .fillMaxWidth()
+                        .heightIn(min = LearnRunTheme.sizes.settingsRow)
+                        .padding(horizontal = spacing.xxs),
+                horizontalArrangement = Arrangement.spacedBy(spacing.md),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                leading?.invoke()
+                // 원본 `.sr`의 위아래 10px. 글자 상자가 원본 줄 높이보다 커서 여백을 줄여 두 줄 행을 원본 높이(약 60)에 맞춘다.
+                // 여백은 글자 쪽에만 두어 스위치 터치 영역(48)이 줄 높이를 키우지 않게 한다.
+                Column(Modifier.weight(1f).padding(vertical = spacing.sm)) {
+                    Text(
+                        text = title,
+                        style = LearnRunTheme.typography.body.let { if (titleBold) it.copy(fontWeight = FontWeight.Bold) else it },
+                        color = if (enabled) titleColor else colors.textDisabled,
+                    )
+                    if (description != null) {
+                        Text(text = description, style = LearnRunTheme.typography.caption, color = descriptionColor)
+                    }
+                }
+                if (value != null) {
+                    Text(text = value, style = LearnRunTheme.typography.labelSmall, color = valueColor)
+                }
+                trailing?.invoke()
+                if (chevron) {
+                    Icon(
+                        painter = painterResource(R.drawable.ic_lucide_chevron_right),
+                        contentDescription = null,
+                        tint = colors.textSecondary,
+                        modifier = Modifier.size(LearnRunTheme.sizes.icon),
+                    )
                 }
             }
-            if (value != null) {
-                Text(text = value, style = LearnRunTheme.typography.labelSmall, color = valueColor)
-            }
-            trailing?.invoke()
-            if (onClick != null) {
-                Icon(
-                    painter = painterResource(R.drawable.ic_lucide_chevron_right),
-                    contentDescription = null,
-                    tint = colors.textSecondary,
-                    modifier = Modifier.size(LearnRunTheme.sizes.icon),
-                )
-            }
+            if (onClick != null) ShapedPressIndication(interaction, LearnRunTheme.shapes.inset)
         }
     }
 }
@@ -166,6 +185,24 @@ private fun LearnRunSettingsGroupPreview() {
                     trailing = { LearnRunSwitch(checked = true, onCheckedChange = {}) },
                 )
             }
+        }
+    }
+}
+
+@Preview(name = "동작 행 · 꺾쇠 없음")
+@Composable
+private fun LearnRunSettingsRowActionPreview() {
+    PreviewScreen {
+        LearnRunSettingsCard {
+            LearnRunSettingsRow("내 정보", onClick = {})
+            LearnRunSettingsRow(
+                "로그아웃",
+                titleColor = LearnRunTheme.colors.cautionText,
+                divider = true,
+                onClick = {},
+                chevron = false,
+                leading = { SettingsKey(R.drawable.ic_lucide_bell, SettingsKeyTone.ORANGE) },
+            )
         }
     }
 }

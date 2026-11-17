@@ -3,6 +3,7 @@ package com.learnrun.feature.records.distance
 import androidx.annotation.StringRes
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -39,6 +40,7 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.repeatOnLifecycle
 import com.learnrun.core.designsystem.component.LearnRunCard
 import com.learnrun.core.designsystem.component.LearnRunTextButton
+import com.learnrun.core.designsystem.component.ShapedPressIndication
 import com.learnrun.core.designsystem.component.animatorDurationScale
 import com.learnrun.core.designsystem.theme.LearnRunTheme
 import com.learnrun.core.domain.records.ComparisonCategory
@@ -169,30 +171,37 @@ private fun DistanceContent(
     // 이번 방문 조회가 오기 전(남겨 둔 카드)에는 연출을 시작하지 않으므로 알리지도 않는다.
     LaunchedEffect(scene, onEntryStart, canEnter) { if (canEnter) onEntryStart() }
     val spacing = LearnRunTheme.spacing
-    Column(
+    // 눌림 물결은 문구 영역 네모가 아니라 둥근 칸 안에만 그린다. 제목 글자가 모서리에 붙어 있어 겹 칸만 자른다(S15P31E104-670).
+    val interaction = remember { MutableInteractionSource() }
+    Box(
         Modifier
             .fillMaxWidth()
             .testTag("records_cumulative_distance_tap")
-            .clickable(enabled = !empty, onClickLabel = stringResource(R.string.distance_tap_label)) {
+            .clickable(interaction, indication = null, enabled = !empty, onClickLabel = stringResource(R.string.distance_tap_label)) {
                 scene.onCardTap()
                 onRotate()
             },
-        verticalArrangement = Arrangement.spacedBy(spacing.sm),
     ) {
-        RecordsCardTitle(stringResource(R.string.distance_title))
-        if (empty) {
-            RecordsMessage(stringResource(R.string.distance_empty_guide))
-        } else {
-            Text(
-                withSmallUnit(
-                    stringResource(R.string.distance_total_unit, totalKmText(scene.displayMeters)),
-                    LearnRunTheme.typography.title,
-                ),
-                style = LearnRunTheme.typography.numberLarge,
-                color = LearnRunTheme.colors.textPrimary,
-            )
-            PhraseReel(scene)
+        Column(
+            Modifier.fillMaxWidth(),
+            verticalArrangement = Arrangement.spacedBy(spacing.sm),
+        ) {
+            RecordsCardTitle(stringResource(R.string.distance_title))
+            if (empty) {
+                RecordsMessage(stringResource(R.string.distance_empty_guide))
+            } else {
+                Text(
+                    withSmallUnit(
+                        stringResource(R.string.distance_total_unit, totalKmText(scene.displayMeters)),
+                        LearnRunTheme.typography.title,
+                    ),
+                    style = LearnRunTheme.typography.numberLarge,
+                    color = LearnRunTheme.colors.textPrimary,
+                )
+                PhraseReel(scene)
+            }
         }
+        if (!empty) ShapedPressIndication(interaction, LearnRunTheme.shapes.inset)
     }
     DistanceScene(scene, sceneTexts(), reduced, Modifier.padding(top = spacing.sm), onShown, canEnter)
 }
