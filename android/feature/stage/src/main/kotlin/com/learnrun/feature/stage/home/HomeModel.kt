@@ -241,3 +241,62 @@ internal fun Modifier.numberLine(style: TextStyle): Modifier {
     val height = with(LocalDensity.current) { style.lineHeight.toDp() }
     return height(height).wrapContentHeight(unbounded = true)
 }
+
+/** 내 목표 카드의 비교 기준. 늘리기·거리 버티기는 거리, 줄이기는 기록, 시간 버티기는 시간을 비교한다. */
+internal enum class GoalMetric { DISTANCE, RECORD, DURATION }
+
+/**
+ * 홈 아래 내 목표 카드 값(FR-004, 2026-11-17). [goal]은 여정 목표(늘리기·줄이기는 프로필 최종 목표와 같다)이고,
+ * [now]·[remaining]은 지금 단계 목표와 여정 목표를 [metric] 기준으로 비교한 값이다. 비교할 값이 없으면 셋 다 null이다.
+ */
+internal data class JourneyGoalProgress(
+    val goal: Goal,
+    val kind: JourneyKind,
+    val current: Int,
+    val stageCount: Int,
+    val metric: GoalMetric?,
+    val now: Double?,
+    val remaining: Double?,
+) {
+    val remainingStages: Int get() = (stageCount - current).coerceAtLeast(0)
+
+    // 단계마다 늘어나는 양이 같지 않아 진행 막대는 거리·기록 비율이 아니라 단계 수로 채운다.
+    val fraction: Float get() = if (stageCount > 0) (current.toFloat() / stageCount).coerceIn(0f, 1f) else 0f
+}
+
+/** 여정이 없는 stage-1.x 사다리이거나 여정 마지막 단계를 깨 다음 목표를 기다리면 카드를 두지 않는다. */
+internal fun TodayRunPlan.journeyGoalProgress(): JourneyGoalProgress? {
+    val journey = journey ?: return null
+    if (maxReached()) return null
+    val stageGoal = maintenance?.goal ?: return null
+    val target = journey.journeyGoal
+    val metric =
+        when {
+            journey.kind == JourneyKind.REDUCE -> GoalMetric.RECORD
+            journey.kind == JourneyKind.HOLD && target.axis == Axis.DURATION -> GoalMetric.DURATION
+            else -> GoalMetric.DISTANCE
+        }
+    val (now, goal) =
+        when (metric) {
+            GoalMetric.DISTANCE -> stageGoal.distanceMeters to target.distanceMeters
+            GoalMetric.RECORD -> stageGoal.targetTimeMs?.toDouble() to target.targetTimeMs?.toDouble()
+            GoalMetric.DURATION -> stageGoal.durationMs?.toDouble() to target.durationMs?.toDouble()
+        }
+    val compared = now != null && goal != null
+    val remaining =
+        if (now != null && goal != null) {
+            // 줄이기는 지금 기록에서 목표 기록까지 줄일 시간, 나머지는 목표까지 더할 양이다.
+            (if (metric == GoalMetric.RECORD) now - goal else goal - now).coerceAtLeast(0.0)
+        } else {
+            null
+        }
+    return JourneyGoalProgress(
+        goal = target,
+        kind = journey.kind,
+        current = current(),
+        stageCount = journey.stageCount,
+        metric = metric.takeIf { compared },
+        now = now.takeIf { compared },
+        remaining = remaining,
+    )
+}
