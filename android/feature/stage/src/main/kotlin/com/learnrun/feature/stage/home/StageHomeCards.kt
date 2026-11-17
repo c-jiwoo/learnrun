@@ -22,6 +22,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
@@ -31,6 +32,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.layout.boundsInWindow
 import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
@@ -420,6 +422,9 @@ internal fun ColumnScope.LockedStageBody(
  * 홈 아래 안내 자리의 내 목표 카드(FR-004, 2026-11-17). 여정 목표, 단계 수로 채운 진행 막대,
  * 지금 단계 목표·목표까지 남은 양·남은 단계를 보인다. 오른쪽 위 키로 접으면 머리 줄만 남고 같은 키로 다시 편다.
  * 접어도 카드가 남아 따로 복원 아이콘을 두지 않는다(S15P31E104-653).
+ *
+ * [onArrivalHeights]는 접었을 때와 폈을 때 다 끝난 카드 높이(px)다. 접기·펴기 애니메이션 중 높이 대신 이 값으로
+ * 섬 띠를 정해 다른 안내 카드처럼 섬이 카드와 함께 움직인다(S15P31E104-663).
  */
 @Composable
 internal fun JourneyGoalCard(
@@ -427,82 +432,102 @@ internal fun JourneyGoalCard(
     expanded: Boolean,
     onToggle: () -> Unit,
     modifier: Modifier = Modifier,
+    onArrivalHeights: (collapsed: Int, expanded: Int) -> Unit = { _, _ -> },
 ) {
     val spacing = LearnRunTheme.spacing
     val colors = LearnRunTheme.colors
     val goalText = stageGoalText(progress.goal, progress.kind)
     val description = stringResource(R.string.stage_home_goal_description, goalText, progress.stageCount, progress.current)
+    // 카드 높이 = 테두리(바깥 - 안쪽 내용) + 머리 줄 + 펼친 내용. 펼친 내용은 애니메이션 중에도 전체 높이로 잰다.
+    var outerHeight by remember { mutableIntStateOf(0) }
+    var innerHeight by remember { mutableIntStateOf(0) }
+    var headerHeight by remember { mutableIntStateOf(0) }
+    var detailsHeight by remember { mutableIntStateOf(0) }
+    val collapsedHeight = outerHeight - innerHeight + headerHeight
+    val currentOnArrival by rememberUpdatedState(onArrivalHeights)
+    LaunchedEffect(collapsedHeight, detailsHeight, headerHeight) {
+        if (headerHeight > 0) currentOnArrival(collapsedHeight, collapsedHeight + detailsHeight)
+    }
     LearnRunCard(
-        modifier = modifier.fillMaxWidth().semantics { contentDescription = description },
+        modifier =
+            modifier
+                .fillMaxWidth()
+                .onSizeChanged { outerHeight = it.height }
+                .semantics { contentDescription = description },
         contentPadding = PaddingValues(start = spacing.lg, end = spacing.lg, top = spacing.md, bottom = spacing.section),
     ) {
-        Box(Modifier.fillMaxWidth()) {
-            Row(
-                modifier = Modifier.padding(end = LearnRunTheme.sizes.iconKey + spacing.sm),
-                horizontalArrangement = Arrangement.spacedBy(spacing.md),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                LearnRunIconTile(
-                    icon = DesignR.drawable.ic_lucide_flag,
-                    colors = IconTileColors(colors.primary, colors.primaryLip),
-                    size = LearnRunTheme.sizes.iconKey,
-                    shape = LearnRunTheme.shapes.iconKey,
-                )
-                Column(verticalArrangement = Arrangement.spacedBy(spacing.xxs)) {
-                    Text(
-                        stringResource(R.string.stage_home_goal_cap),
-                        color = colors.textSecondary,
-                        style = LearnRunTheme.typography.labelSmall,
-                    )
-                    Text(
-                        goalText,
-                        color = colors.textPrimary,
-                        style = LearnRunTheme.typography.title,
-                        modifier = Modifier.testTag("stage_home_goal_text"),
-                    )
-                }
-            }
-            LearnRunSmallRoundIconButton(
-                icon = if (expanded) DesignR.drawable.ic_lucide_minus else DesignR.drawable.ic_lucide_plus,
-                contentDescription = stringResource(if (expanded) R.string.stage_home_goal_collapse else R.string.stage_home_goal_expand),
-                onClick = onToggle,
-                modifier = Modifier.align(Alignment.CenterEnd).testTag("stage_home_goal_toggle"),
-            )
-        }
-        val motion = LearnRunTheme.motion
-        AnimatedVisibility(
-            visible = expanded,
-            enter = expandVertically(motion.enter.tween(), expandFrom = Alignment.Top) + fadeIn(motion.enter.tween()),
-            exit = shrinkVertically(motion.exit.tween(), shrinkTowards = Alignment.Top) + fadeOut(motion.exit.tween()),
-        ) {
-            Column {
-                LearnRunProgressBar(progress = progress.fraction, modifier = Modifier.fillMaxWidth().padding(top = spacing.md))
+        Column(Modifier.fillMaxWidth().onSizeChanged { innerHeight = it.height }) {
+            Box(Modifier.fillMaxWidth().onSizeChanged { headerHeight = it.height }) {
                 Row(
-                    modifier = Modifier.fillMaxWidth().padding(top = spacing.md),
-                    horizontalArrangement = Arrangement.spacedBy(spacing.sm),
+                    modifier = Modifier.padding(end = LearnRunTheme.sizes.iconKey + spacing.sm),
+                    horizontalArrangement = Arrangement.spacedBy(spacing.md),
+                    verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    val now = progress.now
-                    val remaining = progress.remaining
-                    val metric = progress.metric
-                    if (now != null && remaining != null && metric != null) {
-                        GoalTile(stringResource(R.string.stage_home_goal_now), goalAmount(metric, now), Modifier.weight(1f))
-                        GoalTile(
-                            stringResource(
-                                when (metric) {
-                                    GoalMetric.DISTANCE -> R.string.stage_home_goal_left_distance
-                                    GoalMetric.RECORD -> R.string.stage_home_goal_left_record
-                                    GoalMetric.DURATION -> R.string.stage_home_goal_left_duration
-                                },
-                            ),
-                            goalAmount(metric, remaining),
-                            Modifier.weight(1f).testTag("stage_home_goal_remaining"),
+                    LearnRunIconTile(
+                        icon = DesignR.drawable.ic_lucide_flag,
+                        colors = IconTileColors(colors.primary, colors.primaryLip),
+                        size = LearnRunTheme.sizes.iconKey,
+                        shape = LearnRunTheme.shapes.iconKey,
+                    )
+                    Column(verticalArrangement = Arrangement.spacedBy(spacing.xxs)) {
+                        Text(
+                            stringResource(R.string.stage_home_goal_cap),
+                            color = colors.textSecondary,
+                            style = LearnRunTheme.typography.labelSmall,
+                        )
+                        Text(
+                            goalText,
+                            color = colors.textPrimary,
+                            style = LearnRunTheme.typography.title,
+                            modifier = Modifier.testTag("stage_home_goal_text"),
                         )
                     }
-                    GoalTile(
-                        stringResource(R.string.stage_home_goal_left_stages),
-                        stringResource(R.string.stage_home_goal_stages, progress.remainingStages),
-                        Modifier.weight(1f).testTag("stage_home_goal_stages"),
-                    )
+                }
+                LearnRunSmallRoundIconButton(
+                    icon = if (expanded) DesignR.drawable.ic_lucide_minus else DesignR.drawable.ic_lucide_plus,
+                    contentDescription =
+                        stringResource(
+                            if (expanded) R.string.stage_home_goal_collapse else R.string.stage_home_goal_expand,
+                        ),
+                    onClick = onToggle,
+                    modifier = Modifier.align(Alignment.CenterEnd).testTag("stage_home_goal_toggle"),
+                )
+            }
+            val motion = LearnRunTheme.motion
+            AnimatedVisibility(
+                visible = expanded,
+                enter = expandVertically(motion.enter.tween(), expandFrom = Alignment.Top) + fadeIn(motion.enter.tween()),
+                exit = shrinkVertically(motion.exit.tween(), shrinkTowards = Alignment.Top) + fadeOut(motion.exit.tween()),
+            ) {
+                Column(Modifier.onSizeChanged { detailsHeight = it.height }) {
+                    LearnRunProgressBar(progress = progress.fraction, modifier = Modifier.fillMaxWidth().padding(top = spacing.md))
+                    Row(
+                        modifier = Modifier.fillMaxWidth().padding(top = spacing.md),
+                        horizontalArrangement = Arrangement.spacedBy(spacing.sm),
+                    ) {
+                        val now = progress.now
+                        val remaining = progress.remaining
+                        val metric = progress.metric
+                        if (now != null && remaining != null && metric != null) {
+                            GoalTile(stringResource(R.string.stage_home_goal_now), goalAmount(metric, now), Modifier.weight(1f))
+                            GoalTile(
+                                stringResource(
+                                    when (metric) {
+                                        GoalMetric.DISTANCE -> R.string.stage_home_goal_left_distance
+                                        GoalMetric.RECORD -> R.string.stage_home_goal_left_record
+                                        GoalMetric.DURATION -> R.string.stage_home_goal_left_duration
+                                    },
+                                ),
+                                goalAmount(metric, remaining),
+                                Modifier.weight(1f).testTag("stage_home_goal_remaining"),
+                            )
+                        }
+                        GoalTile(
+                            stringResource(R.string.stage_home_goal_left_stages),
+                            stringResource(R.string.stage_home_goal_stages, progress.remainingStages),
+                            Modifier.weight(1f).testTag("stage_home_goal_stages"),
+                        )
+                    }
                 }
             }
         }

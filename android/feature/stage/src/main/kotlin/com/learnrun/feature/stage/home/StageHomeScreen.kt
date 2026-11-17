@@ -293,7 +293,9 @@ private fun HomeScene(
     var lowerHeight by remember { mutableIntStateOf(0) }
     var cardHeight by remember { mutableIntStateOf(0) }
     var extraHeight by remember { mutableIntStateOf(0) }
-    var goalHeight by remember { mutableIntStateOf(0) }
+    // 내 목표 카드의 접었을 때·폈을 때 도착 높이. 섬 띠는 애니메이션 중 높이가 아니라 이 값으로 정한다.
+    var goalCollapsedHeight by remember { mutableIntStateOf(0) }
+    var goalExpandedHeight by remember { mutableIntStateOf(0) }
     var goalExpanded by rememberSaveable { mutableStateOf(true) }
     // 내 목표 카드(FR-004, 2026-11-17). 여정이 없거나 다음 목표를 기다리면 null이다.
     val goalProgress = remember(plan) { plan.journeyGoalProgress() }
@@ -368,7 +370,16 @@ private fun HomeScene(
             val guideHeight =
                 with(density) {
                     guideStackHeight(
-                        listOf(lowerHeight, if (cardShown) cardHeight else 0, extraHeight, goalHeight),
+                        listOf(
+                            lowerHeight,
+                            if (cardShown) cardHeight else 0,
+                            extraHeight,
+                            when {
+                                goalProgress == null -> 0
+                                goalExpanded -> goalExpandedHeight
+                                else -> goalCollapsedHeight
+                            },
+                        ),
                         spacing.md.roundToPx(),
                     ).toDp()
                 }
@@ -417,8 +428,8 @@ private fun HomeScene(
                 // 고른 섬은 XP·연속 헤더 바로 아래로 올린다. 헤더를 아직 못 쟀으면 제자리에 둔다.
                 selectedTop = if (headerHeight > 0) topPadding + with(density) { headerHeight.toDp() } + spacing.md else Dp.Unspecified,
                 shift = shift,
-                // 안내를 접으면 섬이 아래로 내려가며 커지고, 펴면 작아지며 올라간다(S15P31E104-663).
-                morphKey = cardMinimized,
+                // 안내 카드나 내 목표 카드를 접으면 섬이 아래로 내려가며 커지고, 펴면 작아지며 올라간다(S15P31E104-663).
+                morphKey = cardMinimized to goalExpanded,
                 contentDescription = stringResource(R.string.stage_home_islands_description, zones.forStage(center).name, center),
                 onNodeClick = { role -> onStageTap(center + roleOffset(role)) },
                 nodeModifier = { role -> Modifier.testTag(nodeTag(center + roleOffset(role), current)) },
@@ -541,12 +552,16 @@ private fun HomeScene(
                 // 012 카드는 없을 때 아무것도 그리지 않는다. 높이가 0인 칸은 GuideStack이 간격 없이 건너뛴다.
                 Box(Modifier.onSizeChanged { extraHeight = it.height }) { bottomCardContent?.invoke() }
                 // 내 목표 카드는 다른 안내 아래, 하단 메뉴 바로 위에 늘 둔다.
-                Box(Modifier.onSizeChanged { goalHeight = it.height }) {
+                Box {
                     goalProgress?.let { progress ->
                         JourneyGoalCard(
                             progress = progress,
                             expanded = goalExpanded,
                             onToggle = { goalExpanded = !goalExpanded },
+                            onArrivalHeights = { collapsed, expanded ->
+                                goalCollapsedHeight = collapsed
+                                goalExpandedHeight = expanded
+                            },
                             modifier = Modifier.testTag("stage_home_goal_card").staggeredEnter(entrance, ENTER_GOAL),
                         )
                     }
