@@ -296,6 +296,12 @@ private fun HomeScene(
     var lowerHeight by remember { mutableIntStateOf(0) }
     var cardHeight by remember { mutableIntStateOf(0) }
     var extraHeight by remember { mutableIntStateOf(0) }
+    // 내 목표 카드의 접었을 때·폈을 때 도착 높이. 섬 띠는 애니메이션 중 높이가 아니라 이 값으로 정한다.
+    var goalCollapsedHeight by remember { mutableIntStateOf(0) }
+    var goalExpandedHeight by remember { mutableIntStateOf(0) }
+    var goalExpanded by rememberSaveable { mutableStateOf(true) }
+    // 내 목표 카드(FR-004, 2026-11-17). 여정이 없거나 다음 목표를 기다리면 null이다.
+    val goalProgress = remember(plan) { plan.journeyGoalProgress() }
     var headerHeight by remember { mutableIntStateOf(0) }
     // 시트가 닫히는 동안에도 내용을 그리도록 마지막 단계를 남긴다.
     var lastSheet by remember { mutableIntStateOf(current) }
@@ -370,7 +376,19 @@ private fun HomeScene(
             // 안내 칸이 다 펼쳐지거나 접힌 뒤의 높이. 접기·펴기를 누른 순간 도착 높이로 섬 띠를 정해 섬이 카드와 함께 움직인다.
             val guideHeight =
                 with(density) {
-                    guideStackHeight(listOf(lowerHeight, if (cardShown) cardHeight else 0, extraHeight), spacing.md.roundToPx()).toDp()
+                    guideStackHeight(
+                        listOf(
+                            lowerHeight,
+                            if (cardShown) cardHeight else 0,
+                            extraHeight,
+                            when {
+                                goalProgress == null -> 0
+                                goalExpanded -> goalExpandedHeight
+                                else -> goalCollapsedHeight
+                            },
+                        ),
+                        spacing.md.roundToPx(),
+                    ).toDp()
                 }
             val bottomBlock =
                 when {
@@ -417,8 +435,8 @@ private fun HomeScene(
                 // 고른 섬은 XP·연속 헤더 바로 아래로 올린다. 헤더를 아직 못 쟀으면 제자리에 둔다.
                 selectedTop = if (headerHeight > 0) topPadding + with(density) { headerHeight.toDp() } + spacing.md else Dp.Unspecified,
                 shift = shift,
-                // 안내를 접으면 섬이 아래로 내려가며 커지고, 펴면 작아지며 올라간다(S15P31E104-663).
-                morphKey = cardMinimized,
+                // 안내 카드나 내 목표 카드를 접으면 섬이 아래로 내려가며 커지고, 펴면 작아지며 올라간다(S15P31E104-663).
+                morphKey = cardMinimized to goalExpanded,
                 contentDescription = stringResource(R.string.stage_home_islands_description, zones.forStage(center).name, center),
                 onNodeClick = { role -> onStageTap(center + roleOffset(role)) },
                 nodeModifier = { role -> Modifier.testTag(nodeTag(center + roleOffset(role), current)) },
@@ -551,6 +569,21 @@ private fun HomeScene(
                 Box(Modifier.onSizeChanged { extraHeight = it.height }.staggeredEnter(entrance, ENTER_EXTRA)) {
                     bottomCardContent?.invoke()
                 }
+                // 내 목표 카드는 다른 안내 아래, 하단 메뉴 바로 위에 늘 둔다.
+                Box {
+                    goalProgress?.let { progress ->
+                        JourneyGoalCard(
+                            progress = progress,
+                            expanded = goalExpanded,
+                            onToggle = { goalExpanded = !goalExpanded },
+                            onArrivalHeights = { collapsed, expanded ->
+                                goalCollapsedHeight = collapsed
+                                goalExpandedHeight = expanded
+                            },
+                            modifier = Modifier.testTag("stage_home_goal_card").staggeredEnter(entrance, ENTER_GOAL),
+                        )
+                    }
+                }
             }
 
             AnimatedVisibility(
@@ -626,13 +659,14 @@ internal fun guideStackHeight(
     return shown.sum() + gap * (shown.size - 1).coerceAtLeast(0)
 }
 
-// 홈을 열 때 올라오는 순서. 위에서부터 XP·연속 줄, 요약 카드, 오프라인 배너, 섬 장면, 아래 안내 카드(접었으면 펴기 버튼), 012 카드 순이다.
+// 홈을 열 때 올라오는 순서. 위에서부터 XP·연속 줄, 요약 카드, 오프라인 배너, 섬 장면, 아래 안내 카드(접었으면 펴기 버튼), 012 카드, 내 목표 카드 순이다.
 private const val ENTER_HEADER = 0
 private const val ENTER_SUMMARY = 1
 private const val ENTER_OFFLINE = 2
 private const val ENTER_ISLANDS = 3
 private const val ENTER_CARD = 4
 private const val ENTER_EXTRA = 5
+private const val ENTER_GOAL = 6
 
 // 하늘길 방향(다음 단계 쪽, 오른쪽 위)의 단위 벡터. 끝에서 넘쳐 끌 때 장면을 이 반대 방향으로 민다.
 private const val PATH_X = 0.8f
