@@ -145,6 +145,34 @@ class HomeModelTest {
     }
 
     @Test
+    fun `거리 버티기 여정은 이어 달릴 거리 차이를 낸다`() {
+        val progress =
+            journeyPlan(
+                JourneyKind.HOLD,
+                journeyGoal = Goal(axis = Axis.DISTANCE, distanceMeters = 5_000.0),
+                currentGoal = Goal(axis = Axis.DISTANCE, distanceMeters = 2_000.0),
+            ).journeyGoalProgress()!!
+
+        assertEquals(GoalMetric.DISTANCE, progress.metric)
+        assertEquals(3_000.0, progress.remaining)
+    }
+
+    @Test
+    fun `줄이기 여정에 지금 기록이 없으면 비교 값을 두지 않는다`() {
+        val fixed = Goal(axis = Axis.DISTANCE, distanceMeters = 10_000.0)
+        val progress =
+            journeyPlan(
+                JourneyKind.REDUCE,
+                journeyGoal = fixed.copy(targetTimeMs = Duration.ofMinutes(60).toMillis()),
+                currentGoal = fixed,
+            ).journeyGoalProgress()!!
+
+        assertNull(progress.metric)
+        assertNull(progress.remaining)
+        assertEquals(12, progress.remainingStages)
+    }
+
+    @Test
     fun `비교할 값이 없으면 남은 단계만 남기고 목표를 넘은 값은 0으로 둔다`() {
         val missing =
             journeyPlan(
