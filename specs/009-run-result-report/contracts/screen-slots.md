@@ -31,12 +31,12 @@
 
 ### `AI_FEEDBACK` — 010
 
-`AiFeedbackSlot(state: HIDDEN | CONSENT_OFF | WAITING | READY | EXPIRED, sentences: List<String>, feedbackId: Id?, helpful: Boolean = false)`.
+`AiFeedbackSlot(state: HIDDEN | CONSENT_OFF | WAITING | READY | EXPIRED, sentences: List<String>, feedbackId: Id?, helpful: Boolean = false)`. `helpful`은 2026-11-17 "도움이 됐어요" 버튼 삭제로 화면에서 쓰지 않는다.
 
 - `HIDDEN`: 무효 측정 등 피드백 대상이 아닌 기록. 블록을 그리지 않는다.
 - `CONSENT_OFF`: 미동의·철회·새 문구 재동의 대기. 문장 대신 010 `AiFeedbackConsentNotice`와 설정 > 개인정보·동의 링크를 보여 준다. app이 `ResultScreenSlots.aiFeedbackConsentNotice`로 연결해 feature 간 의존은 만들지 않는다. 진입·문장 노출 반응과 polling은 생성하지 않는다. 안내는 지금 AI 피드백 동의가 꺼져 있을 때만 보이고, 설정에서 동의를 켜고 돌아오면 `HIDDEN`으로 접는다. 그 run에는 소급 요청이 없다(010 FR-019). 기다리는 중 미동의가 되면 polling을 바로 멈춘다. 운영자 감춤·실패 등은 기존 `EXPIRED`로 접고 이 안내를 표시하지 않는다.
-- `WAITING`: 요청 후 15초 이내. `READY`와 같은 카드·고정 높이 안에 대기 표시를 둔다. 010 계약의 최대 2문장·각 60자와 반응 버튼을 현재 화면 폭·글꼴 배율로 측정해 자리를 확보한다. 실제 문장 수·길이에 따라 높이를 바꾸지 않는다. 드문 줄바꿈 초과는 카드 안에서 스크롤한다. 크기·간격은 DESIGN.md를 따른다.
-- `READY`: 1~2문장. 반응 버튼("도움이 됐어요")은 010이 이 자리 안에 둔다. 저장된 `helpful=true`이면 버튼을 비활성화한다. 009 ViewModel은 `AiFeedbackSource.markHelpful(runId)`로 010 저장소에 전달하며, 저장 실패는 재시도 안내로 알린다.
+- `WAITING`: 요청 후 15초 이내. `READY`와 같은 카드·고정 높이 안에 대기 표시를 둔다. 010 계약의 최대 2문장·각 60자를 현재 화면 폭·글꼴 배율로 측정해 자리를 확보한다(2026-11-17 반응 버튼 삭제로 높이 기준에서 뺐다). 실제 문장 수·길이에 따라 높이를 바꾸지 않는다. 드문 줄바꿈 초과는 카드 안에서 스크롤한다. 크기·간격은 DESIGN.md를 따른다.
+- `READY`: 1~2문장. (2026-11-17 폐기: 반응 버튼을 결과 화면과 상세 모드에서 없앴다. 아래 문장은 이력이다.) 반응 버튼("도움이 됐어요")은 010이 이 자리 안에 둔다. 저장된 `helpful=true`이면 버튼을 비활성화한다. 009 ViewModel은 `AiFeedbackSource.markHelpful(runId)`로 010 저장소에 전달하며, 저장 실패는 재시도 안내로 알린다.
 - `EXPIRED`: 15초가 지났다. 결과 화면에서는 접고, 늦게 온 문장은 011 상세에서만 보인다(010 FR-014).
 
 010 `FeedbackAiSource`가 `FeedbackRepository.observe(runId)`를 이 모델로 바꾸고, 009는 공용 `AiFeedbackSource.observe(runId)`를 관찰한다. 기본 source의 `markHelpful`는 실패를 반환하며, 저장소가 없는 상태를 성공으로 처리하지 않는다.
