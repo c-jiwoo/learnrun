@@ -1,21 +1,17 @@
 package com.learnrun.feature.report.sections
 
-import androidx.compose.animation.core.Animatable
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -50,6 +46,7 @@ object ResultSectionTestTags {
     const val FATIGUE = "report_section_fatigue"
     const val FATIGUE_HEART_RATE = "report_section_fatigue_heart_rate"
     const val AI_FEEDBACK = "report_section_ai_feedback"
+    const val AI_WAITING = "report_section_ai_waiting"
     const val XP = "report_section_xp"
 }
 
@@ -83,44 +80,37 @@ fun FatigueSlotSection(
 }
 
 /**
- * 010 AI 피드백("코치 한마디"). 대기는 세 칸 최대 높이로 자리를 잡고, 완료는 그 높이 안에서 내용 높이로 줄인다(018 T116). HIDDEN·EXPIRED는 접는다.
- * 대기는 작은 대기 표시, 완료는 018 세 칸("잘한 점 → 아쉬운 점 → 다음엔")이다. 세 칸이 없는 010 문장형 결과는 칸 이름 없이 문장만 그린다(018 FR-008).
+ * 010 AI 피드백("코치 한마디"). 대기와 완료를 같은 모양·같은 크기의 카드로 그려 문장이 들어와도 화면이 출렁이지 않게 한다(2026-11-16 사용자 후속 의견).
+ * 대기는 제목 아래 줄에 "코치 한마디를 쓰고 있어요"를, 완료는 같은 자리에 "AI가 기록을 읽고 썼어요"를 두고, 본문 칸은 둘 다 세 칸 최대 높이로 고정한다.
+ * HIDDEN·EXPIRED는 접는다. 완료는 018 세 칸("잘한 점 → 아쉬운 점 → 다음엔")이다. 세 칸이 없는 010 문장형 결과는 칸 이름 없이 문장만 그린다(018 FR-008).
  */
 @Composable
 fun AiFeedbackSlotSection(
     slot: AiFeedbackSlot?,
     modifier: Modifier = Modifier,
 ) {
-    // 이 화면에서 대기 자리를 본 뒤 완료되면 대기 높이에서 내용 높이로 줄인다. 처음부터 완료면 바로 내용 높이로 그린다.
-    val waited = remember { mutableStateOf(false) }
     when (slot?.state) {
         null, AiFeedbackState.HIDDEN, AiFeedbackState.EXPIRED, AiFeedbackState.CONSENT_OFF -> {
             return
         }
 
         AiFeedbackState.WAITING -> {
+            // 아직 AI가 쓴 글이 없어 출처 문구 자리에 대기 문구를 두고, 본문 칸은 완료 카드와 같은 크기의 빈 흰 칸으로 잡는다.
             LearnRunAiReportPanel(
                 modifier = modifier.testTag(ResultSectionTestTags.AI_FEEDBACK),
                 title = stringResource(R.string.report_coach_ai),
-                icon = DesignR.drawable.ic_lucide_clock,
-                caption = stringResource(R.string.report_ai_caption),
+                icon = DesignR.drawable.ic_lucide_activity,
+                caption = stringResource(R.string.report_ai_waiting),
             ) {
-                LaunchedEffect(Unit) { waited.value = true }
                 FixedAiFeedbackContent {
                     Box(
                         Modifier
-                            .fillMaxSize()
+                            .fillMaxWidth()
+                            .fillMaxHeight()
                             .clip(LearnRunTheme.shapes.badge)
                             .background(LearnRunTheme.colors.surface)
-                            .padding(LearnRunTheme.spacing.md),
-                        contentAlignment = Alignment.CenterStart,
-                    ) {
-                        Text(
-                            text = stringResource(R.string.report_ai_waiting),
-                            style = LearnRunTheme.typography.bodySmall,
-                            color = LearnRunTheme.colors.textSecondary,
-                        )
-                    }
+                            .testTag(ResultSectionTestTags.AI_WAITING),
+                    )
                 }
             }
         }
@@ -132,7 +122,7 @@ fun AiFeedbackSlotSection(
                 icon = DesignR.drawable.ic_lucide_activity,
                 caption = stringResource(R.string.report_ai_caption),
             ) {
-                FixedAiFeedbackContent(fitContent = true, shrinkFromReserved = waited.value) {
+                FixedAiFeedbackContent {
                     Column(
                         modifier = Modifier.fillMaxWidth().verticalScroll(rememberScrollState()),
                         verticalArrangement = Arrangement.spacedBy(LearnRunTheme.spacing.sm),
@@ -169,26 +159,15 @@ private fun AiReportSections(sections: ReportSections) {
 
 /**
  * 018 세 칸(칸 이름 3개 + 칸당 90자 본문 3개)을 먼저 측정해 최대 높이를 정한다(018 research R3). 예약용 내용은 배치하지 않는다.
- * 대기([fitContent]=false)는 이 높이를 그대로 쓰고, 완료([fitContent]=true)는 이 높이 안에서 내용 높이만 쓴다(018 T116). 그래서 완료로 바뀔 때
- * 카드는 커지지 않고, 아래 항목은 위로만 움직인다. [shrinkFromReserved]면 최대 높이에서 내용 높이로 애니메이션으로 줄인다.
+ * 대기와 완료 모두 이 높이로 고정해 문장이 들어와도 카드 크기가 바뀌지 않는다(2026-11-16 사용자 후속 의견, 018 T116의 줄이기를 바꿈).
  * 기준 본문은 공백 없는 90자다. 한국어는 음절 사이에서도 줄을 바꾸므로 띄어 쓴 90자는 이보다 줄이 늘지 않는다
  * (`ResultSectionsTest`가 좁은 화면·큰 글씨에서 띄어 쓴 세 칸이 카드 안에 다 들어가는지 확인한다). 010 문장형(최대 2문장·각 60자)도 이 높이 안에 들어간다.
- * 화면 폭·글꼴 배율이 같으면 실제 문장 길이와 무관하게 높이가 같고, 폭·배율이 바뀌면 다시 잰다. 그래도 넘치는 내용은 높이를 바꾸지 않고 안에서 스크롤한다.
+ * 폭·배율이 바뀌면 다시 잰다. 그래도 넘치는 내용은 최대 높이를 넘지 않고 안에서 스크롤한다.
  * SubcomposeLayout은 intrinsic 측정을 지원하지 않으므로 `IntrinsicSize`를 쓰는 부모 안에 넣지 않는다.
  */
 @Composable
-private fun FixedAiFeedbackContent(
-    fitContent: Boolean = false,
-    shrinkFromReserved: Boolean = false,
-    content: @Composable () -> Unit,
-) {
+private fun FixedAiFeedbackContent(content: @Composable () -> Unit) {
     val spacing = LearnRunTheme.spacing
-    val shrink = LearnRunTheme.motion.medium
-    // 0이면 최대 높이, 1이면 내용 높이.
-    val progress = remember { Animatable(if (fitContent && shrinkFromReserved) 0f else 1f) }
-    if (fitContent) {
-        LaunchedEffect(Unit) { progress.animateTo(1f, shrink.tween()) }
-    }
     SubcomposeLayout(Modifier.fillMaxWidth()) { constraints ->
         val reserved =
             subcompose("reservation") {
@@ -197,13 +176,8 @@ private fun FixedAiFeedbackContent(
                 }
             }.single().measure(constraints.copy(minHeight = 0, maxHeight = Constraints.Infinity))
         val height = constraints.constrainHeight(reserved.height)
-        if (!fitContent) {
-            val visible = subcompose("content", content).single().measure(constraints.copy(minHeight = height, maxHeight = height))
-            return@SubcomposeLayout layout(visible.width, height) { visible.placeRelative(0, 0) }
-        }
-        val visible = subcompose("content", content).single().measure(constraints.copy(minHeight = 0, maxHeight = height))
-        val shown = (height + (visible.height - height) * progress.value).toInt()
-        layout(visible.width, shown) { visible.placeRelative(0, 0) }
+        val visible = subcompose("content", content).single().measure(constraints.copy(minHeight = height, maxHeight = height))
+        layout(visible.width, height) { visible.placeRelative(0, 0) }
     }
 }
 

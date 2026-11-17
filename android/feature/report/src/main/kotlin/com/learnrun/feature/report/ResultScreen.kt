@@ -729,7 +729,8 @@ private fun PaceFlowBlock(
     val model = state.paceFlow ?: return
     LearnRunCard(modifier = Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(LearnRunTheme.spacing.sm)) {
         LearnRunInfoCardTitle(title = stringResource(R.string.report_pace_flow_title), onInfo = onInfo)
-        state.paceFlowLine?.let { line ->
+        // "목표 페이스를 N% 유지했어요"는 판정 카드의 "목표 페이스 유지 N%"와 같은 말이라 두지 않는다(2026-11-16).
+        state.paceFlowLine?.takeIf { it.kind != PaceFlowLine.Kind.KEPT }?.let { line ->
             Text(paceFlowText(line), style = LearnRunTheme.typography.body, color = LearnRunTheme.colors.textPrimary)
         }
         PaceFlowChart(model)

@@ -18,9 +18,11 @@ import com.learnrun.core.domain.common.DomainError
 import com.learnrun.core.domain.prerun.PreRunValidator
 import com.learnrun.core.domain.prerun.model.GpsStatus
 import com.learnrun.core.domain.prerun.model.PermissionCardKind
+import com.learnrun.core.domain.prerun.model.PreRunCheckIn
 import com.learnrun.core.domain.prerun.model.PreRunPrimaryAction
 import com.learnrun.core.domain.prerun.model.PreRunScreenMode
 import com.learnrun.core.domain.prerun.model.PreRunState
+import com.learnrun.feature.prerun.section.GpsStartBarTags
 import org.junit.Assert.assertEquals
 import org.junit.Rule
 import org.junit.Test
@@ -137,7 +139,42 @@ class GpsStartBarTest {
             composeRule.onNodeWithText("위치가 꺼져 있어요").performScrollTo().assertIsDisplayed()
             composeRule.onNodeWithText("켜기").performScrollTo().performClick()
             assertEquals(PermissionCardKind.LOCATION_OFF, resolved)
+            // 아래 카드가 원인과 해결을 함께 보여 줘 지도 태그 "위치 꺼짐"은 두지 않는다(2026-11-16).
+            composeRule.onNodeWithText("위치 꺼짐").assertDoesNotExist()
         }
         assertEquals(2, backs)
+    }
+
+    // 2026-11-16: 몸 상태를 고르기 전 잠긴 시작 키를 누르면 아무 반응이 없었다.
+    @Test
+    fun `몸 상태를 고르기 전 잠긴 시작 키를 누르면 먼저 고르라고 잠깐 알린다`() {
+        state = state.copy(gps = GpsStatus.READY, primaryAction = PreRunPrimaryAction.Start(false))
+        show()
+        composeRule.onNodeWithTag(GpsStartBarTags.CHECK_IN_FIRST).assertDoesNotExist()
+
+        composeRule
+            .onNodeWithTag(PreRunTestTags.PRIMARY_ACTION)
+            .performScrollTo()
+            .assertIsNotEnabled()
+            .performClick()
+
+        composeRule.onNodeWithText("몸 상태를 먼저 골라 주세요").assertExists()
+        assertEquals(0, starts)
+        composeRule.mainClock.advanceTimeBy(3_000)
+        composeRule.onNodeWithTag(GpsStartBarTags.CHECK_IN_FIRST).assertDoesNotExist()
+    }
+
+    @Test
+    fun `몸 상태를 고른 뒤 다른 이유로 잠긴 시작 키는 몸 상태 안내를 띄우지 않는다`() {
+        state =
+            state.copy(
+                gps = GpsStatus.SEARCHING,
+                primaryAction = PreRunPrimaryAction.Start(false),
+                checkIn = PreRunCheckIn(pain = false, painAreas = emptySet(), fatigue = 2),
+            )
+        show()
+        composeRule.onNodeWithTag(PreRunTestTags.PRIMARY_ACTION).performScrollTo().performClick()
+        composeRule.onNodeWithTag(GpsStartBarTags.CHECK_IN_FIRST).assertDoesNotExist()
+        assertEquals(0, starts)
     }
 }

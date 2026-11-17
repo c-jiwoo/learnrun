@@ -88,6 +88,7 @@ internal fun StageJourneyScreen(
                 stageCount = stageCount,
                 maxReached = plan.maxReached(),
                 pickText = stringResource(R.string.stage_home_pick_today),
+                pickStage = recommendedStage(plan),
                 contentDescription =
                     stringResource(R.string.stage_journey_description, stageCount, LearnRunTheme.zones.forStage(current).name, current),
                 onNodeClick = onStageTap,
@@ -129,20 +130,13 @@ internal fun StageJourneyScreen(
                     lip = false,
                     modifier = Modifier.testTag("stage_journey_back"),
                 )
-                Column(Modifier.weight(1f)) {
-                    Text(
-                        stringResource(R.string.stage_journey_title),
-                        color = colors.textPrimary,
-                        style = LearnRunTheme.typography.headline,
-                        modifier = Modifier.semantics { heading() },
-                    )
-                    Text(
-                        stringResource(R.string.stage_journey_subtitle, stageCount),
-                        color = colors.textSecondary,
-                        style = LearnRunTheme.typography.micro,
-                        maxLines = 1,
-                    )
-                }
+                // 스테이지 수는 오른쪽 "N / 스테이지 30"이 알려 부제는 두지 않는다(2026-11-16).
+                Text(
+                    stringResource(R.string.stage_journey_title),
+                    color = colors.textPrimary,
+                    style = LearnRunTheme.typography.headline,
+                    modifier = Modifier.weight(1f).semantics { heading() },
+                )
                 Row(verticalAlignment = Alignment.Bottom) {
                     Text(
                         stringResource(R.string.stage_journey_count, current),

@@ -141,4 +141,21 @@ class ActiveRunSessionHolderTest {
         holder.consumeFinished(assessment)
         assertFalse(holder.isFinishedAssessment(assessment))
     }
+
+    // 006 FR-044: 쉬는 시간 제한으로 끝나 저장하지 않은 run은 홈 안내를 "30초 넘게 멈춰 끝났어요"로 고를 수 있게 남긴다.
+    @Test
+    fun `쉬는 시간 제한으로 버린 run은 안내를 보내기 전까지 그 사실을 남긴다`() {
+        val holder = ActiveRunSessionHolder()
+        val rest = Id(UUID.fromString("00000000-0000-4000-8000-000000000044"))
+        val user = Id(UUID.fromString("00000000-0000-4000-8000-000000000045"))
+
+        holder.markDiscarded(rest, restTimeout = true)
+        assertTrue(holder.isRestTimeoutDiscard(rest))
+        holder.consumeDiscarded(rest)
+        assertFalse(holder.isRestTimeoutDiscard(rest))
+
+        holder.markDiscarded(user)
+        assertEquals(user, holder.discardedRun.value)
+        assertFalse(holder.isRestTimeoutDiscard(user))
+    }
 }

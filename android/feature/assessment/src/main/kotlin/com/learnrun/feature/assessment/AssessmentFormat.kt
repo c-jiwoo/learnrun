@@ -25,17 +25,6 @@ internal object AssessmentFormat {
     }
 }
 
-/** 여정 종류 이름(늘리기·줄이기·버티기). 004 홈과 같은 말을 쓴다. */
-@Composable
-internal fun journeyKindText(kind: JourneyKind): String =
-    stringResource(
-        when (kind) {
-            JourneyKind.EXTEND -> R.string.assessment_journey_kind_extend
-            JourneyKind.REDUCE -> R.string.assessment_journey_kind_reduce
-            JourneyKind.HOLD -> R.string.assessment_journey_kind_hold
-        },
-    )
-
 /**
  * 여정 단계 목표 글. 004 홈과 같이 늘리기 "30분 동안 3.97km", 줄이기 "10km 75분 59초", 버티기 "쉬지 않고 9분"으로 쓴다.
  * 값이 하나뿐이면(고정값·최종 목표) 그 값만 쓴다.

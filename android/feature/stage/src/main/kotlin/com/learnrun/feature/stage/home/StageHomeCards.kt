@@ -43,6 +43,8 @@ import com.learnrun.core.designsystem.component.LearnRunStatusPillTone
 import com.learnrun.core.designsystem.component.LearnRunTextKeyRow
 import com.learnrun.core.designsystem.component.diorama.WeekFlags
 import com.learnrun.core.designsystem.component.diorama.ZoneEmblem
+import com.learnrun.core.designsystem.format.copulaEnding
+import com.learnrun.core.designsystem.format.subjectParticle
 import com.learnrun.core.designsystem.theme.LearnRunTheme
 import com.learnrun.core.domain.stage.model.TodayRunPlan
 import com.learnrun.feature.stage.R
@@ -113,10 +115,11 @@ internal fun HomeStatusCard(
     val completed = requireNotNull(plan.completedRuns)
     val frequency = requireNotNull(plan.weeklyFrequency)
     val goal = plan.goalText(requireNotNull(plan.maintenance).goal)
+    // 첫 여정 카드는 "+10 XP" 알약만 둔다. 측정을 마쳤다는 말은 제목과 겹친다(2026-11-16).
     val (cap, tone) =
         when (kind) {
             HomeCardKind.FIRST -> {
-                stringResource(R.string.stage_home_card_first_cap) to LearnRunStatusPillTone.BLUE
+                null to LearnRunStatusPillTone.BLUE
             }
 
             HomeCardKind.WEEK_DONE -> {
@@ -156,7 +159,7 @@ internal fun HomeStatusCard(
     val body =
         when (kind) {
             HomeCardKind.FIRST -> {
-                stringResource(R.string.stage_home_card_first_body, zoneName, current, goal)
+                stringResource(R.string.stage_home_card_first_body, current)
             }
 
             HomeCardKind.WEEK_DONE -> {
@@ -177,7 +180,7 @@ internal fun HomeStatusCard(
                     R.string.stage_home_card_zone_body,
                     zoneName,
                     STAGES_PER_ZONE,
-                    nextZone + if (hasFinalConsonant(nextZone)) "이에요" else "예요",
+                    nextZone + copulaEnding(nextZone),
                     stageGoalText(step.amount),
                     stringResource(if (step.shrinks) R.string.stage_home_card_zone_shrink else R.string.stage_home_card_zone_grow),
                 )
@@ -186,7 +189,7 @@ internal fun HomeStatusCard(
             HomeCardKind.SUMMIT -> {
                 val top = zoneLastStage(zone)
                 val topGoal = plan.goalText(plan.goalFor(top))
-                stringResource(R.string.stage_home_card_summit_body, top, topGoal + if (hasFinalConsonant(topGoal)) "이" else "가")
+                stringResource(R.string.stage_home_card_summit_body, top, topGoal + subjectParticle(topGoal))
             }
         }
     LearnRunCard(
@@ -195,7 +198,7 @@ internal fun HomeStatusCard(
     ) {
         Box(Modifier.fillMaxWidth()) {
             Row(horizontalArrangement = Arrangement.spacedBy(spacing.xs), verticalAlignment = Alignment.CenterVertically) {
-                LearnRunStatusPill(cap, tone = tone)
+                if (cap != null) LearnRunStatusPill(cap, tone = tone)
                 if (kind == HomeCardKind.FIRST) {
                     LearnRunStatusPill(
                         stringResource(R.string.stage_home_card_xp, HomeDemo.FIRST_MEASUREMENT_XP),
@@ -273,7 +276,7 @@ internal fun HomeStatusCard(
     }
 }
 
-/** 지난 지형 · 지금 지형 · 다음 지형 엠블럼. */
+/** 지난 지형 · 지금 지형 · 다음 지형 엠블럼. 이름표는 지형 이름만 두고 지금 지형은 크기와 색으로 구분한다(2026-11-16). */
 @Composable
 private fun ZoneSteps(
     zone: Int,
@@ -283,15 +286,9 @@ private fun ZoneSteps(
     val zones = LearnRunTheme.zones.all
     val items =
         listOfNotNull(
-            (zone - 1).takeIf { it >= 0 }?.let { Triple(it, stringResource(R.string.stage_home_card_zone_passed, zones[it].name), false) },
-            Triple(zone, stringResource(R.string.stage_home_card_zone_now, zones[zone].name), true),
-            (zone + 1).takeIf { it <= zones.lastIndex }?.let {
-                Triple(
-                    it,
-                    stringResource(R.string.stage_home_card_zone_next, zones[it].name),
-                    false,
-                )
-            },
+            (zone - 1).takeIf { it >= 0 }?.let { Triple(it, zones[it].name, false) },
+            Triple(zone, zones[zone].name, true),
+            (zone + 1).takeIf { it <= zones.lastIndex }?.let { Triple(it, zones[it].name, false) },
         )
     Row(
         modifier = modifier.fillMaxWidth(),
@@ -344,8 +341,13 @@ internal fun OfflineBanner(
     LearnRunNoticeBanner(
         icon = DesignR.drawable.ic_lucide_wifi_off,
         title = stringResource(R.string.stage_home_offline_title),
-        badge = stringResource(R.string.stage_home_offline_pending, pending).takeIf { pending > 0 },
-        body = stringResource(R.string.stage_home_offline_body),
+        // 올릴 기록이 있으면 개수와 올리는 때를 한 줄로 쓴다(2026-11-16).
+        body =
+            if (pending > 0) {
+                stringResource(R.string.stage_home_offline_pending, pending)
+            } else {
+                stringResource(R.string.stage_home_offline_body)
+            },
         dismissDescription = stringResource(R.string.stage_home_card_close),
         onDismiss = onDismiss,
         modifier = modifier,

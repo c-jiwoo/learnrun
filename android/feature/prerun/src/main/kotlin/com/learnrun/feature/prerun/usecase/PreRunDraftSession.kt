@@ -165,17 +165,6 @@ class PreRunDraftSession(
             }
         }
 
-    /** 이 초안에서 강풍 안내를 처음 띄울 때만 true다. 보인 시각을 남겨 재요청·재진입 뒤에도 다시 띄우지 않는다(FR-024). */
-    suspend fun markWindNotice(): DomainResult<Boolean> =
-        mutex.withLock {
-            val current = mutableDraft.value ?: return@withLock validationFailure(ValidationCodes.REQUIRED, "draft")
-            if (current.windNoticeShownAt != null) return@withLock DomainResult.Success(false)
-            when (val saved = store(current.copy(windNoticeShownAt = clock.now(), updatedAt = clock.now()))) {
-                is DomainResult.Failure -> saved
-                is DomainResult.Success -> DomainResult.Success(true)
-            }
-        }
-
     suspend fun leave(): DomainResult<Unit> =
         mutex.withLock {
             val result = repository.discardOnExit()
