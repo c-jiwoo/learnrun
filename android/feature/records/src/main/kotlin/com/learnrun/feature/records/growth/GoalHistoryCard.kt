@@ -107,7 +107,7 @@ private fun bestPhrase(
     val goal = goalChipValue(axis, journey.fixedGoal)
     val record = recordText(best)
     return when {
-        // 버티기 여정은 여정 목표와 최고로 이어 달린 값만 쓴다("30분 목표 28:10").
+        // 버티기 여정은 여정 목표와 최고로 이어 달린 값만 쓴다("30분 러닝 33:23").
         best.metric == GrowthMetric.CONTINUOUS_TIME || best.metric == GrowthMetric.CONTINUOUS_DISTANCE -> {
             BestPhrase(stringResource(R.string.growth_history_goal_lead, goal), record)
         }

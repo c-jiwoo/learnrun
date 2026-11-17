@@ -30,6 +30,7 @@ import com.learnrun.core.designsystem.theme.LearnRunTheme
 import com.learnrun.core.domain.model.Axis
 import com.learnrun.core.domain.model.Goal
 import com.learnrun.core.domain.model.Id
+import com.learnrun.core.domain.model.PaceRange
 import com.learnrun.core.domain.model.run.JudgementStatus
 import com.learnrun.core.domain.model.stage.JourneyKind
 import com.learnrun.core.domain.records.GrowthBodySignals
@@ -521,6 +522,29 @@ class GrowthScreenTest {
     }
 
     @Test
+    fun `hold stage 1 goal reads like the other journeys with the stage pace`() {
+        val pace = PaceRange(500.0, 530.0)
+        val time = holdView(Axis.DURATION, GrowthMetric.CONTINUOUS_TIME, emptyList())
+        show(time.copy(startGoal = GrowthStartGoal(1, Goal(Axis.DURATION, durationMs = 540_000), pace)))
+        // 늘리기 "30분 동안 4.15km"처럼 9분과 1단계 페이스 가운데로 낸 거리 하나만 둔다.
+        textIn("growth_first_goal", "9분 동안").assertExists()
+        textIn("growth_first_goal", "1.05").assertExists()
+        textIn("growth_first_goal", "약", substring = true).assertDoesNotExist()
+    }
+
+    @Test
+    fun `distance hold stage 1 goal reads like reduce with the stage pace`() {
+        val pace = PaceRange(500.0, 530.0)
+        val distance = holdView(Axis.RECORD, GrowthMetric.CONTINUOUS_DISTANCE, emptyList())
+        show(distance.copy(startGoal = GrowthStartGoal(1, Goal(Axis.DISTANCE, distanceMeters = 1_100.0), pace)))
+        // 줄이기 "5km를 43:53 안에"처럼 1.1km와 페이스 가운데로 낸 시간 하나만 둔다.
+        textIn("growth_compare", "거리 변화").assertExists()
+        textIn("growth_first_goal", "1.1km를").assertExists()
+        textIn("growth_first_goal", "9:26").assertExists()
+        textIn("growth_first_goal", "안에").assertExists()
+    }
+
+    @Test
     fun `ended hold journey shows its goal and longest continuous value in past goals`() {
         val hold =
             GrowthJourney(
@@ -538,7 +562,7 @@ class GrowthScreenTest {
                 journeyBests = mapOf(DURATION_JOURNEY to GrowthJourneyBest(GrowthMetric.CONTINUOUS_TIME, 1_690_000.0)),
             ),
         )
-        textIn("growth_history_row_0", "30분 목표").assertExists()
+        textIn("growth_history_row_0", "30분 러닝").assertExists()
         textIn("growth_history_row_0", "28:10").assertExists()
     }
 
@@ -560,7 +584,7 @@ class GrowthScreenTest {
                 journeyBests = mapOf(DURATION_JOURNEY to GrowthJourneyBest(GrowthMetric.CONTINUOUS_DISTANCE, 4_820.0)),
             ),
         )
-        textIn("growth_history_row_0", "5km 목표").assertExists()
+        textIn("growth_history_row_0", "5km 러닝").assertExists()
         textIn("growth_history_row_0", "4.82km").assertExists()
     }
 

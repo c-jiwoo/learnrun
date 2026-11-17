@@ -24,6 +24,7 @@ import com.learnrun.core.designsystem.component.LearnRunCard
 import com.learnrun.core.designsystem.component.LearnRunStatusPill
 import com.learnrun.core.designsystem.component.LearnRunStatusPillTone
 import com.learnrun.core.designsystem.theme.LearnRunTheme
+import com.learnrun.core.domain.model.Goal
 import com.learnrun.core.domain.records.GrowthMetric
 import com.learnrun.core.domain.records.GrowthPoint
 import com.learnrun.core.domain.records.GrowthStartGoal
@@ -279,12 +280,13 @@ private fun FirstGoal(
 
 @Composable
 private fun FirstGoalValue(
-    metric: GrowthMetric,
+    goalMetric: GrowthMetric,
     start: GrowthStartGoal,
 ) {
     val colors = LearnRunTheme.colors
     val typography = LearnRunTheme.typography
-    val goal = start.goal
+    // 버티기는 늘리기·줄이기와 같은 모양으로 보인다: "9분 동안 1.05km", "1.1km를 9:21 안에".
+    val (metric, goal) = shownGoal(goalMetric, start)
     Row(horizontalArrangement = Arrangement.spacedBy(LearnRunTheme.spacing.sm)) {
         val label = Modifier.alignByBaseline()
         when (metric) {
@@ -326,6 +328,32 @@ private fun FirstGoalValue(
             }
         }
     }
+}
+
+/**
+ * 버티기 1단계 목표에 저장된 시간(거리) 하나와 목표 페이스 범위의 가운데로 늘리기·줄이기 목표 모양을 만든다.
+ * 스테이지 탭이 같은 목표에 보이는 예상 거리·시간과 같은 계산이다. 페이스가 없으면 저장된 목표 그대로다.
+ */
+private fun shownGoal(
+    metric: GrowthMetric,
+    start: GrowthStartGoal,
+): Pair<GrowthMetric, Goal> {
+    val goal = start.goal
+    val pace = start.holdPace ?: return metric to goal
+    val secondsPerKm = (pace.fastSecPerKm + pace.slowSecPerKm) / 2
+    return when (metric) {
+        GrowthMetric.CONTINUOUS_TIME -> {
+            goal.durationMs?.let { GrowthMetric.FIXED_TIME_DISTANCE to goal.copy(distanceMeters = it / secondsPerKm) }
+        }
+
+        GrowthMetric.CONTINUOUS_DISTANCE -> {
+            goal.distanceMeters?.let { GrowthMetric.RECORD_ACTUAL to goal.copy(targetTimeMs = (it * secondsPerKm).roundToLong()) }
+        }
+
+        else -> {
+            null
+        }
+    } ?: (metric to goal)
 }
 
 @Composable

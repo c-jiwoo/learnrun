@@ -3,6 +3,7 @@ package com.learnrun.core.domain.records
 import com.learnrun.core.domain.model.Axis
 import com.learnrun.core.domain.model.Goal
 import com.learnrun.core.domain.model.Id
+import com.learnrun.core.domain.model.PaceRange
 import com.learnrun.core.domain.model.run.GoalSnapshot
 import com.learnrun.core.domain.model.run.Judgement
 import com.learnrun.core.domain.model.run.JudgementStatus
@@ -455,9 +456,14 @@ data class GrowthJourney(
     val endedAt: Instant?,
 )
 
+/**
+ * 첫 스테이지 목표. [holdPace]는 버티기 여정의 목표 페이스 범위다. 버티기는 모든 단계가 1단계 범위를 그대로 쓰므로(004 FR-007)
+ * 지금 스테이지의 범위가 곧 1단계 범위다. 다른 여정은 null이다.
+ */
 data class GrowthStartGoal(
     val stageNumber: Int,
     val goal: Goal,
+    val holdPace: PaceRange? = null,
 )
 
 /** 한 달의 평균. 페이스는 이동 시간 합 ÷ 거리 합, 케이던스는 유효 시간 가중 평균이다([SevenDaySummaryCalculator]). */

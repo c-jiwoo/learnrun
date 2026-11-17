@@ -158,7 +158,10 @@ class GrowthSeriesBuilder {
             availableFixedDurationsMs = fixedDurations,
             journeyKinds = journeys.associate { it.id to it.kind },
             journeys = journeys.associate { it.id to GrowthJourney(it.id, it.kind, it.axis, it.fixedGoal, it.startedAt, it.endedAt) },
-            startGoal = stage?.let { GrowthStartGoal(it.firstStageNumber, it.firstStageGoal) },
+            startGoal =
+                stage?.let {
+                    GrowthStartGoal(it.firstStageNumber, it.firstStageGoal, it.targetPace.takeIf { _ -> it.journeyKind == JourneyKind.HOLD })
+                },
             journeyBests = journeyBests(points),
         )
     }
