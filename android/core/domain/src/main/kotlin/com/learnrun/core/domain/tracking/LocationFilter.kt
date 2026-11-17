@@ -49,7 +49,7 @@ object Geo {
  * 1. elapsedRealtime이 직전 점 이하 → 버림
  * 2. 정확도 > 20m → 경로 점으로는 저장하되 거리에서 뺌
  * 3. 직전 채택 점 대비 속도 > 10m/s → 버림
- * 4. 멈춘 상태에서 이동량이 정확도 반경 안이면 거리 0(제자리 흔들림)
+ * 4. 멈춘 상태(위치가 제자리에 머무는 중 포함)이거나 Doppler 속도가 느릴 때 이동량이 정확도 반경 안이면 거리 0(제자리 흔들림)
  *
  * 채택할 점이 10초 넘게 없거나(첫 점 전에는 [begin] 시각부터) 정확도 나쁜 점이 10초 넘게 이어지면 그 시작 시각부터 신호 불량이다.
  * 좋은 점이 연속 3개 들어오면 닫는다. 끊긴 사이 거리는 메우지 않는다.
@@ -107,6 +107,7 @@ class LocationFilter(
     /** 위치가 오지 않는 동안 신호 불량을 연다. */
     fun tick(nowNanos: Long): SignalEvent? = openLostIfLate(nowNanos)
 
+    /** [stopped]는 멈춤이거나 위치가 제자리에 머무는 중([MotionDetector.holdingStill])인지다. */
     fun accept(
         fix: LocationFix,
         stopped: Boolean = false,

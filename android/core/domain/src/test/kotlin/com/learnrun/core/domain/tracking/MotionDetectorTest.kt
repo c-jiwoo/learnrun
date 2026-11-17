@@ -87,17 +87,19 @@ class MotionDetectorTest {
     }
 
     @Test
-    fun `1에서 1_5kmh로 아주 천천히 걸으며 최근 5초에 3보 이상이면 멈춤으로 보지 않는다`() {
-        // T186: 걷기 보호는 속도 중앙값이 1km/h 이상일 때만 쓴다. 0.35m/s는 1.26km/h다.
+    fun `걸음이 잡혀도 속도 중앙값이 1_5kmh 아래로 5초면 멈춤이다`() {
+        // T234: 걸음은 멈춤을 막지 않는다. 0.35m/s(1.26km/h)로 걸음과 함께 움직여도 걸음이 없을 때와 같은 15초에 멈춘다.
         val speeds = List(10) { run } + List(15) { 0.35 }
         val results = feed(MotionDetector(), speeds) { 60.0 }
 
-        assertTrue(results.none { it.stopped })
+        val stop = results.indexOfFirst { it.transition is Transition.Stopped }
+        assertEquals(15, stop)
+        assertEquals(Transition.Stopped(11_000), results[stop].transition)
     }
 
     @Test
     fun `속도 중앙값이 1kmh 미만이면 걸음이 잡혀도 멈춤이다`() {
-        // T186: 제자리에서 휴대폰을 흔들면 걸음만 잡히고 속도는 거의 없다. 걷기 보호를 쓰지 않아 걸음이 없을 때와 같은 15초에 멈춘다.
+        // T186: 제자리에서 휴대폰을 흔들면 걸음만 잡히고 속도는 거의 없다. 걸음이 없을 때와 같은 15초에 멈춘다.
         val speeds = List(10) { run } + List(15) { still }
         val results = feed(MotionDetector(), speeds) { 120.0 }
 
@@ -214,5 +216,96 @@ class MotionDetectorTest {
         assertEquals(1, results.count { it.transition is Transition.Resumed })
         val stoppedMs = results.last().totalStoppedMs
         assertTrue(stoppedMs in 28_000L..31_000L, "멈춘 시간 $stoppedMs")
+    }
+
+    // ---------- 위치 멈춤(T234) ----------
+
+    // 서 있는 동안 위치 흔들림(m). 정확도 8m 안에서 앞뒤로 1.5m까지 흔들린다.
+    private val sway = listOf(0.0, 1.5, -1.0, 0.5, -1.5, 1.0)
+
+    private fun at(
+        second: Int,
+        northMeters: Double,
+        speed: Double,
+    ) = LocationFix(
+        elapsedRealtimeNanos = second * 1_000_000_000L,
+        latitude = 37.5 + northMeters / 111_320.0,
+        longitude = 127.0,
+        altitudeMeters = null,
+        accuracyMeters = 8.0,
+        speedMps = speed,
+    )
+
+    /** [plan]은 초마다 (북쪽 위치 m, Doppler 속도). 걸음은 매초 2보씩 는다(흔들기·걷기 모두). */
+    private fun feedPositions(
+        detector: MotionDetector,
+        plan: List<Pair<Double, Double>>,
+    ): List<MotionDetector.Result> {
+        var steps = 0.0
+        return plan.mapIndexed { second, (north, speed) ->
+            steps += 2.0
+            detector.update(second * 1_000L, speed, steps, at(second, north, speed))
+        }
+    }
+
+    // 10초 동안 2.5m/s로 달린 뒤 [seconds]초 동안 [standSpeed]로 흔든다. 위치는 25m 지점에서 [sway]만큼 흔들린다.
+    private fun runThenShake(
+        seconds: Int,
+        standSpeed: Double,
+    ): List<Pair<Double, Double>> = List(10) { it * run to run } + List(seconds) { 25.0 + sway[it % sway.size] to standSpeed }
+
+    @Test
+    fun `흔들어 속도가 2kmh여도 위치가 5m 안에 15초 머물면 멈춤이고 시작은 기준점을 잡은 시각이다`() {
+        // 0.6m/s(2.16km/h)는 속도 기준(1.5km/h)으로는 움직이는 중이다.
+        val results = feedPositions(MotionDetector(), runThenShake(30, 0.6))
+
+        // 달리던 8초(20m) 점에서 잡은 기준점이 선 자리(25m)까지 5m 안이라 그대로 이어진다. 8초부터 15초가 차는 22초에 멈춘다.
+        // 선 시각보다 최대 반경 ÷ 달리던 속도(여기서는 2초)만큼 이르게 시작할 수 있다.
+        val stop = results.indexOfFirst { it.transition is Transition.Stopped }
+        assertEquals(22, stop)
+        assertEquals(Transition.Stopped(8_000), results[stop].transition)
+        assertTrue(results.drop(stop).all { it.stopped })
+    }
+
+    @Test
+    fun `제자리에 5초 넘게 머물면 멈춤 확정 전부터 흔들림으로 본다`() {
+        val detector = MotionDetector()
+        val plan = runThenShake(8, 0.6)
+        var steps = 0.0
+        val holding =
+            plan.mapIndexed { second, (north, speed) ->
+                steps += 2.0
+                detector.update(second * 1_000L, speed, steps, at(second, north, speed))
+                detector.holdingStill
+            }
+
+        // 8초에 기준점을 잡고 12초에 5초가 찬다.
+        assertEquals(12, holding.indexOfFirst { it })
+        assertEquals(8_000L, detector.pendingStopSinceMs)
+    }
+
+    @Test
+    fun `2kmh로 실제로 걸으면 위치 멈춤이 아니다`() {
+        val walk = 2.0 / 3.6
+        val plan = List(120) { it * walk + sway[it % sway.size] to walk }
+        val results = feedPositions(MotionDetector(), plan)
+
+        assertTrue(results.none { it.stopped })
+    }
+
+    @Test
+    fun `흔들어 속도가 3kmh를 넘어도 멈춘 자리를 벗어나지 않으면 재개하지 않는다`() {
+        val detector = MotionDetector()
+        val shake = runThenShake(40, 1.0)
+        val results = feedPositions(detector, shake + List(10) { 25.0 + (it + 1) * run to run })
+
+        assertEquals(1, results.count { it.transition is Transition.Stopped })
+        // 흔드는 동안 3.6km/h가 이어져도 재개하지 않는다.
+        assertTrue(results.subList(25, 50).all { it.stopped })
+        // 달려서 멈춘 자리에서 5m를 넘게 벗어난 51초에 재개한다. 재개 시각은 멈춘 자리 가까이(2.5m)에 마지막으로 있던 49초다.
+        // 흔드는 동안 채워진 걸음·속도 조건으로 재개 시각을 앞당기지 않는다.
+        val resumed = results.indexOfFirst { it.transition is Transition.Resumed }
+        assertEquals(51, resumed)
+        assertEquals(Transition.Resumed(49_000), results[resumed].transition)
     }
 }

@@ -43,7 +43,7 @@ import org.springframework.lang.Nullable;
  */
 final class QaRunFactory {
   static final String ZONE = "Asia/Seoul";
-  static final String TRACKING_RULE_VERSION = "tracking-4";
+  static final String TRACKING_RULE_VERSION = "tracking-5";
   static final String REPORT_RULE_VERSION = "report-1.3.0";
   static final String MET_VERSION = "met-1.0.0";
 

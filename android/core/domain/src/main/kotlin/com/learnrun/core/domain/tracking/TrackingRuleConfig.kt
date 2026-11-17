@@ -6,7 +6,7 @@ import com.learnrun.core.domain.weather.WindRules
  * 006 판정 규칙의 초안 값 묶음(research 17절). 값을 바꾸면 [version]을 올리고, 기록에는 이 버전을 남긴다(`trackingRuleVersion`).
  */
 data class TrackingRuleConfig(
-    val version: String = "tracking-4",
+    val version: String = "tracking-5",
     // 위치 필터(research 4절)
     val maxAccuracyMeters: Double = 20.0,
     val maxSpeedMps: Double = 10.0,
@@ -19,10 +19,12 @@ data class TrackingRuleConfig(
     val stopHoldMs: Long = 5_000,
     val resumeSpeedKmh: Double = 3.0,
     val resumeHoldMs: Long = 3_000,
+    // 걸음 기록을 들고 있는 시간. 걸음은 재개(3초 연속 걸음)에만 쓰고 멈춤을 막지 않는다(T235).
     val walkingStepWindowMs: Long = 5_000,
-    val walkingMinSteps: Int = 3,
-    // 걷기 보호는 속도가 이 값 이상일 때만 쓴다. 제자리에서 휴대폰을 흔들어 걸음만 잡히는 경우를 걷기로 보지 않는다(T186).
-    val walkingMinSpeedKmh: Double = 1.0,
+    // tracking-5: 위치가 이 반경 안에 이 시간 머물면 속도·걸음과 관계없이 멈춤이고, 재개는 멈춘 자리에서 이 반경을 넘게 벗어나야 한다.
+    // 제자리에서 휴대폰을 흔들면 Doppler 속도도 1~3km/h로 나올 수 있어 위치로 가른다(T235). 실기기 확인 후 조정할 초안 값이다.
+    val stationaryHoldMs: Long = 15_000,
+    val stationaryRadiusMeters: Double = 5.0,
     // 중간 저장(research 13절)
     val checkpointIntervalMs: Long = 10_000,
     // 페이스 판정·안내(research 5·6절)

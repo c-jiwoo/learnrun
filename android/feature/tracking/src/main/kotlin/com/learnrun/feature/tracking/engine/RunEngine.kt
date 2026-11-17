@@ -326,7 +326,8 @@ class RunEngine(
 
     fun onLocation(fix: LocationFix) {
         if (state == RunSessionState.FINISHING || fix.elapsedRealtimeNanos < baseNanos) return
-        val outcome = filter.accept(fix, stopped = motion.stopped)
+        // 위치가 제자리에 머무는 중이면 멈춤 확정 전이어도 흔들린 거리를 넣지 않는다(T236).
+        val outcome = filter.accept(fix, stopped = motion.stopped || motion.holdingStill)
         outcome.event?.let { onSignalEvent(it) }
         if (!outcome.store) return
         lastFix = fix
@@ -367,7 +368,7 @@ class RunEngine(
         headwind.replaceWeather(weather)
     }
 
-    /** 휴대폰 걸음 카운터. 케이던스와 멈춤 판정의 걷기 보호에 쓴다. */
+    /** 휴대폰 걸음 카운터. 케이던스와 멈춤 뒤 걸어서 재개하는 판정에 쓴다. */
     fun onSteps(reading: StepReading) {
         latestSteps = reading.totalSteps
         cadence.onSteps(reading)
@@ -527,8 +528,10 @@ class RunEngine(
             cadence.tick(nowNanos, wallAt(nowNanos), excluded = true, watchPaused = state == RunSessionState.PAUSED)
             return
         }
-        val speed = freshSpeed(nowNanos)
-        val result = motion.update(nowNanos / NANOS_PER_MS, speed, latestSteps)
+        val fix = freshFix(nowNanos)
+        val speed = fix?.let(config::motionSpeedMps)
+        val position = fix?.takeIf { it.accuracyMeters <= config.maxAccuracyMeters }
+        val result = motion.update(nowNanos / NANOS_PER_MS, speed, latestSteps, position)
         lastMotion = result
         when (val transition = result.transition) {
             is MotionDetector.Transition.Stopped -> onStopped(transition.startedAtMs * NANOS_PER_MS, previousTickNanos)
@@ -616,10 +619,8 @@ class RunEngine(
     }
 
     // 신호 불량 동안은 멈춤·재개를 새로 판정하지 않는다. 달리던 중이면 이동 시간도 그대로 센다(S15P31E104-602).
-    private fun freshSpeed(nowNanos: Long): Double? =
-        lastFix
-            ?.takeIf { !filter.signalLost && nowNanos - it.elapsedRealtimeNanos <= FRESH_FIX_NANOS }
-            ?.let(config::motionSpeedMps)
+    private fun freshFix(nowNanos: Long): LocationFix? =
+        lastFix?.takeIf { !filter.signalLost && nowNanos - it.elapsedRealtimeNanos <= FRESH_FIX_NANOS }
 
     private fun onMoving(
         atNanos: Long,
