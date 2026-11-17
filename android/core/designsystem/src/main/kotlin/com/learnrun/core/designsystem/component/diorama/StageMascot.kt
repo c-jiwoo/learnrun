@@ -15,6 +15,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.FilterQuality
 import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.imageResource
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.IntOffset
@@ -25,6 +26,8 @@ import com.learnrun.core.designsystem.component.PreviewScreen
 import com.learnrun.core.designsystem.component.animatorDurationScale
 import com.learnrun.core.designsystem.component.contentLoopMillis
 import com.learnrun.core.designsystem.theme.LearnRunTheme
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 
 /**
  * 마스코트 동작. 시트는 정사각형 프레임을 [columns]열로 늘어놓은 한 장이고 [frames]장을 한 주기로 되풀이한다.
@@ -72,8 +75,15 @@ private const val MILLIS_PER_SECOND = 1000
 fun StageMascot(
     motion: StageMascotMotion,
     modifier: Modifier = Modifier,
+) = StageMascot(motion, ImageBitmap.imageResource(motion.sheet), modifier)
+
+/** 미리 디코딩해 둔 [sheet]로 그린다. 홈 섬처럼 마스코트가 자주 빠졌다 다시 들어오는 곳에서 [StageMascotSheets]와 함께 쓴다. */
+@Composable
+internal fun StageMascot(
+    motion: StageMascotMotion,
+    sheet: ImageBitmap,
+    modifier: Modifier = Modifier,
 ) {
-    val sheet = ImageBitmap.imageResource(motion.sheet)
     val fps = LearnRunTheme.motion.mascotFps
     // 무한 전환으로 돌려야 테스트가 이 애니메이션을 기다리지 않는다. 값은 그리기 단계에서만 읽는다.
     // 내용 루프라 시스템 애니메이션 배율을 상쇄해 폰 설정과 상관없이 같은 속도로 뛴다. 애니메이션 끄기면 첫 프레임에 멈춘다.
@@ -100,6 +110,33 @@ fun StageMascot(
             filterQuality = FilterQuality.Medium,
         )
     }
+}
+
+/**
+ * 디코딩한 마스코트 시트. 홈 섬을 끄는 동안에는 마스코트를 빼고, 멈추면 다시 세우는데, 그때마다 시트(걷기는 1536×1024)를
+ * 메인 스레드에서 다시 디코딩해 멈추는 순간 프레임이 크게 밀렸다(S15P31E104-680). 한 번 디코딩한 시트를 들고 있고,
+ * [preload]로 나머지 동작 시트도 백그라운드에서 미리 풀어 둬 추천 단계를 넘나들 때도 디코딩하지 않게 한다. 메인 스레드에서만 읽고 쓴다.
+ */
+internal class StageMascotSheets(
+    private val decode: (StageMascotMotion) -> ImageBitmap,
+) {
+    private val sheets = HashMap<StageMascotMotion, ImageBitmap>()
+
+    fun sheet(motion: StageMascotMotion): ImageBitmap = sheets.getOrPut(motion) { decode(motion) }
+
+    suspend fun preload() {
+        StageMascotMotion.entries.forEach { motion ->
+            if (motion in sheets) return@forEach
+            val decoded = withContext(Dispatchers.Default) { decode(motion) }
+            sheets.putIfAbsent(motion, decoded)
+        }
+    }
+}
+
+@Composable
+internal fun rememberStageMascotSheets(): StageMascotSheets {
+    val resources = LocalResources.current
+    return remember(resources) { StageMascotSheets { motion -> ImageBitmap.imageResource(resources, motion.sheet) } }
 }
 
 @Preview(name = "걷기 · 달리기 · 하드 런", widthDp = 390, heightDp = 160)
