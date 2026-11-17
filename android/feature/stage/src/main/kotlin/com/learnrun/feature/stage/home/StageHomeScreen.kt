@@ -8,7 +8,6 @@ import androidx.compose.animation.scaleIn
 import androidx.compose.animation.scaleOut
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -51,12 +50,10 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.CustomAccessibilityAction
-import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.semantics.heading
-import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.Dp
@@ -723,7 +720,7 @@ private fun HeaderStat(
     }
 }
 
-/** 요약 카드: 현재 단계 · 거리 · 시간 · 페이스. 목표 축 값은 그대로, 나머지는 가운데 페이스로 환산한다. 누르면 전체 여정을 연다. */
+/** 요약 카드: 적정 스테이지 · 거리 · 시간 · 페이스. 목표 축 값은 그대로, 나머지는 가운데 페이스로 환산한다. 누르면 전체 여정을 연다. */
 @Composable
 private fun SummaryBanner(
     plan: TodayRunPlan,
@@ -746,11 +743,9 @@ private fun SummaryBanner(
             modifier
                 .fillMaxWidth()
                 .testTag("stage_home_banner")
-                .clickable(onClick = onClick)
-                .semantics {
-                    role = Role.Button
-                    contentDescription = description
-                },
+                .semantics { contentDescription = description },
+        // 눌림 표시가 카드 모양 밖으로 네모나게 번지지 않도록 카드의 onClick을 쓴다(S15P31E104-662).
+        onClick = onClick,
         contentPadding = PaddingValues(start = spacing.xl, end = spacing.xl, top = spacing.section, bottom = spacing.lg),
     ) {
         Row(
