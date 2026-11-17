@@ -12,6 +12,9 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -92,6 +95,9 @@ fun AiFeedbackSlotSection(
     modifier: Modifier = Modifier,
     onHelpful: (() -> Unit)? = null,
 ) {
+    // 이 화면에서 대기 카드를 본 뒤 문장이 오면 대기 카드 크기를 그대로 둬 화면이 출렁이지 않게 한다(010 FR-016).
+    // 열 때 이미 완료면(기록 상세, 다시 연 결과 화면) 기다린 적이 없으니 글 길이만큼만 그린다(2026-11-17, S15P31E104-661).
+    val waited = remember { mutableStateOf(false) }
     when (slot?.state) {
         null, AiFeedbackState.HIDDEN, AiFeedbackState.EXPIRED, AiFeedbackState.CONSENT_OFF -> {
             return
@@ -104,6 +110,7 @@ fun AiFeedbackSlotSection(
                 title = stringResource(R.string.report_coach_ai),
                 icon = DesignR.drawable.ic_lucide_activity,
             ) {
+                LaunchedEffect(Unit) { waited.value = true }
                 FixedAiFeedbackContent {
                     Box(
                         Modifier
@@ -131,7 +138,7 @@ fun AiFeedbackSlotSection(
                 title = stringResource(R.string.report_coach_ai),
                 icon = DesignR.drawable.ic_lucide_activity,
             ) {
-                FixedAiFeedbackContent {
+                FixedAiFeedbackContent(fitContent = !waited.value) {
                     Column(
                         modifier = Modifier.fillMaxWidth().verticalScroll(rememberScrollState()),
                         verticalArrangement = Arrangement.spacedBy(LearnRunTheme.spacing.sm),
@@ -174,14 +181,18 @@ private fun AiReportSections(sections: ReportSections) {
 
 /**
  * 018 세 칸(칸 이름 3개 + 칸당 90자 본문 3개)과 반응 버튼을 먼저 측정해 최대 높이를 정한다(018 research R3). 예약용 내용은 배치하지 않는다.
- * 대기와 완료 모두 이 높이로 고정해 문장이 들어와도 카드 크기가 바뀌지 않는다(2026-11-16 사용자 후속 의견, 018 T116의 줄이기를 바꿈).
+ * 대기와, 대기를 거쳐 온 완료는 이 높이로 고정해 문장이 들어와도 카드 크기가 바뀌지 않는다(2026-11-16 사용자 후속 의견, 018 T116의 줄이기를 바꿈).
+ * 열 때 이미 완료면([fitContent]) 이 높이 안에서 내용 높이만 써 아래가 비지 않는다(2026-11-17, S15P31E104-661).
  * 기준 본문은 공백 없는 90자다. 한국어는 음절 사이에서도 줄을 바꾸므로 띄어 쓴 90자는 이보다 줄이 늘지 않는다
  * (`ResultSectionsTest`가 좁은 화면·큰 글씨에서 띄어 쓴 세 칸이 카드 안에 다 들어가는지 확인한다). 010 문장형(최대 2문장·각 60자)도 이 높이 안에 들어간다.
  * 폭·배율이 바뀌면 다시 잰다. 그래도 넘치는 내용은 최대 높이를 넘지 않고 안에서 스크롤한다.
  * SubcomposeLayout은 intrinsic 측정을 지원하지 않으므로 `IntrinsicSize`를 쓰는 부모 안에 넣지 않는다.
  */
 @Composable
-private fun FixedAiFeedbackContent(content: @Composable () -> Unit) {
+private fun FixedAiFeedbackContent(
+    fitContent: Boolean = false,
+    content: @Composable () -> Unit,
+) {
     val spacing = LearnRunTheme.spacing
     SubcomposeLayout(Modifier.fillMaxWidth()) { constraints ->
         val reserved =
@@ -197,8 +208,12 @@ private fun FixedAiFeedbackContent(content: @Composable () -> Unit) {
                 }
             }.single().measure(constraints.copy(minHeight = 0, maxHeight = Constraints.Infinity))
         val height = constraints.constrainHeight(reserved.height)
-        val visible = subcompose("content", content).single().measure(constraints.copy(minHeight = height, maxHeight = height))
-        layout(visible.width, height) { visible.placeRelative(0, 0) }
+        // [fitContent]면 최대 높이 안에서 내용 높이만 쓴다. 넘치는 내용은 최대 높이에서 안쪽 스크롤로 본다.
+        val visible =
+            subcompose("content", content).single().measure(
+                constraints.copy(minHeight = if (fitContent) 0 else height, maxHeight = height),
+            )
+        layout(visible.width, visible.height) { visible.placeRelative(0, 0) }
     }
 }
 

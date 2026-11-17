@@ -199,15 +199,15 @@ class ResultSectionsTest {
     }
 
     @Test
-    fun `AI 완료는 내용 길이와 관계없이 최대 높이로 그린다`() = assertFixedHeight(320.dp, 1f)
+    fun `대기를 거친 AI 완료는 내용 길이와 관계없이 최대 높이로 그린다`() = assertFixedHeight(320.dp, 1f)
 
     @Test
-    fun `좁은 화면에서도 AI 완료는 최대 높이로 그린다`() = assertFixedHeight(280.dp, 1f)
+    fun `좁은 화면에서도 대기를 거친 AI 완료는 최대 높이로 그린다`() = assertFixedHeight(280.dp, 1f)
 
     // 2배 글씨에서는 세 칸이 기본 테스트 창보다 커서 창을 늘려 높이가 잘리지 않게 비교한다.
     @Test
     @Config(qualifiers = "h2400dp")
-    fun `큰 글씨에서도 AI 완료는 최대 높이로 그린다`() = assertFixedHeight(320.dp, 2f)
+    fun `큰 글씨에서도 대기를 거친 AI 완료는 최대 높이로 그린다`() = assertFixedHeight(320.dp, 2f)
 
     @Test
     fun `좁은 화면 큰 글씨에서 띄어 쓴 최대 길이 두 문장도 스크롤 없이 다 보인다`() {
@@ -246,6 +246,21 @@ class ResultSectionsTest {
         assertTrue(large.height > small.height)
     }
 
+    // 2026-11-17(S15P31E104-661): 열 때 이미 완료면 기다린 적이 없으니 글 길이만큼만 그려 아래가 비지 않는다.
+    @Test
+    fun `처음부터 완료면 짧은 내용은 최대 높이보다 낮게 그린다`() {
+        val long = ReportSections("달".repeat(90), "림".repeat(90), "끝".repeat(90))
+        show {
+            Column(Modifier.requiredWidth(320.dp).verticalScroll(rememberScrollState())) {
+                Box(Modifier.testTag("short_card")) { AiFeedbackSlotSection(sectionsSlot(SECTIONS)) }
+                Box(Modifier.testTag("long_card")) { AiFeedbackSlotSection(sectionsSlot(long)) }
+            }
+        }
+        val short = composeRule.onNodeWithTag("short_card").getUnclippedBoundsInRoot()
+        val full = composeRule.onNodeWithTag("long_card").getUnclippedBoundsInRoot()
+        assertTrue(short.height < full.height)
+    }
+
     @Test
     fun `처음부터 완료면 첫 프레임부터 같은 높이로 그린다`() {
         composeRule.mainClock.autoAdvance = false
@@ -282,12 +297,12 @@ class ResultSectionsTest {
         }
     }
 
-    // 2026-11-16 사용자 후속 의견: 대기·완료 카드 크기를 같게 둬서 짧은 내용도 최대 높이(칸당 90자 세 칸) 그대로 그린다.
+    // 2026-11-16 사용자 후속 의견: 이 화면에서 대기 카드를 본 뒤 온 완료는 대기 카드 크기(최대 높이) 그대로 그린다.
     private fun assertFixedHeight(
         width: Dp,
         fontScale: Float,
     ) {
-        val slot = mutableStateOf(sectionsSlot(ReportSections("달".repeat(90), "림".repeat(90), "끝".repeat(90))))
+        val slot = mutableStateOf(AiFeedbackSlot(AiFeedbackState.WAITING, emptyList(), null))
         showAi(slot, width, mutableStateOf(fontScale))
         val max = composeRule.onNodeWithTag(ResultSectionTestTags.AI_FEEDBACK).getUnclippedBoundsInRoot()
         for (sentences in listOf(listOf("잘 달렸어요."), listOf("달".repeat(60), "림".repeat(60)))) {
