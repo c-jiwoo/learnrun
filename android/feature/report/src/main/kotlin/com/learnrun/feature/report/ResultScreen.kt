@@ -554,7 +554,11 @@ private fun RatioSection(state: ResultUiState.Ready) {
     }
     val threshold = header.thresholdPercent / PERCENT
     Column(verticalArrangement = Arrangement.spacedBy(spacing.xxs)) {
-        RatioBar(ratio = percent?.let { it / PERCENT }, threshold = threshold, passed = percent != null && percent >= header.thresholdPercent)
+        RatioBar(
+            ratio = percent?.let { it / PERCENT },
+            threshold = threshold,
+            passed = percent != null && percent >= header.thresholdPercent,
+        )
         // 기준 눈금 바로 아래에 기준 값을 둔다. 막대 양 끝을 넘지 않게 자리를 맞춘다.
         Text(
             text = stringResource(R.string.report_percent, header.thresholdPercent),
