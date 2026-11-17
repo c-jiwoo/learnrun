@@ -22,10 +22,12 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
@@ -105,14 +107,24 @@ internal fun RowScope.StatCell(
     label: String,
 ) {
     Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(LearnRunTheme.spacing.xxs)) {
-        // 숫자가 아닌 값(측정 안 된 "-")은 작은 글자로 쓴다.
+        // 숫자가 아닌 값(측정 안 된 "-")은 작은 글자로 쓴다. 값 줄 높이는 숫자 글자에 맞춰 같은 줄의 이름이 한 줄에 선다.
         val number = value.text.firstOrNull()?.isDigit() == true
-        Text(
-            text = value,
-            style = if (number) LearnRunTheme.typography.numberCard else LearnRunTheme.typography.label,
-            color = if (number) LearnRunTheme.colors.textPrimary else LearnRunTheme.colors.textSecondary,
-            maxLines = 1,
-        )
+        Box(contentAlignment = Alignment.BottomStart) {
+            if (!number) {
+                Text(
+                    text = "0",
+                    style = LearnRunTheme.typography.numberCard,
+                    maxLines = 1,
+                    modifier = Modifier.alpha(0f).clearAndSetSemantics {},
+                )
+            }
+            Text(
+                text = value,
+                style = if (number) LearnRunTheme.typography.numberCard else LearnRunTheme.typography.label,
+                color = if (number) LearnRunTheme.colors.textPrimary else LearnRunTheme.colors.textSecondary,
+                maxLines = 1,
+            )
+        }
         Text(text = label, style = LearnRunTheme.typography.caption, color = LearnRunTheme.colors.textSecondary, maxLines = 1)
     }
 }

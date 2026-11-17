@@ -163,6 +163,7 @@ import com.learnrun.feature.prerun.PreRunViewModel
 import com.learnrun.feature.prerun.usecase.ObservePreRunState
 import com.learnrun.feature.prerun.usecase.PreRunDraftSession
 import com.learnrun.feature.prerun.usecase.StartRun
+import com.learnrun.feature.records.album.AlbumChrome
 import com.learnrun.feature.records.detail.RecordDetailRoute
 import com.learnrun.feature.records.detail.RecordDetailSlots
 import com.learnrun.feature.records.detail.RecordDetailViewModel
@@ -1622,7 +1623,10 @@ private fun LearnRunBottomBar(
         }
     // 홈에서 단계 시트·잠긴 단계 안내·전체 여정이 떠 있으면 메뉴를 숨겨 그 화면이 아래까지 덮게 한다.
     // 메뉴는 홈 위 레이어라 내려가는 동안 올라오는 시트 위에 겹쳐 보이므로, 숨길 때는 움직임 없이 바로 뺀다.
-    val covered = StageHomeChrome.coversBottomBar && currentDestination?.route == LearnRunRoutes.STAGE
+    // 앨범 하루 시트도 같은 방식으로 메뉴를 숨긴다(S15P31E104-665).
+    val covered =
+        (StageHomeChrome.coversBottomBar && currentDestination?.route == LearnRunRoutes.STAGE) ||
+            (AlbumChrome.coversBottomBar && currentDestination?.route == RecordsDestinations.ALBUM)
     val motion = LearnRunTheme.motion
     // 메뉴가 없던 전체 화면(측정 수준 안내 등)에서 넘어오면 메뉴가 새로 생긴다. 이때도 아래에서 들어오게 하고,
     // 다 들어오기 전에는 탭을 받지 않는다. 앞 화면의 넓은 하단 버튼을 연달아 누른 손가락이 바로 아래 '기록' 탭을

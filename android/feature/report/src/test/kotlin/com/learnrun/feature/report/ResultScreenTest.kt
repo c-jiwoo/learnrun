@@ -2,10 +2,14 @@ package com.learnrun.feature.report
 
 import androidx.activity.ComponentActivity
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.requiredWidth
 import androidx.compose.material3.Text
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.hasAnyAncestor
@@ -18,7 +22,10 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.text.TextLayoutResult
+import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
 import com.learnrun.core.designsystem.component.LearnRunInfoTestTags
 import com.learnrun.core.designsystem.route.RouteCanvasTestTags
 import com.learnrun.core.designsystem.theme.LearnRunTheme
@@ -46,12 +53,14 @@ import com.learnrun.feature.report.ResultFixtures.tracking
 import com.learnrun.feature.report.sections.ResultSectionTestTags
 import com.learnrun.feature.report.usecase.MilestoneForRun
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
 
 // T027·T147: 결과 화면 카드 순서(2026-11-16 새 배치), 판정 카드 줄·실패 이유, 측정 안 됨("-"), 판정 중, 측정 넘김, 짧은 기록, 기록 상세 모드, 빈 자리.
 // 같은 내용의 기기 테스트는 androidTest/ResultScreenTest.kt이고, 에뮬레이터가 없어 여기 Robolectric으로 돌린다.
@@ -82,6 +91,30 @@ class ResultScreenTest {
             }
         }
     }
+
+    // 좁은 폭·큰 글씨 재현용. 결과 화면 자체가 세로 스크롤이라 폭만 고정한다.
+    private fun showNarrow(
+        state: ResultUiState,
+        width: Dp,
+        fontScale: Float,
+    ) {
+        composeRule.setContent {
+            val density = LocalDensity.current
+            CompositionLocalProvider(LocalDensity provides Density(density.density, fontScale)) {
+                LearnRunTheme(darkTheme = false) {
+                    Box(Modifier.requiredWidth(width)) {
+                        ResultScreen(state = state, onKeep = {}, onDiscard = {}, onClose = {}, onOpenAssessment = {})
+                    }
+                }
+            }
+        }
+    }
+
+    private fun failReasonText() =
+        composeRule.onNode(
+            hasText("실패 이유") and hasAnyAncestor(hasTestTag(ResultTestTags.FAIL_REASON)),
+            useUnmergedTree = true,
+        )
 
     private fun top(block: ResultBlock): Dp = composeRule.onNodeWithTag(ResultTestTags.block(block)).getUnclippedBoundsInRoot().top
 
@@ -155,21 +188,16 @@ class ResultScreenTest {
     }
 
     @Test
-    fun `서버에 반영되지 않은 기록은 기록 종류 카드 안에 업로드 전 배지를 보인다`() {
+    fun `서버에 반영되지 않은 기록에도 업로드 전 배지를 보이지 않는다`() {
         show(ready(record().copy(syncState = SyncState.RETRY), xp = XpBadge(20)), mode = ResultScreenMode.DETAIL)
 
-        composeRule.onNodeWithTag(ResultTestTags.NOT_UPLOADED).assertExists()
-        composeRule.onNodeWithText("업로드 전", useUnmergedTree = true).assertExists()
-        val kind = composeRule.onNodeWithTag(ResultTestTags.block(ResultBlock.HEADER)).getUnclippedBoundsInRoot()
-        val badge = composeRule.onNodeWithTag(ResultTestTags.NOT_UPLOADED, useUnmergedTree = true).getUnclippedBoundsInRoot()
-        assertTrue(badge.top >= kind.top && badge.bottom <= kind.bottom)
+        composeRule.onNodeWithText("업로드 전", useUnmergedTree = true).assertDoesNotExist()
     }
 
     @Test
     fun `서버에 반영된 기록은 업로드 전 배지가 없다`() {
         show(ready(), mode = ResultScreenMode.DETAIL)
 
-        composeRule.onNodeWithTag(ResultTestTags.NOT_UPLOADED).assertDoesNotExist()
         composeRule.onNodeWithText("업로드 전", useUnmergedTree = true).assertDoesNotExist()
     }
 
@@ -481,5 +509,56 @@ class ResultScreenTest {
         show(ready(celebration = MilestoneForRun("marathon", "마라톤", 42_195.0, null)))
 
         composeRule.onAllNodes(hasText("마라톤", substring = true)).assertCountEquals(0)
+    }
+
+    // 2026-11-17 코드 리뷰(S15P31E104-661): 큰 숫자 옆 실패 이유 태그가 좁은 폭·큰 글씨에서 잘리거나 카드 밖으로 넘치지 않는다.
+    // 실제 글자 폭으로 재야 해서 NATIVE 그래픽으로 돌린다.
+    @Test
+    @GraphicsMode(GraphicsMode.Mode.NATIVE)
+    fun `좁은 폭과 큰 글씨에서도 비율 옆 실패 이유 태그가 잘리지 않고 카드 안에 있다`() {
+        showNarrow(ready(record(report = report(ratio = 0.69, passed = false))), width = 280.dp, fontScale = 2f)
+
+        val card = composeRule.onNodeWithTag(ResultTestTags.block(ResultBlock.VERDICT)).getUnclippedBoundsInRoot()
+        val tag =
+            composeRule
+                .onNode(
+                    hasTestTag(ResultTestTags.FAIL_REASON) and hasAnyAncestor(hasTestTag(ResultTestTags.block(ResultBlock.VERDICT))),
+                    useUnmergedTree = true,
+                ).getUnclippedBoundsInRoot()
+        assertTrue("태그가 카드 밖으로 넘쳤다: $tag / $card", tag.right <= card.right && tag.left >= card.left)
+
+        val layouts = mutableListOf<TextLayoutResult>()
+        failReasonText()
+            .fetchSemanticsNode()
+            .config[SemanticsActions.GetTextLayoutResult]
+            .action
+            ?.invoke(layouts)
+        val layout = layouts.single()
+        // hasVisualOverflow는 Robolectric 글꼴 줄 높이 때문에 참으로 나올 수 있어 보지 않는다. 폭이 모자라면 말줄임으로 드러난다.
+        assertFalse("실패 이유 글자가 말줄임됐다", layout.isLineEllipsized(layout.lineCount - 1))
+        // 화면 읽기는 그대로 한 문장이다.
+        composeRule.onNodeWithText("목표 페이스 유지 69% · 70% 이상 · 실패 이유").assertExists()
+    }
+
+    @Test
+    @GraphicsMode(GraphicsMode.Mode.NATIVE)
+    fun `보통 글씨에서는 실패 이유 태그가 큰 숫자와 같은 줄에 있다`() {
+        showNarrow(ready(record(report = report(ratio = 0.69, passed = false))), width = 360.dp, fontScale = 1f)
+
+        val number =
+            composeRule
+                .onNode(hasText("69%") and hasAnyAncestor(hasTestTag(ResultTestTags.block(ResultBlock.VERDICT))), useUnmergedTree = true)
+                .getUnclippedBoundsInRoot()
+        val tag = composeRule.onNodeWithTag(ResultTestTags.FAIL_REASON, useUnmergedTree = true).getUnclippedBoundsInRoot()
+        assertTrue("태그가 다음 줄로 내려갔다: $tag / $number", tag.top < number.bottom && tag.left >= number.right)
+    }
+
+    // 판정 중에는 비율 줄이 비어 있고, 상태는 제목 줄 "판정 중" 태그 하나로 읽힌다(비율 줄에서 같은 말을 또 읽지 않는다).
+    @Test
+    fun `판정 중에는 판정 중을 한 번만 읽는다`() {
+        show(ready(record(kind = RunKind.CHALLENGE, axis = Axis.RECORD, report = null, judgement = JudgementStatus.PENDING)))
+
+        composeRule.onAllNodesWithText("판정 중").assertCountEquals(1)
+        composeRule.onNodeWithTag(ResultTestTags.VERDICT).assertExists()
     }
 }
