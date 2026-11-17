@@ -6,6 +6,7 @@ import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsSelected
+import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onNodeWithTag
@@ -98,7 +99,7 @@ class NavigationShellTest {
         setShell(hasValidMeasurement = true)
 
         composeRule.onNodeWithTag(NavigationTestTags.STAGE_HOME).assertIsDisplayed()
-        composeRule.onNodeWithText("현재 스테이지 5").assertIsDisplayed()
+        composeRule.onNodeWithTag("stage_current_stage").assertIsDisplayed().assertTextEquals("스테이지 5")
         // 섬을 누르면 그 스테이지 시트가 열린다.
         composeRule.onNodeWithTag("stage_node_current").performClick()
         composeRule.onNodeWithTag("stage_start_run").assertExists()
