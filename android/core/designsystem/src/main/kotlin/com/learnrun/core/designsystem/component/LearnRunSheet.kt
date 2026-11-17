@@ -25,8 +25,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ModalBottomSheet
-import androidx.compose.material3.SheetState
-import androidx.compose.material3.SheetValue
 import androidx.compose.material3.Text
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
@@ -82,13 +80,15 @@ fun LearnRunSheet(
     modifier: Modifier = Modifier,
     showHandle: Boolean = true,
     scrim: (DrawScope.(Color) -> Unit)? = null,
+    // 거짓이면 처음 그릴 때 이미 visible인 시트를 올라오는 움직임 없이 바로 보인다. 다른 화면에 다녀와 열려 있던 시트를 다시 그릴 때 쓴다.
+    animateInitially: Boolean = true,
     content: @Composable ColumnScope.() -> Unit,
 ) {
     val motion = LearnRunTheme.motion
     val scrimColor = LearnRunTheme.colors.scrim
     // 처음부터 visible이어도 올라오는 움직임이 보이게 숨김 상태에서 시작한다. 미리보기는 바로 끝 상태로 그린다.
     val inspection = LocalInspectionMode.current
-    val state = remember { MutableTransitionState(inspection && visible) }
+    val state = remember { MutableTransitionState((inspection || !animateInitially) && visible) }
     state.targetState = visible
     AnimatedVisibility(visibleState = state, enter = EnterTransition.None, exit = ExitTransition.None) {
         Box(Modifier.fillMaxSize()) {
@@ -147,30 +147,14 @@ fun LearnRunModalSheet(
     modifier: Modifier = Modifier,
     // 참이면 반쯤 펼친 상태 없이 열고 닫는다. 끌어내리거나 뒤로 가기를 누르면 중간에 멈추지 않고 바로 닫힌다.
     skipPartiallyExpanded: Boolean = false,
-    // 참이면 아래에서 올라오는 애니메이션 없이 펼친 채로 나타난다. 다른 화면에 다녀와 이미 열려 있던 시트를 다시 그릴 때 쓴다.
-    startExpanded: Boolean = false,
     content: @Composable ColumnScope.() -> Unit,
 ) {
     val colors = LearnRunTheme.colors
     val spacing = LearnRunTheme.spacing
-    val density = LocalDensity.current
-    val sheetState =
-        if (startExpanded) {
-            remember(skipPartiallyExpanded) {
-                SheetState(
-                    skipPartiallyExpanded = skipPartiallyExpanded,
-                    positionalThreshold = { with(density) { SHEET_POSITIONAL_THRESHOLD.toPx() } },
-                    velocityThreshold = { with(density) { SHEET_VELOCITY_THRESHOLD.toPx() } },
-                    initialValue = SheetValue.Expanded,
-                )
-            }
-        } else {
-            rememberModalBottomSheetState(skipPartiallyExpanded = skipPartiallyExpanded)
-        }
     ModalBottomSheet(
         onDismissRequest = onDismissRequest,
         modifier = modifier,
-        sheetState = sheetState,
+        sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = skipPartiallyExpanded),
         shape = LearnRunTheme.shapes.sheet,
         containerColor = colors.surface,
         contentColor = colors.textPrimary,
@@ -380,7 +364,3 @@ private fun LearnRunSheetNoHandlePreview() {
         }
     }
 }
-
-// Material3 BottomSheetDefaults의 끌기 판정 기본값(56dp·125dp). 공개되지 않아 같은 값을 둔다. rememberModalBottomSheetState와 같은 손맛을 낸다.
-private val SHEET_POSITIONAL_THRESHOLD = 56.dp
-private val SHEET_VELOCITY_THRESHOLD = 125.dp

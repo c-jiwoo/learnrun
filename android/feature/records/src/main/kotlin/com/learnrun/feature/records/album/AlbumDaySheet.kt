@@ -37,8 +37,8 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import com.learnrun.core.designsystem.component.LearnRunCard
 import com.learnrun.core.designsystem.component.LearnRunInsetTile
-import com.learnrun.core.designsystem.component.LearnRunModalSheet
 import com.learnrun.core.designsystem.component.LearnRunRoundIconButton
+import com.learnrun.core.designsystem.component.LearnRunSheet
 import com.learnrun.core.designsystem.component.LearnRunStatusPill
 import com.learnrun.core.designsystem.component.diorama.Island
 import com.learnrun.core.designsystem.component.diorama.IslandDetail
@@ -107,11 +107,12 @@ fun AlbumDaySheet(
     onOriginal: (RecordCard) -> Unit,
     currentRun: String? = null,
     onCurrentRunChange: (Id) -> Unit = {},
-    startExpanded: Boolean = false,
+    visible: Boolean = true,
+    animateInitially: Boolean = true,
 ) {
     val spacing = LearnRunTheme.spacing
-    // 끌어내리거나 뒤로 가기를 누르면 반쯤 펼친 상태에서 멈추지 않고 바로 닫는다.
-    LearnRunModalSheet(onDismissRequest = onDismiss, skipPartiallyExpanded = true, startExpanded = startExpanded) {
+    // 앨범 화면 안에 그리는 시트다. 끌어내리거나 어둠막을 누르면 닫히고, 뒤로 가기는 쓰는 쪽 BackHandler가 닫는다.
+    LearnRunSheet(visible = visible, onDismissRequest = onDismiss, animateInitially = animateInitially) {
         val runs = state.runs
         Row(verticalAlignment = Alignment.Top) {
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(spacing.xxs)) {
