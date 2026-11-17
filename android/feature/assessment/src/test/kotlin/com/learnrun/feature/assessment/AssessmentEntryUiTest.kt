@@ -8,6 +8,7 @@ import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performTouchInput
 import com.learnrun.core.designsystem.theme.LearnRunTheme
 import com.learnrun.core.domain.assessment.AssessmentPlanFactory
 import com.learnrun.core.domain.assessment.model.AssessmentHudState
@@ -75,7 +76,9 @@ class AssessmentEntryUiTest {
             }
         }
 
-        composeRule.onNodeWithText("측정은 끝났어요. 이어서 첫 여정을 시작하면 스테이지가 열려요.").assertIsDisplayed()
+        // 측정을 마쳤으면 굵은 줄 자리에 첫 여정 안내를 두고 "실력 측정을 마치면" 줄은 보이지 않는다(2026-11-16).
+        composeRule.onNodeWithText("측정은 끝났어요. 첫 여정을 정하면 스테이지가 열려요").assertIsDisplayed()
+        composeRule.onNodeWithText("실력 측정을 마치면 스테이지가 열려요").assertDoesNotExist()
         composeRule.onNodeWithText("시작 강도", substring = true).assertDoesNotExist()
         composeRule.onNodeWithText("이어서 첫 여정 시작하기").performClick()
         composeRule.onNodeWithText("다시 재기").performClick()
@@ -147,6 +150,16 @@ class AssessmentEntryUiTest {
     }
 
     @Test
+    fun guideCardForRunnerWithDurationGoalHasNoMinimumNote() {
+        val plan = plan(Experience.CURRENT, Axis.DURATION, Goal(Axis.DURATION, durationMs = 30 * 60_000L))
+        composeRule.setContent { LearnRunTheme(darkTheme = false) { FirstAssessmentGuideCard(plan = plan) } }
+
+        // 이동 10분 조건 괄호는 S15P31E104-659에서 뺐다.
+        composeRule.onNodeWithText("목표 30분을 채우면").assertIsDisplayed()
+        composeRule.onNodeWithText("분은 달린 뒤", substring = true).assertDoesNotExist()
+    }
+
+    @Test
     fun hudShowsRemainingGoalAndStopButton() {
         var stopped = 0
         val state =
@@ -171,8 +184,12 @@ class AssessmentEntryUiTest {
         composeRule.onNodeWithTag(AssessmentHudTestTags.STOP_CONFIRM).assertDoesNotExist()
         assertEquals(0, stopped)
 
+        // 끝내기는 러닝 목표 전 종료 확인과 같이 길게 눌러야 한다(2026-11-16 사용자 후속 의견).
         composeRule.onNodeWithText("더 이상 못 뛰겠어요").performClick()
-        composeRule.onNodeWithText("끝내기").performClick()
+        composeRule.onNodeWithTag(AssessmentHudTestTags.STOP_CONFIRM_END).performClick()
+        assertEquals(0, stopped)
+        composeRule.onNodeWithTag(AssessmentHudTestTags.STOP_CONFIRM_END).performTouchInput { down(center) }
+        composeRule.mainClock.advanceTimeBy(1_600)
         assertEquals(1, stopped)
     }
 
@@ -223,7 +240,7 @@ class AssessmentEntryUiTest {
         assertEquals(1, stopped)
     }
 
-    // 019 FR-007·FR-008: 타이머는 움직인 시간이고, 멈추면 측정이 끝나기까지 남은 초를 보인다.
+    // 019 FR-007·FR-008: 타이머는 이동 시간이고, 멈추면 측정이 끝나기까지 남은 초를 보인다.
     @Test
     fun hudShowsMovingTimeAndStopCountdown() {
         val state =
@@ -236,7 +253,7 @@ class AssessmentEntryUiTest {
             )
         composeRule.setContent { LearnRunTheme(darkTheme = false) { AssessmentHud(state = state, onStop = {}) } }
 
-        composeRule.onNodeWithText("움직인 시간").assertIsDisplayed()
+        composeRule.onNodeWithText("이동 시간").assertIsDisplayed()
         composeRule.onNodeWithText("8:20").assertIsDisplayed()
         composeRule.onNodeWithText("멈췄어요 · 12초 뒤 측정이 끝나요").assertIsDisplayed()
     }

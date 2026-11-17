@@ -78,11 +78,11 @@ class CheckInFlowTest {
     }
 
     @Test
-    fun `스테이지 정보가 보이고 피로도를 고르기 전에는 답했어요가 없다`() {
+    fun `오늘 목표 카드가 보이고 피로도를 고르기 전에는 답했어요가 없다`() {
         show()
-        // 맨 위에는 단계만 있고, 목표·목표 페이스는 스테이지 정보 카드 안 패널(slot)에 있다. 이번 주 회차 줄은 없다(2026-11-06).
+        // 맨 위에는 단계만 있고, 목표·목표 페이스는 오늘 목표 카드 안 패널(slot)에 있다. 이번 주 회차 줄은 없다(2026-11-06).
         composeRule.onNodeWithText("이번 주 1번째 러닝").assertDoesNotExist()
-        composeRule.onNodeWithText("스테이지 정보").performScrollTo().assertIsDisplayed()
+        composeRule.onNodeWithText("오늘 목표").performScrollTo().assertIsDisplayed()
         composeRule.onNodeWithText("선택 MAINTENANCE").performScrollTo().assertIsDisplayed()
         composeRule.onNodeWithTag("checkin_pain_no").performScrollTo().performClick()
         // "다음" 버튼이 없으므로 피로도까지 골라야 확인된다(FR-006).

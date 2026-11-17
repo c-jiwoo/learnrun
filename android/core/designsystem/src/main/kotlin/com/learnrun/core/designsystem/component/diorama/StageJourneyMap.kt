@@ -65,6 +65,7 @@ data class JourneyZoneText(
  * 폭에 맞춰 원본 비율로 높이를 정하므로 바깥에서 세로 스크롤 안에 넣는다. 지형마다 첫 섬 반대편에 이름표를 달고, [zones]는
  * 섬이 있는 지형 수만큼만 쓴다.
  * [currentStage] 위 다음 단계는 기록 도전, 그 위는 잠김이다([maxReached]면 다음 단계도 잠김). 노드를 누르면 [onNodeClick]에 단계를 넘긴다.
+ * [pickText]는 [pickStage] 섬 위에 단다. 홈의 "오늘 추천"과 같은 섬을 가리키도록 홈이 고른 스테이지를 넘긴다. 잠긴 섬에는 달지 않는다.
  * 원본은 홈 4안 `전체 여정` 화면 소스다.
  */
 @Composable
@@ -76,6 +77,7 @@ fun StageJourneyMap(
     stageCount: Int = MAX_STAGE_COUNT,
     maxReached: Boolean = false,
     pickText: String? = null,
+    pickStage: Int = currentStage + 1,
     contentDescription: String? = null,
     onNodeClick: ((Int) -> Unit)? = null,
     nodeModifier: (Int) -> Modifier = { Modifier },
@@ -149,7 +151,8 @@ fun StageJourneyMap(
                     zones.take(zoneCount).forEachIndexed { zone, text ->
                         ZoneTag(zone, text, zoneStatus(zone, currentStage), Modifier.layoutId(MapPart(zone, MapPartKind.ZONE)))
                     }
-                    if (pickText != null && scene.slots.any { it.state == StageNodeState.NEXT }) {
+                    val pickSlot = scene.slots.firstOrNull { it.stage == pickStage && it.state != StageNodeState.LOCKED }
+                    if (pickText != null && pickSlot != null) {
                         LearnRunStatusPill(pickText, Modifier.layoutId(MapPart(0, MapPartKind.PICK)), tone = LearnRunStatusPillTone.DARK)
                     }
                     LearnRunStatusPill(startLabel, Modifier.layoutId(MapPart(0, MapPartKind.START)), tone = LearnRunStatusPillTone.WHITE)
@@ -183,11 +186,9 @@ fun StageJourneyMap(
                                 }
 
                                 MapPartKind.PICK -> {
-                                    val t =
-                                        scene.slots
-                                            .first { it.state == StageNodeState.NEXT }
-                                            .drawing.top
-                                    (t.x - PICK_DX) to (t.y - NEXT_DIAMETER * MAP_NODE_SCALE - PICK_DY)
+                                    val slot = scene.slots.first { it.stage == pickStage }
+                                    val t = slot.drawing.top
+                                    (t.x - PICK_DX) to (t.y - NODE_DIAMETER_OF.getValue(slot.state) * MAP_NODE_SCALE - PICK_DY)
                                 }
 
                                 MapPartKind.START -> {
@@ -423,7 +424,6 @@ private const val STAR_TOTAL = 60
 private const val STAR_TOP = 110.0
 private const val STAR_BELOW = 40.0
 private const val MAP_NODE_SCALE = 0.5f
-private const val NEXT_DIAMETER = 76.0
 private val NODE_DIAMETER_OF =
     mapOf(
         StageNodeState.DONE to 64.0,

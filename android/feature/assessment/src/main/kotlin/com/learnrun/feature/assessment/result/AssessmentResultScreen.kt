@@ -33,7 +33,6 @@ import com.learnrun.core.designsystem.component.LearnRunChoiceKey
 import com.learnrun.core.designsystem.component.LearnRunChoiceKeys
 import com.learnrun.core.designsystem.component.LearnRunKeycapButton
 import com.learnrun.core.designsystem.component.LearnRunRoundIconButton
-import com.learnrun.core.designsystem.component.LearnRunTag
 import com.learnrun.core.designsystem.component.diorama.CityIslandScene
 import com.learnrun.core.designsystem.component.diorama.CityIslandSceneKind
 import com.learnrun.core.designsystem.component.diorama.firstRunCitySky
@@ -195,26 +194,24 @@ private fun ValidResult(
         },
     ) {
         Box(Modifier.fillMaxWidth().sceneGlow(colors.surface, MEASURED_GLOW)) {
-            // 섬 장면은 장식이다. 첫 측정을 마쳤다는 내용은 위 알약과 아래 제목·기록이 전한다.
+            // 섬 장면은 장식이다. 측정을 마쳤다는 내용은 아래 제목·기록이 전한다.
             CityIslandScene(kind = CityIslandSceneKind.MEASURED, fullSky = true, modifier = Modifier.fillMaxWidth().floating())
             Row(
                 modifier = Modifier.fillMaxWidth().padding(horizontal = spacing.xl).padding(top = assessmentTopBarGap()),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(spacing.md),
             ) {
+                // 제목이 "측정을 마쳤어요"라 "측정 완료" 알약은 두지 않는다(2026-11-16).
                 if (onClose != null) ResultCloseKey(onClose)
-                LearnRunTag(
-                    text =
-                        stringResource(
-                            if (state.firstMeasurement) R.string.assessment_result_first_done else R.string.assessment_result_reassess_done,
-                        ),
-                )
                 Spacer(Modifier.weight(1f))
                 if (state.firstMeasurement && state.earnsXp) XpTag(AssessmentDemo.FIRST_MEASUREMENT_XP)
             }
         }
         Text(
-            text = headline(state.sustainedMs),
+            text =
+                stringResource(
+                    if (state.firstMeasurement) R.string.assessment_result_headline_first else R.string.assessment_result_headline_reassess,
+                ),
             modifier = Modifier.padding(horizontal = spacing.xxl).enterUp(),
             style = LearnRunTheme.typography.headline,
             color = colors.textPrimary,
@@ -278,13 +275,6 @@ private fun ValidResult(
                 onSelect = { onExertionSelected(it + 1) },
                 keyModifier = { Modifier.testTag(AssessmentResultTestTags.exertion(it + 1)) },
             )
-            AssessmentNote {
-                Text(
-                    text = stringResource(R.string.assessment_result_exertion_note),
-                    style = LearnRunTheme.typography.caption,
-                    color = colors.textStrong,
-                )
-            }
             state.problem?.let { problem ->
                 AssessmentNote {
                     Text(
@@ -318,18 +308,6 @@ private fun ResultCloseKey(
         onClick = onClose,
         modifier = modifier.testTag(AssessmentResultTestTags.CLOSE),
     )
-}
-
-/** 버틴 시간으로 만든 제목. 1분 미만은 초, 딱 떨어지면 "동안", 남으면 "넘게"라고 쓴다. */
-@Composable
-private fun headline(sustainedMs: Long): String {
-    val seconds = (sustainedMs / 1_000).coerceAtLeast(0)
-    val minutes = (seconds / 60).toInt()
-    return when {
-        minutes == 0 -> stringResource(R.string.assessment_result_headline_seconds, seconds.toInt())
-        seconds % 60 == 0L -> stringResource(R.string.assessment_result_headline_minutes, minutes)
-        else -> stringResource(R.string.assessment_result_headline_over, minutes)
-    }
 }
 
 /** 체감 강도를 꼭 골라야 한다는 작은 태그. */

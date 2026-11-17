@@ -232,16 +232,6 @@ internal fun TodayRunPlan.goalRangeText(
     }
 }
 
-/** 낱말 끝에 받침이 있는지. 숫자와 영문 단위(km·m)는 읽는 소리로 본다. 조사(이에요/예요, 을/를)를 고를 때 쓴다. */
-internal fun hasFinalConsonant(word: String): Boolean {
-    val last = word.trimEnd().lastOrNull() ?: return false
-    return when {
-        last in '가'..'힣' -> (last - '가') % 28 != 0
-        last.isDigit() -> last in "013678"
-        else -> last.lowercaseChar() in "lmnr"
-    }
-}
-
 /**
  * 숫자 줄의 레이아웃 높이를 [style] 줄 높이로 고정하고 글자는 그 가운데에 그린다. 배너 숫자 칸 높이가 글자 내용과 관계없이
  * 같게 유지된다.

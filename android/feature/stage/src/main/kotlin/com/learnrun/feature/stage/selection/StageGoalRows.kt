@@ -26,6 +26,7 @@ import com.learnrun.core.domain.model.stage.JourneyKind
 import com.learnrun.feature.stage.R
 import com.learnrun.feature.stage.distanceText
 import com.learnrun.feature.stage.durationText
+import com.learnrun.feature.stage.fixedGoalText
 import com.learnrun.feature.stage.stageGoalText
 import java.util.Locale
 import kotlin.math.roundToInt
@@ -35,6 +36,7 @@ import kotlin.math.roundToInt
  * 첫 줄은 고정값만(늘리기 "30분", 줄이기 "3km"), 셋째 줄은 그 단계 목표(늘리기 "목표 거리 3.59km", 줄이기 "목표 기록 20분")를 둔다.
  * 단계 목표가 고정값 하나뿐이면 셋째 줄에 목표 페이스 범위로 환산한 예상 거리(시간)를 둔다. 예상 값은 저장하지 않는다.
  * 버티기와 기록 줄이기는 목표 문장 하나로 보이고 환산 줄을 두지 않는다.
+ * [plainHold]면 버티기 첫 줄에서 "쉬지 않고"를 빼고 고정값만 쓴다(005 시작 화면, 2026-11-16).
  */
 @Composable
 internal fun StageGoalRows(
@@ -42,6 +44,7 @@ internal fun StageGoalRows(
     pace: PaceRange,
     kind: JourneyKind?,
     modifier: Modifier = Modifier,
+    plainHold: Boolean = false,
 ) {
     val colors = LearnRunTheme.colors
     val spacing = LearnRunTheme.spacing
@@ -66,7 +69,7 @@ internal fun StageGoalRows(
             when (split) {
                 SplitGoal.EXTEND -> durationText(requireNotNull(goal.durationMs))
                 SplitGoal.REDUCE -> distanceText(requireNotNull(goal.distanceMeters))
-                null -> stageGoalText(goal, kind)
+                null -> if (plainHold && kind == JourneyKind.HOLD) fixedGoalText(goal) else stageGoalText(goal, kind)
             }
         GoalLine(stringResource(goalLabel), AnnotatedString(first), colors.textPrimary, "stage_selection_goal")
         GoalLine(stringResource(R.string.stage_selection_pace_label), paceText(pace), colors.primaryText, "stage_selection_pace")

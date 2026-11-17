@@ -4,15 +4,22 @@ package com.learnrun.core.designsystem.format
  * [word] 뒤에 붙일 주제 조사("은"/"는"). 한글은 마지막 글자 받침으로 고른다("40분은", "30초는").
  * 숫자는 읽는 소리(0·1·3·6·7·8은 받침이 있다)로, 영문 단위(km 등)는 "킬로미터"처럼 받침 없이 읽어 "는"을 쓴다.
  */
-fun topicParticle(word: String): String {
-    val last = word.trimEnd().lastOrNull() ?: return "는"
-    val batchim =
-        when {
-            last in HANGUL_FIRST..HANGUL_LAST -> (last - HANGUL_FIRST) % JONGSEONG_COUNT != 0
-            last.isDigit() -> last in DIGITS_WITH_BATCHIM
-            else -> false
-        }
-    return if (batchim) "은" else "는"
+fun topicParticle(word: String): String = if (hasBatchim(word)) "은" else "는"
+
+/** [word] 뒤에 붙일 주격 조사("이"/"가"). 받침은 [topicParticle]과 같이 고른다("4.38km가", "10분이"). */
+fun subjectParticle(word: String): String = if (hasBatchim(word)) "이" else "가"
+
+/** [word] 뒤에 붙일 서술 어미("이에요"/"예요"). 받침은 [topicParticle]과 같이 고른다("숲이에요", "바다예요"). */
+fun copulaEnding(word: String): String = if (hasBatchim(word)) "이에요" else "예요"
+
+// 한글은 마지막 글자 받침, 숫자는 읽는 소리로 본다. 영문 단위(km·m)는 "킬로미터"·"미터"처럼 받침 없이 읽는다.
+private fun hasBatchim(word: String): Boolean {
+    val last = word.trimEnd().lastOrNull() ?: return false
+    return when {
+        last in HANGUL_FIRST..HANGUL_LAST -> (last - HANGUL_FIRST) % JONGSEONG_COUNT != 0
+        last.isDigit() -> last in DIGITS_WITH_BATCHIM
+        else -> false
+    }
 }
 
 /**

@@ -67,6 +67,7 @@ import com.learnrun.core.domain.model.RunId
 import com.learnrun.core.domain.model.RunMode
 import com.learnrun.core.domain.model.run.PauseKind
 import com.learnrun.core.domain.model.run.RunKind
+import com.learnrun.core.domain.report.ShortRunPolicy
 import com.learnrun.core.domain.tracking.MetronomeView
 import com.learnrun.core.domain.tracking.PaceState
 import com.learnrun.core.domain.tracking.PolicyView
@@ -128,6 +129,7 @@ enum class RunPanel {
 
 /**
  * app 모듈이 쓰는 달리기 화면 진입점. [onFinished]로 009 결과 화면에 runId를 넘기고, 워밍업 3분을 못 채워 저장하지 않은 run은 [onDiscarded]로 알린다.
+ * [onDiscarded]의 restTimeout은 버티기 쉬는 시간 제한(30초)으로 저절로 끝났는지다(006 FR-044).
  * [assessmentSlot]은 003 측정 정보와 단일 탭 종료를 연결하며, 다른 feature 모듈을 직접 참조하지 않는다.
  * 측정 run이 끝나면 [onAssessmentFinished]가 있을 때 그쪽으로 넘긴다. app은 009 결과를 거치지 않고 003 측정 결과로 바로 간다(019 FR-013).
  */
@@ -136,7 +138,7 @@ fun RunRoute(
     viewModel: RunViewModel,
     onFinished: (RunId) -> Unit,
     modifier: Modifier = Modifier,
-    onDiscarded: () -> Unit = {},
+    onDiscarded: (restTimeout: Boolean) -> Unit = {},
     policySlot: @Composable (PolicyView) -> Unit = {},
     assessmentSlot: (@Composable (AssessmentHudState, onStop: () -> Unit) -> Unit)? = null,
     onAssessmentFinished: ((RunId) -> Unit)? = null,
@@ -154,7 +156,7 @@ fun RunRoute(
     }
     LaunchedEffect(viewModel) {
         viewModel.discarded.collect {
-            onDiscarded()
+            onDiscarded(viewModel.isRestTimeoutDiscard(it))
             viewModel.onDiscardedShown(it)
         }
     }
@@ -313,6 +315,7 @@ fun RunScreen(
         }
         if (snapshot?.state == RunSessionState.FINISHING || state.closingRecovery != null) {
             FinishSaveCard(
+                saving = finishSavingText(snapshot),
                 failed = state.finishSaveError != null,
                 onRetry = onFinish,
                 modifier =
@@ -338,15 +341,28 @@ fun RunScreen(
     }
 }
 
+/**
+ * 종료 중 아래 띠 문구(2026-11-16). 3분 미만이라 저장하지 않는 종료(009 FR-006)는 저장한다고 하지 않고,
+ * 목표를 채운 러닝은 채웠다고 함께 알린다. 이어 달리기 복구로 닫는 중([snapshot]이 null)은 저장 문구다.
+ */
+internal fun finishSavingText(snapshot: RunSessionSnapshot?): Int =
+    when {
+        snapshot == null -> R.string.run_finish_saving
+        snapshot.goalCompleted -> R.string.run_finish_saving_goal
+        ShortRunPolicy.discardsBeforeGoal(snapshot.kind, snapshot.movingMs) -> R.string.run_finish_ending
+        else -> R.string.run_finish_saving
+    }
+
 @Composable
 private fun FinishSaveCard(
+    saving: Int,
     failed: Boolean,
     onRetry: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     LearnRunCard(modifier = modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(LearnRunTheme.spacing.sm)) {
         Text(
-            text = stringResource(if (failed) R.string.run_finish_save_failed else R.string.run_finish_saving),
+            text = stringResource(if (failed) R.string.run_finish_save_failed else saving),
             style = LearnRunTheme.typography.body,
             color = LearnRunTheme.colors.textPrimary,
         )
@@ -391,7 +407,15 @@ private fun RunBody(
     val spacing = LearnRunTheme.spacing
     val sizes = LearnRunTheme.sizes
     val streak = streakOf(snapshot, values)
-    Column(modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
+    // 스크롤 영역을 아래 조작 독·버튼 위에서 끝낸다. 내용 끝에 빈칸만 두면 처음 화면에서 아래 지표 카드 둘째 줄이 독 뒤에 가려졌다(2026-11-16).
+    Column(
+        modifier =
+            Modifier
+                .fillMaxSize()
+                .navigationBarsPadding()
+                .padding(bottom = sizes.playButton + spacing.xxl * 2)
+                .verticalScroll(rememberScrollState()),
+    ) {
         Box {
             RunMapHeader(state, snapshot, streak, view, kakaoMap, onMapError)
             Column(
@@ -451,8 +475,8 @@ private fun RunBody(
                 }
             }
         }
-        // 아래 조작 독이나 버튼에 가리지 않게 비워 둔다.
-        Spacer(Modifier.navigationBarsPadding().height(sizes.playButton + spacing.xxl * 2))
+        // 마지막 카드 그림자가 스크롤 영역 끝에 잘리지 않게 조금 비워 둔다.
+        Spacer(Modifier.height(spacing.lg))
     }
 }
 
@@ -487,7 +511,7 @@ private fun LiveCards(
     val paused = snapshot.state == RunSessionState.PAUSED
     if (paused) {
         PausedCard(snapshot, streak)
-        PausedNotice(snapshot, streak, values)
+        PausedNotice(snapshot, streak)
         StatsCard(pausedStats(snapshot))
         return
     }
@@ -574,7 +598,10 @@ internal fun streakOf(
     return Streak(values.streakSegment, goal, current, maxOf(best, current))
 }
 
-/** 가장 크게 보여 줄 남은 값과 연속 구간 진행. 멈춤(판정 제외)이면 오른쪽에 상태 태그를 둔다. */
+/**
+ * 가장 크게 보여 줄 남은 값과 연속 구간 진행. 멈춤(판정 제외)이면 오른쪽에 상태 태그를 둔다.
+ * 연속 목표는 진행 막대 오른쪽 끝 시간이 알려 주므로 위 줄에 따로 쓰지 않는다(2026-11-16).
+ */
 @Composable
 private fun RemainingCard(
     snapshot: RunSessionSnapshot,
@@ -593,26 +620,16 @@ private fun RemainingCard(
     LearnRunCard(modifier = Modifier.fillMaxWidth(), contentPadding = runCardPadding(bottom = spacing.section)) {
         Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             Text(text = label, color = colors.textSecondary, style = typography.labelSmall, modifier = Modifier.weight(1f))
-            when {
-                snapshot.stopped -> {
-                    // 버티기는 멈춘 동안 자동 종료까지 남은 초를 같이 보인다(006 FR-044).
-                    val restSeconds = restSeconds(snapshot)
-                    LearnRunTag(
-                        text =
-                            restSeconds?.let { stringResource(R.string.run_stopped_rest, it) }
-                                ?: stringResource(R.string.run_stopped),
-                        tone = LearnRunTagTone.NEUTRAL,
-                        modifier = Modifier.testTag(RunScreenTags.STATUS),
-                    )
-                }
-
-                streak != null -> {
-                    Text(
-                        text = stringResource(R.string.run_streak_goal, streak.segment, minutes(streak.goalMs)),
-                        color = colors.textSecondary,
-                        style = typography.labelSmall,
-                    )
-                }
+            if (snapshot.stopped) {
+                // 버티기는 멈춘 동안 자동 종료까지 남은 초를 같이 보인다(006 FR-044).
+                val restSeconds = restSeconds(snapshot)
+                LearnRunTag(
+                    text =
+                        restSeconds?.let { stringResource(R.string.run_stopped_rest, it) }
+                            ?: stringResource(R.string.run_stopped),
+                    tone = LearnRunTagTone.NEUTRAL,
+                    modifier = Modifier.testTag(RunScreenTags.STATUS),
+                )
             }
         }
         NumberText(
@@ -718,49 +735,31 @@ private fun PaceCard(
                     }
                 }
             }
-            snapshot.targetPace?.let { target ->
-                Column(
-                    horizontalAlignment = Alignment.End,
-                    verticalArrangement = Arrangement.spacedBy(spacing.xxs),
-                    modifier = Modifier.padding(bottom = spacing.xxs),
-                ) {
-                    val gap = off?.let { paceGap(snapshot) }
-                    if (off != null && gap != null) {
-                        Text(
-                            text = stringResource(R.string.run_pace_target_range, paceRangeText(target)),
-                            color = colors.textSecondary,
-                            style = typography.micro,
-                        )
-                        Text(text = gap, color = off.text, style = typography.label)
-                    } else {
-                        Text(
-                            text = stringResource(R.string.run_pace_target),
-                            color = colors.textSecondary,
-                            style = typography.micro,
-                        )
-                        Text(
-                            text = paceRangeText(target),
-                            color = colors.primaryText,
-                            style = typography.numberSmall,
-                        )
-                    }
-                }
+            // 목표 범위는 아래 게이지 가운데에 있어 여기에 다시 쓰지 않는다. 범위 밖일 때만 목표와의 차이를 보인다(2026-11-16).
+            val gap = off?.let { paceGap(snapshot) }
+            if (off != null && gap != null) {
+                Text(text = gap, color = off.text, style = typography.label, modifier = Modifier.padding(bottom = spacing.xxs))
             }
         }
         Box(modifier = Modifier.padding(top = spacing.sm)) { gaugeSlot(snapshot) }
     }
 }
 
-/** 범위 밖일 때 목표 범위 끝까지의 차이. "17초 늦춰요"·"9초 당겨요". */
+/** 범위 밖일 때 목표 범위 끝까지의 차이. "17초 늦춰요"·"4분 13초 당겨요". 60초가 넘으면 분·초로 쓴다. */
 @Composable
 private fun paceGap(snapshot: RunSessionSnapshot): String? {
     val target = snapshot.targetPace ?: return null
     val pace = snapshot.currentPaceSecPerKm ?: return null
     // 확정 상태(10초 연속)와 지금 페이스가 어긋나면 차이를 말하지 않는다. 범위 안인데 "1초 늦춰요"가 나오지 않게 한다(S15P31E104-574).
-    val gap = paceGapSeconds(pace, target, snapshot.paceState)?.toInt() ?: return null
+    val gap = paceGapSeconds(pace, target, snapshot.paceState) ?: return null
     // 차이가 있으면 상태는 빠름·느림 중 하나다.
-    return stringResource(if (snapshot.paceState == PaceState.FAST) R.string.run_pace_slow_down else R.string.run_pace_speed_up, gap)
+    return stringResource(
+        if (snapshot.paceState == PaceState.FAST) R.string.run_pace_slow_down else R.string.run_pace_speed_up,
+        durationText(gap * MS_PER_SECOND_GAP),
+    )
 }
+
+private const val MS_PER_SECOND_GAP = 1_000L
 
 internal class Stat(
     val label: String,
@@ -805,7 +804,10 @@ private fun liveStats(
             ),
         )
         add(Stat(stringResource(R.string.run_moving_time), clock(snapshot.movingMs), null))
-        if (streak != null) add(Stat(stringResource(R.string.run_best_streak), clock(streak.bestMs), null))
+        // 쉬지 않고 달리는 동안은 최고 연속이 지금 연속·이동 시간과 같아 숨긴다. 구간이 끊겨 지금 구간이 최고보다 짧을 때만 보인다(2026-11-16).
+        if (streak != null && streak.bestMs > streak.currentMs) {
+            add(Stat(stringResource(R.string.run_best_streak), clock(streak.bestMs), null))
+        }
         add(heartRate(snapshot))
     }
 }
