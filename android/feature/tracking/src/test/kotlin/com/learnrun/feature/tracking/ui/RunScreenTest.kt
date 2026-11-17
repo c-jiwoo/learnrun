@@ -1,12 +1,19 @@
 package com.learnrun.feature.tracking.ui
 
 import androidx.activity.ComponentDialog
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertTextEquals
+import androidx.compose.ui.test.getBoundsInRoot
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.isDialog
 import androidx.compose.ui.test.junit4.createComposeRule
@@ -18,6 +25,9 @@ import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.swipe
+import androidx.compose.ui.test.swipeUp
+import com.learnrun.core.designsystem.theme.LearnRunTheme
 import com.learnrun.core.domain.assessment.AssessmentRules
 import com.learnrun.core.domain.common.DomainError
 import com.learnrun.core.domain.fatigue.FatiguePhrases
@@ -53,6 +63,11 @@ import org.robolectric.shadows.ShadowDialog
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [36])
 class RunScreenTest {
+    private companion object {
+        const val LAST_CARD = "test_last_card"
+        const val SWIPES = 6
+    }
+
     @get:Rule
     val compose = createComposeRule()
 
@@ -245,6 +260,59 @@ class RunScreenTest {
 
         show(RunUiState(running.copy(metronome = MetronomeView(true, 170)), metronomeSuggested = true))
         compose.onNodeWithText(FatiguePhrases.VOICE.getValue(FatiguePhrases.CADENCE)).assertIsDisplayed()
+    }
+
+    private fun showFloating(backdrop: DockBackdrop) {
+        compose.setContent {
+            RunScreen(
+                state = RunUiState(running),
+                onPause = {},
+                onResume = {},
+                onFinish = {},
+                onRecover = {},
+                onDismissNotice = {},
+                extraSlot = { Box(Modifier.fillMaxWidth().height(LearnRunTheme.sizes.touchTarget).testTag(LAST_CARD)) },
+                dockBackdrop = backdrop,
+            )
+        }
+    }
+
+    @Test
+    fun `독 뒤 흐림 띠는 FADE일 때만 있고 띠 위에서 끌어도 카드가 스크롤된다`() {
+        showFloating(DockBackdrop.FADE)
+        val backdrop = compose.onNodeWithTag(RunScreenTags.DOCK_BACKDROP).getBoundsInRoot()
+        val dock = compose.onNodeWithTag(RunScreenTags.BOTTOM_BAR).getBoundsInRoot()
+        assertTrue(backdrop.top < dock.top)
+        val before = compose.onNodeWithTag(LAST_CARD).getUnclippedBoundsInRoot().top
+
+        // 독 알약 밖, 흐림 띠 왼쪽 끝에서 위로 끈다.
+        compose.onRoot().performTouchInput {
+            swipe(Offset(left + 1f, bottom - 1f), Offset(left + 1f, top + 1f))
+        }
+        compose.waitForIdle()
+        assertTrue(compose.onNodeWithTag(LAST_CARD).getUnclippedBoundsInRoot().top < before)
+    }
+
+    @Test
+    fun `NONE이면 독 뒤 바탕 없이 독만 뜬다`() {
+        showFloating(DockBackdrop.NONE)
+        compose.onNodeWithTag(RunScreenTags.DOCK_BACKDROP).assertDoesNotExist()
+        compose.onNodeWithTag(RunScreenTags.BOTTOM_BAR).assertIsDisplayed()
+    }
+
+    // S15P31E104-678: 조작 독은 카드 위에 떠 있다. 스크롤 영역을 독 위에서 자르지 않고, 끝까지 내리면 마지막 카드가 독 위에 온다.
+    @Test
+    fun `조작 독은 카드 위에 떠 있고 끝까지 내리면 마지막 카드가 독 위로 올라온다`() {
+        showFloating(DockBackdrop.NONE)
+
+        val root = compose.onRoot().getBoundsInRoot()
+        assertEquals(root.bottom, compose.onNodeWithTag(RunScreenTags.SCROLL).getBoundsInRoot().bottom)
+
+        compose.onNodeWithTag(RunScreenTags.SCROLL).performTouchInput { repeat(SWIPES) { swipeUp() } }
+        compose.waitForIdle()
+        val dockTop = compose.onNodeWithTag(RunScreenTags.BOTTOM_BAR).getBoundsInRoot().top
+        val lastBottom = compose.onNodeWithTag(LAST_CARD).getUnclippedBoundsInRoot().bottom
+        assertTrue("마지막 카드 아래 $lastBottom, 독 위 $dockTop", lastBottom <= dockTop)
     }
 
     @Test

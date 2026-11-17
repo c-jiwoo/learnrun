@@ -26,15 +26,19 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.SpanStyle
@@ -113,6 +117,19 @@ object RunScreenTags {
     const val LOCATION_LOST = "run_location_lost"
     const val GPS_BANNER = "run_gps_banner"
     const val FINISH_RETRY = "run_finish_retry"
+    const val SCROLL = "run_scroll"
+    const val BOTTOM_BAR = "run_bottom_bar"
+    const val DOCK_BACKDROP = "run_dock_backdrop"
+}
+
+/**
+ * 아래 조작 독·버튼 뒤 바탕(S15P31E104-678). 독은 늘 카드 위에 떠 있다.
+ * [FADE]는 독 위쪽부터 화면 아래까지 화면 바탕색으로 서서히 흐려 뒤로 지나가는 카드를 눌러 준다. [NONE]은 바탕 없이 독만 뜬다.
+ * 기본값은 [RunScreen]의 `dockBackdrop` 인자에서 바꾼다.
+ */
+enum class DockBackdrop {
+    FADE,
+    NONE,
 }
 
 /** 화면 안에서만 바꾸는 보기. 엔진 상태와 따로 둔다. */
@@ -188,6 +205,7 @@ fun RunRoute(
  * snapshot에 아직 없는 연속 구간·멈춘 시간 등은 [extras]로 받고, null이면 [RunDemo] 값을 쓴다.
  * 코칭 음소거는 이번 달리기 동안만 화면에 두는 상태이고, 바뀔 때 [onCoachingMutedChange]를 부른다.
  * 측정 달리기는 큰 숫자·게이지 대신 [assessmentSlot]을 그리고, 길게 눌러 종료 대신 그 안의 전용 버튼으로 끝낸다.
+ * [dockBackdrop]은 아래 독 뒤 흐림 띠다. 바탕 없이 독만 띄우려면 기본값을 [DockBackdrop.NONE]으로 바꾼다.
  */
 @Composable
 fun RunScreen(
@@ -212,6 +230,7 @@ fun RunScreen(
     assessmentSlot: (@Composable (AssessmentHudState, onStop: () -> Unit) -> Unit)? = null,
     kakaoMap: KakaoRunMapRenderer? = null,
     onMapError: () -> Unit = {},
+    dockBackdrop: DockBackdrop = DockBackdrop.FADE,
 ) {
     val values = extras ?: RunDemo.extras
     var panel by rememberSaveable { mutableStateOf(initialPanel) }
@@ -226,6 +245,9 @@ fun RunScreen(
     val snapshot = state.snapshot
     val assessment = (snapshot?.policyView as? AssessmentHudState)?.takeIf { assessmentSlot != null }
     val stopAssessment: () -> Unit = { if (snapshot?.state != RunSessionState.FINISHING) onFinish() }
+    // 아래에 뜬 조작 독·버튼이 화면 아래에서 차지하는 높이(내비게이션 바·아래 여백 포함). 글자 크기·기기마다 달라 실제로 잰다.
+    var bottomBarPx by remember { mutableIntStateOf(0) }
+    val bottomBarModifier = Modifier.onSizeChanged { bottomBarPx = it.height }.testTag(RunScreenTags.BOTTOM_BAR)
 
     Box(modifier = modifier.fillMaxSize().background(LearnRunTheme.colors.screen)) {
         if (snapshot != null) {
@@ -266,10 +288,17 @@ fun RunScreen(
                         assessmentContent = assessment?.let { hud -> { assessmentSlot?.invoke(hud, stopAssessment) } },
                         kakaoMap = kakaoMap,
                         onMapError = onMapError,
+                        bottomReserve = with(LocalDensity.current) { bottomBarPx.toDp() },
                     )
                 }
             }
             if (snapshot.state != RunSessionState.FINISHING) {
+                if (dockBackdrop == DockBackdrop.FADE && view != RunView.MAP && bottomBarPx > 0) {
+                    DockFade(
+                        height = with(LocalDensity.current) { bottomBarPx.toDp() },
+                        modifier = Modifier.align(Alignment.BottomCenter),
+                    )
+                }
                 when (view) {
                     RunView.LIVE -> {
                         ControlDock(
@@ -288,7 +317,8 @@ fun RunScreen(
                                 Modifier
                                     .align(
                                         Alignment.BottomCenter,
-                                    ).navigationBarsPadding()
+                                    ).then(bottomBarModifier)
+                                    .navigationBarsPadding()
                                     .padding(bottom = LearnRunTheme.spacing.lg),
                         )
                     }
@@ -297,7 +327,7 @@ fun RunScreen(
                         EndConfirmActions(
                             onContinue = { panel = RunPanel.LIVE },
                             onFinish = onFinish,
-                            modifier = Modifier.align(Alignment.BottomCenter),
+                            modifier = Modifier.align(Alignment.BottomCenter).then(bottomBarModifier),
                         )
                     }
 
@@ -305,7 +335,7 @@ fun RunScreen(
                         LocationLostActions(
                             onShowResult = onFinish,
                             onOpenSettings = onOpenLocationSettings,
-                            modifier = Modifier.align(Alignment.BottomCenter),
+                            modifier = Modifier.align(Alignment.BottomCenter).then(bottomBarModifier),
                         )
                     }
 
@@ -403,17 +433,18 @@ private fun RunBody(
     assessmentContent: (@Composable () -> Unit)?,
     kakaoMap: KakaoRunMapRenderer?,
     onMapError: () -> Unit,
+    bottomReserve: Dp,
 ) {
     val spacing = LearnRunTheme.spacing
     val sizes = LearnRunTheme.sizes
     val streak = streakOf(snapshot, values)
-    // 스크롤 영역을 아래 조작 독·버튼 위에서 끝낸다. 내용 끝에 빈칸만 두면 처음 화면에서 아래 지표 카드 둘째 줄이 독 뒤에 가려졌다(2026-11-16).
+    // 조작 독은 내용 위에 떠 있다. 스크롤 영역은 화면 끝까지 두고, 독 자리는 내용 끝 빈칸([bottomReserve])으로 비워 마지막 카드를 독 위로 올려 볼 수 있게 한다.
+    // 처음 화면에서 아래 카드 일부가 독 뒤에 걸치는 건 스크롤로 보면 된다. 영역을 독 위에서 자르면 독 뒤에 네모난 띠가 생겼다(635 → 678).
     Column(
         modifier =
             Modifier
                 .fillMaxSize()
-                .navigationBarsPadding()
-                .padding(bottom = sizes.playButton + spacing.xxl * 2)
+                .testTag(RunScreenTags.SCROLL)
                 .verticalScroll(rememberScrollState()),
     ) {
         Box {
@@ -475,8 +506,8 @@ private fun RunBody(
                 }
             }
         }
-        // 마지막 카드 그림자가 스크롤 영역 끝에 잘리지 않게 조금 비워 둔다.
-        Spacer(Modifier.height(spacing.lg))
+        // 아래 조작 독·버튼이 차지한 높이에 카드 그림자 몫을 더해 비워 둔다. 잰 높이에 내비게이션 바와 아래 여백이 들어 있다.
+        Spacer(Modifier.height(bottomReserve + spacing.lg))
     }
 }
 
@@ -977,6 +1008,23 @@ internal fun withUnit(
     withStyle(SpanStyle(fontFamily = unitStyle.fontFamily, fontSize = unitStyle.fontSize, fontWeight = unitStyle.fontWeight)) {
         append(unit)
     }
+}
+
+/** 독 뒤 흐림 띠. 독 위쪽 [LearnRunTheme.spacing] xl 위에서 투명하게 시작해 화면 아래에서 바탕색이 된다. 터치는 받지 않아 뒤 카드가 그대로 스크롤된다. */
+@Composable
+private fun DockFade(
+    height: Dp,
+    modifier: Modifier = Modifier,
+) {
+    val screen = LearnRunTheme.colors.screen
+    Box(
+        modifier =
+            modifier
+                .fillMaxWidth()
+                .height(height + LearnRunTheme.spacing.xl)
+                .background(Brush.verticalGradient(listOf(screen.copy(alpha = 0f), screen)))
+                .testTag(RunScreenTags.DOCK_BACKDROP),
+    )
 }
 
 /** 아래 조작 독: 코칭 음소거, 메트로놈 켜기·끄기, 일시정지·다시 달리기, 길게 눌러 종료. */
