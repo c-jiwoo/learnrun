@@ -15,7 +15,7 @@ import kotlin.math.cos
 import kotlin.random.Random
 
 /**
- * T185: 제자리에 서서 휴대폰을 흔들면 걸음만 잡히고 Doppler 속도는 거의 없다(2026-11-04 실기기에서 발견).
+ * T185·T234: 제자리에 서서 휴대폰을 흔들면 걸음이 잡히고 Doppler 속도는 거의 없거나 1~3km/h로 나온다(2026-11-04·11-17 실기기에서 발견).
  * 2분 달린 뒤 3분 서 있는다. 서 있는 동안 위치는 정확도(8m) 안에서 ±2m 흔들리고 걸음은 초당 2보 늘어난다.
  */
 @OptIn(ExperimentalCoroutinesApi::class)
@@ -74,16 +74,29 @@ class RunEngineStationaryShakeTest {
             assertEquals(1, h.events.count { it == RunEvent.StoppedExcludedStarted })
         }
 
+    /**
+     * T234: 흔들면 안테나가 실제로 움직여 Doppler 속도가 1~3km/h로 나올 수 있다(2026-11-17 실기기 보고, 수정 전에는 평균 페이스가 6:03에서 15:08까지 올랐다).
+     * 속도 구간마다 위치가 제자리에 머무는 것으로 15초 안팎에 멈추고, 그 뒤 거리·이동 시간이 늘지 않으며 현재 페이스가 없다.
+     */
     @Test
-    fun `속도 잡음이 1에서 1_5kmh라 걷기로 보더라도 흔들림은 거리에 넣지 않는다`() =
+    fun `흔들어 속도가 1에서 3_6kmh로 나와도 위치가 제자리면 멈추고 거리·이동 시간이 늘지 않는다`() =
         runTest(UnconfinedTestDispatcher()) {
-            val h = EngineHarness(TrackingStarts.maintenance25Min(), backgroundScope)
-            val frames = h.standAfterRun(0.3..0.4)
+            for (band in listOf(0.3..0.4, 0.2..0.4, 0.3..0.6, 0.4..0.8, 0.5..1.0)) {
+                val h = EngineHarness(TrackingStarts.maintenance25Min(), backgroundScope)
+                val frames = h.standAfterRun(band)
+                val label = "${band.start * 3.6}~${band.endInclusive * 3.6}km/h"
 
-            val atStand = frames[RUN_SECONDS.toInt() - 1]
-            assertEquals(0.0, frames.last().distanceMeters - atStand.distanceMeters, 0.01)
-            // 1.5km/h(0.42m/s) 아래 속도는 현재 페이스로 보여 주지 않는다. 5초 평균이 달리던 속도에서 내려오는 데 20초쯤 걸린다.
-            assertTrue(frames.drop(RUN_SECONDS.toInt() + 30).all { it.currentPace == null })
+                val atStand = frames[RUN_SECONDS.toInt() - 1]
+                val stoppedFrom = frames.indexOfFirst { it.stopped } + 1
+                assertTrue(stoppedFrom in RUN_SECONDS + 1..RUN_SECONDS + STOP_WITHIN_SECONDS, "$label 멈춤 ${stoppedFrom}초")
+                assertTrue(frames.drop(stoppedFrom).all { it.stopped }, "$label 멈춤 유지")
+                assertEquals(1, h.events.count { it == RunEvent.StoppedExcludedStarted }, label)
+                val shaken = frames.last().distanceMeters - atStand.distanceMeters
+                assertTrue(shaken <= MAX_SHAKE_METERS, "$label 흔들림 거리 ${shaken}m")
+                val moved = frames.last().movingMs - atStand.movingMs
+                assertTrue(moved <= STOP_WITHIN_SECONDS * 1_000, "$label 이동 시간 +${moved}ms")
+                assertTrue(frames.drop(stoppedFrom).all { it.currentPace == null }, "$label 현재 페이스")
+            }
         }
 
     // 바꾸기 전에는 멈춤이 확정되기 전 몇 초 동안의 흔들림이 거리에 들어갔다(약 15m).
@@ -146,6 +159,12 @@ class RunEngineStationaryShakeTest {
 
     private companion object {
         const val RUN_SECONDS = 120L
+
+        // 위치 멈춤은 기준점에 15초 머물러야 확정한다. 기준점이 달리던 마지막 점에서 잡히면 그만큼 빨라진다.
+        const val STOP_WITHIN_SECONDS = 15L
+
+        // 기준점에 5초 머물기 전까지 들어갈 수 있는 흔들림. 매초 따로 ±2m인 잡음 모델이라 실제보다 크다(재보면 2~6m).
+        const val MAX_SHAKE_METERS = 10.0
         const val BASE_LAT = 37.5260
         const val BASE_LON = 127.0
         const val METERS_PER_DEG_LAT = 111_320.0

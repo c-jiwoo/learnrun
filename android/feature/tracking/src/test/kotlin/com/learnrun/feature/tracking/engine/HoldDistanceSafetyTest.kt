@@ -491,8 +491,9 @@ class HoldDistanceSafetyTest {
             assertFalse(h.events.any { it == RunEvent.StoppedExcludedStarted })
         }
 
+    // T234: 걸음은 멈춤을 막지 않는다. 멈춤 기준(1.5km/h)보다 느리게 걸으면 멈춤이라 그 거리는 연속 거리와 완료에 넣지 않는다.
     @Test
-    fun `멈춤 기준보다 느려도 걷기 보호가 확인된 거리는 완료에 반영한다`() =
+    fun `멈춤 기준보다 느리게 걸으면 걸음이 있어도 멈춤이라 그 거리는 완료에 넣지 않는다`() =
         runTest(UnconfinedTestDispatcher()) {
             val track =
                 TrackReplaySource.legs(
@@ -504,18 +505,8 @@ class HoldDistanceSafetyTest {
             val h = EngineHarness(request(10.0), backgroundScope, policy = KeepRecordingStagePolicy)
             h.engine.begin()
             h.replay(track, toSecond = 60)
-            assertFalse(h.events.any { it == RunEvent.StoppedExcludedStarted })
-            assertTrue(
-                h.holder.snapshot.value!!
-                    .goalCompleted,
-            )
-            assertEquals(1, h.events.count { it == RunEvent.GoalCompleted })
-            h.engine.finish(FinishReason.USER)
-            assertEquals(
-                true,
-                h.store.finished
-                    .single()
-                    .completed,
-            )
+            // 60초 동안 21m를 걸어도 5초 뒤 멈춤이라 10m 목표를 채우지 않는다. 버티기 쉬는 시간 제한(30초)으로 러닝이 끝날 수 있어 이벤트로 본다.
+            assertTrue(h.events.any { it == RunEvent.StoppedExcludedStarted })
+            assertEquals(0, h.events.count { it == RunEvent.GoalCompleted })
         }
 }
