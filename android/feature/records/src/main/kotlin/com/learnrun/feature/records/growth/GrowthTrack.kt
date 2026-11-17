@@ -4,6 +4,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.res.stringResource
 import com.learnrun.core.domain.model.Axis
 import com.learnrun.core.domain.model.Goal
+import com.learnrun.core.domain.model.stage.JourneyKind
 import com.learnrun.core.domain.records.GrowthMetric
 import com.learnrun.core.domain.records.GrowthPoint
 import com.learnrun.core.domain.records.GrowthValueState
@@ -21,10 +22,12 @@ import kotlin.math.roundToLong
 
 /**
  * 성장세 화면이 그리는 한 줄. 시간 고정은 고정 시간 안 거리, 거리 고정은 실측 완주 기록, 이전 규칙 달리는 거리는 거리 계열을 쓴다.
+ * 버티기 여정은 쉬지 않고 이어 달린 시간·거리를 같은 모양으로 그린다. 값 글과 좋아지는 방향은 [metric]으로 정한다.
  * 측정 지속 시간·도전 이동 시간 계열은 보이지 않는다.
  */
 internal data class GrowthTrack(
     val axis: Axis,
+    val metric: GrowthMetric,
     val fixedDurationMs: Long?,
     val targetDistanceMeters: Double?,
     val points: List<GrowthPoint>,
@@ -38,18 +41,26 @@ internal val GrowthPoint.hasValue: Boolean get() = valueState == GrowthValueStat
 /** 성장세 축. 축이 아직 없거나 체중이면 시간 고정으로 본다. */
 internal fun displayAxis(axis: Axis?): Axis = if (axis == null || axis == Axis.WEIGHT) Axis.DURATION else axis
 
-internal fun mainMetric(axis: Axis): GrowthMetric =
+internal fun mainMetric(
+    axis: Axis,
+    hold: Boolean = false,
+): GrowthMetric =
     when (axis) {
-        Axis.RECORD -> GrowthMetric.RECORD_ACTUAL
+        Axis.RECORD -> if (hold) GrowthMetric.CONTINUOUS_DISTANCE else GrowthMetric.RECORD_ACTUAL
         Axis.DISTANCE -> GrowthMetric.DISTANCE
-        else -> GrowthMetric.FIXED_TIME_DISTANCE
+        else -> if (hold) GrowthMetric.CONTINUOUS_TIME else GrowthMetric.FIXED_TIME_DISTANCE
     }
+
+/** 지금 여정이 버티기인가. 빌더(`GrowthSeriesBuilder.current`)처럼 끝나지 않은 여정 중 마지막을 지금 여정으로 본다. */
+internal val GrowthView.holdNow: Boolean get() = journeys.values.lastOrNull { it.endedAt == null }?.kind == JourneyKind.HOLD
 
 internal fun growthTrack(
     view: GrowthView,
     axis: Axis = displayAxis(view.axis),
+    hold: Boolean = view.holdNow,
 ): GrowthTrack {
-    val candidates = view.series.filter { it.key.metric == mainMetric(axis) }
+    val metric = mainMetric(axis, hold)
+    val candidates = view.series.filter { it.key.metric == metric }
     val picked =
         when (axis) {
             Axis.DURATION -> candidates.firstOrNull { it.key.fixedDurationMs == view.fixedDurationMs }
@@ -59,6 +70,7 @@ internal fun growthTrack(
     val goal = view.startGoal?.goal
     return GrowthTrack(
         axis = axis,
+        metric = metric,
         fixedDurationMs = view.fixedDurationMs ?: picked?.key?.fixedDurationMs ?: goal?.durationMs,
         targetDistanceMeters = view.targetDistanceMeters ?: picked?.key?.targetDistanceMeters ?: goal?.distanceMeters,
         points = picked?.points.orEmpty().sortedBy { it.at },
@@ -66,8 +78,8 @@ internal fun growthTrack(
     )
 }
 
-/** 거리 고정은 시간이 줄수록, 나머지는 거리가 늘수록 좋아진 것이다. */
-internal fun Axis.isTimeValue(): Boolean = this == Axis.RECORD
+/** 값이 시간인가(완주 기록·이어 달린 시간). 아니면 거리다. */
+internal val GrowthTrack.isTimeValue: Boolean get() = metric.isTime
 
 internal fun Instant.localDate(zone: ZoneId = ZoneId.systemDefault()): LocalDate = atZone(zone).toLocalDate()
 
@@ -89,12 +101,12 @@ internal fun paceMark(secondsPerKm: Double): String {
 
 internal fun dotDate(date: LocalDate): String = "${date.monthValue}.${date.dayOfMonth}"
 
-/** 차이가 0이 아니면 좋아진 쪽이 양수인 차이. 거리 고정은 시간이 줄수록 좋다. */
+/** 차이가 0이 아니면 좋아진 쪽이 양수인 차이. 완주 기록은 시간이 줄수록, 나머지는 값이 늘수록 좋다. */
 internal fun improvement(
-    axis: Axis,
+    metric: GrowthMetric,
     first: Double,
     latest: Double,
-): Double = if (axis.isTimeValue()) first - latest else latest - first
+): Double = if (metric.lowerIsBetter) first - latest else latest - first
 
 @Composable
 internal fun kmText(meters: Double): String = stringResource(R.string.growth_km, kmNumber(meters))
@@ -118,12 +130,12 @@ internal fun spanText(seconds: Long): String {
 internal fun minuteSecondText(seconds: Long): String =
     String.format(Locale.US, "%d:%02d", seconds / SECONDS_PER_MINUTE, seconds % SECONDS_PER_MINUTE)
 
-/** 점 하나의 값. 거리 고정은 완주 시간, 나머지는 거리다. */
+/** 점 하나의 값. 완주 기록·이어 달린 시간은 시간, 나머지는 거리다. */
 @Composable
 internal fun growthValueText(
-    axis: Axis,
+    metric: GrowthMetric,
     value: Double,
-): String = if (axis.isTimeValue()) durationText(value.roundToLong()) else kmText(value)
+): String = if (metric.isTime) durationText(value.roundToLong()) else kmText(value)
 
 /** 목표 문구. 시간 고정 "30분 4.40km", 거리 고정 "5km 43:53", 이전 거리 "3km". */
 @Composable

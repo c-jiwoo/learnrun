@@ -184,7 +184,8 @@
     <string name="growth_compare_delta_faster">−%1$s</string>
     <string name="growth_compare_delta_slower">+%1$s</string>
     <string name="growth_compare_first_record">처음 기록</string>
-    <string name="growth_compare_single">기록이 하나 더 쌓이면 처음과 비교해 볼 수 있어요</string>
+    <string name="growth_compare_next_record">다음 기록</string>
+    <string name="growth_compare_next_empty">–</string>
     <string name="growth_delta_farther">+%1$s 더 달려요</string>
     <string name="growth_delta_shorter">%1$s 덜 달렸어요</string>
     <string name="growth_delta_faster">%1$s 빨라졌어요</string>
@@ -197,6 +198,7 @@
     <string name="growth_past_empty">이 목표로 남긴 기록이 없어요</string>
     <string name="growth_chart_title">성장 곡선</string>
     <string name="growth_chart_swipe">옆으로 밀면 이전 기록을 볼 수 있어요</string>
+    <string name="growth_chart_next_record">다음 기록</string>
     <string name="growth_value_missing_info">측정 정보가 부족해요</string>
     <string name="growth_preview_wait_challenge">첫 기록 도전을 기다리고 있어요</string>
     <string name="growth_preview_wait_finish">첫 완주를 기다리고 있어요</string>
@@ -218,6 +220,7 @@
     <string name="growth_history_duration_lead">%1$s 동안</string>
     <string name="growth_history_distance_lead">%1$s를</string>
     <string name="growth_history_distance_tail">에</string>
+    <string name="growth_history_goal_lead">%1$s 러닝</string>
     <string name="growth_history_period">%1$s ~ %2$s</string>
     <string name="growth_history_more">더 보기</string>
     <string name="growth_history_less">접기</string>

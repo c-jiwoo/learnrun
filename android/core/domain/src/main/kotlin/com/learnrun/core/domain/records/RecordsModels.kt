@@ -3,6 +3,7 @@ package com.learnrun.core.domain.records
 import com.learnrun.core.domain.model.Axis
 import com.learnrun.core.domain.model.Goal
 import com.learnrun.core.domain.model.Id
+import com.learnrun.core.domain.model.PaceRange
 import com.learnrun.core.domain.model.run.GoalSnapshot
 import com.learnrun.core.domain.model.run.Judgement
 import com.learnrun.core.domain.model.run.JudgementStatus
@@ -330,11 +331,29 @@ enum class GrowthMetric {
     DISTANCE,
     RECORD_ACTUAL,
     RECORD_ESTIMATE,
+
+    /** 시간 고정 버티기 여정 기록 도전의 쉬지 않고 이어 달린 시간(ms). 006 `maxContinuousMovingMs`를 그대로 쓴다. */
+    CONTINUOUS_TIME,
+
+    /** 거리 고정 버티기 여정 기록 도전의 쉬지 않고 이어 달린 거리(m). 006 `maxContinuousDistanceMeters`를 그대로 쓴다. */
+    CONTINUOUS_DISTANCE,
+    ;
+
+    /** 값이 작을수록 좋아진 것인가. 목표 거리 완주 시간만 그렇다. */
+    val lowerIsBetter: Boolean get() = this == RECORD_ACTUAL || this == RECORD_ESTIMATE
+
+    /** 값이 시간(ms)인가. 아니면 거리(m)다. */
+    val isTime: Boolean
+        get() = this in TIME_METRICS
+
+    private companion object {
+        val TIME_METRICS = setOf(RECORD_ACTUAL, RECORD_ESTIMATE, CONTINUOUS_TIME, ASSESSMENT_SUSTAINED, CHALLENGE_MOVING)
+    }
 }
 
 /**
  * 같은 key끼리만 선을 잇는다. [axis]는 성장세 축이라 거리 고정은 `RECORD`, 이전 달리는 거리는 `DISTANCE`다.
- * [fixedDurationMs]는 `FIXED_TIME_DISTANCE`의 고정 시간이다(1.6.0).
+ * [fixedDurationMs]는 `FIXED_TIME_DISTANCE`·`CONTINUOUS_TIME`의 고정 시간이다(1.6.0). `CONTINUOUS_DISTANCE`의 [targetDistanceMeters]는 버티기 여정의 고정 거리다.
  */
 data class SeriesKey(
     val axis: Axis,
@@ -441,9 +460,14 @@ data class GrowthJourney(
     val endedAt: Instant?,
 )
 
+/**
+ * 첫 스테이지 목표. [holdPace]는 버티기 여정의 목표 페이스 범위다. 버티기는 모든 단계가 1단계 범위를 그대로 쓰므로(004 FR-007)
+ * 지금 스테이지의 범위가 곧 1단계 범위다. 다른 여정은 null이다.
+ */
 data class GrowthStartGoal(
     val stageNumber: Int,
     val goal: Goal,
+    val holdPace: PaceRange? = null,
 )
 
 /** 한 달의 평균. 페이스는 이동 시간 합 ÷ 거리 합, 케이던스는 유효 시간 가중 평균이다([SevenDaySummaryCalculator]). */

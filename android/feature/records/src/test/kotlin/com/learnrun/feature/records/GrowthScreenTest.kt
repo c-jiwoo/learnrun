@@ -30,6 +30,7 @@ import com.learnrun.core.designsystem.theme.LearnRunTheme
 import com.learnrun.core.domain.model.Axis
 import com.learnrun.core.domain.model.Goal
 import com.learnrun.core.domain.model.Id
+import com.learnrun.core.domain.model.PaceRange
 import com.learnrun.core.domain.model.run.JudgementStatus
 import com.learnrun.core.domain.model.stage.JourneyKind
 import com.learnrun.core.domain.records.GrowthBodySignals
@@ -38,6 +39,7 @@ import com.learnrun.core.domain.records.GrowthJourneyBest
 import com.learnrun.core.domain.records.GrowthMetric
 import com.learnrun.core.domain.records.GrowthMonthlyBody
 import com.learnrun.core.domain.records.GrowthSeries
+import com.learnrun.core.domain.records.GrowthStartGoal
 import com.learnrun.core.domain.records.GrowthValueState
 import com.learnrun.core.domain.records.GrowthView
 import com.learnrun.core.domain.records.SeriesKey
@@ -209,14 +211,47 @@ class GrowthScreenTest {
     }
 
     @Test
-    fun `single value shows first record pill and asks for one more record instead of a delta`() {
+    fun `single value keeps the stage 1 goal and draws the point with a next record slot`() {
         val base = GrowthSamples.duration()
         val line = base.series.single()
         show(base.copy(series = listOf(line.copy(points = line.points.takeLast(1)))))
-        textIn("growth_compare", "4.48").assertExists()
-        textIn("growth_compare", "처음 기록").assertExists()
-        textIn("growth_compare", "기록이 하나 더 쌓이면 처음과 비교해 볼 수 있어요").assertExists()
+        // 비교는 값이 두 개부터라 변화 카드는 기록이 없을 때처럼 첫 스테이지 목표를 보인다.
+        textIn("growth_first_goal", "스테이지 1 목표").assertExists()
+        textIn("growth_first_goal", "4.15").assertExists()
+        textIn("growth_compare", "처음 기록").assertDoesNotExist()
         compose.onNodeWithTag("growth_compare_delta", useUnmergedTree = true).assertDoesNotExist()
+        // 곡선 카드는 빈 상태가 아니라 내 점과 다음 기록 자리다. 안내 문구는 없다.
+        compose.onNodeWithTag("growth_chart").assertExists()
+        compose.onNodeWithTag("growth_chart_preview").assertDoesNotExist()
+        compose.onNodeWithTag("growth_chart_next_slot").assertExists()
+        textIn("growth_chart_card", "다음 기록").assertExists()
+        textIn("growth_chart_card", "이어져요", substring = true).assertDoesNotExist()
+    }
+
+    @Test
+    fun `two values draw the curve without a next record slot`() {
+        val base = GrowthSamples.duration()
+        val line = base.series.single()
+        show(base.copy(series = listOf(line.copy(points = line.points.takeLast(2)))))
+        compose.onNodeWithTag("growth_chart_next_slot").assertDoesNotExist()
+        textIn("growth_chart_card", "다음 기록").assertDoesNotExist()
+        compose.onNodeWithTag("growth_first_goal").assertDoesNotExist()
+    }
+
+    @Test
+    fun `past goal screen with one value still shows that value as its first record`() {
+        val loaded = GrowthSamples.past()
+        val past = checkNotNull(loaded.past)
+        val view = checkNotNull(past.view)
+        val line = view.series.single()
+        show(loaded.copy(past = past.copy(view = view.copy(series = listOf(line.copy(points = line.points.takeLast(1)))))))
+        // 비교 모양 그대로 오른쪽만 비워 둔다. 두 줄 안내는 없다.
+        textIn("growth_compare_first", "33:40").assertExists()
+        textIn("growth_compare", "처음 기록").assertExists()
+        compose.onNode(hasTestTag("growth_compare_next") and hasText("–"), useUnmergedTree = true).assertExists()
+        textIn("growth_compare", "다음 기록").assertExists()
+        textIn("growth_compare", "기록이 하나 더 쌓이면", substring = true).assertDoesNotExist()
+        compose.onNodeWithTag("growth_chart_next_slot").assertExists()
     }
 
     @Test
@@ -417,6 +452,142 @@ class GrowthScreenTest {
         compose.onNodeWithTag("growth_compare").assertExists()
     }
 
+    // ---- 버티기 여정: 다른 여정과 같은 모양 ----
+
+    @Test
+    fun `hold journey on fixed time shows continuous time as time change and draws the curve`() {
+        show(holdView(Axis.DURATION, GrowthMetric.CONTINUOUS_TIME, listOf(580_000.0, 640_000.0, 860_000.0)))
+        textIn("growth_compare", "시간 변화").assertExists()
+        textIn("growth_compare", "거리 변화").assertDoesNotExist()
+        textIn("growth_compare_first", "9:40").assertExists()
+        textIn("growth_compare_latest", "14:20").assertExists()
+        // 이어 달린 시간은 길수록 좋다. 늘어난 만큼 "+"다.
+        textIn("growth_compare", "+4:40").assertExists()
+        compose.onNodeWithTag("growth_chart").assertExists()
+        compose.onNodeWithTag("growth_chart_preview").assertDoesNotExist()
+        compose.onNodeWithText("버티기", substring = true).assertDoesNotExist()
+        compose.onNodeWithText("쉬지 않고", substring = true).assertDoesNotExist()
+    }
+
+    @Test
+    fun `shorter continuous time shows a minus delta`() {
+        show(holdView(Axis.DURATION, GrowthMetric.CONTINUOUS_TIME, listOf(640_000.0, 610_000.0)))
+        textIn("growth_compare_first", "10:40").assertExists()
+        textIn("growth_compare_latest", "10:10").assertExists()
+        textIn("growth_compare", "−0:30").assertExists()
+        textIn("growth_compare", "+0:30").assertDoesNotExist()
+    }
+
+    @Test
+    fun `ended hold journey opens its own continuous values in the past goal screen`() {
+        val hold =
+            GrowthJourney(
+                DURATION_JOURNEY,
+                JourneyKind.HOLD,
+                Axis.DURATION,
+                Goal(Axis.DURATION, durationMs = FIXED_30),
+                instant(8, 23),
+                instant(9, 20),
+            )
+        val view = holdView(Axis.DURATION, GrowthMetric.CONTINUOUS_TIME, listOf(580_000.0, 1_690_000.0))
+        show(GrowthState(view = GrowthSamples.duration(), past = GrowthPastState(hold, Axis.DURATION, 30, instant(9, 20), view)))
+        compose.onNodeWithText("이전 목표 기록").assertExists()
+        textIn("growth_past_head", "30분").assertExists()
+        textIn("growth_compare", "시간 변화").assertExists()
+        textIn("growth_compare_first", "9:40").assertExists()
+        textIn("growth_compare_latest", "28:10").assertExists()
+        compose.onNodeWithTag("growth_chart_card").assertExists()
+        compose.onNodeWithText("이 목표로 남긴 기록이 없어요").assertDoesNotExist()
+    }
+
+    @Test
+    fun `hold journey on fixed distance shows continuous distance as distance change`() {
+        show(holdView(Axis.RECORD, GrowthMetric.CONTINUOUS_DISTANCE, listOf(1_220.0, 1_280.0, 1_600.0)))
+        textIn("growth_compare", "거리 변화").assertExists()
+        textIn("growth_compare", "시간 변화").assertDoesNotExist()
+        textIn("growth_compare_first", "1.22").assertExists()
+        textIn("growth_compare_latest", "1.6").assertExists()
+        textIn("growth_compare", "+0.38km").assertExists()
+        compose.onNodeWithTag("growth_chart").assertExists()
+        compose.onNodeWithText("첫 완주를 기다리고 있어요").assertDoesNotExist()
+    }
+
+    @Test
+    fun `hold journey without values waits for the first challenge with the stage 1 goal`() {
+        val view = holdView(Axis.DURATION, GrowthMetric.CONTINUOUS_TIME, emptyList())
+        show(view.copy(startGoal = GrowthStartGoal(1, Goal(Axis.DURATION, durationMs = 540_000))))
+        textIn("growth_compare", "시간 변화").assertExists()
+        textIn("growth_first_goal", "9:00").assertExists()
+        textIn("growth_chart_preview", "첫 기록 도전을 기다리고 있어요").assertExists()
+    }
+
+    @Test
+    fun `hold stage 1 goal reads like the other journeys with the stage pace`() {
+        val pace = PaceRange(500.0, 530.0)
+        val time = holdView(Axis.DURATION, GrowthMetric.CONTINUOUS_TIME, emptyList())
+        show(time.copy(startGoal = GrowthStartGoal(1, Goal(Axis.DURATION, durationMs = 540_000), pace)))
+        // 늘리기 "30분 동안 4.15km"처럼 9분과 1단계 페이스 가운데로 낸 거리 하나만 둔다.
+        textIn("growth_first_goal", "9분 동안").assertExists()
+        textIn("growth_first_goal", "1.05").assertExists()
+        textIn("growth_first_goal", "약", substring = true).assertDoesNotExist()
+    }
+
+    @Test
+    fun `distance hold stage 1 goal reads like reduce with the stage pace`() {
+        val pace = PaceRange(500.0, 530.0)
+        val distance = holdView(Axis.RECORD, GrowthMetric.CONTINUOUS_DISTANCE, emptyList())
+        show(distance.copy(startGoal = GrowthStartGoal(1, Goal(Axis.DISTANCE, distanceMeters = 1_100.0), pace)))
+        // 줄이기 "5km를 43:53 안에"처럼 1.1km와 페이스 가운데로 낸 시간 하나만 둔다.
+        textIn("growth_compare", "거리 변화").assertExists()
+        textIn("growth_first_goal", "1.1km를").assertExists()
+        textIn("growth_first_goal", "9:26").assertExists()
+        textIn("growth_first_goal", "안에").assertExists()
+    }
+
+    @Test
+    fun `ended hold journey shows its goal and longest continuous value in past goals`() {
+        val hold =
+            GrowthJourney(
+                DURATION_JOURNEY,
+                JourneyKind.HOLD,
+                Axis.DURATION,
+                Goal(Axis.DURATION, durationMs = FIXED_30),
+                instant(8, 23),
+                instant(9, 20),
+            )
+        val current = GrowthSamples.journeys.getValue(GrowthSamples.currentJourney)
+        show(
+            GrowthSamples.duration().copy(
+                journeys = listOf(current, hold).associateBy { it.id },
+                journeyBests = mapOf(DURATION_JOURNEY to GrowthJourneyBest(GrowthMetric.CONTINUOUS_TIME, 1_690_000.0)),
+            ),
+        )
+        textIn("growth_history_row_0", "30분 러닝").assertExists()
+        textIn("growth_history_row_0", "28:10").assertExists()
+    }
+
+    @Test
+    fun `ended hold journey on fixed distance shows its goal and longest continuous distance in past goals`() {
+        val hold =
+            GrowthJourney(
+                DURATION_JOURNEY,
+                JourneyKind.HOLD,
+                Axis.DISTANCE,
+                Goal(Axis.DISTANCE, distanceMeters = 5_000.0),
+                instant(8, 23),
+                instant(9, 20),
+            )
+        val current = GrowthSamples.journeys.getValue(GrowthSamples.currentJourney)
+        show(
+            GrowthSamples.duration().copy(
+                journeys = listOf(current, hold).associateBy { it.id },
+                journeyBests = mapOf(DURATION_JOURNEY to GrowthJourneyBest(GrowthMetric.CONTINUOUS_DISTANCE, 4_820.0)),
+            ),
+        )
+        textIn("growth_history_row_0", "5km 러닝").assertExists()
+        textIn("growth_history_row_0", "4.82km").assertExists()
+    }
+
     // ---- 지난 목표 ----
 
     @Test
@@ -533,6 +704,31 @@ class GrowthScreenTest {
     // ---- 표본 ----
 
     private fun SemanticsNodeInteraction.plotBounds(): Rect = fetchSemanticsNode().config[ChartSemantics.PlotBounds]
+
+    /** 지금 여정이 버티기인 성장세. 점은 쉬지 않고 이어 달린 값만 있다. */
+    private fun holdView(
+        axis: Axis,
+        metric: GrowthMetric,
+        values: List<Double>,
+    ): GrowthView {
+        val key = SeriesKey(axis, metric, null, null)
+        val points =
+            values.mapIndexed { index, value ->
+                GrowthSamples.point(key, index, LocalDate.of(2026, 10, 1 + index * 7), value)
+            }
+        val goal = if (axis == Axis.DURATION) Goal(axis, durationMs = FIXED_30) else Goal(Axis.DISTANCE, distanceMeters = 5_000.0)
+        val journeyAxis = if (axis == Axis.DURATION) Axis.DURATION else Axis.DISTANCE
+        val journey = GrowthJourney(GrowthSamples.currentJourney, JourneyKind.HOLD, journeyAxis, goal, instant(9, 20), null)
+        return GrowthView(
+            axis = axis,
+            targetDistanceMeters = if (axis == Axis.RECORD) 5_000.0 else null,
+            availableAxes = listOf(axis),
+            availableTargetDistancesMeters = emptyList(),
+            series = if (points.isEmpty()) emptyList() else listOf(GrowthSeries(key, points, true)),
+            ladderHistory = emptyList(),
+            journeys = mapOf(journey.id to journey),
+        )
+    }
 
     /** 시간 고정 30분 기록 10개. 10월 1일부터 하루씩, 3.0km부터 0.1km씩 는다. */
     private fun tenPoints(): GrowthView {

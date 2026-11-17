@@ -72,13 +72,14 @@ class GrowthSeriesBuilder {
         journeys: List<Journey> = emptyList(),
     ): GrowthView {
         val byRun = measurements.associateBy { it.runId }
+        val journeyById = journeys.associateBy { it.id }
         val eligible = runs.filter { it.endedAt != null }.distinctBy { it.id }.sortedWith(compareBy({ it.startedAt }, { it.id.toString() }))
         val points =
             eligible.flatMap { run ->
                 val measurement = byRun[run.id]?.takeIf { it.userId == run.userId && it.valid }
                 when (run.kind) {
                     RunKind.ASSESSMENT -> measurement?.let { assessment(run, it) }.orEmpty()
-                    RunKind.CHALLENGE -> challenge(run)
+                    RunKind.CHALLENGE -> challenge(run, journeyById[run.start.journeyId])
                     else -> emptyList()
                 }
             }
@@ -128,10 +129,11 @@ class GrowthSeriesBuilder {
             }
         val series =
             points
+                .map { withSelectedFixed(it, selectedFixed, selectedDistance) }
                 .filter {
                     it.seriesKey.axis == selectedAxis &&
                         (selectedAxis != Axis.RECORD || it.seriesKey.targetDistanceMeters == selectedDistance) &&
-                        (it.metric != GrowthMetric.FIXED_TIME_DISTANCE || it.seriesKey.fixedDurationMs == selectedFixed)
+                        (it.metric !in FIXED_DURATION_METRICS || it.seriesKey.fixedDurationMs == selectedFixed)
                 }.groupBy { it.seriesKey }
                 .map { (key, values) ->
                     val valid = values.filter { it.measurementId != null && it.valueState == GrowthValueState.VALUE }
@@ -157,9 +159,38 @@ class GrowthSeriesBuilder {
             availableFixedDurationsMs = fixedDurations,
             journeyKinds = journeys.associate { it.id to it.kind },
             journeys = journeys.associate { it.id to GrowthJourney(it.id, it.kind, it.axis, it.fixedGoal, it.startedAt, it.endedAt) },
-            startGoal = stage?.let { GrowthStartGoal(it.firstStageNumber, it.firstStageGoal) },
+            startGoal =
+                stage?.let { state ->
+                    val holdPace = state.targetPace.takeIf { state.journeyKind == JourneyKind.HOLD }
+                    GrowthStartGoal(state.firstStageNumber, state.firstStageGoal, holdPace)
+                },
             journeyBests = journeyBests(points),
         )
+    }
+
+    /**
+     * 여정 목록에서 그 여정을 못 찾은 버티기 점(동기화 지연, journeyId 없음)은 고정값이 비어 있다.
+     * 값이 있는데 곡선에서 조용히 빠지지 않도록 지금 고른 고정값의 계열에 둔다.
+     */
+    private fun withSelectedFixed(
+        point: GrowthPoint,
+        selectedFixed: Long?,
+        selectedDistance: Double?,
+    ): GrowthPoint {
+        val key = point.seriesKey
+        return when {
+            point.metric == GrowthMetric.CONTINUOUS_TIME && key.fixedDurationMs == null -> {
+                point.copy(seriesKey = key.copy(fixedDurationMs = selectedFixed))
+            }
+
+            point.metric == GrowthMetric.CONTINUOUS_DISTANCE && key.targetDistanceMeters == null -> {
+                point.copy(seriesKey = key.copy(targetDistanceMeters = selectedDistance))
+            }
+
+            else -> {
+                point
+            }
+        }
     }
 
     /** 기록 도전의 저장값만으로 여정별 최고 기록을 고른다. 측정 점과 값이 없는 점은 쓰지 않는다. */
@@ -167,12 +198,12 @@ class GrowthSeriesBuilder {
         points
             .filter {
                 it.runKind == RunKind.CHALLENGE && it.journeyId != null && it.valueState == GrowthValueState.VALUE && it.value != null &&
-                    (it.metric == GrowthMetric.FIXED_TIME_DISTANCE || it.metric == GrowthMetric.RECORD_ACTUAL)
+                    it.metric in BEST_METRICS
             }.groupBy { checkNotNull(it.journeyId) }
             .mapValues { (_, values) ->
                 val metric = values.first().metric
                 val same = values.filter { it.metric == metric }.mapNotNull { it.value }
-                GrowthJourneyBest(metric, if (metric == GrowthMetric.RECORD_ACTUAL) same.min() else same.max())
+                GrowthJourneyBest(metric, if (metric.lowerIsBetter) same.min() else same.max())
             }
 
     /** 지금 여정의 성장세 축과 고정값. 프로필만 바뀌고 새 여정이 아직 없으면 지금 여정 그대로다(FR-012). */
@@ -185,7 +216,7 @@ class GrowthSeriesBuilder {
             return CurrentAxis(
                 growthAxis(journey.axis, journey.kind, StageRuleConfig.RULE_VERSION),
                 journey.fixedGoal.distanceMeters,
-                journey.fixedGoal.durationMs.takeIf { journey.kind == JourneyKind.EXTEND },
+                journey.fixedGoal.durationMs.takeIf { journey.kind == JourneyKind.EXTEND || journey.kind == JourneyKind.HOLD },
             )
         }
         stage ?: return null
@@ -246,12 +277,20 @@ class GrowthSeriesBuilder {
             }
         }
 
-    private fun challenge(run: RunRecord): List<GrowthPoint> =
+    private fun challenge(
+        run: RunRecord,
+        journey: Journey?,
+    ): List<GrowthPoint> =
         when (val axis = growthAxis(run.start.axis, run.start.journeyKind, run.start.stageRuleVersion)) {
             Axis.DURATION -> {
                 listOfNotNull(
                     point(run, null, axis, GrowthMetric.CHALLENGE_MOVING, run.tracking.movingMs.toDouble()),
                     if (run.start.journeyKind == JourneyKind.EXTEND) fixedTimeDistance(run) else null,
+                    if (run.start.journeyKind == JourneyKind.HOLD) {
+                        continuous(run, journey, axis, GrowthMetric.CONTINUOUS_TIME, run.tracking.maxContinuousMovingMs?.toDouble())
+                    } else {
+                        null
+                    },
                 )
             }
 
@@ -260,7 +299,12 @@ class GrowthSeriesBuilder {
             }
 
             Axis.RECORD -> {
-                listOf(actual(run, null))
+                // 거리 고정 버티기는 목표 거리 실측(009 FR-034)을 만들지 않으므로 완주 점 대신 이어 달린 거리를 쓴다.
+                if (run.start.journeyKind == JourneyKind.HOLD) {
+                    listOf(continuous(run, journey, axis, GrowthMetric.CONTINUOUS_DISTANCE, run.tracking.maxContinuousDistanceMeters))
+                } else {
+                    listOf(actual(run, null))
+                }
             }
 
             Axis.WEIGHT -> {
@@ -291,6 +335,29 @@ class GrowthSeriesBuilder {
                         state == GrowthValueState.INCOMPLETE && run.tracking.movingMs < fixedDurationMs
                     },
             )
+    }
+
+    /**
+     * 버티기 여정 기록 도전의 점. 006이 저장한 쉬지 않고 이어 달린 값만 쓰고 총 거리·이동 시간으로 채우지 않는다.
+     * 단계마다 바뀌는 목표 대신 여정의 고정값(30분·5km)으로 계열을 나눈다. 같은 고정값이면 여정이 바뀌어도 잇고(FR-013),
+     * 고정값이 다른 여정의 점은 섞지 않는다. 여정을 모르면 고정값 없이 둔다.
+     */
+    private fun continuous(
+        run: RunRecord,
+        journey: Journey?,
+        axis: Axis,
+        metric: GrowthMetric,
+        value: Double?,
+    ): GrowthPoint {
+        val point = point(run, null, axis, metric, value, if (value != null) GrowthValueState.VALUE else GrowthValueState.INCOMPLETE)
+        val fixed = journey?.fixedGoal
+        val key =
+            if (metric == GrowthMetric.CONTINUOUS_TIME) {
+                point.seriesKey.copy(targetDistanceMeters = null, fixedDurationMs = fixed?.durationMs)
+            } else {
+                point.seriesKey.copy(targetDistanceMeters = fixed?.distanceMeters)
+            }
+        return point.copy(seriesKey = key)
     }
 
     private fun actual(
@@ -366,6 +433,18 @@ class GrowthSeriesBuilder {
     )
 
     companion object {
+        /** 고정 시간으로 계열을 나누는 지표. */
+        private val FIXED_DURATION_METRICS = setOf(GrowthMetric.FIXED_TIME_DISTANCE, GrowthMetric.CONTINUOUS_TIME)
+
+        /** 지난 목표 최고 기록으로 쓰는 기록 도전 지표. */
+        private val BEST_METRICS =
+            setOf(
+                GrowthMetric.FIXED_TIME_DISTANCE,
+                GrowthMetric.RECORD_ACTUAL,
+                GrowthMetric.CONTINUOUS_TIME,
+                GrowthMetric.CONTINUOUS_DISTANCE,
+            )
+
         /**
          * 성장세 축. 시작 조건의 journeyKind를 먼저 보고, 없으면 저장된 축을 쓴다.
          * `DISTANCE` 기록이 거리 고정(`RECORD`)인지 이전 달리는 거리(`DISTANCE`)인지는 저장된 규칙 버전으로만 가른다.

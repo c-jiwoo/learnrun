@@ -107,6 +107,11 @@ private fun bestPhrase(
     val goal = goalChipValue(axis, journey.fixedGoal)
     val record = recordText(best)
     return when {
+        // 버티기 여정은 여정 목표와 최고로 이어 달린 값만 쓴다("30분 러닝 33:23").
+        best.metric == GrowthMetric.CONTINUOUS_TIME || best.metric == GrowthMetric.CONTINUOUS_DISTANCE -> {
+            BestPhrase(stringResource(R.string.growth_history_goal_lead, goal), record)
+        }
+
         axis == Axis.DURATION -> {
             BestPhrase(stringResource(R.string.growth_history_duration_lead, goal), record)
         }
@@ -125,12 +130,12 @@ private fun bestPhrase(
     }
 }
 
-/** 고정 시간 안 거리·달린 거리는 km, 완주 기록은 시간이다. */
+/** 고정 시간 안 거리·달린 거리·이어 달린 거리는 km, 완주 기록·이어 달린 시간은 시간이다. */
 @Composable
 private fun recordText(best: GrowthJourneyBest): String? =
     when (best.metric) {
-        GrowthMetric.FIXED_TIME_DISTANCE, GrowthMetric.DISTANCE -> kmText(best.value)
-        GrowthMetric.RECORD_ACTUAL, GrowthMetric.RECORD_ESTIMATE -> durationText(best.value.roundToLong())
+        GrowthMetric.FIXED_TIME_DISTANCE, GrowthMetric.DISTANCE, GrowthMetric.CONTINUOUS_DISTANCE -> kmText(best.value)
+        GrowthMetric.RECORD_ACTUAL, GrowthMetric.RECORD_ESTIMATE, GrowthMetric.CONTINUOUS_TIME -> durationText(best.value.roundToLong())
         else -> null
     }
 
@@ -167,7 +172,8 @@ private fun HistoryRow(
                 if (phrase.record != null) {
                     Text(
                         phrase.record,
-                        Modifier.padding(horizontal = spacing.xxs),
+                        // 앞 글자와 기록 숫자가 붙어 보이지 않게 앞쪽을 조금 더 띄운다(2026-11-17).
+                        Modifier.padding(start = spacing.xs, end = spacing.xxs),
                         style = typography.numberStat,
                         color = colors.primaryText,
                         maxLines = 1,

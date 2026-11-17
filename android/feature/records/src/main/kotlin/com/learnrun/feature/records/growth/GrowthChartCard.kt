@@ -47,9 +47,9 @@ import com.learnrun.core.designsystem.chart.LineChartSeries
 import com.learnrun.core.designsystem.component.LearnRunCard
 import com.learnrun.core.designsystem.component.keycap
 import com.learnrun.core.designsystem.theme.LearnRunTheme
-import com.learnrun.core.domain.model.Axis
 import com.learnrun.core.domain.model.Id
 import com.learnrun.core.domain.model.run.JudgementStatus
+import com.learnrun.core.domain.records.GrowthMetric
 import com.learnrun.core.domain.records.GrowthPoint
 import com.learnrun.core.domain.records.GrowthStartGoal
 import com.learnrun.core.domain.records.GrowthValueState
@@ -113,6 +113,8 @@ private fun GrowthChartPages(track: GrowthTrack) {
     // y 눈금 글자는 그리기 단계에서 만들어 지므로 "4.5km" 형식을 미리 받아 둔다.
     val kmLabel = stringResource(R.string.growth_km, KM_SLOT)
     val swipe = with(LocalDensity.current) { spacing.xxl.toPx() }
+    // 그릴 점이 하나뿐이면 곡선 대신 내 첫 점과 다음 기록 자리를 보인다(US3, 2026-11-17).
+    val single = points.size == 1
     Box(
         Modifier
             .fillMaxWidth()
@@ -154,21 +156,22 @@ private fun GrowthChartPages(track: GrowthTrack) {
             modifier = Modifier.testTag("growth_chart"),
             xAxis =
                 ChartAxis(
-                    range = xRange(shown.size),
+                    // 점이 하나뿐이면 오른쪽에 다음 기록 자리를 비워 둔다.
+                    range = xRange(if (single) 2 else shown.size),
                     formatter = { dotDate(shown[nearestIndex(shown.size, it)].date()) },
                 ),
             yAxis =
                 ChartAxis(
                     range = valueRange(shown),
                     formatter = {
-                        if (track.axis.isTimeValue()) {
+                        if (track.isTimeValue) {
                             durationText(it.roundToLong())
                         } else {
                             kmLabel
                                 .replace(KM_SLOT, String.format(Locale.US, "%.1f", it / METERS_PER_KM))
                         }
                     },
-                    reversed = track.axis.isTimeValue(),
+                    reversed = track.metric.lowerIsBetter,
                 ),
             showMarkers = false,
             // 점·말풍선은 차트 바깥 층에 그려 차트 가장자리에서 둘레나 말풍선이 잘리지 않게 한다.
@@ -176,11 +179,12 @@ private fun GrowthChartPages(track: GrowthTrack) {
         )
         plot?.let { drawn ->
             val centers = remember(drawn, shown) { markCenters(drawn, shown) }
+            if (single) GrowthNextSlot(drawn, centers.first())
             GrowthChartMarks(centers, shown, highlighted, track.connectPoints) { index ->
                 selectedId = index?.let { shown[it].sourceRunId }
             }
             selected?.let { point ->
-                GrowthPointTooltip(track.axis, point, centers[shown.indexOf(point)])
+                GrowthPointTooltip(track.metric, point, centers[shown.indexOf(point)])
             }
         }
     }
@@ -251,6 +255,52 @@ private fun BoxScope.GrowthChartMarks(
     }
 }
 
+/**
+ * 점이 하나뿐일 때 오른쪽 다음 기록 자리. 흐린 점선과 점선 빈 원, 그 아래 "다음 기록"을 둔다.
+ * 다음 값을 예상하지 않으므로 빈 원은 값 자리가 아니라 첫 점보다 조금 위의 그림 자리다.
+ */
+@Composable
+private fun BoxScope.GrowthNextSlot(
+    plot: ChartPlot,
+    first: Offset,
+) {
+    val colors = LearnRunTheme.colors
+    val sizes = LearnRunTheme.sizes
+    val spacing = LearnRunTheme.spacing
+    val density = LocalDensity.current
+    val slot = Offset(plot.position(1.0, plot.yRange.min).x, first.y - plot.bounds.height * NEXT_SLOT_RISE)
+    // 빈 원은 강조한 첫 점과 같은 크기로 둔다.
+    val radius = with(density) { sizes.iconSmall.toPx() / 2 }
+    val gap = with(density) { spacing.xs.toPx() }
+    Canvas(Modifier.matchParentSize().testTag("growth_chart_next_slot")) {
+        val dash = PathEffect.dashPathEffect(floatArrayOf(spacing.xs.toPx(), spacing.xs.toPx()))
+        // 선은 빈 원 테두리에서 멈춘다.
+        val toward = slot - first
+        val end = slot - toward / toward.getDistance() * radius
+        drawLine(colors.controlBorder, first, end, sizes.chartGapStroke.toPx(), StrokeCap.Round, pathEffect = dash)
+        drawCircle(colors.surface, radius, slot)
+        // 둘레를 12칸으로 나눠 촘촘한 점선 원을 그린다.
+        val step = (2 * Math.PI * radius / NEXT_SLOT_DASHES).toFloat()
+        drawCircle(
+            colors.textDisabled,
+            radius,
+            slot,
+            style = Stroke(sizes.chartStroke.toPx() / 2, pathEffect = PathEffect.dashPathEffect(floatArrayOf(step / 2, step / 2))),
+        )
+    }
+    Text(
+        stringResource(R.string.growth_chart_next_record),
+        Modifier.layout { measurable, constraints ->
+            val placeable = measurable.measure(constraints.copy(minWidth = 0, minHeight = 0))
+            layout(placeable.width, placeable.height) {
+                placeable.place((slot.x - placeable.width / 2f).roundToInt(), (slot.y + radius + gap).roundToInt())
+            }
+        },
+        style = LearnRunTheme.typography.caption,
+        color = colors.textSecondary,
+    )
+}
+
 /** 값이 있는 점은 값 위치, 값이 없는 점은 앞뒤 값 있는 점을 잇는 선 위(한쪽만 있으면 그 높이)에 둔다. */
 private fun markCenters(
     plot: ChartPlot,
@@ -307,7 +357,7 @@ private fun valueRuns(shown: List<GrowthPoint>): List<List<Int>> {
 /** 고른 점 위의 말풍선. "10.13  3.95km  [통과]". 카드 가장자리에서는 안쪽으로 밀고 꼬리만 점을 가리킨다. */
 @Composable
 private fun GrowthPointTooltip(
-    axis: Axis,
+    metric: GrowthMetric,
     point: GrowthPoint,
     center: Offset,
 ) {
@@ -318,7 +368,7 @@ private fun GrowthPointTooltip(
     val tailHeight = with(density) { spacing.xs.toPx() }
     val tailTop = center.y - with(density) { LearnRunTheme.sizes.controlIcon.toPx() / 2 } - tailHeight
     val value = point.chartValue
-    val valueText = if (value != null) growthValueText(axis, value) else stringResource(R.string.growth_value_missing_info)
+    val valueText = if (value != null) growthValueText(metric, value) else stringResource(R.string.growth_value_missing_info)
     Row(
         Modifier
             .layout { measurable, constraints ->
@@ -382,17 +432,23 @@ private fun GrowthChartPreview(
     val spacing = LearnRunTheme.spacing
     val sizes = LearnRunTheme.sizes
     val typography = LearnRunTheme.typography
-    val record = track.axis == Axis.RECORD
+    // 완주 전 안내는 완주 기록 계열만 쓴다. 시간 눈금은 완주 기록·이어 달린 시간이다.
+    val record = track.metric == GrowthMetric.RECORD_ACTUAL
+    val time = track.isTimeValue
     val scale =
         startGoal?.goal?.let { goal ->
-            if (record) goal.targetTimeMs?.let(::recordPreviewScale) else goal.distanceMeters?.let(::distancePreviewScale)
+            when (track.metric) {
+                GrowthMetric.RECORD_ACTUAL -> goal.targetTimeMs?.let(::recordPreviewScale)
+                GrowthMetric.CONTINUOUS_TIME -> goal.durationMs?.let(::durationPreviewScale)
+                else -> goal.distanceMeters?.let(::distancePreviewScale)
+            }
         }
-    val goalText = scale?.let { if (record) durationText(it.goal.roundToLong()) else kmText(it.goal) }
+    val goalText = scale?.let { if (time) durationText(it.goal.roundToLong()) else kmText(it.goal) }
     val tickTexts =
         scale
             ?.ticks
             ?.map { value ->
-                if (record) {
+                if (time) {
                     durationText(value.roundToLong())
                 } else {
                     stringResource(R.string.growth_km, String.format(Locale.US, "%.1f", value / METERS_PER_KM))
@@ -519,6 +575,12 @@ private fun distancePreviewScale(meters: Double): PreviewScale {
     return PreviewScale(listOf(top, top - PREVIEW_KM_STEP, top - PREVIEW_KM_STEP * 2), meters)
 }
 
+/** 2분 간격, 길수록 위. 목표 바로 위 2분 배수를 맨 위로 둔다(9:00 -> 10:00, 8:00, 6:00). */
+private fun durationPreviewScale(ms: Long): PreviewScale {
+    val top = (floor(ms / PREVIEW_TIME_STEP) + 1) * PREVIEW_TIME_STEP
+    return PreviewScale(listOf(top, top - PREVIEW_TIME_STEP, top - PREVIEW_TIME_STEP * 2), ms.toDouble())
+}
+
 /** 2분 간격, 빠를수록 위. 목표 바로 앞 2분 배수를 맨 위로 둔다(43:53 -> 42:00, 44:00, 46:00). */
 private fun recordPreviewScale(ms: Long): PreviewScale {
     val top = floor(ms / PREVIEW_TIME_STEP) * PREVIEW_TIME_STEP
@@ -559,6 +621,10 @@ private const val X_PADDING = 0.45
 private const val Y_PADDING = 0.2
 private const val Y_PADDING_SINGLE = 0.05
 private const val HALO_ALPHA = 0.18f
+
+// 다음 기록 빈 원을 첫 점보다 그림 높이의 이만큼 위에 둔다(시안 H-B).
+private const val NEXT_SLOT_RISE = 0.12f
+private const val NEXT_SLOT_DASHES = 12
 private const val GOAL_LINE_ALPHA = 0.7f
 
 // 미리보기 비율은 시안(높이 150 중 눈금 20·70·120, 안내 상자 가운데 105)을 따른다.
