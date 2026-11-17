@@ -138,6 +138,12 @@ Epic: S15P31E104-134
 - [x] T230 [US1] "워치만" 엔진에 같은 쉬는 규칙을 적용하고 버티기 자동 종료와 진동 알림을 붙인다(013 FR-023) (android/wear/src/main/kotlin/com/learnrun/wear/run/, android/wear/src/test/kotlin/com/learnrun/wear/run/) (S15P31E104-546)
 - [x] T231 [US1] 규칙 버전·시뮬레이터 시나리오 기준을 확인하고 단위·UI 테스트와 빌드, 에뮬레이터 재생 결과를 기록한다 (specs/006-run-tracking-coach/verification.md) (S15P31E104-546)
 
+### 2026-11-17 늘리기 러닝 화면은 남은 시간만(C3)
+
+- [ ] T237 [P] [US1] 러닝 화면 UI 테스트를 고친다(FR-002): 늘리기는 남은 시간만 크게 보이고 남은 거리와 이어 달린 시간 진행 막대는 없으며, 버티기 시간 고정은 지금처럼 이어 달린 시간 막대가 보인다 (T196 변경) (android/feature/tracking/src/test/kotlin/com/learnrun/feature/tracking/ui/RunScreenTest.kt) (S15P31E104-685)
+- [ ] T238 [US1] `RunScreen`의 남은 값 카드에서 늘리기일 때 남은 거리와 이어 달린 시간 진행 막대를 빼고 미리보기를 맞춘다 (T197 변경) (android/feature/tracking/src/main/kotlin/com/learnrun/feature/tracking/ui/RunScreen.kt, android/feature/tracking/src/debug/kotlin/com/learnrun/feature/tracking/ui/RunJourneyPreviews.kt) (S15P31E104-685)
+- [ ] T239 [US1] 휴대폰+워치의 워치 러닝 화면에서 늘리기 남은 거리 줄을 뺀다. 시간 축이면 워치 표시 값에 남은 거리를 넣지 않고 거리 축은 그대로 둔다 (013 T061 변경) (android/core/data/src/main/kotlin/com/learnrun/core/data/watch/PhoneWatchDisplayPublisher.kt, android/core/data/src/test/kotlin/com/learnrun/core/data/watch/PhoneWatchDisplayPublisherTest.kt) (S15P31E104-685)
+
 **Checkpoint**: 기록·멈춤 감지·종료·복구가 동작하고 001 tracking 영역이 채워진다. 이 상태로 MVP 데모 가능.
 
 ---
