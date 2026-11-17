@@ -59,7 +59,8 @@ object PreRunTestTags {
 
 /**
  * 시작 화면(T012, 시안 218:2·219:2). 배치: 헤더(목표·페이스) → 지도(날씨·GPS) → 오늘의 달리기 → 오늘 몸 상태 → 달리기 방식 → 하단 시작 버튼.
- * 측정 모드는 맨 위에 003 안내 카드를 두고 오늘의 달리기·몸 상태를 빼며(FR-002·FR-005), REDIRECT 모드는 app이 다른 화면으로 보낸다.
+ * 측정 모드(첫 측정·재측정)도 지도를 맨 위에 두고 그 아래에 003 안내 카드를 두며, 오늘의 달리기·몸 상태는 뺀다(FR-002·FR-005, S15P31E104-675).
+ * REDIRECT 모드는 app이 다른 화면으로 보낸다.
  */
 @Composable
 fun PreRunScreen(
@@ -188,10 +189,7 @@ private fun ScrollContent(
 ) {
     val spacing = LearnRunTheme.spacing
     val stage = state.screenMode == PreRunScreenMode.STAGE
-    state.assessmentPlan?.takeIf { !stage }?.let {
-        Column(Modifier.testTag(PreRunTestTags.ASSESSMENT_GUIDE)) { slots.assessmentGuide(it) }
-    }
-    // 시안은 지도와 첫 카드 사이를 카드 사이보다 조금 넓게(lg) 둔다.
+    // 지도는 모든 모드에서 맨 위다. 시안은 지도와 첫 카드 사이를 카드 사이보다 조금 넓게(lg) 둔다.
     PreRunMapCard(
         state.weather,
         state.gps,
@@ -200,6 +198,9 @@ private fun ScrollContent(
         map = slots.map,
         onStrongWind = onStrongWind,
     )
+    state.assessmentPlan?.takeIf { !stage }?.let {
+        Column(Modifier.testTag(PreRunTestTags.ASSESSMENT_GUIDE)) { slots.assessmentGuide(it) }
+    }
     if (stage) {
         TodayRunCard(state, Modifier.testTag(PreRunTestTags.TODAY_RUN)) {
             val plan = state.todayPlan

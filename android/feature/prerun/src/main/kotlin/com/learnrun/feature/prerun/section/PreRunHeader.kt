@@ -5,6 +5,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import com.learnrun.core.designsystem.component.LearnRunTopBar
+import com.learnrun.core.designsystem.component.LearnRunTopBarDefaults
 import com.learnrun.core.designsystem.format.TimeFormatter
 import com.learnrun.core.designsystem.theme.LearnRunTheme
 import com.learnrun.core.domain.model.Axis
@@ -34,9 +35,9 @@ fun PreRunHeader(
         title = title,
         onBack = onBack,
         backContentDescription = stringResource(R.string.start_back),
-        horizontalPadding = LearnRunTheme.spacing.screenHorizontal,
+        // 위·좌우 여백은 다른 하위 화면(운동 목표·프로필 등 LearnRunSettingsPage)과 같게 둬 뒤로 키·제목 줄 자리를 맞춘다(S15P31E104-675).
         // 고정 헤더라 아래 내용과 구분되게 밑 여백을 조금 더 둔다(2026-11-06).
-        modifier = modifier.padding(top = LearnRunTheme.spacing.lg, bottom = LearnRunTheme.spacing.sm),
+        modifier = modifier.padding(top = LearnRunTopBarDefaults.pageTopPadding, bottom = LearnRunTheme.spacing.sm),
     )
 }
 
