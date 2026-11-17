@@ -21,6 +21,7 @@ import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -63,6 +64,53 @@ class StageHomeScreenTest {
     private val paceRange = PaceRange(fastSecPerKm = 345.0, slowSecPerKm = 375.0)
     private val maintenanceGoal = Goal(axis = Axis.DURATION, durationMs = Duration.ofMinutes(20).toMillis())
     private val challengeGoal = Goal(axis = Axis.DURATION, durationMs = Duration.ofMinutes(22).toMillis())
+
+    @Test
+    fun firstJourneyHasNoWelcomeCardOrRestoreIconAndCanStartRunning() {
+        val starts = mutableListOf<Int?>()
+        show(firstStagePlan(), onStartRun = { starts += it })
+
+        composeRule.onNodeWithTag("stage_home_card").assertDoesNotExist()
+        composeRule.onNodeWithTag("stage_home_card_toggle").assertDoesNotExist()
+        composeRule.onNodeWithText("여정이 시작됐어요").assertDoesNotExist()
+        composeRule.onNodeWithText("오늘 추천").assertIsDisplayed()
+        openSheet("stage_node_current")
+        composeRule.onNodeWithTag("stage_selection_goal").assertTextContains("20분")
+        composeRule.onNodeWithTag("stage_start_run").assertIsDisplayed().performClick()
+        composeRule.runOnIdle { assertEquals(listOf<Int?>(null), starts) }
+    }
+
+    @Test
+    fun weeklyGoalCardStillMinimizesAndRestoresWithoutLeavingIconOnFirstJourney() {
+        val plan = mutableStateOf(readyPlan(completedRuns = 3))
+        composeRule.setContent {
+            LearnRunTheme(darkTheme = false) {
+                StageHomeScreen(plan = plan.value, lockedContent = {}, onStartRun = {})
+            }
+        }
+
+        composeRule.onNodeWithTag("stage_home_card").assertIsDisplayed()
+        composeRule.onNodeWithContentDescription("안내 접기").performClick()
+        composeRule.onNodeWithTag("stage_home_card").assertDoesNotExist()
+        composeRule.onNodeWithTag("stage_home_card_toggle").assertIsDisplayed().performClick()
+        composeRule.onNodeWithTag("stage_home_card").assertIsDisplayed()
+        composeRule.onNodeWithContentDescription("안내 접기").performClick()
+
+        composeRule.runOnIdle { plan.value = firstStagePlan() }
+
+        composeRule.onNodeWithTag("stage_home_card").assertDoesNotExist()
+        composeRule.onNodeWithTag("stage_home_card_toggle").assertDoesNotExist()
+        composeRule.onNodeWithText("오늘 추천").assertIsDisplayed()
+    }
+
+    @Test
+    fun firstStageAwaitingNextGoalKeepsItsActionCard() {
+        show(firstStagePlan().copy(challenge = ChallengeAvailability.AwaitingNextGoal(longBreak = false)))
+
+        composeRule.onNodeWithTag("stage_home_card").assertIsDisplayed()
+        composeRule.onNodeWithTag("stage_home_next_goal").assertIsDisplayed()
+        composeRule.onNodeWithText("여정이 시작됐어요").assertDoesNotExist()
+    }
 
     @Test
     fun fourCompletionsShowReadableSuggestionAndMarkDisplayedPlanOnce() {
@@ -656,6 +704,16 @@ class StageHomeScreenTest {
                 StageHomeScreen(plan = plan, lockedContent = lockedContent, onStartRun = onStartRun)
             }
         }
+    }
+
+    private fun firstStagePlan(): TodayRunPlan {
+        val plan = readyPlan()
+        return plan.copy(
+            currentStageNumber = 1,
+            selectableStages = 1..1,
+            maintenance = requireNotNull(plan.maintenance).copy(currentStageNumber = 1, selectedStageNumber = 1),
+            challenge = ChallengeAvailability.Available(targetStage = 2, goal = challengeGoal, paceRange = paceRange),
+        )
     }
 
     private fun readyPlan(completedRuns: Int = 0): TodayRunPlan {
