@@ -184,7 +184,8 @@
     <string name="growth_compare_delta_faster">−%1$s</string>
     <string name="growth_compare_delta_slower">+%1$s</string>
     <string name="growth_compare_first_record">처음 기록</string>
-    <string name="growth_compare_single">기록이 하나 더 쌓이면 처음과 비교해 볼 수 있어요</string>
+    <string name="growth_compare_next_record">다음 기록</string>
+    <string name="growth_compare_next_empty">–</string>
     <string name="growth_delta_farther">+%1$s 더 달려요</string>
     <string name="growth_delta_shorter">%1$s 덜 달렸어요</string>
     <string name="growth_delta_faster">%1$s 빨라졌어요</string>

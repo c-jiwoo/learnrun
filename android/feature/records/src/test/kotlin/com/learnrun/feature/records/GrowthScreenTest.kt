@@ -244,9 +244,12 @@ class GrowthScreenTest {
         val view = checkNotNull(past.view)
         val line = view.series.single()
         show(loaded.copy(past = past.copy(view = view.copy(series = listOf(line.copy(points = line.points.takeLast(1)))))))
-        textIn("growth_compare_first", "33:40").assertDoesNotExist()
-        textIn("growth_compare", "33:40").assertExists()
+        // 비교 모양 그대로 오른쪽만 비워 둔다. 두 줄 안내는 없다.
+        textIn("growth_compare_first", "33:40").assertExists()
         textIn("growth_compare", "처음 기록").assertExists()
+        compose.onNode(hasTestTag("growth_compare_next") and hasText("–"), useUnmergedTree = true).assertExists()
+        textIn("growth_compare", "다음 기록").assertExists()
+        textIn("growth_compare", "기록이 하나 더 쌓이면", substring = true).assertDoesNotExist()
         compose.onNodeWithTag("growth_chart_next_slot").assertExists()
     }
 

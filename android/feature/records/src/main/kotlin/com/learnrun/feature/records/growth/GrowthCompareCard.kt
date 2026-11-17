@@ -54,8 +54,8 @@ internal fun growthCardArrangement(): Arrangement.Vertical = Arrangement.spacedB
 /**
  * 변화 카드. 시간 고정은 "거리 변화", 거리 고정은 "시간 변화"다. 값이 있는 첫 점과 마지막 점을 나란히 두고,
  * 첫 값 밑에 "처음 기록", 마지막 값 밑에 차이를 둔다.
- * 값이 하나 이하면 지금 화면은 첫 스테이지 목표([startGoal])를 보인다. 이전 목표 화면([startGoal]이 null)은 값이 하나면 그 값을,
- * 없으면 빈 안내를 보인다.
+ * 값이 하나 이하면 지금 화면은 첫 스테이지 목표([startGoal])를 보인다. 이전 목표 화면([startGoal]이 null)은 값이 하나면
+ * 같은 좌우 모양에 오른쪽을 "–"·"다음 기록"으로 비워 두고, 없으면 빈 안내를 보인다.
  */
 @Composable
 internal fun GrowthCompareCard(
@@ -87,9 +87,39 @@ private fun CompareValues(
     val colors = LearnRunTheme.colors
     val typography = LearnRunTheme.typography
     if (first == last) {
-        PointValue(metric, first.value!!, typography.numberLarge, typography.numberStat, colors.primaryText)
-        FirstRecordPill()
-        GrowthNote(stringResource(R.string.growth_compare_single))
+        // 값이 하나면 비교 모양을 그대로 두고 오른쪽만 비워 둔다. 값과 "–", 두 알약이 각각 같은 줄에 선다(2026-11-17).
+        CompareLayout(
+            first = {
+                PointValue(
+                    metric,
+                    first.value!!,
+                    typography.numberLarge,
+                    typography.numberStat,
+                    colors.primaryText,
+                    Modifier.testTag("growth_compare_first"),
+                )
+            },
+            arrow = {
+                Icon(
+                    painterResource(DesignR.drawable.ic_lucide_arrow_right),
+                    contentDescription = null,
+                    tint = colors.textDisabled,
+                    modifier = Modifier.size(LearnRunTheme.sizes.controlIcon),
+                )
+            },
+            latest = {
+                Text(
+                    stringResource(R.string.growth_compare_next_empty),
+                    Modifier.testTag("growth_compare_next"),
+                    style = typography.numberLarge,
+                    color = colors.textDisabled,
+                )
+            },
+            firstPill = { FirstRecordPill() },
+            latestPill = {
+                LearnRunStatusPill(stringResource(R.string.growth_compare_next_record), tone = LearnRunStatusPillTone.GRAY, small = true)
+            },
+        )
         return
     }
     val (text, tone) = deltaText(metric, first.value!!, last.value!!)
