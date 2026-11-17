@@ -103,6 +103,19 @@ public final class ActionRequests {
       @Nullable FirstAssessmentResult firstAssessment) {}
 
   /**
+   * QA용 첫 실력 측정 완료(S15P31E104-684). 기록 넣기 없이 첫 측정과 첫 여정만 만든다.
+   *
+   * @param paceSecPerKm 측정 페이스(1km 초). 빠지면 420(7분)이다. 1단계가 걷기보다 느려지지 않게 서버가 더 빠르게 맞출 수 있다.
+   */
+  public record CompleteFirstAssessment(@Nullable Integer paceSecPerKm, @Required String reason) {
+    public static final int DEFAULT_PACE_SEC_PER_KM = 420;
+
+    public int pace() {
+      return paceSecPerKm == null ? DEFAULT_PACE_SEC_PER_KM : paceSecPerKm;
+    }
+  }
+
+  /**
    * 기록을 넣기 전에 마친 첫 측정(S15P31E104-632).
    *
    * @param runId 측정 run

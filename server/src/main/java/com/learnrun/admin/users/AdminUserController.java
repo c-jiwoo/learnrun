@@ -19,7 +19,7 @@ import org.springframework.web.bind.annotation.RestController;
 /**
  * contracts/openapi.yaml
  * searchUsers·getUserDetail·listUserActivity·revokeUserSessions·requestUserDeletion·
- * sendUserWeeklyReport·sendUserTestPush·injectUserRuns.
+ * sendUserWeeklyReport·sendUserTestPush·injectUserRuns·completeUserFirstAssessment.
  */
 @RestController
 @RequestMapping(AdminSecurityConfig.ADMIN_API + "/users")
@@ -91,6 +91,15 @@ public class AdminUserController {
       @RequestBody ActionRequests.InjectRuns request,
       HttpServletRequest http) {
     return qaRuns.injectRuns(operator, userId, request, TraceIds.current(http));
+  }
+
+  @PostMapping("/{userId}:complete-first-assessment")
+  public ActionRequests.FirstAssessmentResult completeFirstAssessment(
+      @AuthenticationPrincipal AuthenticatedOperator operator,
+      @PathVariable UUID userId,
+      @RequestBody ActionRequests.CompleteFirstAssessment request,
+      HttpServletRequest http) {
+    return qaRuns.completeFirstAssessment(operator, userId, request, TraceIds.current(http));
   }
 
   /** contracts/openapi.yaml AccountStatus. 다른 값은 400이다. */

@@ -304,6 +304,50 @@ class AdminQaRunIntegrationTest extends AdminApiTest {
             .orElse(null));
   }
 
+  @Test
+  @DisplayName("첫 실력 측정 완료만 하면 기록 없이 첫 측정·첫 여정이 생기고, 다시 하면 409, 운영자 토큰이 없으면 401이다")
+  void completesFirstAssessmentOnly() {
+    JsonNode user = signedUp();
+    UUID userId = UUID.fromString(user.get("userId").asText());
+    String access = user.get("accessToken").asText();
+    onboard(access, "DURATION", Map.of("axis", "DURATION", "durationMs", 2_100_000));
+    String path = ADMIN + "/users/" + userId + ":complete-first-assessment";
+
+    MvcResult anonymous = admin(post(path), Map.of("reason", "QA"), null);
+    assertEquals(401, anonymous.getResponse().getStatus(), body(anonymous));
+
+    MvcResult result = admin(post(path), Map.of("reason", "QA 첫 측정 건너뛰기"), operatorToken());
+
+    assertEquals(200, result.getResponse().getStatus(), body(result));
+    JsonNode first = json(result);
+    assertEquals("EXTEND", first.get("journeyKind").asText());
+    assertTrue(Instant.parse(first.get("measuredAt").asText()).isBefore(START));
+    MvcResult foundation = call(get(API + "/me/foundation"), null, access);
+    JsonNode state = json(foundation);
+    assertEquals(1, state.at("/stage/currentStageNumber").asInt());
+    assertEquals("FIRST", state.at("/measurements/0/type").asText());
+    assertEquals(first.get("runId").asText(), state.at("/measurements/0/runId").asText());
+    assertEquals(1, count("runs", userId), "측정 run만 생긴다");
+    assertEquals(
+        1,
+        jdbc.queryForObject(
+            "SELECT count(*) FROM admin_qa_runs WHERE run_id = ?",
+            Integer.class,
+            UUID.fromString(first.get("runId").asText())));
+    assertEquals(
+        List.of("COMPLETE_FIRST_ASSESSMENT"),
+        jdbc.queryForList(
+            "SELECT kind FROM admin_audit_log WHERE outcome = 'SUCCEEDED' AND target_user_id = ?"
+                + " AND kind <> 'VIEW_USER'",
+            String.class,
+            userId));
+
+    MvcResult again = admin(post(path), Map.of("reason", "QA 다시"), operatorToken());
+    assertEquals(409, again.getResponse().getStatus(), body(again));
+    assertEquals("FIRST_ASSESSMENT_DONE", errorCode(again));
+    assertEquals(1, count("runs", userId));
+  }
+
   /** 앱 온보딩을 마친 프로필(러닝 경험·목표·주간 2회). */
   private void onboard(String accessToken, String axis, Map<String, Object> goal) {
     Map<String, Object> fields = new HashMap<>();

@@ -3,6 +3,7 @@
 import { startTransition, useActionState, useState, type FormEvent } from "react";
 import { Button, Dialog, SelectField, TextField } from "@/components/ui";
 import {
+  completeFirstAssessmentAction,
   injectRunsAction,
   requestDeletionAction,
   revokeSessionsAction,
@@ -69,13 +70,18 @@ export function UserActions({
   nickname,
   status,
   purgeAt,
+  hasStage = false,
 }: {
   userId: string;
   nickname: string;
   status: AccountStatus;
   purgeAt: string | null;
+  /** 이미 스테이지가 있으면(첫 측정을 마침) 첫 실력 측정 완료 처리를 막는다. */
+  hasStage?: boolean;
 }) {
-  const [open, setOpen] = useState<"revoke" | "delete" | "weekly" | "test" | "runs" | null>(null);
+  const [open, setOpen] = useState<
+    "revoke" | "delete" | "weekly" | "test" | "runs" | "assessment" | null
+  >(null);
   // 다이얼로그를 열 때마다 시작 시각 기본값을 다시 잡는다. 렌더 중 시계를 읽으면 서버·브라우저 렌더 값이 달라진다.
   const [runsStart, setRunsStart] = useState("");
   const [runsPace, setRunsPace] = useState<string | null>(formatPace(5, 30));
@@ -99,6 +105,10 @@ export function UserActions({
   const [testState, sendTest, sendingTest] = useActionState(closeOnDone(sendTestPushAction), IDLE);
   const [runsState, injectRuns, injectingRuns] = useActionState(
     closeOnDone(injectRunsAction),
+    IDLE,
+  );
+  const [assessmentState, completeAssessment, completingAssessment] = useActionState(
+    closeOnDone(completeFirstAssessmentAction),
     IDLE,
   );
   // form action은 끝나면 입력을 비우므로 onSubmit에서 직접 보낸다.
@@ -135,6 +145,13 @@ export function UserActions({
         >
           러닝 기록 넣기
         </Button>
+        <Button
+          variant="secondary"
+          disabled={pending || hasStage}
+          onClick={() => setOpen("assessment")}
+        >
+          첫 실력 측정 완료 처리
+        </Button>
       </div>
       {pending ? (
         <p className="text-body-small text-text-secondary">
@@ -146,6 +163,7 @@ export function UserActions({
       {weeklyState.status !== "error" ? <Result state={weeklyState} /> : null}
       {testState.status !== "error" ? <Result state={testState} /> : null}
       {runsState.status !== "error" ? <Result state={runsState} /> : null}
+      {assessmentState.status !== "error" ? <Result state={assessmentState} /> : null}
 
       <Dialog open={open === "revoke"} title="세션 강제 만료" onClose={() => setOpen(null)}>
         <form onSubmit={submitWith(revoke)} className="flex flex-col gap-lg">
@@ -333,6 +351,55 @@ export function UserActions({
             </Button>
             <Button type="submit" disabled={injectingRuns}>
               넣기
+            </Button>
+          </div>
+        </form>
+      </Dialog>
+
+      <Dialog
+        open={open === "assessment"}
+        title="첫 실력 측정 완료 처리(QA)"
+        onClose={() => setOpen(null)}
+      >
+        <form onSubmit={submitWith(completeAssessment)} className="flex flex-col gap-lg">
+          <p className="text-body-small text-text-secondary">
+            {nickname}님이 앱에서 첫 실력 측정을 마치고 기본 제안으로 시작한 것처럼 측정 기록과 첫
+            여정 1단계를 만들어요. 측정 시간 조건은 보지 않고, 프로필 목표에 맞춰 측정 기록을 이
+            페이스로 넣어요(1단계가 걷기보다 느려지면 더 빠르게 맞춰요). 여정 목표는 프로필 최종
+            목표로도 저장돼요. 앱은 로그아웃 후 다시 로그인해야 받아요. 이미 측정을 마친 계정에는 할
+            수 없어요.
+          </p>
+          <input type="hidden" name="userId" value={userId} />
+          <div className="grid grid-cols-2 gap-md">
+            <TextField
+              label="측정 페이스(분/km)"
+              name="paceMinutes"
+              type="number"
+              required
+              min={2}
+              max={20}
+              step="1"
+              defaultValue="7"
+            />
+            <TextField
+              label="초"
+              name="paceSeconds"
+              type="number"
+              required
+              min={0}
+              max={59}
+              step="1"
+              defaultValue="0"
+            />
+          </div>
+          <ReasonField placeholder="예: QA 첫 측정 건너뛰기" />
+          {assessmentState.status === "error" ? <Result state={assessmentState} /> : null}
+          <div className="flex justify-end gap-sm">
+            <Button variant="secondary" onClick={() => setOpen(null)}>
+              취소
+            </Button>
+            <Button type="submit" disabled={completingAssessment}>
+              완료 처리
             </Button>
           </div>
         </form>
