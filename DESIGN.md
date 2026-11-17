@@ -35,7 +35,7 @@
 | `LearnRunCard` | toy 카드 | 있음 |
 | `LearnRunNumberKeys` | 큰 숫자와 짧은 라벨 키 한 줄에서 하나 고르기(기록 상세 체감 강도 1~5) | 있음 |
 | `LearnRunInsetTile` / `LearnRunCardSegment` | 카드 안 옅은 숫자 칸(얇은 lip), 여러 줄을 한 카드처럼 잇는 위·가운데·아래 조각 | 있음 |
-| `LearnRunAiReportPanel` / `LearnRunAiReportSections` | AI가 쓴 글 자리: 옅은 보라 패널(머리 아이콘·제목·안내), 칸 이름 알약이 붙은 흰 조각 쌓기(결과 화면 코치 한마디, 기록 상세 AI 피드백) | 있음 |
+| `LearnRunAiReportPanel` / `LearnRunAiReportSections` | AI가 쓴 글 자리: 옅은 보라 패널(머리 아이콘·제목·안내), 칸 이름 알약이 붙은 흰 조각 쌓기(결과 화면·기록 상세 "AI 코치 한마디"는 안내 줄 없이 쓴다 (2026-11-17 변경, S15P31E104-661)) | 있음 |
 | `LearnRunKeycapButton` | 주요·보조·위험 키캡 | 있음 |
 | `LearnRunControlButton` / `LearnRunControlToggle` / `LearnRunPlayButton` / `LearnRunHoldButton` / `LearnRunControlDock` | 러닝 원형 조작: 기본·음소거·메트로놈 토글·재생/일시정지·길게 눌러 종료, 흰 알약 조작 독 | 있음 |
 | `LearnRunSegmented` | 세그먼트·키 선택 | 있음 |
@@ -581,7 +581,7 @@ tailnet 전용 어드민 웹(`web/app/(console)/admin`)은 Figma 시안 없이 �
 | `labelEnterOffset` / `labelEnterScale` | 8dp / 0.9 | 섬 이름표·깃발·추천 알약이 떠오를 때 올라오는 거리와 시작 배율 |
 | `mascotFps` | 24 | 홈 섬 위 마스코트 스프라이트를 넘기는 속도(초당 프레임) |
 
-- 화면 진입은 0.35초(`enter`) 동안 `enterOffset`만큼 아래에서 위로 올라오며 페이드한다. `Modifier.enterUp()`, 여러 요소는 `StaggeredColumn`을 쓴다. 지연 목록이나 여러 조각을 한 순서로 묶어 올리는 스크롤 칸(기록 탭 카드)과 홈(요약 카드·오프라인 배너·아래 안내 카드, 잠긴 홈은 제목·측정 안내)은 화면에서 `rememberStaggeredEntrance()`로 시계 하나를 만들고 항목마다 `Modifier.staggeredEnter(entrance, 순서)`를 붙인다. 화면을 열 때 한 번만 재생하고, 스크롤로 다시 보인 항목이나 하위 화면에서 돌아온 화면은 끝난 모습으로 보인다. 하단 탭으로 탭 첫 화면을 다시 열거나 앱 시작 덮개가 걷히면 `LocalTabEntranceKey`가 바뀌어 처음부터 다시 재생한다(홈은 탭을 오가도 같은 화면 기록이 남기 때문).
+- 화면 진입은 0.35초(`enter`) 동안 `enterOffset`만큼 아래에서 위로 올라오며 페이드한다. `Modifier.enterUp()`, 여러 요소는 `StaggeredColumn`을 쓴다. 지연 목록이나 여러 조각을 한 순서로 묶어 올리는 스크롤 칸(기록 탭 카드)과 홈(요약 카드·오프라인 배너·섬 장면·아래 안내 카드, 잠긴 홈은 제목·측정 안내)은 화면에서 `rememberStaggeredEntrance()`로 시계 하나를 만들고 항목마다 `Modifier.staggeredEnter(entrance, 순서)`를 붙인다. 화면을 열 때 한 번만 재생하고, 스크롤로 다시 보인 항목이나 하위 화면에서 돌아온 화면은 끝난 모습으로 보인다. 하단 탭으로 탭 첫 화면을 다시 열거나 앱 시작 덮개가 걷히면 `LocalTabEntranceKey`가 바뀌어 처음부터 다시 재생한다(홈은 탭을 오가도 같은 화면 기록이 남기 때문). 투명도는 칸 밖 그림자·키캡 lip이 잘리지 않게 그리는 동작마다 곱한다(`CompositingStrategy.ModulateAlpha`). 홈 섬 장면처럼 겹친 그림이 서로 비치면 안 되는 요소만 한 장으로 흐린다.
 - 키캡은 lip 변화와 면 이동으로 눌림을 표현하고, 주요·보조 버튼(`LearnRunKeycapButton`)은 `pressScale`(0.97배) 축소를 함께 쓴다.
 - 섬처럼 떠 있는 그림은 `Modifier.floating()`, 현재 스테이지 노드는 `Modifier.pulseRing()`, 진행 값은 `animatedProgress()`를 쓴다(`component/Motion.kt`).
 - 로그인 첫 화면의 러너 무리(`RunnerCrowd`)는 그림 안 움직임이라 위 토큰 대신 컴포넌트 안 상수와 그림 파일(`runner_crowd.webp`, 640×320·24fps·13초 애니메이션 WebP. 원본 띠에서 휴대폰에 보이는 가운데 절반만 남겼다)을 쓴다. 그림 높이를 내용 위 남는 높이의 46%에 맞추고 가운데를 보여 주므로 양옆은 잘리고, 그림보다 넓은 화면에서는 너비에 맞춰 키운다. 화면에 보이지 않는 동안은 재생을 멈춘다. 홀수 번째 재생은 왼쪽에서 오른쪽으로, 짝수 번째는 좌우를 뒤집어 오른쪽에서 왼쪽으로 달린다. 미리보기와 시스템 애니메이션을 끈 기기에서는 정지 그림(`runner_crowd_still.webp`)을 보여 준다.
@@ -597,6 +597,8 @@ tailnet 전용 어드민 웹(`web/app/(console)/admin`)은 Figma 시안 없이 �
 결과 화면·기록 상세의 "페이스 흐름" 카드(`PaceFlowChart`, 2026-11-16 변경)는 `LearnRunCard` 안에 제목 줄(`LearnRunInfoCardTitle`), 한 줄 요약(`typography.body`·`textPrimary`), 선 차트(`sizes.chartHeight`)를 `spacing.sm` 간격으로 쌓는다. 3분 평균 페이스는 `ChartColor.PRIMARY`, 5분 평균 페이스는 `ChartColor.SECONDARY` 곡선이다. 목표 페이스 범위는 `ChartBandColor.TARGET` 가로 띠, 유지 기준은 `paceSlow.line`, 후반 페이스 기준은 `cautionText` 가로 점선(두께 `sizes.chartStroke`, 점선 길이 `spacing.sm`, 간격 `spacing.xs`)이다. 세로축은 페이스라 작은 값이 위다. 범례와 판정 제외 구간 띠는 카드에 그리지 않고, 범례(`PaceFlowLegend`)는 i 버튼 설명 창 맨 위에 둔다. 선 범례는 `sizes.icon` 폭에 `sizes.chartStroke` 두께 막대(기준선은 같은 두께의 짧은 막대 세 개), 띠 범례는 `ChartBandLegendItem`을 쓴다.
 
 카드 제목 오른쪽 i 버튼(`LearnRunInfoButton`)은 `LearnRunSmallRoundIconButton`(`ic_lucide_info`, `surfaceTint`, lip 없음)이고, 누르면 `LearnRunInfoSheet`(`LearnRunModalSheet`)가 올라와 제목(`typography.headline`), 선택 머리(범례 등), 항목(`typography.body`·`textStrong`, 앞 점은 `textSecondary`) 사이를 `spacing.md`로 쌓고 맨 아래에 `spacing.xl` 띄워 보조 키캡 "닫기"를 둔다.
+
+(2026-11-17 변경, S15P31E104-661) 결과 화면·기록 상세의 카드 제목(`LearnRunInfoCardTitle`, 기록 카드 제목, 짧은 러닝 저장 질문 제목)은 `typography.headlineSmall`·`textPrimary`다(이전 `typography.title`). AI 패널(`LearnRunAiReportPanel`) 머리 제목은 "AI 코치 한마디"이고 아래 안내 줄(`typography.micro`)은 두지 않는다. 대기 카드도 제목 아래 줄 없이 완료 카드와 같은 크기로 그리고, 대기 문구 "코치 한마디를 쓰고 있어요"는 흰 본문 칸 안 왼쪽 가운데에 `typography.bodySmall`·`textSecondary`로 둔다. 위 009 AI 피드백 문단의 "코치 한마디"·안내 줄 설명은 이 변경 전 기준이다. 체감 강도 키는 고른 뒤에도 다섯 개를 그대로 두고, 고른 키는 눌린 주요 색 키(`primary` 바탕·`onAccent` 글자), 나머지 키는 lip 없는 흐린 평면(`surfaceSunken` 바탕·`textSecondary` 글자)으로 그리며 모두 누를 수 없다.
 
 결과 화면·기록 상세의 피로도 카드는 워치를 찬 러닝이면 심박수(`ChartColor.CAUTION`)와 케이던스(`ChartColor.PRIMARY`) 선 차트를 `sizes.chartCompactHeight` 높이로 위아래에 둔다. 차트 위 머리 줄은 이름(`typography.label`·`textPrimary`)과 평균·최고 값(`typography.caption`·`textSecondary`)이다.
 

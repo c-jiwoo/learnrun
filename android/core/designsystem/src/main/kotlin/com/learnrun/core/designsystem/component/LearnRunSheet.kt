@@ -80,13 +80,15 @@ fun LearnRunSheet(
     modifier: Modifier = Modifier,
     showHandle: Boolean = true,
     scrim: (DrawScope.(Color) -> Unit)? = null,
+    // 거짓이면 처음 그릴 때 이미 visible인 시트를 올라오는 움직임 없이 바로 보인다. 다른 화면에 다녀와 열려 있던 시트를 다시 그릴 때 쓴다.
+    animateInitially: Boolean = true,
     content: @Composable ColumnScope.() -> Unit,
 ) {
     val motion = LearnRunTheme.motion
     val scrimColor = LearnRunTheme.colors.scrim
     // 처음부터 visible이어도 올라오는 움직임이 보이게 숨김 상태에서 시작한다. 미리보기는 바로 끝 상태로 그린다.
     val inspection = LocalInspectionMode.current
-    val state = remember { MutableTransitionState(inspection && visible) }
+    val state = remember { MutableTransitionState((inspection || !animateInitially) && visible) }
     state.targetState = visible
     AnimatedVisibility(visibleState = state, enter = EnterTransition.None, exit = ExitTransition.None) {
         Box(Modifier.fillMaxSize()) {

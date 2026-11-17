@@ -5,6 +5,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -28,6 +29,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
@@ -47,14 +49,13 @@ import com.learnrun.core.designsystem.chart.LineChartSeries
 import com.learnrun.core.designsystem.chart.PaceFlowChart
 import com.learnrun.core.designsystem.chart.PaceFlowLegend
 import com.learnrun.core.designsystem.component.LearnRunCard
+import com.learnrun.core.designsystem.component.LearnRunInfoButton
 import com.learnrun.core.designsystem.component.LearnRunInfoCardTitle
 import com.learnrun.core.designsystem.component.LearnRunInfoSheet
 import com.learnrun.core.designsystem.component.LearnRunKeycapButton
 import com.learnrun.core.designsystem.component.LearnRunKeycapStyle
 import com.learnrun.core.designsystem.component.LearnRunPrimaryButton
 import com.learnrun.core.designsystem.component.LearnRunRoundIconButton
-import com.learnrun.core.designsystem.component.LearnRunStatusPill
-import com.learnrun.core.designsystem.component.LearnRunStatusPillTone
 import com.learnrun.core.designsystem.component.LearnRunTag
 import com.learnrun.core.designsystem.component.LearnRunTagTone
 import com.learnrun.core.designsystem.component.LocalNavIslandInset
@@ -72,8 +73,8 @@ import com.learnrun.feature.report.card.RecordCardViewModel
 import com.learnrun.feature.report.card.rememberRecordCardController
 import com.learnrun.feature.report.route.RouteMap
 import com.learnrun.feature.report.sections.AiFeedbackSlotSection
+import com.learnrun.feature.report.sections.CardTitle
 import com.learnrun.feature.report.sections.SectionBody
-import com.learnrun.feature.report.sections.SectionTitle
 import com.learnrun.feature.report.sections.XpBadgeLabel
 import java.time.format.DateTimeFormatter
 import java.util.Locale
@@ -121,7 +122,6 @@ object ResultTestTags {
     const val SHARE_CARD = "report_share_card"
     const val FAIL_REASON = "report_fail_reason"
     const val KIND = "report_kind"
-    const val NOT_UPLOADED = "report_not_uploaded"
     const val COACH = "report_coach"
 
     fun block(block: ResultBlock): String = "report_block_${block.name}"
@@ -421,7 +421,7 @@ private fun TopBar(
 
 /**
  * 기록 종류 카드. "기록 도전 +20 XP"와 날짜·시각. 받은 XP가 없으면 배지를 두지 않는다.
- * 서버에 아직 반영되지 않은 기록이면 "업로드 전" 배지를 붙인다. 011 기록 상세와 같은 주황 배지다.
+ * "업로드 전" 배지는 2026-11-17에 뺐다(S15P31E104-661). 서버 반영 여부는 화면에 보이지 않는다.
  */
 @Composable
 private fun KindCard(state: ResultUiState.Ready) {
@@ -447,14 +447,6 @@ private fun KindCard(state: ResultUiState.Ready) {
                 )
             }
             XpBadgeLabel(state.xp)
-            if (state.notUploaded) {
-                LearnRunStatusPill(
-                    stringResource(R.string.report_not_uploaded),
-                    modifier = Modifier.testTag(ResultTestTags.NOT_UPLOADED),
-                    tone = LearnRunStatusPillTone.ORANGE,
-                    small = true,
-                )
-            }
         }
         val startedAt = state.startedAt
         val zone = state.zoneId
@@ -477,10 +469,13 @@ private fun VerdictCard(
     val spacing = LearnRunTheme.spacing
     LearnRunCard(modifier = Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(spacing.md)) {
         val short = header.shortRun
-        LearnRunInfoCardTitle(
-            title = stringResource(R.string.report_verdict_title),
-            onInfo = if (short == null) onInfo else null,
-        )
+        // 통과·실패 알약은 판정 전체 결과라 "목표 페이스 유지" 줄이 아니라 제목 줄에 둔다(2026-11-17).
+        val title = stringResource(R.string.report_verdict_title)
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(spacing.sm)) {
+            LearnRunInfoCardTitle(title = title, modifier = Modifier.weight(1f))
+            VerdictTag(header.verdict)
+            if (short == null) LearnRunInfoButton(subject = title, onClick = onInfo)
+        }
         when {
             short == ShortRunNotice.ASK && mode == ResultScreenMode.RESULT -> {
                 ShortRunQuestion(onKeep, onDiscard)
@@ -510,62 +505,58 @@ private fun RatioSection(state: ResultUiState.Ready) {
     val header = state.header
     val colors = LearnRunTheme.colors
     val spacing = LearnRunTheme.spacing
-    val time = LocalTimeFormatter.current
     val percent = header.ratioPercent
-    // 큰 숫자 묶음은 한 문장으로 읽힌다. 실패 이유 태그도 그 문장에 붙여 읽는다.
+    // 큰 숫자와 막대만 둔다(2026-11-17, S15P31E104-661). 이름표·기준·목표 범위는 i 설명 창이 맡고, 기준 70%는 막대 눈금 아래 숫자로 보인다.
+    // 화면 읽기는 지금처럼 한 문장으로 읽는다. 실패 이유 태그도 그 문장에 붙여 읽는다.
     val sentenceRes = if (header.ratioFailReason) R.string.report_ratio_line_failed else R.string.report_ratio_line
     val sentence = percent?.let { stringResource(sentenceRes, it, header.thresholdPercent) }
-    Row(verticalAlignment = Alignment.Top) {
-        Column(
-            modifier =
+    // 큰 글씨·좁은 화면에서 큰 숫자 옆에 실패 이유 태그가 다 안 들어가면 태그를 다음 줄로 내린다. 한 줄에 들어가면 모양은 Row와 같다.
+    // 판정 중(percent == null)에는 제목 줄 "판정 중" 태그가 상태를 읽어 주므로 여기서는 따로 읽지 않는다.
+    FlowRow(
+        modifier = if (sentence != null) Modifier.clearAndSetSemantics { text = AnnotatedString(sentence) } else Modifier,
+        horizontalArrangement = Arrangement.spacedBy(spacing.sm),
+        verticalArrangement = Arrangement.spacedBy(spacing.xs),
+        itemVerticalAlignment = Alignment.CenterVertically,
+    ) {
+        if (percent != null) {
+            Text(
+                text = stringResource(R.string.report_percent, percent),
+                style = LearnRunTheme.typography.numberBig,
+                color = colors.textPrimary,
+            )
+        } else {
+            // 판정 중에는 숫자 자리를 비워 둔다.
+            Box(
                 Modifier
-                    .weight(1f)
-                    .then(if (sentence != null) Modifier.clearAndSetSemantics { text = AnnotatedString(sentence) } else Modifier),
-            verticalArrangement = Arrangement.spacedBy(spacing.xs),
-        ) {
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(spacing.sm)) {
-                Text(
-                    text = stringResource(R.string.report_ratio_label),
-                    style = LearnRunTheme.typography.labelSmall,
-                    color = colors.textStrong,
-                )
-                if (header.ratioFailReason) FailReasonTag()
-            }
-            Row(horizontalArrangement = Arrangement.spacedBy(spacing.sm)) {
-                if (percent != null) {
-                    Text(
-                        text = stringResource(R.string.report_percent, percent),
-                        style = LearnRunTheme.typography.numberBig,
-                        color = colors.textPrimary,
-                        modifier = Modifier.alignByBaseline(),
-                    )
-                } else {
-                    // 판정 중에는 숫자 자리를 비워 둔다.
-                    Box(
-                        Modifier
-                            .width(LearnRunTheme.sizes.mapPreview / 2)
-                            .height(LearnRunTheme.sizes.choiceTile - spacing.md)
-                            .clip(LearnRunTheme.shapes.badge)
-                            .background(colors.surfaceTint),
-                    )
-                }
-                Text(
-                    text = stringResource(R.string.report_threshold, header.thresholdPercent),
-                    style = LearnRunTheme.typography.labelSmall,
-                    color = colors.textStrong,
-                    modifier = if (percent != null) Modifier.alignByBaseline() else Modifier.align(Alignment.CenterVertically),
-                )
-            }
+                    .width(LearnRunTheme.sizes.mapPreview / 2)
+                    .height(LearnRunTheme.sizes.choiceTile - spacing.md)
+                    .clip(LearnRunTheme.shapes.badge)
+                    .background(colors.surfaceTint),
+            )
         }
-        VerdictTag(header.verdict)
+        if (header.ratioFailReason) FailReasonTag()
     }
     val threshold = header.thresholdPercent / PERCENT
-    RatioBar(ratio = percent?.let { it / PERCENT }, threshold = threshold, passed = percent != null && percent >= header.thresholdPercent)
-    header.paceRange?.let {
+    Column(verticalArrangement = Arrangement.spacedBy(spacing.xxs)) {
+        RatioBar(
+            ratio = percent?.let { it / PERCENT },
+            threshold = threshold,
+            passed = percent != null && percent >= header.thresholdPercent,
+        )
+        // 기준 눈금 바로 아래에 기준 값을 둔다. 막대 양 끝을 넘지 않게 자리를 맞춘다.
         Text(
-            text = stringResource(R.string.report_pace_range, time.pace(it.fastSecPerKm), time.pace(it.slowSecPerKm)),
-            style = LearnRunTheme.typography.caption,
-            color = colors.textSecondary,
+            text = stringResource(R.string.report_percent, header.thresholdPercent),
+            style = LearnRunTheme.typography.labelSmall,
+            color = colors.textStrong,
+            modifier =
+                Modifier.clearAndSetSemantics {}.layout { measurable, constraints ->
+                    val placeable = measurable.measure(constraints.copy(minWidth = 0))
+                    val width = constraints.maxWidth
+                    layout(width, placeable.height) {
+                        val x = (width * threshold - placeable.width / 2f).toInt().coerceIn(0, (width - placeable.width).coerceAtLeast(0))
+                        placeable.place(x, 0)
+                    }
+                },
         )
     }
 }
@@ -687,7 +678,7 @@ private fun ShortRunQuestion(
     onKeep: () -> Unit,
     onDiscard: () -> Unit,
 ) {
-    SectionTitle(stringResource(R.string.report_short_question))
+    CardTitle(stringResource(R.string.report_short_question))
     SectionBody(stringResource(R.string.report_short_question_detail))
     Row(horizontalArrangement = Arrangement.spacedBy(LearnRunTheme.spacing.sm)) {
         LearnRunKeycapButton(
@@ -833,7 +824,7 @@ private fun SummaryBlock(summary: ResultSummary) {
     val time = LocalTimeFormatter.current
     val notMeasured = stringResource(R.string.report_summary_not_measured)
     LearnRunCard(modifier = Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(LearnRunTheme.spacing.lg)) {
-        SectionTitle(stringResource(R.string.report_summary_title))
+        CardTitle(stringResource(R.string.report_summary_title))
         Row {
             StatCell(
                 numberWithUnit(stringResource(R.string.report_summary_distance_value, kilometers(summary.distanceMeters))),
@@ -934,9 +925,15 @@ private fun InfoSheet(
             ResultInfo.FATIGUE -> R.string.report_info_fatigue_title to INFO_FATIGUE
             ResultInfo.ASSESSMENT -> R.string.report_info_assessment_title to INFO_ASSESSMENT
         }
+    // 판정 카드에서 목표 범위 줄을 뺐으므로(2026-11-17) 판정 설명 창 맨 앞에 이번 목표 페이스를 둔다.
+    val time = LocalTimeFormatter.current
+    val range =
+        state.header.paceRange
+            ?.takeIf { topic == ResultInfo.VERDICT }
+            ?.let { stringResource(R.string.report_info_verdict_range, time.pace(it.fastSecPerKm), time.pace(it.slowSecPerKm)) }
     LearnRunInfoSheet(
         title = stringResource(title),
-        items = items.map { stringResource(it) },
+        items = listOfNotNull(range) + items.map { stringResource(it) },
         onDismissRequest = onDismiss,
         modifier = Modifier.testTag(ResultTestTags.info(topic)),
         header = state.paceFlow?.takeIf { topic == ResultInfo.PACE_FLOW }?.let { model -> { PaceFlowLegend(model) } },
