@@ -144,6 +144,20 @@ Epic: S15P31E104-134
 - [x] T238 [US1] `RunScreen`의 남은 값 카드에서 늘리기일 때 남은 거리와 이어 달린 시간 진행 막대를 빼고 미리보기를 맞춘다 (T197 변경) (android/feature/tracking/src/main/kotlin/com/learnrun/feature/tracking/ui/RunScreen.kt, android/feature/tracking/src/debug/kotlin/com/learnrun/feature/tracking/ui/RunJourneyPreviews.kt) (S15P31E104-685)
 - [x] T239 [US1] 휴대폰+워치의 워치 러닝 화면에서 늘리기 남은 거리 줄을 뺀다. 시간 축이면 워치 표시 값에 남은 거리를 넣지 않고 거리 축은 그대로 둔다 (013 T061 변경) (android/core/data/src/main/kotlin/com/learnrun/core/data/watch/PhoneWatchDisplayPublisher.kt, android/core/data/src/test/kotlin/com/learnrun/core/data/watch/PhoneWatchDisplayPublisherTest.kt) (S15P31E104-685)
 
+### 2026-11-17 목표 달성 자동 종료를 설정으로 끄기(C3)
+
+- [x] T240 [US1] 목표 달성 자동 종료를 설정에서 끌 수 있다는 규칙을 명세에 적는다(006 FR-025·FR-002·FR-044·Edge Cases·US3 AS10·research·data-model, 001 FR-027 설정 그룹, 009 FR-003, 010 FR-005, 화면 문서) (T222 변경) (specs/, docs/design/screens.md) (S15P31E104-689)
+- [ ] T241 [P] [US1] 자동 종료 꺼짐 테스트를 쓴다: `StageRunPolicy`가 꺼짐이면 `GOAL`로 끝내지 않고 정책 상태로 설정을 저장·복원하며 옛 상태(null·깨진 값)는 켜짐으로 본다. 엔진은 꺼진 러닝이 목표 뒤에도 기록을 이어 가고 목표 안내 문구가 다르다. 복구는 꺼진 러닝을 `GOAL`로 닫지 않고 이어 달리기를 묻는다 (T222 변경) (android/core/domain/src/test/kotlin/com/learnrun/core/domain/tracking/StageRunPolicyTest.kt, android/feature/tracking/src/test/kotlin/com/learnrun/feature/tracking/engine/GoalAutoFinishTest.kt, android/feature/tracking/src/test/kotlin/com/learnrun/feature/tracking/engine/RunRecoveryTest.kt) (S15P31E104-689)
+- [ ] T242 [US1] 자동 종료 설정을 기기 DataStore(`GoalAutoFinishSettings`, 기본 켜짐)에 두고 스테이지 러닝 시작 때 `StagePolicyInput`으로 정책에 넣는다. `StageRunPolicy`는 설정을 상태에 저장하고 꺼짐이면 `GOAL`로 끝내지 않는다. 복구는 켜짐일 때만 `GOAL`로 닫고, 꺼진 러닝의 목표 안내는 "목표를 달성했어요, 끝낼 때까지 기록해요"다 (T222 변경) (android/core/domain/src/main/kotlin/com/learnrun/core/domain/tracking/, android/feature/tracking/src/main/kotlin/com/learnrun/feature/tracking/) (S15P31E104-689)
+- [ ] T243 [P] [US1] 화면 테스트를 쓴다: 꺼진 러닝이 목표를 채우면 목표 도달 카드가 뜨고 "계속 달리기"로 닫히며 켜진 러닝에는 카드가 없다. 설정 메인의 자동 종료 스위치가 저장값을 보이고 바꾼다 (T222 변경) (android/feature/tracking/src/test/kotlin/com/learnrun/feature/tracking/ui/RunScreenTest.kt, android/app/src/test/) (S15P31E104-689)
+- [ ] T244 [US1] 목표 도달 카드(228:2)와 "계속 달리기"·"길게 눌러 끝내고 결과 보기"를 꺼진 러닝에만 되살리고, 설정 "목표·러닝"의 음성 안내 다음에 "목표 달성 시 자동 종료" 스위치를 둔다. 상태별 `@Preview`를 맞춘다 (T222 변경) (android/feature/tracking/src/main/kotlin/com/learnrun/feature/tracking/ui/, android/app/src/main/kotlin/com/learnrun/app/settings/SettingsScreen.kt, android/app/src/main/kotlin/com/learnrun/app/navigation/LearnRunNavHost.kt) (S15P31E104-689)
+
+결과 값 정리: 자동 종료를 끄고 목표 뒤에 더 달린 구간이 코칭 값(구간 페이스 변동·다음에 고칠 점·추천·AI 입력)에 섞이지 않게 한다. 최대 연속값·총거리·성장 그래프는 실제로 달린 값 그대로 둔다.
+
+- [ ] T245 [P] [US1] 목표 시점 자르기 테스트를 쓴다: 꺼진 러닝이 목표 뒤 30초 넘게 더 달리면 009 구간 페이스 변동·다음에 고칠 점·추천 입력이 목표 시점까지의 split·피로 신호만 쓰고, 켜진 러닝(`GOAL` 종료)과 목표 직후 끝난 러닝은 지금 결과와 같다 (009 FR-003 변경) (android/core/domain/src/test/kotlin/com/learnrun/core/domain/report/judge/) (S15P31E104-690)
+- [ ] T246 [US1] `GoalCut`을 core/domain에 두고 `ReportJudgementEngine`의 구간 페이스 변동·고칠 점·힌트·추천과 체감 강도 뒤 추천 갱신이 목표 시점까지 자른 기록을 쓰게 한다 (009 FR-003 변경) (android/core/domain/src/main/kotlin/com/learnrun/core/domain/report/) (S15P31E104-690)
+- [ ] T247 [US1] 서버 AI 입력 요약(`FeedbackInputAssembler`)이 같은 규칙으로 구간 GAP 페이스·케이던스·피로 신호를 목표 시점까지로 자르고 앱과 같은 예제로 테스트한다 (010 FR-005 변경) (server/src/main/java/com/learnrun/feedback/input/, server/src/test/java/com/learnrun/feedback/input/) (S15P31E104-690)
+
 **Checkpoint**: 기록·멈춤 감지·종료·복구가 동작하고 001 tracking 영역이 채워진다. 이 상태로 MVP 데모 가능.
 
 ---
