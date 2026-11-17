@@ -30,6 +30,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
@@ -85,6 +86,7 @@ import com.learnrun.core.designsystem.component.rememberStaggeredEntrance
 import com.learnrun.core.designsystem.component.staggeredEnter
 import com.learnrun.core.designsystem.format.LocalTimeFormatter
 import com.learnrun.core.designsystem.theme.LearnRunTheme
+import com.learnrun.core.designsystem.theme.LocalSkyContentColor
 import com.learnrun.core.domain.model.Axis
 import com.learnrun.core.domain.model.Goal
 import com.learnrun.core.domain.model.Id
@@ -456,7 +458,8 @@ private fun HomeScene(
                 // 시안 위 줄은 28dp 높이다. 아이콘(22dp) 위아래로 여백을 둬 요약 카드 위치를 맞춘다.
                 val header = Modifier.onSizeChanged { headerHeight = it.height }.padding(horizontal = spacing.xxl, vertical = spacing.xxs)
                 if (topBarContent != null) {
-                    Box(header) { topBarContent() }
+                    // 012 위 줄도 하늘 위에 바로 놓이므로 보이는 하늘의 지형 글자색을 넘긴다(S15P31E104-673).
+                    Box(header) { CompositionLocalProvider(LocalSkyContentColor provides headerInk) { topBarContent() } }
                 } else {
                     HomeHeader(progress, headerInk, header)
                 }
