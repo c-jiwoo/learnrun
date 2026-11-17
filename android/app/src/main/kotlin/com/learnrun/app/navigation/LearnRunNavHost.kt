@@ -11,12 +11,14 @@ import androidx.annotation.StringRes
 import androidx.compose.animation.AnimatedContentTransitionScope
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.ExitTransition
+import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.MutableTransitionState
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.slideInVertically
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.calculateEndPadding
 import androidx.compose.foundation.layout.calculateStartPadding
 import androidx.compose.foundation.layout.fillMaxSize
@@ -51,6 +53,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onSizeChanged
@@ -322,6 +325,18 @@ object LearnRunRoutes {
         )
 
     fun drawsUnderNavIsland(route: String?): Boolean = route in UNDER_NAV_ISLAND || route in SUB_UNDER_NAV_ISLAND
+
+    // 홈에서 여는 러닝 준비 화면. 스테이지 시트의 출발과 잠긴 홈의 "측정 시작"이 같은 전환을 쓴다(S15P31E104-683).
+    private val PRE_RUN_FROM_HOME = setOf(RUN_START, STAGE_RUN_START, FIRST_ASSESSMENT_START, REASSESSMENT_START)
+
+    /**
+     * 홈에서 러닝 준비로 갈 때는 crossfade 대신 홈이 먼저 사라지고 준비 화면이 들어온다. 두 화면이 겹쳐 홈의 "측정 시작" 버튼이
+     * 준비 화면 위에 비쳐 보였다(S15P31E104-683). 하단 탭도 이 동안 홈과 같이 사라진다.
+     */
+    fun fadesThrough(
+        from: String?,
+        to: String?,
+    ): Boolean = from == STAGE && to in PRE_RUN_FROM_HOME
 }
 
 // FR-026 하단 탭. 선언 순서가 탭 순서다.
@@ -672,13 +687,48 @@ fun LearnRunNavHost(
     val showStartupLoading = !startupLoaded && (!recordsReady || onboardingPending)
     // 아일랜드가 가리는 높이(내비게이션 바 포함). 홈 시트가 덮어 아일랜드가 내려가도 마지막 값을 둬서 홈이 다시 배치되지 않는다.
     var islandInset by remember { mutableStateOf(0.dp) }
-    val underIsland = !hideBottomBar && LearnRunRoutes.drawsUnderNavIsland(currentRoute)
+    // 홈에서 러닝 준비로 넘어가면 하단 탭을 바로 빼지 않고 나가는 홈과 같이 흐리게 뺀다. 그동안은 탭이 있던 배치를 그대로 둔다.
+    // 탭을 바로 빼면 NavHost 영역이 줄어 세로 가운데 둔 잠긴 홈 문구·"측정 시작" 버튼이 위로 튀었다가 내려왔다(S15P31E104-683).
+    val lastBarRoute = remember { LastBarRoute() }
+    val barLeaving =
+        remember(currentRoute) { mutableStateOf(hideBottomBar && LearnRunRoutes.fadesThrough(lastBarRoute.route, currentRoute)) }
+    if (!hideBottomBar) {
+        lastBarRoute.route = currentRoute
+        lastBarRoute.destination = currentDestination
+    }
+    val barAlpha = remember { Animatable(1f) }
+    val barExit = LearnRunTheme.motion.exit
+    LaunchedEffect(barLeaving) {
+        if (barLeaving.value) {
+            barAlpha.snapTo(1f)
+            barAlpha.animateTo(0f, barExit.tween())
+            barLeaving.value = false
+        }
+        barAlpha.snapTo(1f)
+    }
+    val showBar = !hideBottomBar || barLeaving.value
+    val underIsland =
+        if (hideBottomBar) {
+            barLeaving.value && LearnRunRoutes.drawsUnderNavIsland(lastBarRoute.route)
+        } else {
+            LearnRunRoutes.drawsUnderNavIsland(currentRoute)
+        }
     // 하위 화면으로 넘어가는 동안에도 탭 화면의 아래 여백을 그대로 둔다. 여기서 0으로 바꾸면 맨 아래까지 내린 스크롤이
     // 여백만큼 잘린 채 저장돼, 뒤로 돌아왔을 때 맨 아래보다 위에서 멈춘다.
     val tabInset = islandInset
     val layoutDirection = LocalLayoutDirection.current
     val tabSwitch = remember { TabSwitch() }
-    val navTransitions = remember(tabSwitch) { NavFadeTransitions(instant = tabSwitch::isInstant) }
+    val motion = LearnRunTheme.motion
+    val navTransitions =
+        remember(tabSwitch, motion) {
+            NavFadeTransitions(
+                instant = tabSwitch::isInstant,
+                fadeThrough = { scope ->
+                    LearnRunRoutes.fadesThrough(scope.initialState.destination.route, scope.targetState.destination.route)
+                },
+                motion = motion,
+            )
+        }
     // 지금 탭을 다시 눌렀을 때 탭 첫 화면을 맨 위로 올리는 신호.
     val tabReselect = remember { MutableSharedFlow<Unit>(extraBufferCapacity = 1) }
     // 하단 탭으로 탭 첫 화면을 새로 연 횟수. 탭 화면의 등장 애니메이션을 다시 재생하는 key다(S15P31E104-644).
@@ -709,11 +759,14 @@ fun LearnRunNavHost(
         modifier = modifier,
         // 화면이 바뀌는 사이 NavHost가 비는 프레임에도 기본 검은 바탕 대신 앱 화면 바탕이 보이게 한다(019 FR-013).
         containerColor = LearnRunTheme.colors.screen,
+        // 앱은 상태 표시줄·내비게이션 바 뒤까지 화면 바탕을 그린다(edge-to-edge). 기본값(systemBars)을 두면 NavHost가 두 바 안쪽에서
+        // 시작해 두 바 자리에 이 containerColor 띠가 보였다(S15P31E104-676). 시스템 바 인셋은 각 화면이 내용에만 건다.
+        contentWindowInsets = WindowInsets(0, 0, 0, 0),
         snackbarHost = { if (!hideBottomBar) SnackbarHost(snackbarHostState) },
         // 첫 실행 흐름·달리는 중·설정 하위 화면에서는 하단 탭을 숨긴다.
         bottomBar = {
-            if (!hideBottomBar) {
-                Box(Modifier.startupCover(coverStartup, coverColor)) {
+            if (showBar) {
+                Box(Modifier.startupCover(coverStartup, coverColor).graphicsLayer { alpha = barAlpha.value }) {
                     LearnRunBottomBar(
                         tabs = tabs,
                         navController = navController,
@@ -721,19 +774,22 @@ fun LearnRunNavHost(
                         onMeasured = { islandInset = it },
                         onReselectRoot = { tabReselect.tryEmit(Unit) },
                         onTabEntered = tabEntrances::enter,
+                        // 사라지는 동안에는 홈에 있던 모습(고른 탭·시트에 가려 숨은 상태) 그대로 흐려진다.
+                        shownDestination = lastBarRoute.destination.takeIf { hideBottomBar },
                     )
                 }
             }
         },
     ) { innerPadding ->
-        // 탭 첫 화면은 아일랜드 아래까지 그리고 LocalNavIslandInset만큼만 피한다. 나머지 화면은 아일랜드 위에서 끝난다.
+        // 탭 첫 화면은 아일랜드 아래까지 그리고 LocalNavIslandInset만큼만 피한다. 하단 탭을 숨긴 화면은 내비게이션 바 뒤까지 그리고
+        // 내비게이션 바는 화면이 피한다. 나머지 화면은 아일랜드 위에서 끝난다.
         // 시작 덮개의 읽는 중 표시도 같은 영역 가운데에 두어 홈 계획을 읽는 중 표시와 자리가 맞는다.
         val navHostArea =
             Modifier.padding(
                 start = innerPadding.calculateStartPadding(layoutDirection),
                 top = innerPadding.calculateTopPadding(),
                 end = innerPadding.calculateEndPadding(layoutDirection),
-                bottom = if (underIsland) 0.dp else innerPadding.calculateBottomPadding(),
+                bottom = if (underIsland || hideBottomBar) 0.dp else innerPadding.calculateBottomPadding(),
             )
         NavHost(
             navController = navController,
@@ -1606,10 +1662,11 @@ private fun LearnRunBottomBar(
     onMeasured: (Dp) -> Unit,
     onReselectRoot: () -> Unit = {},
     onTabEntered: (TopLevelDestination) -> Unit = {},
+    shownDestination: NavDestination? = null,
 ) {
     val density = LocalDensity.current
     val backStackEntry by navController.currentBackStackEntryAsState()
-    val currentDestination = backStackEntry?.destination
+    val currentDestination = shownDestination ?: backStackEntry?.destination
     val selectedIndex = tabs.selectedTabIndex(currentDestination)
     val tapGate = remember(navController) { TabTapGate() }
     val items =
@@ -2124,3 +2181,9 @@ data class OpenWeeklyReportSignal(
     val weekStart: LocalDate,
     val serial: Int,
 )
+
+/** 하단 탭이 보이던 마지막 화면. 탭을 숨기는 화면으로 넘어간 뒤에도 어느 화면에서 왔는지 안다(S15P31E104-683). */
+private class LastBarRoute {
+    var route: String? = null
+    var destination: NavDestination? = null
+}

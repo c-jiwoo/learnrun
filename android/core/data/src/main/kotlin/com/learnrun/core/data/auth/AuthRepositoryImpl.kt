@@ -41,7 +41,6 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.distinctUntilChanged
-import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
@@ -68,7 +67,8 @@ sealed interface RestoreStatus {
 /**
  * 계정 저장소(T094, data-model 16절).
  * - 로그인: challenge nonce로 받은 Google token을 서버에 보내고, 받은 토큰·accountHint를 [TokenStore]에 둔 뒤 그 계정 DB를 열고 초기 복원을 한다.
- * - 로그아웃: UPLOAD_FIRST는 outbox를 다 올린 뒤에만 로그아웃하고, KEEP_LOCAL은 DB 파일을 남긴 채 잠근다.
+ * - 로그아웃: UPLOAD_FIRST는 바로 한 번 보내 일시 장애로 못 올린 기록이 없을 때만 로그아웃하고, KEEP_LOCAL은 DB 파일을 남긴 채 잠근다.
+ *   거절이 확정되는 등 다시 보내도 올라가지 않는 기록은 UPLOAD_FIRST에서도 KEEP_LOCAL처럼 잠가 둔다(S15P31E104-682).
  *   잠근 DB·outbox는 같은 계정으로 다시 로그인해야 열린다.
  * - 삭제 확정: 서버가 받아 준 뒤 그 계정 작업을 취소하고 DB 파일(기록·outbox)을 지운다.
  * - 로그아웃·삭제가 끝나면 Credential Manager 상태를 지워 다음 로그인에서 다른 Google 계정을 고를 수 있게 한다.
@@ -326,11 +326,8 @@ class AuthRepositoryImpl(
         return mutex.withLock {
             val opened = databases.current.value
             if (opened != null && policy == UnsyncedPolicy.UPLOAD_FIRST) {
-                sync.syncFor(opened.userId)
-                if (opened.database.outboxDao().count() > 0) {
-                    val error = sync.observeStatus().first().lastError ?: DomainError.Unavailable()
-                    return@withLock DomainResult.Failure(error)
-                }
+                // 다시 보내도 올라가지 않는 행(거절 확정·409·보류)은 막지 않는다. 계정 DB에 잠가 두고 다시 로그인하면 이어서 다룬다.
+                sync.uploadForLogout(opened.userId)?.let { return@withLock DomainResult.Failure(it) }
             }
             // 서버 session 폐기는 토큰을 지우기 전에 한 번 시도한다. 실패해도 기기에서는 로그아웃한다(openapi logout).
             val tokens = tokenStore.read()

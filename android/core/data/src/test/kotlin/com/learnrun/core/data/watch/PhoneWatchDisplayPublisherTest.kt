@@ -251,7 +251,7 @@ class PhoneWatchDisplayPublisherTest {
         }
 
     @Test
-    fun `휴식 뒤 거리 링과 시간 늘리기의 남은 거리도 최신 목표 계약을 따른다`() =
+    fun `휴식 뒤 거리 링은 최신 목표 계약을 따르고 시간 늘리기는 남은 거리를 넘기지 않는다`() =
         runTest {
             val reader = FakeRunSessionReader()
             reader.start(WatchScenarios.RUN_ID)
@@ -266,6 +266,8 @@ class PhoneWatchDisplayPublisherTest {
             assertEquals(0.25, hold.toWatchDisplay(1, 0).goalProgress)
             val extend = base.copy(continuousGoalMs = 100_000, remaining = Remaining.Time(75_000), remainingDistanceMeters = 500.0)
             assertEquals(0.25, extend.toWatchDisplay(1, 0).goalProgress)
-            assertEquals(500.0, extend.toWatchDisplay(1, 0).remainingMeters)
+            // 늘리기는 워치에서도 남은 시간만 보인다(2026-11-17, S15P31E104-685).
+            assertEquals(null, extend.toWatchDisplay(1, 0).remainingMeters)
+            assertEquals(750.0, hold.toWatchDisplay(1, 0).remainingMeters)
         }
 }

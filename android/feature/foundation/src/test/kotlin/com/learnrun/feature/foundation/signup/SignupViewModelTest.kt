@@ -89,7 +89,11 @@ class SignupViewModelTest {
         vm.submitNickname()
         assertEquals(NicknameError.LENGTH, vm.state.value.nicknameError)
 
-        // 고치기 시작하면 오류를 지운다. 가운데 공백은 허용하지 않는 글자다(019 FR-002).
+        // 길이를 벗어난 값은 입력하는 동안 바로 오류다(S15P31E104-681).
+        vm.onNicknameChange("러")
+        assertEquals(NicknameError.LENGTH, vm.state.value.nicknameError)
+
+        // 길이가 맞으면 고치는 동안 오류를 지운다. 가운데 공백은 허용하지 않는 글자다(019 FR-002).
         vm.onNicknameChange("  러너   01 ")
         assertNull(vm.state.value.nicknameError)
         vm.submitNickname()

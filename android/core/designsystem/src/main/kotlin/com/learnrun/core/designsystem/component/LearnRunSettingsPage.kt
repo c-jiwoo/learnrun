@@ -21,9 +21,11 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.verticalScroll
@@ -109,7 +111,10 @@ fun LearnRunSettingsPage(
                     Modifier
                         .fillMaxWidth()
                         .heightIn(min = viewportHeight)
-                        .padding(top = LearnRunTopBarDefaults.pageTopPadding, bottom = spacing.xxl),
+                        // 바탕은 상태 표시줄·내비게이션 바 뒤까지 칠하고 내용만 두 바를 피한다(S15P31E104-676).
+                        .windowInsetsPadding(LearnRunTopBarDefaults.pageTopInsets)
+                        .navigationBarsPadding()
+                        .padding(bottom = spacing.xxl),
             ) {
                 LearnRunSettingsTitle(
                     title = title,

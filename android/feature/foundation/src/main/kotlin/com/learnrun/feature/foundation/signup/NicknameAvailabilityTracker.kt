@@ -87,3 +87,10 @@ internal fun NicknameViolation.toNicknameError(): NicknameError =
         NicknameViolation.LENGTH -> NicknameError.LENGTH
         NicknameViolation.CHARSET -> NicknameError.CHARSET
     }
+
+/**
+ * 입력하는 동안 칸 아래에 바로 띄울 오류(S15P31E104-681). 길이(2~12자)만 본다.
+ * 글자 규칙은 칸 필터가 막고 안내를 따로 띄우며, 한글을 조합하는 중에는 홑자모("러ㄴ")가 잠깐 생겨 매번 깜빡이므로 저장·다음을 누를 때만 본다.
+ */
+internal fun liveNicknameError(raw: String): NicknameError? =
+    if (User.nicknameViolation(raw) == NicknameViolation.LENGTH) NicknameError.LENGTH else null

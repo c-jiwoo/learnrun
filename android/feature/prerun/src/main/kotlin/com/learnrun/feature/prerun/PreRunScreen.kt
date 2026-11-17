@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.relocation.BringIntoViewRequester
 import androidx.compose.foundation.relocation.bringIntoViewRequester
@@ -126,6 +127,8 @@ fun PreRunScreen(
                     Modifier
                         .fillMaxSize()
                         .verticalScroll(rememberScrollState())
+                        // 바탕은 내비게이션 바 뒤까지 칠하고, 맨 끝 시작 키는 내비게이션 바 위까지 올라오게 한다(S15P31E104-676).
+                        .navigationBarsPadding()
                         .then(content)
                         .padding(top = spacing.section + spacing.sm, bottom = spacing.section),
                 verticalArrangement = Arrangement.spacedBy(spacing.section),

@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Text
@@ -66,7 +67,8 @@ fun GrowthScreen(
                 .background(LearnRunTheme.colors.screen)
                 .verticalScroll(if (past == null) mainScroll else pastScroll)
                 // 하단 메뉴 아일랜드가 본문 위에 떠 있으므로 마지막 내용이 아일랜드에 가리지 않게 그 높이만큼 더 띄운다.
-                .padding(top = LearnRunTopBarDefaults.pageTopPadding, bottom = spacing.lg + LocalNavIslandInset.current)
+                .windowInsetsPadding(LearnRunTopBarDefaults.pageTopInsets)
+                .padding(bottom = spacing.lg + LocalNavIslandInset.current)
                 .testTag("records_growth"),
             // 위 여백·상단 바와 첫 카드 사이는 설정 하위 화면(LearnRunSettingsPage)과 같다.
             verticalArrangement = Arrangement.spacedBy(spacing.xxl),

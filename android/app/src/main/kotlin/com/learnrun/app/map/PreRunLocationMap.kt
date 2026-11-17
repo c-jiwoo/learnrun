@@ -29,8 +29,13 @@ fun PreRunLocationMap(
     location: LocationFix?,
     modifier: Modifier = Modifier,
 ) {
-    val kakao = remember { kakaoRunMapRenderer.takeIf { KakaoMapAvailability.current() } }
+    val available = remember { KakaoMapAvailability.current() }
     var mapFailed by remember { mutableStateOf(false) }
+    // 카카오맵은 지금 위치를 안 뒤에 띄워 처음부터 그 자리·따라가기 확대 수준으로 그린다. 위치 전에 띄우면 SDK 기본 위치(판교)를
+    // 넓게 그렸다가 위치가 오면 확대해 다시 그려 지도가 두 번 바뀌었다(S15P31E104-683). 한 번 띄운 지도는 위치가 사라져도 그대로 둔다.
+    var kakaoStarted by remember { mutableStateOf(false) }
+    if (usesKakaoPreRunMap(available, kakaoStarted, location)) kakaoStarted = true
+    val kakao = kakaoRunMapRenderer.takeIf { kakaoStarted }
     val route =
         remember(location) {
             LiveRouteMapData(
@@ -56,3 +61,10 @@ fun PreRunLocationMap(
         modifier = modifier,
     )
 }
+
+/** 출발 전 지도를 카카오맵으로 그릴지. 카카오맵을 쓸 수 있고, 이미 띄웠거나 지금 위치를 알 때다(S15P31E104-683). */
+internal fun usesKakaoPreRunMap(
+    available: Boolean,
+    started: Boolean,
+    location: LocationFix?,
+): Boolean = available && (started || location != null)
