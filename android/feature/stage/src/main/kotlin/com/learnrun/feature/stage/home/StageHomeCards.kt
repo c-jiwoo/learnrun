@@ -1,10 +1,6 @@
 package com.learnrun.feature.stage.home
 
-import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.expandVertically
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.shrinkVertically
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -30,12 +26,16 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.boundsInWindow
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
@@ -494,10 +494,21 @@ internal fun JourneyGoalCard(
                 )
             }
             val motion = LearnRunTheme.motion
-            AnimatedVisibility(
-                visible = expanded,
-                enter = expandVertically(motion.enter.tween(), expandFrom = Alignment.Top) + fadeIn(motion.enter.tween()),
-                exit = shrinkVertically(motion.exit.tween(), shrinkTowards = Alignment.Top) + fadeOut(motion.exit.tween()),
+            val shown by animateFloatAsState(
+                targetValue = if (expanded) 1f else 0f,
+                animationSpec = if (expanded) motion.enter.tween() else motion.exit.tween(),
+                label = "goalCardFold",
+            )
+            // 펼친 내용은 접혀 있어도 늘 그려 전체 높이를 잰다. 보이는 높이만 줄여 접힌 채 다시 만들어져도 펼침 높이를 안다.
+            // 접힌 동안 가려진 내용은 화면 읽기에서 뺀다.
+            Box(
+                Modifier
+                    .clipToBounds()
+                    .layout { measurable, constraints ->
+                        val placeable = measurable.measure(constraints)
+                        layout(placeable.width, (placeable.height * shown).roundToInt()) { placeable.place(0, 0) }
+                    }.graphicsLayer { alpha = shown }
+                    .then(if (expanded) Modifier else Modifier.clearAndSetSemantics {}),
             ) {
                 Column(Modifier.onSizeChanged { detailsHeight = it.height }) {
                     LearnRunProgressBar(progress = progress.fraction, modifier = Modifier.fillMaxWidth().padding(top = spacing.md))
