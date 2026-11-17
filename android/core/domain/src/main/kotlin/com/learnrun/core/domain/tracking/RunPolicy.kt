@@ -5,6 +5,8 @@ import com.learnrun.core.domain.model.run.FatigueSignal
 import com.learnrun.core.domain.model.run.RunKind
 import com.learnrun.core.domain.model.run.RunStartSnapshot
 import com.learnrun.core.domain.model.run.Tracking
+import kotlinx.serialization.Serializable
+import kotlinx.serialization.json.Json
 import java.time.Instant
 
 /** 엔진에 붙는 정책 종류. `runs.kind`에서 정한다. 003은 ASSESSMENT를 Hilt `@IntoMap`으로 등록한다. */
@@ -26,6 +28,14 @@ enum class RunPolicyKey {
 interface PolicyInput
 
 data object NoPolicyInput : PolicyInput
+
+/**
+ * 스테이지 러닝 시작 입력. [autoFinish]는 설정 "목표 달성 시 자동 종료"를 시작 버튼을 누를 때 읽은 값이다(006 FR-025, 2026-11-17).
+ * 입력이 없으면([NoPolicyInput]) 켜짐으로 본다.
+ */
+data class StagePolicyInput(
+    val autoFinish: Boolean,
+) : PolicyInput
 
 /** 정책이 소유하는 상태. 엔진은 [RunPolicy.encodeState]로 직렬화해 `run_sessions.policyState`에 중간 저장한다. */
 interface PolicyState
@@ -138,21 +148,52 @@ interface RunPolicy {
         input: PolicyInput,
         start: RunStartSnapshot,
     ): PolicyState = initialState(input, start)
+
+    /** 목표를 채우면 확인 없이 끝내는지(006 FR-025). 복구와 목표 안내 문구가 이 값을 본다. */
+    fun autoFinishesOnGoal(state: PolicyState): Boolean = true
 }
 
 /**
  * 스테이지 달리기 기본 정책. 시작 조건의 목표 페이스로 모든 페이스 안내를 켜고, 완료 여부는 엔진 계산(FR-039)을 그대로 쓴다.
- * 완료 기준을 채우면 확인 없이 [FinishReason.GOAL]로 끝낸다(FR-025, 2026-11-11). 완료한 채 복구한 세션도 다음 tick에 끝낸다.
+ * 자동 종료가 켜져 있으면 완료 기준을 채울 때 확인 없이 [FinishReason.GOAL]로 끝낸다(FR-025, 2026-11-11). 완료한 채 복구한 세션도 다음 tick에 끝낸다.
+ * 설정으로 끈 러닝은 사용자가 끝낼 때까지 기록을 이어 간다(2026-11-17). 이 값은 정책 상태로 저장해 복구에도 그대로 쓴다.
  */
 object StageRunPolicy : RunPolicy {
     private data class State(
         val targetPace: PaceRange?,
+        val autoFinish: Boolean,
     ) : PolicyState
+
+    // 켜짐(기본)은 저장하지 않아 이전 버전과 같은 null 상태로 남긴다. 꺼짐만 이 형식으로 저장한다.
+    @Serializable
+    private data class Stored(
+        val autoFinish: Boolean,
+    )
+
+    private val json = Json { ignoreUnknownKeys = true }
 
     override fun initialState(
         input: PolicyInput,
         start: RunStartSnapshot,
-    ): PolicyState = State(start.targetPace)
+    ): PolicyState = State(start.targetPace, autoFinish = (input as? StagePolicyInput)?.autoFinish ?: true)
+
+    override fun encodeState(state: PolicyState): String? {
+        val run = state as? State ?: return null
+        return if (run.autoFinish) null else json.encodeToString(Stored.serializer(), Stored(autoFinish = false))
+    }
+
+    // 저장값이 없거나 읽지 못하면 시작 입력을 따른다. 복구는 입력이 없어 켜짐이 된다.
+    override fun decodeState(
+        text: String?,
+        input: PolicyInput,
+        start: RunStartSnapshot,
+    ): PolicyState {
+        val initial = initialState(input, start) as State
+        val stored = text?.let { runCatching { json.decodeFromString(Stored.serializer(), it) }.getOrNull() } ?: return initial
+        return initial.copy(autoFinish = stored.autoFinish)
+    }
+
+    override fun autoFinishesOnGoal(state: PolicyState): Boolean = (state as? State)?.autoFinish ?: true
 
     override fun onTick(
         state: PolicyState,
@@ -182,7 +223,7 @@ object StageRunPolicy : RunPolicy {
         PolicyDecision(
             targetPace = (state as? State)?.targetPace,
             paceCues = PaceCue.entries.toSet(),
-            finish = if (goalCompleted) FinishReason.GOAL else null,
+            finish = if (goalCompleted && autoFinishesOnGoal(state)) FinishReason.GOAL else null,
             state = state,
         )
 }
