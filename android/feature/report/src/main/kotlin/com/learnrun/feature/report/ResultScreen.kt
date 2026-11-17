@@ -176,10 +176,6 @@ fun ResultRoute(
                 ResultEvent.PerceivedExertionNotSaved -> {
                     Toast.makeText(context, R.string.report_exertion_save_failed, Toast.LENGTH_SHORT).show()
                 }
-
-                ResultEvent.AiReactionNotSaved -> {
-                    Toast.makeText(context, R.string.report_ai_reaction_save_failed, Toast.LENGTH_SHORT).show()
-                }
             }
         }
     }
@@ -226,7 +222,6 @@ fun ResultRoute(
         onClose = onClose,
         onOpenAssessment = onOpenAssessment,
         onPerceivedExertion = viewModel::selectPerceivedExertion,
-        onAiFeedbackHelpful = viewModel::markAiFeedbackHelpful,
         modifier = modifier,
         slots = screenSlots,
         mode = mode,
@@ -242,7 +237,6 @@ fun ResultScreen(
     onOpenAssessment: (runId: String) -> Unit,
     modifier: Modifier = Modifier,
     onPerceivedExertion: (Int) -> Unit = {},
-    onAiFeedbackHelpful: () -> Unit = {},
     slots: ResultScreenSlots = ResultScreenSlots(),
     mode: ResultScreenMode = ResultScreenMode.RESULT,
 ) {
@@ -284,7 +278,6 @@ fun ResultScreen(
                         onDiscard = onDiscard,
                         onClose = onClose,
                         onPerceivedExertion = onPerceivedExertion,
-                        onAiFeedbackHelpful = onAiFeedbackHelpful,
                         slots = slots,
                         mode = mode,
                         modifier = screenModifier,
@@ -304,7 +297,6 @@ fun ResultScreen(
                 onDiscard = onDiscard,
                 onClose = onClose,
                 onPerceivedExertion = onPerceivedExertion,
-                onAiFeedbackHelpful = onAiFeedbackHelpful,
                 slots = slots,
                 mode = mode,
                 modifier = screenModifier,
@@ -320,7 +312,6 @@ private fun ReadyContent(
     onDiscard: () -> Unit,
     onClose: () -> Unit,
     onPerceivedExertion: (Int) -> Unit,
-    onAiFeedbackHelpful: () -> Unit,
     slots: ResultScreenSlots,
     mode: ResultScreenMode,
     modifier: Modifier,
@@ -360,7 +351,7 @@ private fun ReadyContent(
         if (!short) {
             Block(ResultBlock.FATIGUE, cardModifier) { FatigueBlock(state) { info = ResultInfo.FATIGUE } }
         }
-        CoachCard(state, onAiFeedbackHelpful, slots.aiFeedbackConsentNotice, cardModifier)
+        CoachCard(state, slots.aiFeedbackConsentNotice, cardModifier)
         // 한 번 고르면 바꿀 수 없다. 고르지 않았으면 기록 상세에서 한 번 고를 수 있다(FR-015, 2026-11-16).
         // 실력 측정은 003이 저장한 값을 읽기만 한다.
         val readOnlyExertion = state.hero?.kind == RunKind.ASSESSMENT && state.perceivedExertion != null
@@ -877,7 +868,6 @@ private fun SummaryBlock(summary: ResultSummary) {
 @Composable
 private fun CoachCard(
     state: ResultUiState.Ready,
-    onAiFeedbackHelpful: () -> Unit,
     aiFeedbackConsentNotice: (@Composable () -> Unit)?,
     modifier: Modifier,
 ) {
@@ -895,7 +885,7 @@ private fun CoachCard(
         }
         consentNotice?.let { notice -> Block(ResultBlock.AI_FEEDBACK) { notice() } }
         if (aiFeedback) {
-            Block(ResultBlock.AI_FEEDBACK) { AiFeedbackSlotSection(state.aiFeedback, onHelpful = onAiFeedbackHelpful) }
+            Block(ResultBlock.AI_FEEDBACK) { AiFeedbackSlotSection(state.aiFeedback) }
         }
     }
 }

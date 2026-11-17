@@ -26,7 +26,6 @@ import com.learnrun.core.domain.report.ResultLevelGuideSource
 import com.learnrun.core.domain.report.UploadHoldRepository
 import com.learnrun.core.domain.report.slot.AiFeedbackSlot
 import com.learnrun.core.domain.report.slot.AiFeedbackSource
-import com.learnrun.core.domain.report.slot.AiFeedbackState
 import com.learnrun.core.domain.report.slot.FatigueSectionSource
 import com.learnrun.core.domain.report.slot.XpBadge
 import com.learnrun.core.domain.report.slot.XpSource
@@ -67,8 +66,6 @@ sealed interface ResultEvent {
 
     /** 체감 강도를 저장하지 못했다. 짧은 안내를 보인다. */
     data object PerceivedExertionNotSaved : ResultEvent
-
-    data object AiReactionNotSaved : ResultEvent
 }
 
 /**
@@ -297,21 +294,6 @@ class ResultViewModel
                     null -> {
                         unansweredHold = held
                     }
-                }
-            }
-        }
-
-        /**
-         * "도움이 됐어요". 결과 화면에 보인 문장에만 010 반응을 저장한다. 이미 저장했으면 아무것도 하지 않는다.
-         * 누르고 바로 떠나도 저장되게 앱 범위에서 한다. 저장하지 못하면 [ResultEvent.AiReactionNotSaved]로 알린다.
-         */
-        fun markAiFeedbackHelpful() {
-            val id = runId ?: return
-            val slot = (uiState.value as? ResultUiState.Ready)?.aiFeedback ?: return
-            if (slot.state != AiFeedbackState.READY || slot.feedbackId != id || slot.helpful) return
-            backgroundScope.launch {
-                if (aiFeedbackSource.markHelpful(id) is DomainResult.Failure) {
-                    eventChannel.send(ResultEvent.AiReactionNotSaved)
                 }
             }
         }

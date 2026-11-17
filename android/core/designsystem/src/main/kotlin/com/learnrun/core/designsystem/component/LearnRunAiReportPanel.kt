@@ -140,7 +140,6 @@ private fun LearnRunAiReportPanelPreview() {
         LearnRunCard {
             LearnRunAiReportPanel(title = "코치 한마디", icon = R.drawable.ic_lucide_activity, caption = "AI가 기록을 읽고 썼어요") {
                 LearnRunAiReportSections(PREVIEW_SECTIONS)
-                LearnRunTextButton(text = "도움이 됐어요", onClick = {}, modifier = Modifier.align(Alignment.End))
             }
         }
     }

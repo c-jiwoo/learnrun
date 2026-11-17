@@ -15,12 +15,10 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.test.assertIsDisplayed
-import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
-import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
@@ -127,23 +125,6 @@ class ResultSectionsTest {
     }
 
     @Test
-    fun `AI 도움 버튼을 누르면 반응을 전달하고 저장 후 비활성화한다`() {
-        var calls = 0
-        val helpful = mutableStateOf(false)
-        show {
-            AiFeedbackSlotSection(
-                AiFeedbackSlot(AiFeedbackState.READY, listOf("잘 달렸어요."), ResultFixtures.RUN_ID, helpful.value),
-                onHelpful = {
-                    calls++
-                    helpful.value = true
-                },
-            )
-        }
-        composeRule.onNodeWithText("도움이 됐어요").performClick().assertIsNotEnabled()
-        assertEquals(1, calls)
-    }
-
-    @Test
     fun `AI 자리 WAITING은 예약한 카드 안에 대기 표시를 둔다`() {
         show { AiFeedbackSlotSection(AiFeedbackSlot(AiFeedbackState.WAITING, emptyList(), null)) }
 
@@ -159,7 +140,7 @@ class ResultSectionsTest {
             listOf("잘한 점", SECTIONS.good, "아쉬운 점", SECTIONS.shortfall, "다음엔", SECTIONS.next)
                 .map { composeRule.onNodeWithText(it).getUnclippedBoundsInRoot().top }
         assertTrue(tops.zipWithNext().all { (a, b) -> a < b })
-        composeRule.onNodeWithText("도움이 됐어요").assertExists()
+        composeRule.onNodeWithText("도움이 됐어요").assertDoesNotExist()
     }
 
     @Test
@@ -189,7 +170,6 @@ class ResultSectionsTest {
         assertNotTaller(waiting, card)
         assertTrue(composeRule.onNodeWithTag("after_ai").getUnclippedBoundsInRoot().top <= after)
         assertTrue(composeRule.onNodeWithText(sections.next).getUnclippedBoundsInRoot().bottom <= card.bottom)
-        assertTrue(composeRule.onNodeWithText("도움이 됐어요").getUnclippedBoundsInRoot().bottom <= card.bottom)
     }
 
     @Test
