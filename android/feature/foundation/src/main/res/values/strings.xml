@@ -160,7 +160,10 @@
     <string name="account_logout_upload_first">올리고 로그아웃</string>
     <string name="account_logout_keep_local">기기에 두고 로그아웃</string>
     <string name="account_logout_upload_failed_title">기록을 다 올리지 못했어요</string>
-    <string name="account_logout_upload_failed_message">인터넷 연결을 확인해 주세요</string>
+    <string name="account_logout_upload_failed_message">인터넷 연결을 확인한 뒤 다시 시도해 주세요. 기기에 두면 같은 계정으로 다시 로그인했을 때 이어서 올려요</string>
+    <string name="account_logout_upload_failed_server">지금은 서버에 연결할 수 없어요. 잠시 뒤 다시 시도하거나, 기기에 두면 같은 계정으로 다시 로그인했을 때 이어서 올려요</string>
+    <string name="account_logout_upload_failed_other">지금은 기록을 올릴 수 없어요. 기기에 두면 같은 계정으로 다시 로그인했을 때 이어서 올려요</string>
+    <string name="account_logout_uploading">올리는 중</string>
 
     <string name="account_delete_button">탈퇴</string>
     <string name="account_delete_first_title">탈퇴할까요?</string>

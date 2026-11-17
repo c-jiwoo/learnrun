@@ -137,6 +137,8 @@ data class AccountUiState(
     val avatarBusy: Boolean = false,
     val avatarProblem: AvatarProblem? = null,
     val logoutDialog: LogoutDialog? = null,
+    // 지금 진행 중인 로그아웃 방식. 올리고 로그아웃이면 화면이 그 키에 "올리는 중"을 보여 준다(S15P31E104-682).
+    val logoutInProgress: UnsyncedPolicy? = null,
     val deletionStep: DeletionStep? = null,
     // 두 번째 삭제 확인의 "모두 지워진다는 걸 확인했어요". 체크해야 삭제 키가 켜진다.
     val deletionAcknowledged: Boolean = false,
@@ -450,21 +452,35 @@ class AccountViewModel(
     fun requestLogout() =
         mutableState.update { it.copy(logoutDialog = if (it.pendingCount > 0) LogoutDialog.UNSYNCED else LogoutDialog.CONFIRM) }
 
+    /**
+     * 로그아웃한다. 올리고 로그아웃(재시도 포함)은 저장소가 바로 한 번 보내고, 일시 장애로 못 올렸을 때만 실패를 돌려준다.
+     * 실패하면 이유를 보여 주고 다시 시도·기기에 두고 로그아웃·취소를 고르게 한다. 보내는 동안은 키를 막고 진행 중으로 보여 준다.
+     */
     fun logout(policy: UnsyncedPolicy) {
+        if (state.value.busy) return
+        mutableState.update { it.copy(logoutInProgress = policy) }
         launchAction {
-            when (val result = auth.logout(policy)) {
-                is DomainResult.Success -> {
-                    mutableState.update { it.copy(logoutDialog = null) }
-                }
+            try {
+                when (val result = auth.logout(policy)) {
+                    is DomainResult.Success -> {
+                        mutableState.update { it.copy(logoutDialog = null) }
+                    }
 
-                is DomainResult.Failure -> {
-                    mutableState.update { it.copy(logoutDialog = LogoutDialog.UPLOAD_FAILED, problem = problemOf(result.error)) }
+                    is DomainResult.Failure -> {
+                        mutableState.update { it.copy(logoutDialog = LogoutDialog.UPLOAD_FAILED, problem = problemOf(result.error)) }
+                    }
                 }
+            } finally {
+                mutableState.update { it.copy(logoutInProgress = null) }
             }
         }
     }
 
-    fun dismissLogout() = mutableState.update { it.copy(logoutDialog = null, problem = null) }
+    /** 올리는 중에는 닫지 않는다. 닫아도 로그아웃이 이어져 화면이 갑자기 가입 화면으로 바뀐다. */
+    fun dismissLogout() {
+        if (state.value.logoutInProgress != null) return
+        mutableState.update { it.copy(logoutDialog = null, problem = null) }
+    }
 
     fun startDeletion() =
         mutableState.update { it.copy(deletionStep = DeletionStep.FIRST_CONFIRM, deletionAcknowledged = false, problem = null) }

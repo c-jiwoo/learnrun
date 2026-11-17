@@ -384,6 +384,57 @@ class AuthRepositoryImplTest {
         }
 
     @Test
+    fun `UPLOAD_FIRST 재시도는 앞선 네트워크 실패의 backoff를 기다리지 않고 바로 올린다`() =
+        runTest {
+            signIn()
+            finishedRun()
+            api.syncOffline = true
+            assertEquals(DomainError.Offline, auth.logout(UnsyncedPolicy.UPLOAD_FIRST).errorOrNull())
+            val firstTries = api.calls.count { it == "syncRuns" }
+            api.syncOffline = false
+
+            // S15P31E104-682: 예전에는 자동 전송처럼 backoff를 지켜 아무것도 보내지 않고 같은 실패를 돌려줬다.
+            assertEquals(DomainResult.Success(Unit), auth.logout(UnsyncedPolicy.UPLOAD_FIRST))
+
+            assertTrue(api.calls.count { it == "syncRuns" } > firstTries)
+            assertNull(tokenStore.read())
+            databases.open(USER_A)
+            assertEquals(0, outboxCount())
+        }
+
+    @Test
+    fun `UPLOAD_FIRST는 서버가 거절을 확정한 기록에 막히지 않고 기기에 잠가 둔 채 로그아웃한다`() =
+        runTest {
+            signIn()
+            finishedRun()
+            val pending = outboxCount()
+            api.syncStatus = 422
+
+            assertEquals(DomainResult.Success(Unit), auth.logout(UnsyncedPolicy.UPLOAD_FIRST))
+
+            assertTrue("syncRuns" in api.calls)
+            assertTrue("logout" in api.calls)
+            assertNull(tokenStore.read())
+            // 기기에 두고 로그아웃한 것과 같이 행을 지우지 않는다.
+            databases.open(USER_A)
+            assertEquals(pending, outboxCount())
+        }
+
+    @Test
+    fun `UPLOAD_FIRST에서 서버 일시 장애면 로그아웃하지 않는다`() =
+        runTest {
+            signIn()
+            finishedRun()
+            api.syncStatus = 503
+
+            assertTrue(auth.logout(UnsyncedPolicy.UPLOAD_FIRST).errorOrNull() is DomainError.Unavailable)
+
+            assertNotNull(tokenStore.read())
+            assertEquals(USER_A, databases.currentUserId())
+            assertFalse("logout" in api.calls)
+        }
+
+    @Test
     fun `로그아웃 훅은 서버 session과 토큰을 지우기 전에 그 계정으로 불린다`() =
         runTest {
             signIn()
@@ -1000,6 +1051,9 @@ class AuthRepositoryImplTest {
         var offline = false
         var syncOffline = false
 
+        // 값이 있으면 run 전송에 이 HTTP 상태로 거절한다(422 거절 확정, 503 일시 장애).
+        var syncStatus: Int? = null
+
         // 이 cursor로 run 페이지를 달라고 하면 네트워크 오류를 낸다.
         var failRunsAt: String? = null
 
@@ -1130,6 +1184,7 @@ class AuthRepositoryImplTest {
         override suspend fun syncRuns(body: RunBatchDto): Response<BatchResultDto> =
             call("syncRuns") {
                 if (syncOffline) throw IOException("offline")
+                syncStatus?.let { return@call error(it, "SYNC_FAILED") }
                 Response.success(
                     BatchResultDto(
                         body.items.map {
