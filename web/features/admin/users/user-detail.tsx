@@ -142,6 +142,7 @@ export async function UserDetail({ userId }: { userId: string }) {
         nickname={user.nickname}
         status={user.status}
         purgeAt={user.purgeAt}
+        hasStage={user.stage !== null}
       />
 
       <Section title="계정">
