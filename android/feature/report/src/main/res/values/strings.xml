@@ -21,10 +21,7 @@
     <!-- 결과 화면 머리(디오라마). 종류 · 단계 · 목표 -->
     <string name="report_hero_kind_maintenance">기록 유지</string>
     <string name="report_hero_kind_challenge">기록 도전</string>
-    <string name="report_ratio_label">목표 페이스 유지</string>
-    <string name="report_threshold">%1$d%% 이상</string>
     <string name="report_percent">%1$d%%</string>
-    <string name="report_pace_range">목표 %1$s~%2$s /km</string>
     <string name="report_summary_moving_time">이동 시간</string>
     <string name="report_coach_fix">고칠 점</string>
     <string name="report_coach_recommendation">다음 러닝 제안</string>
@@ -146,8 +143,8 @@
     <string name="report_check_time_over">목표보다 %1$d초 느려요</string>
     <string name="report_check_distance_at_least">%1$skm · %2$skm 이상</string>
     <string name="report_check_distance_lack">목표까지 %1$dm 모자라요</string>
-    <string name="report_check_late_kept">%1$s /km보다 느려지지 않았어요</string>
-    <string name="report_check_late_slowed">%1$d분쯤 페이스가 기준보다 느려졌어요 · 기준 %2$s /km</string>
+    <string name="report_check_late_kept">%1$s보다 느려지지 않았어요</string>
+    <string name="report_check_late_slowed">%1$d분쯤 페이스가 기준보다 느려졌어요 · 기준 %2$s</string>
     <string name="report_detail_title">기록 상세</string>
     <string name="report_back">뒤로</string>
     <string name="report_flow_kept">목표 페이스를 %1$d%% 유지했어요</string>
@@ -166,6 +163,8 @@
     <string name="report_vital_minute">%d분</string>
     <string name="report_exertion_card_title">체감 강도</string>
     <string name="report_info_verdict_title">이렇게 통과 여부를 정해요</string>
+    <!-- 판정 카드의 큰 숫자가 무엇인지와 이번 목표 페이스. %1$s~%2$s: 목표 페이스 범위(단위 없음) -->
+    <string name="report_info_verdict_range">큰 숫자는 목표 페이스 %1$s~%2$s로 달린 시간의 비율이에요.</string>
     <string name="report_info_verdict_1">목표 거리·목표 시간·목표 페이스 유지·후반 페이스를 모두 지켜야 통과해요. 기록 유지와 기록 도전에도 같은 기준을 적용해요.</string>
     <string name="report_info_verdict_2">줄이기 여정은 목표 거리를 제한 시간 안에 다 달려야 해요. 늘리기 여정은 목표 시간 동안 끝까지 달리면서 목표 거리 이상을 채워야 해요.</string>
     <string name="report_info_verdict_3">첫 3분은 몸 푸는 시간으로 빼고, 나머지 시간의 70% 이상은 3분 평균 페이스가 유지 기준보다 빨라야 해요. 유지 기준은 목표 범위의 느린 쪽에 5초를 더한 값이고, 목표 범위보다 빠르게 달려도 괜찮아요.</string>

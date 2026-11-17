@@ -28,6 +28,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
@@ -523,61 +524,51 @@ private fun RatioSection(state: ResultUiState.Ready) {
     val header = state.header
     val colors = LearnRunTheme.colors
     val spacing = LearnRunTheme.spacing
-    val time = LocalTimeFormatter.current
     val percent = header.ratioPercent
-    // 큰 숫자 묶음은 한 문장으로 읽힌다. 실패 이유 태그도 그 문장에 붙여 읽는다.
+    // 큰 숫자와 막대만 둔다(2026-11-17, S15P31E104-661). 이름표·기준·목표 범위는 i 설명 창이 맡고, 기준 70%는 막대 눈금 아래 숫자로 보인다.
+    // 화면 읽기는 지금처럼 한 문장으로 읽는다. 실패 이유 태그도 그 문장에 붙여 읽는다.
     val sentenceRes = if (header.ratioFailReason) R.string.report_ratio_line_failed else R.string.report_ratio_line
     val sentence = percent?.let { stringResource(sentenceRes, it, header.thresholdPercent) }
-    Row(verticalAlignment = Alignment.Top) {
-        Column(
-            modifier =
+    Row(
+        modifier = if (sentence != null) Modifier.clearAndSetSemantics { text = AnnotatedString(sentence) } else Modifier,
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(spacing.sm),
+    ) {
+        if (percent != null) {
+            Text(
+                text = stringResource(R.string.report_percent, percent),
+                style = LearnRunTheme.typography.numberBig,
+                color = colors.textPrimary,
+            )
+        } else {
+            // 판정 중에는 숫자 자리를 비워 둔다.
+            Box(
                 Modifier
-                    .weight(1f)
-                    .then(if (sentence != null) Modifier.clearAndSetSemantics { text = AnnotatedString(sentence) } else Modifier),
-            verticalArrangement = Arrangement.spacedBy(spacing.xs),
-        ) {
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(spacing.sm)) {
-                Text(
-                    text = stringResource(R.string.report_ratio_label),
-                    style = LearnRunTheme.typography.labelSmall,
-                    color = colors.textStrong,
-                )
-                if (header.ratioFailReason) FailReasonTag()
-            }
-            Row(horizontalArrangement = Arrangement.spacedBy(spacing.sm)) {
-                if (percent != null) {
-                    Text(
-                        text = stringResource(R.string.report_percent, percent),
-                        style = LearnRunTheme.typography.numberBig,
-                        color = colors.textPrimary,
-                        modifier = Modifier.alignByBaseline(),
-                    )
-                } else {
-                    // 판정 중에는 숫자 자리를 비워 둔다.
-                    Box(
-                        Modifier
-                            .width(LearnRunTheme.sizes.mapPreview / 2)
-                            .height(LearnRunTheme.sizes.choiceTile - spacing.md)
-                            .clip(LearnRunTheme.shapes.badge)
-                            .background(colors.surfaceTint),
-                    )
-                }
-                Text(
-                    text = stringResource(R.string.report_threshold, header.thresholdPercent),
-                    style = LearnRunTheme.typography.labelSmall,
-                    color = colors.textStrong,
-                    modifier = if (percent != null) Modifier.alignByBaseline() else Modifier.align(Alignment.CenterVertically),
-                )
-            }
+                    .width(LearnRunTheme.sizes.mapPreview / 2)
+                    .height(LearnRunTheme.sizes.choiceTile - spacing.md)
+                    .clip(LearnRunTheme.shapes.badge)
+                    .background(colors.surfaceTint),
+            )
         }
+        if (header.ratioFailReason) FailReasonTag()
     }
     val threshold = header.thresholdPercent / PERCENT
-    RatioBar(ratio = percent?.let { it / PERCENT }, threshold = threshold, passed = percent != null && percent >= header.thresholdPercent)
-    header.paceRange?.let {
+    Column(verticalArrangement = Arrangement.spacedBy(spacing.xxs)) {
+        RatioBar(ratio = percent?.let { it / PERCENT }, threshold = threshold, passed = percent != null && percent >= header.thresholdPercent)
+        // 기준 눈금 바로 아래에 기준 값을 둔다. 막대 양 끝을 넘지 않게 자리를 맞춘다.
         Text(
-            text = stringResource(R.string.report_pace_range, time.pace(it.fastSecPerKm), time.pace(it.slowSecPerKm)),
-            style = LearnRunTheme.typography.caption,
-            color = colors.textSecondary,
+            text = stringResource(R.string.report_percent, header.thresholdPercent),
+            style = LearnRunTheme.typography.labelSmall,
+            color = colors.textStrong,
+            modifier =
+                Modifier.clearAndSetSemantics {}.layout { measurable, constraints ->
+                    val placeable = measurable.measure(constraints.copy(minWidth = 0))
+                    val width = constraints.maxWidth
+                    layout(width, placeable.height) {
+                        val x = (width * threshold - placeable.width / 2f).toInt().coerceIn(0, (width - placeable.width).coerceAtLeast(0))
+                        placeable.place(x, 0)
+                    }
+                },
         )
     }
 }
@@ -946,9 +937,15 @@ private fun InfoSheet(
             ResultInfo.FATIGUE -> R.string.report_info_fatigue_title to INFO_FATIGUE
             ResultInfo.ASSESSMENT -> R.string.report_info_assessment_title to INFO_ASSESSMENT
         }
+    // 판정 카드에서 목표 범위 줄을 뺐으므로(2026-11-17) 판정 설명 창 맨 앞에 이번 목표 페이스를 둔다.
+    val time = LocalTimeFormatter.current
+    val range =
+        state.header.paceRange
+            ?.takeIf { topic == ResultInfo.VERDICT }
+            ?.let { stringResource(R.string.report_info_verdict_range, time.pace(it.fastSecPerKm), time.pace(it.slowSecPerKm)) }
     LearnRunInfoSheet(
         title = stringResource(title),
-        items = items.map { stringResource(it) },
+        items = listOfNotNull(range) + items.map { stringResource(it) },
         onDismissRequest = onDismiss,
         modifier = Modifier.testTag(ResultTestTags.info(topic)),
         header = state.paceFlow?.takeIf { topic == ResultInfo.PACE_FLOW }?.let { model -> { PaceFlowLegend(model) } },

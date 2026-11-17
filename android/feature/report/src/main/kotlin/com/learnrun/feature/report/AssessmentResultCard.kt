@@ -14,7 +14,10 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
 import com.learnrun.core.designsystem.component.LearnRunCard
+import com.learnrun.core.designsystem.component.LearnRunInfoButton
 import com.learnrun.core.designsystem.component.LearnRunInfoCardTitle
 import com.learnrun.core.designsystem.component.LearnRunTag
 import com.learnrun.core.designsystem.component.LearnRunTagTone
@@ -51,22 +54,26 @@ internal fun AssessmentResultCard(
         modifier = Modifier.fillMaxWidth().testTag(AssessmentResultTestTags.CARD),
         verticalArrangement = Arrangement.spacedBy(spacing.md),
     ) {
-        LearnRunInfoCardTitle(title = stringResource(R.string.report_assessment_title), onInfo = onInfo)
-        Row(verticalAlignment = Alignment.Top) {
-            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(spacing.xs)) {
-                Text(
-                    stringResource(R.string.report_assessment_sustained),
-                    style = LearnRunTheme.typography.labelSmall,
-                    color = colors.textStrong,
-                )
-                Text(time.elapsed(result.sustainedMs), style = LearnRunTheme.typography.numberBig, color = colors.textPrimary)
-            }
+        // 유효·무효 태그는 측정 전체 결과라 판정 카드처럼 제목 줄 i 버튼 왼쪽에 둔다(2026-11-17, S15P31E104-661).
+        val title = stringResource(R.string.report_assessment_title)
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(spacing.sm)) {
+            LearnRunInfoCardTitle(title = title, modifier = Modifier.weight(1f))
             LearnRunTag(
                 text = stringResource(if (result.valid) R.string.report_assessment_valid else R.string.report_assessment_invalid),
                 tone = if (result.valid) LearnRunTagTone.SUCCESS else LearnRunTagTone.NEUTRAL,
                 modifier = Modifier.testTag(AssessmentResultTestTags.VALIDITY),
             )
+            LearnRunInfoButton(subject = title, onClick = onInfo)
         }
+        // "쉬지 않고 달린 시간" 이름표는 뺐다(2026-11-17). 무엇인지는 i 설명 창이 말하고, 화면 읽기는 이름과 함께 읽는다.
+        val sustained = time.elapsed(result.sustainedMs)
+        val sustainedLabel = stringResource(R.string.report_assessment_sustained)
+        Text(
+            sustained,
+            style = LearnRunTheme.typography.numberBig,
+            color = colors.textPrimary,
+            modifier = Modifier.clearAndSetSemantics { contentDescription = "$sustainedLabel $sustained" },
+        )
         HorizontalDivider(color = colors.line)
         result.checks.forEach { AssessmentCheckLine(it) }
         result.outcome?.let { OutcomeBox(it) }
