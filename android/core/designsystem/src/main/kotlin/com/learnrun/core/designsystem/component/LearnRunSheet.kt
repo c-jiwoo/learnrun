@@ -23,7 +23,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.material3.BottomSheetDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.SheetState
@@ -160,8 +159,8 @@ fun LearnRunModalSheet(
             remember(skipPartiallyExpanded) {
                 SheetState(
                     skipPartiallyExpanded = skipPartiallyExpanded,
-                    positionalThreshold = { with(density) { BottomSheetDefaults.PositionalThreshold.toPx() } },
-                    velocityThreshold = { with(density) { BottomSheetDefaults.VelocityThreshold.toPx() } },
+                    positionalThreshold = { with(density) { SHEET_POSITIONAL_THRESHOLD.toPx() } },
+                    velocityThreshold = { with(density) { SHEET_VELOCITY_THRESHOLD.toPx() } },
                     initialValue = SheetValue.Expanded,
                 )
             }
@@ -381,3 +380,7 @@ private fun LearnRunSheetNoHandlePreview() {
         }
     }
 }
+
+// Material3 BottomSheetDefaults의 끌기 판정 기본값(56dp·125dp). 공개되지 않아 같은 값을 둔다. rememberModalBottomSheetState와 같은 손맛을 낸다.
+private val SHEET_POSITIONAL_THRESHOLD = 56.dp
+private val SHEET_VELOCITY_THRESHOLD = 125.dp
