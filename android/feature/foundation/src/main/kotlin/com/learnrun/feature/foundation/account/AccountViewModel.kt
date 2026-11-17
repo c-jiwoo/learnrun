@@ -21,6 +21,7 @@ import com.learnrun.feature.foundation.signup.NicknameAvailabilityTracker
 import com.learnrun.feature.foundation.signup.NicknameCheck
 import com.learnrun.feature.foundation.signup.NicknameError
 import com.learnrun.feature.foundation.signup.bodyNumberText
+import com.learnrun.feature.foundation.signup.liveNicknameError
 import com.learnrun.feature.foundation.signup.toNicknameError
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
@@ -298,7 +299,8 @@ class AccountViewModel(
 
     fun onNicknameChange(value: String) {
         nicknameEdited = true
-        mutableState.update { it.copy(nickname = value, nicknameError = null) }
+        // 길이를 벗어나면 저장을 누르기 전에 칸을 바로 오류로 보인다(S15P31E104-681). 시트를 연 직후 저장된 값에는 띄우지 않는다.
+        mutableState.update { it.copy(nickname = value, nicknameError = liveNicknameError(value)) }
         // 지금 쓰는 닉네임(대소문자만 다른 것 포함)은 내 것이라 묻지 않는다.
         nicknameTracker.onChange(value) {
             it.equals(

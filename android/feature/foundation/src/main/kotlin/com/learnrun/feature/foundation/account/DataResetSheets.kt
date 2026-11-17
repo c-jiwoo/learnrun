@@ -16,6 +16,8 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
@@ -130,43 +132,45 @@ internal fun ColumnScope.DataResetSheetContent(
     when (step) {
         DataResetStep.FIRST_CONFIRM -> {
             SheetTitle(R.string.account_reset_first_title, Modifier.padding(top = spacing.lg))
-            ItemGroup(
-                label = R.string.account_reset_deleted_label,
-                icon = DesignR.drawable.ic_lucide_x,
-                tint = colors.cautionText,
-                background = colors.cautionSurface,
-                items = deletedItems,
-                tone = LearnRunPillTone.SURFACE_CAUTION,
-            ) {
-                if (pendingCount > 0) {
-                    HorizontalDivider(color = colors.cautionLip, modifier = Modifier.padding(top = spacing.md))
-                    Row(
-                        modifier = Modifier.padding(top = spacing.md),
-                        horizontalArrangement = Arrangement.spacedBy(spacing.xs),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        Icon(
-                            painter = painterResource(DesignR.drawable.ic_lucide_triangle_alert),
-                            contentDescription = null,
-                            tint = colors.warningText,
-                            modifier = Modifier.size(LearnRunTheme.sizes.iconSmall),
-                        )
-                        Text(
-                            text = stringResource(R.string.account_reset_pending, pendingCount),
-                            style = LearnRunTheme.typography.caption,
-                            color = colors.warningText,
-                        )
+            ScrollingBody {
+                ItemGroup(
+                    label = R.string.account_reset_deleted_label,
+                    icon = DesignR.drawable.ic_lucide_x,
+                    tint = colors.cautionText,
+                    background = colors.cautionSurface,
+                    items = deletedItems,
+                    tone = LearnRunPillTone.SURFACE_CAUTION,
+                ) {
+                    if (pendingCount > 0) {
+                        HorizontalDivider(color = colors.cautionLip, modifier = Modifier.padding(top = spacing.md))
+                        Row(
+                            modifier = Modifier.padding(top = spacing.md),
+                            horizontalArrangement = Arrangement.spacedBy(spacing.xs),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Icon(
+                                painter = painterResource(DesignR.drawable.ic_lucide_triangle_alert),
+                                contentDescription = null,
+                                tint = colors.warningText,
+                                modifier = Modifier.size(LearnRunTheme.sizes.iconSmall),
+                            )
+                            Text(
+                                text = stringResource(R.string.account_reset_pending, pendingCount),
+                                style = LearnRunTheme.typography.caption,
+                                color = colors.warningText,
+                            )
+                        }
                     }
                 }
+                ItemGroup(
+                    label = R.string.account_reset_kept_label,
+                    icon = DesignR.drawable.ic_lucide_check,
+                    tint = colors.primaryText,
+                    background = colors.surfaceTint,
+                    items = keptItems,
+                    tone = LearnRunPillTone.SURFACE,
+                )
             }
-            ItemGroup(
-                label = R.string.account_reset_kept_label,
-                icon = DesignR.drawable.ic_lucide_check,
-                tint = colors.primaryText,
-                background = colors.surfaceTint,
-                items = keptItems,
-                tone = LearnRunPillTone.SURFACE,
-            )
             SheetButtons {
                 LearnRunCautionButton(
                     text = stringResource(R.string.account_reset_continue),
@@ -185,13 +189,15 @@ internal fun ColumnScope.DataResetSheetContent(
 
         DataResetStep.FINAL_CONFIRM -> {
             SheetTitle(R.string.account_reset_final_title, Modifier.padding(top = spacing.lg))
-            Bullets(finalFacts, colors.cautionText, Modifier.padding(top = spacing.lg))
-            AcknowledgeRow(
-                checked = acknowledged,
-                onChange = actions.onAcknowledge,
-                text = R.string.account_reset_acknowledge,
-                tag = AccountTestTags.RESET_ACKNOWLEDGE,
-            )
+            ScrollingBody {
+                Bullets(finalFacts, colors.cautionText, Modifier.padding(top = spacing.lg))
+                AcknowledgeRow(
+                    checked = acknowledged,
+                    onChange = actions.onAcknowledge,
+                    text = R.string.account_reset_acknowledge,
+                    tag = AccountTestTags.RESET_ACKNOWLEDGE,
+                )
+            }
             Column(
                 modifier = Modifier.fillMaxWidth().padding(top = spacing.lg),
                 verticalArrangement = Arrangement.spacedBy(spacing.sm),
@@ -211,6 +217,23 @@ internal fun ColumnScope.DataResetSheetContent(
             }
         }
     }
+}
+
+/**
+ * 제목과 키 사이 내용. 시트가 화면보다 길어지면 이 칸만 줄여 안에서 스크롤하고, 위 단계 줄·제목과 아래 키는 늘 보인다(S15P31E104-681).
+ * 시트 몸통 Column이 화면 높이를 넘지 않으므로 `weight(fill = false)`가 남은 높이까지만 차지한다.
+ */
+@Composable
+private fun ColumnScope.ScrollingBody(content: @Composable ColumnScope.() -> Unit) {
+    Column(
+        modifier =
+            Modifier
+                .weight(1f, fill = false)
+                .fillMaxWidth()
+                .verticalScroll(rememberScrollState())
+                .testTag(AccountTestTags.RESET_BODY),
+        content = content,
+    )
 }
 
 /** 시트 맨 위 줄. 왼쪽에 빨간 되돌리기 키, 오른쪽에 단계 막대와 "1/2"를 둔다. 지난 단계와 지금 단계 막대를 채우고 지금 단계는 길게 그린다. */
@@ -351,3 +374,7 @@ private fun DataResetFinalCheckedPreview() = DataResetPreview(DataResetStep.FINA
 @Preview(name = "기록 초기화 2/2 · 진행 중", widthDp = 390, heightDp = 844)
 @Composable
 private fun DataResetFinalBusyPreview() = DataResetPreview(DataResetStep.FINAL_CONFIRM, acknowledged = true, busy = true)
+
+@Preview(name = "기록 초기화 1/2 · 작은 화면", widthDp = 320, heightDp = 568)
+@Composable
+private fun DataResetFirstSmallPreview() = DataResetPreview(DataResetStep.FIRST_CONFIRM, pendingCount = 3)
