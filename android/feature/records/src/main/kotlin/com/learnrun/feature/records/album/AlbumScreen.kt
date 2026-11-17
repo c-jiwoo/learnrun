@@ -60,7 +60,10 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.compose.currentStateAsState
 import com.learnrun.core.designsystem.component.LearnRunCard
 import com.learnrun.core.designsystem.component.LearnRunInsetTile
 import com.learnrun.core.designsystem.component.LearnRunKeycapButton
@@ -107,7 +110,10 @@ fun AlbumRoute(
     val original = day.runs?.flatMap { it.cards }?.firstOrNull { it.id == originalId }
     AlbumScreen(state, onBack, viewModel::moveMonth, viewModel::openDay, viewModel::openLatest, onSelectMonth = viewModel::selectMonth)
     // 크게 보기를 닫으면 보던 카드로 돌아가게 하루 시트를 내리지 않고 그 위에 띄운다.
-    if (day.date != null) {
+    // 시트는 별도 창이라, 기록 상세에서 시스템 뒤로가기를 시작할 때 앨범이 미리 그려지며 시트가 뜨면 뒤로가기가 취소된다.
+    // 앨범이 다시 맨 앞(RESUMED)에 왔을 때만 그린다. 돌아오면 보던 카드로 시트가 다시 열린다.
+    val lifecycle by LocalLifecycleOwner.current.lifecycle.currentStateAsState()
+    if (day.date != null && lifecycle.isAtLeast(Lifecycle.State.RESUMED)) {
         AlbumDaySheet(
             state = day,
             onDismiss = viewModel::closeDay,
