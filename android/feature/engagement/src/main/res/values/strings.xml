@@ -21,7 +21,7 @@
     <string name="engagement_placement_card_dismiss">배치 요약 닫기</string>
     <string name="engagement_placement_section_measured">측정 결과</string>
     <string name="engagement_placement_section_placement">이렇게 정했어요</string>
-    <string name="engagement_placement_section_stage1">1단계는</string>
+    <string name="engagement_placement_section_stage1">이렇게 달려요</string>
     <!-- 알림 설정(012 FR-020·FR-021·FR-026, 시안 182~185:2). -->
     <string name="engagement_reminder_title">러닝 알림</string>
     <string name="engagement_reminder_back">뒤로</string>
