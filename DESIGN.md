@@ -35,7 +35,7 @@
 | `LearnRunCard` | toy 카드 | 있음 |
 | `LearnRunNumberKeys` | 큰 숫자와 짧은 라벨 키 한 줄에서 하나 고르기(기록 상세 체감 강도 1~5) | 있음 |
 | `LearnRunInsetTile` / `LearnRunCardSegment` | 카드 안 옅은 숫자 칸(얇은 lip), 여러 줄을 한 카드처럼 잇는 위·가운데·아래 조각 | 있음 |
-| `LearnRunAiReportPanel` / `LearnRunAiReportSections` | AI가 쓴 글 자리: 옅은 보라 패널(머리 아이콘·제목·안내), 칸 이름 알약이 붙은 흰 조각 쌓기(결과 화면 코치 한마디, 기록 상세 AI 피드백) | 있음 |
+| `LearnRunAiReportPanel` / `LearnRunAiReportSections` | AI가 쓴 글 자리: 옅은 보라 패널(머리 아이콘·제목·안내), 칸 이름 알약이 붙은 흰 조각 쌓기(결과 화면·기록 상세 "AI 코치 한마디"는 안내 줄 없이 쓴다 (2026-11-17 변경, S15P31E104-661)) | 있음 |
 | `LearnRunKeycapButton` | 주요·보조·위험 키캡 | 있음 |
 | `LearnRunControlButton` / `LearnRunControlToggle` / `LearnRunPlayButton` / `LearnRunHoldButton` / `LearnRunControlDock` | 러닝 원형 조작: 기본·음소거·메트로놈 토글·재생/일시정지·길게 눌러 종료, 흰 알약 조작 독 | 있음 |
 | `LearnRunSegmented` | 세그먼트·키 선택 | 있음 |
@@ -596,6 +596,8 @@ tailnet 전용 어드민 웹(`web/app/(console)/admin`)은 Figma 시안 없이 �
 결과 화면·기록 상세의 "페이스 흐름" 카드(`PaceFlowChart`, 2026-11-16 변경)는 `LearnRunCard` 안에 제목 줄(`LearnRunInfoCardTitle`), 한 줄 요약(`typography.body`·`textPrimary`), 선 차트(`sizes.chartHeight`)를 `spacing.sm` 간격으로 쌓는다. 3분 평균 페이스는 `ChartColor.PRIMARY`, 5분 평균 페이스는 `ChartColor.SECONDARY` 곡선이다. 목표 페이스 범위는 `ChartBandColor.TARGET` 가로 띠, 유지 기준은 `paceSlow.line`, 후반 페이스 기준은 `cautionText` 가로 점선(두께 `sizes.chartStroke`, 점선 길이 `spacing.sm`, 간격 `spacing.xs`)이다. 세로축은 페이스라 작은 값이 위다. 범례와 판정 제외 구간 띠는 카드에 그리지 않고, 범례(`PaceFlowLegend`)는 i 버튼 설명 창 맨 위에 둔다. 선 범례는 `sizes.icon` 폭에 `sizes.chartStroke` 두께 막대(기준선은 같은 두께의 짧은 막대 세 개), 띠 범례는 `ChartBandLegendItem`을 쓴다.
 
 카드 제목 오른쪽 i 버튼(`LearnRunInfoButton`)은 `LearnRunSmallRoundIconButton`(`ic_lucide_info`, `surfaceTint`, lip 없음)이고, 누르면 `LearnRunInfoSheet`(`LearnRunModalSheet`)가 올라와 제목(`typography.headline`), 선택 머리(범례 등), 항목(`typography.body`·`textStrong`, 앞 점은 `textSecondary`) 사이를 `spacing.md`로 쌓고 맨 아래에 `spacing.xl` 띄워 보조 키캡 "닫기"를 둔다.
+
+(2026-11-17 변경, S15P31E104-661) 결과 화면·기록 상세의 카드 제목(`LearnRunInfoCardTitle`, 기록 카드 제목, 짧은 러닝 저장 질문 제목)은 `typography.headlineSmall`·`textPrimary`다(이전 `typography.title`). AI 패널(`LearnRunAiReportPanel`) 머리 제목은 "AI 코치 한마디"이고 아래 안내 줄(`typography.micro`)은 두지 않는다. 위 009 AI 피드백 문단의 "코치 한마디"·안내 줄 설명은 이 변경 전 기준이다. 체감 강도 키는 고른 뒤에도 다섯 개를 그대로 두고, 고른 키는 눌린 주요 색 키(`primary` 바탕·`onAccent` 글자), 나머지 키는 lip 없는 흐린 평면(`surfaceSunken` 바탕·`textSecondary` 글자)으로 그리며 모두 누를 수 없다.
 
 결과 화면·기록 상세의 피로도 카드는 워치를 찬 러닝이면 심박수(`ChartColor.CAUTION`)와 케이던스(`ChartColor.PRIMARY`) 선 차트를 `sizes.chartCompactHeight` 높이로 위아래에 둔다. 차트 위 머리 줄은 이름(`typography.label`·`textPrimary`)과 평균·최고 값(`typography.caption`·`textSecondary`)이다.
 
