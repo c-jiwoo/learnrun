@@ -32,6 +32,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.State
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -227,7 +228,8 @@ fun StageHomeScreen(
             isHomeVisible = isHomeVisible,
             onStageTap = selectStage,
             // 위 요약 카드: 다른 단계를 보는 중이면 지금 단계로 돌아가고, 지금 단계에 있으면 전체 여정을 연다.
-            onSummaryClick = { if (browsing) browser.goTo(current) else mapOpen = true },
+            // 끄는 중인지는 누를 때 읽는다. 끌기 시작·멈춤마다 이 람다가 바뀌어 홈 장면을 다시 구성하지 않게 한다(S15P31E104-680).
+            onSummaryClick = { if (browser.position != current.toFloat()) browser.goTo(current) else mapOpen = true },
             onCloseSheet = { sheetStage = null },
             onCardMinimizedChange = { cardMinimized = it },
             onDismissOffline = { offlineDismissed = true },
@@ -340,8 +342,8 @@ private fun HomeScene(
         }.takeIf { moving }
     val zones = LearnRunTheme.zones
     // 위 줄 글자는 하늘 위에 바로 놓이므로 지금 보이는 하늘의 지형 글자색을 쓴다. 1단계 사용자가 우주까지 끌어 봐도 읽힌다(S15P31E104-673).
-    val skyStage by remember(browser) { derivedStateOf { browseSkyStage(browser.position, upper) } }
-    val headerInk = zones.forStage(skyStage).onSky
+    // 끄는 동안 하늘이 바뀌면 위 줄만 다시 구성되도록 State로 넘겨 위 줄 안에서만 읽는다(S15P31E104-680).
+    val headerInk = remember(browser, zones) { derivedStateOf { zones.forStage(browseSkyStage(browser.position, upper)).onSky } }
     // 상태 표시줄이 낮아도 시안처럼 화면 위 48dp(터치 높이)를 비우고 그 아래에 위 줄을 둔다.
     val statusTop = with(density) { WindowInsets.safeDrawing.getTop(this).toDp() }
     val topPadding = max(statusTop, LearnRunTheme.sizes.touchTarget) + spacing.xxs
@@ -433,6 +435,8 @@ private fun HomeScene(
                 shift = shift,
                 // 안내 카드나 내 목표 카드를 접으면 섬이 아래로 내려가며 커지고, 펴면 작아지며 올라간다(S15P31E104-663).
                 morphKey = cardMinimized to goalExpanded,
+                // 앞뒤 두 단계 섬을 넘겨 끌어서 옮길 장면을 미리 만들게 한다(S15P31E104-680).
+                prefetch = listOfNotNull((center - 2).takeIf { it >= 1 }?.let(spec), (center + 2).takeIf { it <= upper }?.let(spec)),
                 contentDescription = stringResource(R.string.stage_home_islands_description, zones.forStage(center).name, center),
                 onNodeClick = { role -> onStageTap(center + roleOffset(role)) },
                 nodeModifier = { role -> Modifier.testTag(nodeTag(center + roleOffset(role), current)) },
@@ -480,12 +484,7 @@ private fun HomeScene(
                         .onSizeChanged { headerHeight = it.height }
                         .staggeredEnter(entrance, ENTER_HEADER)
                         .padding(horizontal = spacing.xxl, vertical = spacing.xxs)
-                if (topBarContent != null) {
-                    // 012 위 줄도 하늘 위에 바로 놓이므로 보이는 하늘의 지형 글자색을 넘긴다(S15P31E104-673).
-                    Box(header) { CompositionLocalProvider(LocalSkyContentColor provides headerInk) { topBarContent() } }
-                } else {
-                    HomeHeader(progress, headerInk, header)
-                }
+                SkyTopBar(headerInk, progress, topBarContent, header)
                 // 단계 시트가 열리면 고른 섬이 이 자리로 올라오므로 요약 카드·오프라인 배너를 흐려 숨긴다.
                 // 자리는 그대로 둬 섬 띠가 다시 배치되지 않게 한다.
                 SummaryBanner(
@@ -769,6 +768,25 @@ private fun pickFor(
                 stringResource(R.string.stage_home_pick_today),
             )
         }
+    }
+}
+
+/**
+ * 하늘 위에 바로 놓이는 위 줄. 012 위 줄이 있으면 그것을, 없으면 [HomeHeader]를 그린다.
+ * 012 위 줄에도 보이는 하늘의 지형 글자색을 넘긴다(S15P31E104-673). [ink]를 여기서만 읽어, 섬을 끌어 하늘이 바뀌어도
+ * 홈 장면 전체가 아니라 위 줄만 다시 구성된다(S15P31E104-680).
+ */
+@Composable
+private fun SkyTopBar(
+    ink: State<Color>,
+    progress: HomeProgress,
+    topBarContent: @Composable (() -> Unit)?,
+    modifier: Modifier,
+) {
+    if (topBarContent != null) {
+        Box(modifier) { CompositionLocalProvider(LocalSkyContentColor provides ink.value) { topBarContent() } }
+    } else {
+        HomeHeader(progress, ink.value, modifier)
     }
 }
 
