@@ -347,7 +347,6 @@ private fun DataResetPreview(
             LearnRunSheet(
                 visible = true,
                 onDismissRequest = {},
-                modifier = Modifier.padding(horizontal = LearnRunTheme.spacing.md).padding(bottom = LearnRunTheme.spacing.md),
             ) {
                 DataResetSheetContent(step, acknowledged, busy, pendingCount, DataResetActions())
             }

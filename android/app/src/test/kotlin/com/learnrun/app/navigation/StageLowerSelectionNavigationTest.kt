@@ -20,7 +20,9 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 
 @RunWith(RobolectricTestRunner::class)
-@Config(sdk = [36], application = android.app.Application::class)
+// 홈 위 줄을 상태 표시줄 바로 아래로 올리며(S15P31E104-676) 섬 띠가 길어져, Robolectric 기본 화면(320x470dp)에서는 지난 단계 섬이
+// 하단 메뉴 아일랜드 밑으로 내려간다. 실제 폰 크기에 가까운 화면에서 누른다.
+@Config(sdk = [36], application = android.app.Application::class, qualifiers = "w360dp-h740dp")
 class StageLowerSelectionNavigationTest {
     @get:Rule
     val composeRule = createAndroidComposeRule<ComponentActivity>()

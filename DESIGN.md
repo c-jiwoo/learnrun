@@ -82,7 +82,7 @@
 - 크기·간격·반경은 dp, 글자 크기는 sp로 쓴다.
 - `MaterialTheme`에도 같은 색과 글꼴을 연결해 두었다. 공용 컴포넌트 내부에서 Material을 쓸 때도 같은 테마를 따른다.
 - Android Studio에서 `LearnRunThemeCatalog.kt`의 색·지형·글자 프리뷰를 확인한다.
-- 다크 모드는 디자인 전이다. 출시 버전은 기기 다크 모드와 관계없이 라이트로 고정한다(2026-11-13, S15P31E104-578). `LearnRunTheme`의 `darkTheme` 기본값은 `false`이고, 상태바·내비게이션 바 아이콘도 어둡게 고정한다. 임시 다크 팔레트(Material 색만 바뀌고 커스텀 토큰은 디오라마 값 유지)는 `darkTheme = true`로 프리뷰할 때만 쓴다.
+- 다크 모드는 디자인 전이다. 출시 버전은 기기 다크 모드와 관계없이 라이트로 고정한다(2026-11-13, S15P31E104-578). `LearnRunTheme`의 `darkTheme` 기본값은 `false`이고, 상태바·내비게이션 바 아이콘도 어둡게 둔다. 홈이 우주 지형처럼 어두운 하늘을 보일 때만 상태바 아이콘을 밝게 바꾼다(`간격`의 시스템 바 절). 임시 다크 팔레트(Material 색만 바뀌고 커스텀 토큰은 디오라마 값 유지)는 `darkTheme = true`로 프리뷰할 때만 쓴다.
 
 ```kotlin
 LearnRunTheme {
@@ -374,6 +374,13 @@ LearnRunTheme {
 | `section` | 14 |
 | `cardPadding` | 18 |
 | `segmentInset` | 5 |
+
+### 시스템 바와 화면 첫 줄 (S15P31E104-676)
+
+- 앱은 edge-to-edge다. 상태 표시줄·내비게이션 바는 투명하고 각 화면 바탕(홈 하늘, 하위 화면 그라데이션, 시트)이 그 뒤까지 그려진다. 앱 `Scaffold`는 시스템 바 인셋을 넣지 않고(`contentWindowInsets = 0`), 각 화면이 바탕을 칠한 뒤 내용에만 `statusBars`·`navigationBars` 인셋을 건다.
+- 화면 첫 줄은 상태 표시줄 바로 아래 `LearnRunTopBarDefaults.pageTopPadding`(= `md`, 12dp)에서 시작한다. 하위 화면의 뒤로 키·제목 줄, 탭 화면(기록·설정)의 큰 제목, 홈의 XP·연속 줄이 모두 이 값 하나를 쓴다. 상태 표시줄까지 더한 값은 `LearnRunTopBarDefaults.pageTopInsets`다. 예전 값은 하위 화면 `xxl + xl`(44dp), 탭 제목 `xxl + xl + sm` + 머리말 줄 높이, 홈 `max(상태 표시줄, 48dp) + xxs`였고, 여기에 앱 `Scaffold`가 상태 표시줄 높이를 한 번 더 더해 첫 줄이 아래로 밀려 있었다.
+- 하단 시트(`LearnRunSheet`)는 화면 양옆과 아래 끝까지 붙이고 시트 바탕이 내비게이션 바 뒤까지 이어진다. 시트 안 내용만 내비게이션 바 높이만큼 올린다. 어둠막은 두 시스템 바까지 덮는다.
+- 상태 표시줄 아이콘은 밝은 바탕용 어두운 아이콘이 기본이다. 어두운 바탕이 상태 표시줄 뒤에 오는 화면(홈 우주 지형 하늘)은 `StatusBarIcons(lightIcons = true)`로 흰 아이콘을 쓴다.
 
 ## 반경
 

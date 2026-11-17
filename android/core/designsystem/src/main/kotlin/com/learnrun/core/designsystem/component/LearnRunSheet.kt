@@ -146,7 +146,9 @@ fun LearnRunModalSheet(
     onDismissRequest: () -> Unit,
     modifier: Modifier = Modifier,
     // 참이면 반쯤 펼친 상태 없이 열고 닫는다. 끌어내리거나 뒤로 가기를 누르면 중간에 멈추지 않고 바로 닫힌다.
-    skipPartiallyExpanded: Boolean = false,
+    // 기본은 참이다. 반쯤 펼친 상태로 열면 화면 높이 절반보다 큰 휠 시트(프로필 키·체중 등)가 아래가 내비게이션 바 밑에 잘린 채 열렸다가
+    // 위를 끌면 다 펼친 자리로 튀어 올랐다(S15P31E104-676).
+    skipPartiallyExpanded: Boolean = true,
     content: @Composable ColumnScope.() -> Unit,
 ) {
     val colors = LearnRunTheme.colors
