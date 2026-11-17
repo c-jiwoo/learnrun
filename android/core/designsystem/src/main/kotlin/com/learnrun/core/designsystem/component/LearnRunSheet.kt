@@ -23,8 +23,11 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.material3.BottomSheetDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.SheetState
+import androidx.compose.material3.SheetValue
 import androidx.compose.material3.Text
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
@@ -145,14 +148,30 @@ fun LearnRunModalSheet(
     modifier: Modifier = Modifier,
     // 참이면 반쯤 펼친 상태 없이 열고 닫는다. 끌어내리거나 뒤로 가기를 누르면 중간에 멈추지 않고 바로 닫힌다.
     skipPartiallyExpanded: Boolean = false,
+    // 참이면 아래에서 올라오는 애니메이션 없이 펼친 채로 나타난다. 다른 화면에 다녀와 이미 열려 있던 시트를 다시 그릴 때 쓴다.
+    startExpanded: Boolean = false,
     content: @Composable ColumnScope.() -> Unit,
 ) {
     val colors = LearnRunTheme.colors
     val spacing = LearnRunTheme.spacing
+    val density = LocalDensity.current
+    val sheetState =
+        if (startExpanded) {
+            remember(skipPartiallyExpanded) {
+                SheetState(
+                    skipPartiallyExpanded = skipPartiallyExpanded,
+                    positionalThreshold = { with(density) { BottomSheetDefaults.PositionalThreshold.toPx() } },
+                    velocityThreshold = { with(density) { BottomSheetDefaults.VelocityThreshold.toPx() } },
+                    initialValue = SheetValue.Expanded,
+                )
+            }
+        } else {
+            rememberModalBottomSheetState(skipPartiallyExpanded = skipPartiallyExpanded)
+        }
     ModalBottomSheet(
         onDismissRequest = onDismissRequest,
         modifier = modifier,
-        sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = skipPartiallyExpanded),
+        sheetState = sheetState,
         shape = LearnRunTheme.shapes.sheet,
         containerColor = colors.surface,
         contentColor = colors.textPrimary,

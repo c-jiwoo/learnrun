@@ -113,7 +113,12 @@ fun AlbumRoute(
     // 시트는 별도 창이라, 기록 상세에서 시스템 뒤로가기를 시작할 때 앨범이 미리 그려지며 시트가 뜨면 뒤로가기가 취소된다.
     // 앨범이 다시 맨 앞(RESUMED)에 왔을 때만 그린다. 돌아오면 보던 카드로 시트가 다시 열린다.
     val lifecycle by LocalLifecycleOwner.current.lifecycle.currentStateAsState()
+    // 이 날짜의 시트를 한 번 띄웠으면, 상세에서 돌아와 다시 그릴 때 아래에서 올라오지 않고 펼친 채로 바로 보인다.
+    var daySheetShown by rememberSaveable(day.date) { mutableStateOf(false) }
     if (day.date != null && lifecycle.isAtLeast(Lifecycle.State.RESUMED)) {
+        // 시트가 들어올 때의 값만 쓴다. 첫 표시 뒤 플래그가 바뀌어도 이미 뜬 시트의 상태를 갈아 끼우지 않는다.
+        val startExpanded = remember { daySheetShown }
+        LaunchedEffect(Unit) { daySheetShown = true }
         AlbumDaySheet(
             state = day,
             onDismiss = viewModel::closeDay,
@@ -121,6 +126,7 @@ fun AlbumRoute(
             onOriginal = { originalId = it.id },
             currentRun = currentRun,
             onCurrentRunChange = { currentRun = it.toString() },
+            startExpanded = startExpanded,
         )
     }
     original?.let { card ->
