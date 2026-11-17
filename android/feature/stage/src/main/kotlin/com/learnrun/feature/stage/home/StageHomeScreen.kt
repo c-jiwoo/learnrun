@@ -294,6 +294,7 @@ private fun HomeScene(
     var cardHeight by remember { mutableIntStateOf(0) }
     var extraHeight by remember { mutableIntStateOf(0) }
     var goalHeight by remember { mutableIntStateOf(0) }
+    var goalExpanded by rememberSaveable { mutableStateOf(true) }
     // 내 목표 카드(FR-004, 2026-11-17). 여정이 없거나 다음 목표를 기다리면 null이다.
     val goalProgress = remember(plan) { plan.journeyGoalProgress() }
     var headerHeight by remember { mutableIntStateOf(0) }
@@ -544,6 +545,8 @@ private fun HomeScene(
                     goalProgress?.let { progress ->
                         JourneyGoalCard(
                             progress = progress,
+                            expanded = goalExpanded,
+                            onToggle = { goalExpanded = !goalExpanded },
                             modifier = Modifier.testTag("stage_home_goal_card").staggeredEnter(entrance, ENTER_GOAL),
                         )
                     }

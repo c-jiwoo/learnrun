@@ -30,6 +30,8 @@
     <string name="stage_home_card_minimize">안내 접기</string>
     <!-- 내 목표 카드(FR-004, 2026-11-17) -->
     <string name="stage_home_goal_cap">내 목표까지</string>
+    <string name="stage_home_goal_collapse">내 목표 접기</string>
+    <string name="stage_home_goal_expand">내 목표 펼치기</string>
     <string name="stage_home_goal_now">지금</string>
     <string name="stage_home_goal_left_distance">남은 거리</string>
     <string name="stage_home_goal_left_record">줄일 기록</string>

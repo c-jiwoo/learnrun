@@ -135,7 +135,7 @@ Epic: S15P31E104-122
 
 2026-11-17 홈 내 목표 카드(C3):
 
-- [x] T230 [US1] 홈 아래 안내 자리 맨 아래(하단 메뉴 바로 위)에 내 목표 카드를 늘 둔다. 여정 목표 문구, 단계 수로 채운 진행 막대, 지금 단계 목표·목표까지 남은 양(늘리기·거리 버티기는 거리, 줄이기는 줄일 기록, 시간 버티기는 시간)·남은 단계를 보이고 접기 키는 두지 않는다. 여정이 없거나 다음 목표를 기다리면 두지 않는다(FR-004) (T172 변경) (android/feature/stage/src/main/kotlin/com/learnrun/feature/stage/home/StageHomeCards.kt, android/feature/stage/src/main/kotlin/com/learnrun/feature/stage/home/HomeModel.kt) (S15P31E104-668)
+- [x] T230 [US1] 홈 아래 안내 자리 맨 아래(하단 메뉴 바로 위)에 내 목표 카드를 늘 둔다. 여정 목표 문구, 단계 수로 채운 진행 막대, 지금 단계 목표·목표까지 남은 양(늘리기·거리 버티기는 거리, 줄이기는 줄일 기록, 시간 버티기는 시간)·남은 단계를 보인다. 오른쪽 위 `−`/`+` 키로 접으면 머리 줄만 남고 같은 키로 다시 편다. 여정이 없거나 다음 목표를 기다리면 두지 않는다(FR-004) (T172 변경) (android/feature/stage/src/main/kotlin/com/learnrun/feature/stage/home/StageHomeCards.kt, android/feature/stage/src/main/kotlin/com/learnrun/feature/stage/home/HomeModel.kt) (S15P31E104-668)
 
 **Checkpoint**: 스테이지 홈과 선택 패널로 오늘의 러닝을 확인하고 기록 도전을 고를 수 있다. MVP 시연 가능
 
