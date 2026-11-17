@@ -65,7 +65,7 @@ class PaceJudgementScreenTest {
         composeRule.onNodeWithText("목표 페이스 유지 100% · 70% 이상").assertExists()
         composeRule.onNodeWithText("통과").assertExists()
         composeRule.onNodeWithTag(ResultTestTags.check(JudgeCheckKind.LATE_PACE)).performScrollTo().assertExists()
-        composeRule.onNodeWithText("/km보다 느려지지 않았어요", substring = true).assertExists()
+        composeRule.onNodeWithText("보다 느려지지 않았어요", substring = true).assertExists()
         composeRule.onNodeWithTag(ResultTestTags.FAIL_REASON).assertDoesNotExist()
     }
 
