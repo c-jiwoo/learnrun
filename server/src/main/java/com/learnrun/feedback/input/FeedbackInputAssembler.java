@@ -44,7 +44,10 @@ public class FeedbackInputAssembler {
     boolean assessment = start.kind() == RunKind.ASSESSMENT;
     Goal goal = goal(start);
     PaceRange pace = start.targetPace();
-    Cadence cadence = cadence(tracking.cadenceSamples());
+    // 자동 종료를 끄고 목표 뒤에 더 달린 기록은 구간 페이스·케이던스·피로 신호를 목표 시점까지로 자른다(S15P31E104-690).
+    // 거리·이동 시간 합계는 실제로 달린 값 그대로 넣는다.
+    Tracking coached = GoalCut.apply(tracking);
+    Cadence cadence = cadence(coached.cadenceSamples());
     Report result = assessment ? null : report;
     HeartRate heartRate = heartRate(start.mode(), tracking.fatigueEvaluation());
     return new FeedbackInput(
@@ -57,7 +60,7 @@ public class FeedbackInputAssembler {
         goal == null ? null : goal.targetTimeMs(),
         pace == null ? null : pace.fastSecPerKm(),
         pace == null ? null : pace.slowSecPerKm(),
-        fullSplitPaces(tracking.gapSplits()),
+        fullSplitPaces(coached.gapSplits()),
         cadence.average(),
         cadence.early(),
         cadence.late(),
@@ -67,7 +70,7 @@ public class FeedbackInputAssembler {
         result == null ? null : result.passed(),
         report == null ? null : report.perceivedExertion(),
         checkIn(start.checkIn()),
-        fatigueSignals(start.startedAt(), tracking.fatigueSignals()),
+        fatigueSignals(start.startedAt(), coached.fatigueSignals()),
         heartRate.drift(),
         heartRate.overloadMs(),
         result == null || result.improvement() == null ? null : result.improvement().kind(),

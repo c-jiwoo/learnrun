@@ -30,6 +30,8 @@ import com.learnrun.feature.tracking.engine.ActiveRunSessionHolder
 import com.learnrun.feature.tracking.engine.RunHaptics
 import com.learnrun.feature.tracking.engine.RunSessionControllerImpl
 import com.learnrun.feature.tracking.engine.VibratorRunHaptics
+import com.learnrun.feature.tracking.settings.GoalAutoFinishPreference
+import com.learnrun.feature.tracking.settings.GoalAutoFinishSettings
 import com.learnrun.feature.tracking.settings.VoiceGuidanceSettings
 import dagger.Binds
 import dagger.BindsOptionalOf
@@ -165,6 +167,9 @@ abstract class TrackingBindings {
 
     @Binds
     abstract fun runSessionController(impl: RunSessionControllerImpl): RunSessionController
+
+    @Binds
+    abstract fun goalAutoFinishPreference(settings: GoalAutoFinishSettings): GoalAutoFinishPreference
 
     @Binds
     abstract fun metronomeRequests(controller: MetronomeController): MetronomeRequests

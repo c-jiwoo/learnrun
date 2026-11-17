@@ -113,6 +113,8 @@ object RunScreenTags {
     const val MAP_EXPANDED = "run_map_expanded"
     const val MAP_LOCATE = "run_map_locate"
     const val PAUSED_CARD = "run_paused_card"
+    const val GOAL_CARD = "run_goal_card"
+    const val GOAL_FINISH = "run_goal_finish"
     const val END_CONFIRM = "run_end_confirm"
     const val END_CONTINUE = "run_end_continue"
     const val END_HOLD = "run_end_hold"
@@ -244,6 +246,8 @@ fun RunScreen(
         seenEngineMuted = engineMuted
         if (engineMuted != null) coachingMuted = engineMuted
     }
+    // 자동 종료를 끈 러닝의 목표 도달 카드(006 FR-025, 2026-11-17). "계속 달리기"를 눌렀으면 다시 띄우지 않는다.
+    var goalSeen by rememberSaveable { mutableStateOf(false) }
     val snapshot = state.snapshot
     val assessment = (snapshot?.policyView as? AssessmentHudState)?.takeIf { assessmentSlot != null }
     val stopAssessment: () -> Unit = { if (snapshot?.state != RunSessionState.FINISHING) onFinish() }
@@ -256,6 +260,7 @@ fun RunScreen(
             val view =
                 when {
                     state.locationLost -> RunView.LOST
+                    snapshot.goalCompleted && snapshot.continuesAfterGoal && !goalSeen -> RunView.GOAL
                     panel == RunPanel.END_CONFIRM -> RunView.END
                     panel == RunPanel.MAP -> RunView.MAP
                     else -> RunView.LIVE
@@ -322,6 +327,14 @@ fun RunScreen(
                                     ).then(bottomBarModifier)
                                     .navigationBarsPadding()
                                     .padding(bottom = LearnRunTheme.spacing.lg),
+                        )
+                    }
+
+                    RunView.GOAL -> {
+                        GoalActions(
+                            onFinish = onFinish,
+                            onContinue = { goalSeen = true },
+                            modifier = Modifier.align(Alignment.BottomCenter),
                         )
                     }
 
@@ -412,6 +425,7 @@ private fun FinishSaveCard(
 internal enum class RunView {
     LIVE,
     MAP,
+    GOAL,
     END,
     LOST,
 }
@@ -464,6 +478,10 @@ private fun RunBody(
             ) {
                 state.notices.forEach { notice -> NoticeCard(notice, onDismiss = { onDismissNotice(notice) }) }
                 when (view) {
+                    RunView.GOAL -> {
+                        GoalCard(snapshot, streak)
+                    }
+
                     RunView.END -> {
                         EndConfirmCard(snapshot, streak)
                     }

@@ -46,6 +46,7 @@
     <string name="settings_item_weekly_frequency">주간 빈도</string>
     <string name="settings_item_measurement">실력 측정</string>
     <string name="settings_item_voice_guide">음성 안내</string>
+    <string name="settings_item_goal_auto_finish">목표 달성 시 자동 종료</string>
     <string name="settings_item_run_reminder">러닝 알림</string>
     <string name="settings_item_weekly_report">주간 리포트 알림</string>
     <string name="settings_item_watch">갤럭시 워치</string>
@@ -75,6 +76,7 @@
     <string name="settings_profile_place">%1$s · 스테이지 %2$d</string>
     <string name="settings_profile_xp">누적 %1$s XP</string>
     <string name="settings_desc_voice_guide">1km마다 구간 페이스와 상태를 알려 줘요</string>
+    <string name="settings_desc_goal_auto_finish">끄면 직접 끝낼 때까지 기록해요</string>
     <string name="settings_desc_weekly_report">월요일 아침에 알려 드려요</string>
     <string name="settings_desc_weekly_report_blocked">알림 권한이 없어 받을 수 없어요</string>
     <string name="settings_desc_watch">워치 심박 · Health Connect 체중</string>

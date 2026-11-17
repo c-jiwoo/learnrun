@@ -122,6 +122,8 @@ data class RunSessionSnapshot(
     val policyView: PolicyView?,
     // 케이던스를 못 재는 달리기면 true. 화면에 한 번 표시한다(FR-014).
     val cadenceUnavailable: Boolean = false,
+    // 설정으로 자동 종료를 끈 스테이지 러닝이면 true. 목표를 채워도 끝내지 않고 목표 도달 카드를 보인다(FR-025, 2026-11-17).
+    val continuesAfterGoal: Boolean = false,
     // 한국어 TTS가 없으면 true. 화면에 한 번 알린다(research 11절).
     val voiceUnavailable: Boolean = false,
     // 정책이 화면에 종료 제안 카드를 띄우라고 했으면 true.

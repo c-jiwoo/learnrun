@@ -89,6 +89,8 @@ Play Console의 위치 FGS 사용 신고(용도 설명·영상)는 출시 체크
 
 완료하면 `goalCompletedAt`을 남기고 "목표를 달성해서 러닝을 마칠게요" 안내 뒤 `GOAL`로 자동 종료한다(spec FR-025, 2026-11-11 S15P31E104-533. 이전 2026-10-20 clarify는 계속 기록). 종료는 새 경로를 만들지 않고 003 측정 자동 종료와 같은 `PolicyDecision.finish`를 쓴다. `StageRunPolicy`가 `GoalCompleted` 이벤트와 완료한 뒤의 tick(복구 포함)에 `FinishReason.GOAL`을 돌려준다. 009 FR-003의 판정 구간은 그대로 이 값에 맞춘다.
 
+2026-11-17(S15P31E104-689)부터 이 자동 종료를 설정으로 끌 수 있다. 시작할 때 `GoalAutoFinishSettings`(기기 DataStore, 기본 켜짐) 값을 `StagePolicyInput(autoFinish)`로 넣고, `StageRunPolicy`가 정책 상태(`run_sessions.policyState`)에 저장해 복구에도 같은 값을 쓴다. 꺼짐이면 `finish`를 내지 않고, `RunRecovery`는 켜짐일 때만 완료한 세션을 `GOAL`로 닫는다. 정책 상태가 없거나 읽지 못하면 켜짐으로 본다. 목표 뒤 구간을 결과 계산에서 자르는 규칙은 core/domain `GoalCut`이 맡는다(S15P31E104-690).
+
 ## 9. 1km 구간과 GAP (FR-006)
 
 - **Decision**: 1km 경계는 채택 점 사이를 선형 보간해 통과 시각을 구한다. 마지막 잔여 구간도 저장한다(001 `Split`). GAP는 Minetti(2002) 에너지 비용 다항식 `C(i)=155.4i⁵−30.4i⁴−43.3i³+46.3i²+19.5i+3.6`으로 경사 i의 등가 평지 속도를 `v·C(i)/C(0)`로 구한다. 경사는 수평 30m 이상 창에서 고도차로 계산하고 ±0.25로 자른다. 고도는 기압 센서가 있으면 기압 상대 고도(시작 GNSS 고도 기준), 없으면 GNSS 고도 5점 중앙값 평활값을 쓴다. 계산식은 006이 소유하는 `core/domain/tracking/gap/GapCalculator` 하나다.

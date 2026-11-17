@@ -202,6 +202,8 @@ class EngineHarness(
     drainLogs: (() -> List<VoiceLog>)? = null,
     awaitVoiceStarted: suspend () -> Unit = {},
     discardShortRun: (suspend (RunId) -> DomainResult<DiscardOutcome>)? = null,
+    // 스테이지 러닝 시작 입력. 자동 종료를 끈 러닝은 StagePolicyInput(false)를 넘긴다(006 FR-025, 2026-11-17).
+    policyInput: PolicyInput = NoPolicyInput,
 ) {
     var pauseLongNotices = 0
     var pauseLongDismissals = 0
@@ -235,7 +237,7 @@ class EngineHarness(
                 session = session ?: RunSessions.fresh(context, clock, clock, config),
                 restored = restored,
                 policy = policy,
-                policyInput = context.policyInput(NoPolicyInput),
+                policyInput = context.policyInput(policyInput),
                 config = config,
                 clock = clock,
                 monotonic = clock,

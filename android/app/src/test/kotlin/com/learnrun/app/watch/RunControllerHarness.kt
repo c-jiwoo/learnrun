@@ -177,6 +177,7 @@ class RunControllerHarness(
             metronome,
             scope,
             holder,
+            { true },
             Optional.ofNullable(starter),
         )
     }

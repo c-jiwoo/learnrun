@@ -22,11 +22,13 @@ import com.learnrun.core.domain.tracking.NoPolicyInput
 import com.learnrun.core.domain.tracking.RecoveryDecision
 import com.learnrun.core.domain.tracking.RecoveryPrompt
 import com.learnrun.core.domain.tracking.RunPolicy
+import com.learnrun.core.domain.tracking.RunPolicyKey
 import com.learnrun.core.domain.tracking.RunSessionController
 import com.learnrun.core.domain.tracking.RunSessionRecord
 import com.learnrun.core.domain.tracking.RunSessionStore
 import com.learnrun.core.domain.tracking.RunStartRequest
 import com.learnrun.core.domain.tracking.RunStartStore
+import com.learnrun.core.domain.tracking.StagePolicyInput
 import com.learnrun.core.domain.tracking.TrackingRuleConfig
 import com.learnrun.core.domain.watch.WatchMeasurementStarter
 import com.learnrun.core.domain.watch.WatchStartDecision
@@ -34,6 +36,7 @@ import com.learnrun.feature.tracking.audio.MetronomeController
 import com.learnrun.feature.tracking.di.TrackingScope
 import com.learnrun.feature.tracking.di.policyFor
 import com.learnrun.feature.tracking.service.RunTrackingService
+import com.learnrun.feature.tracking.settings.GoalAutoFinishPreference
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
@@ -76,6 +79,8 @@ class RunSessionControllerImpl
         private val metronome: MetronomeController,
         @TrackingScope private val scope: CoroutineScope,
         private val holder: ActiveRunSessionHolder,
+        // 스테이지 러닝 시작 때 "목표 달성 시 자동 종료" 설정을 읽는다(006 FR-025, 2026-11-17).
+        private val goalAutoFinish: GoalAutoFinishPreference,
         private val watchStarter: Optional<WatchMeasurementStarter> = Optional.empty(),
     ) : RunSessionController {
         companion object {
@@ -128,7 +133,7 @@ class RunSessionControllerImpl
             }
 
         private suspend fun startConfirmed(decision: WatchStartDecision): DomainResult<RunId> {
-            val effective = decision.request
+            val effective = withGoalAutoFinish(decision.request)
             val policy = policies.policyFor(effective.policy) ?: return validationFailure(ValidationCodes.NOT_ALLOWED, "policy")
             val target = metronomeTarget(effective.start.mode)
             return stages
@@ -156,6 +161,13 @@ class RunSessionControllerImpl
                         launched.closeIfForegroundFailed(startForeground()).map { record.id }
                     }
                 }
+        }
+
+        // 스테이지 러닝은 시작 버튼을 누른 때의 자동 종료 설정을 정책 입력으로 넣는다. 정책 상태에 저장돼 복구에도 같은 값을 쓴다.
+        // 측정이나 이미 정책 입력을 가진 시작(시뮬레이터 등)은 그대로 둔다.
+        private suspend fun withGoalAutoFinish(request: RunStartRequest): RunStartRequest {
+            if (request.policy != RunPolicyKey.STAGE || request.policyInput != NoPolicyInput) return request
+            return request.copy(policyInput = StagePolicyInput(autoFinish = goalAutoFinish.awaitAutoFinish()))
         }
 
         // 휴대폰+워치이고 013이 있으면 워치 확인을 기다린다. 013이 없거나 다른 방식이면 요청 그대로다.

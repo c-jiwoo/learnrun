@@ -201,6 +201,7 @@ import com.learnrun.feature.stage.selection.RunSelectionPanel
 import com.learnrun.feature.stage.usecase.MarkLowerStageSuggested
 import com.learnrun.feature.stage.usecase.PreviewNextJourney
 import com.learnrun.feature.stage.usecase.StartNextJourney
+import com.learnrun.feature.tracking.settings.GoalAutoFinishSettings
 import com.learnrun.feature.tracking.settings.VoiceGuidanceSettings
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
@@ -408,6 +409,8 @@ fun LearnRunNavHost(
         ) -> Unit
     )? = null,
     voiceGuidance: VoiceGuidanceSettings? = null,
+    // 설정 메인의 "목표 달성 시 자동 종료" 스위치가 읽고 쓰는 기기 설정(006 FR-025). 없으면 화면 안 상태로만 바뀐다.
+    goalAutoFinish: GoalAutoFinishSettings? = null,
     resultScreen: (
         @Composable (
             runId: String,
@@ -1149,6 +1152,7 @@ fun LearnRunNavHost(
                     LocalTabEntranceKey provides tabEntrances[TopLevelDestination.SETTINGS],
                 ) {
                     val voiceOn = voiceGuidance?.enabled?.collectAsStateWithLifecycle()
+                    val autoFinishOn = goalAutoFinish?.enabled?.collectAsStateWithLifecycle()
                     val scope = rememberCoroutineScope()
                     SettingsScreen(
                         // 배터리 최적화는 OS 값이라 화면에 돌아올 때마다 다시 읽는다.
@@ -1156,6 +1160,8 @@ fun LearnRunNavHost(
                         onItemClick = { item -> navController.navigate(LearnRunRoutes.settingsItem(item)) },
                         voiceGuideOn = voiceOn?.value,
                         onVoiceGuideChange = { on -> voiceGuidance?.let { scope.launch { it.setEnabled(on) } } },
+                        goalAutoFinishOn = autoFinishOn?.value,
+                        onGoalAutoFinishChange = { on -> goalAutoFinish?.let { scope.launch { it.setEnabled(on) } } },
                         onWeeklyReportChange =
                             profiles?.let { repository ->
                                 { on: Boolean ->
@@ -1512,7 +1518,7 @@ fun LearnRunNavHost(
                         onClose = { navController.goStageHome() },
                     ),
             )
-            // 스위치 항목(음성 안내)은 메인에서 바로 바꿔 따로 route가 없다.
+            // 스위치 항목(음성 안내·목표 달성 시 자동 종료)은 메인에서 바로 바꿔 따로 route가 없다.
             visibleSettingsItems().filter { !it.toggle }.forEach { item ->
                 composable(LearnRunRoutes.settingsItem(item)) {
                     val onBack: () -> Unit = { navController.popBackStack() }

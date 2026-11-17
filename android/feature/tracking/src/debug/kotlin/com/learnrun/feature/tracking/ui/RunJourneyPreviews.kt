@@ -70,6 +70,25 @@ internal class JourneyPreviewProvider : PreviewParameterProvider<JourneyPreviewC
     private val holdDistancePaused = holdDistance.copy(state = paused, pauseKind = manual, restRemainingMs = 4_000)
     private val holdTimeStopped = holdTime.copy(stopped = true, restRemainingMs = 24_000)
 
+    // 자동 종료를 끈 러닝이 목표를 채운 순간의 카드(006 FR-025, 2026-11-17). 늘리기·줄이기·버티기 거리.
+    private val extendGoal =
+        base.copy(
+            goalCompleted = true,
+            continuesAfterGoal = true,
+            remaining = Remaining.Time(0),
+            movingMs = 1_800_000,
+            elapsedMs = 1_830_000,
+        )
+    private val reduceGoal =
+        reduce.copy(goalCompleted = true, continuesAfterGoal = true, remaining = Remaining.Distance(0.0), distanceMeters = 3990.0)
+    private val holdDistanceGoal =
+        holdDistance.copy(
+            goalCompleted = true,
+            continuesAfterGoal = true,
+            remaining = Remaining.Distance(0.0),
+            maxContinuousDistanceMeters = 3970.0,
+        )
+
     override val values =
         sequenceOf(
             JourneyPreviewCase(extendPaused, RunPanel.LIVE),
@@ -83,10 +102,13 @@ internal class JourneyPreviewProvider : PreviewParameterProvider<JourneyPreviewC
             JourneyPreviewCase(base, RunPanel.END_CONFIRM),
             JourneyPreviewCase(reduce, RunPanel.END_CONFIRM),
             JourneyPreviewCase(holdDistance, RunPanel.END_CONFIRM),
+            JourneyPreviewCase(extendGoal, RunPanel.LIVE),
+            JourneyPreviewCase(reduceGoal, RunPanel.LIVE),
+            JourneyPreviewCase(holdDistanceGoal, RunPanel.LIVE),
         )
 }
 
-@Preview(name = "여정별 러닝·종료 확인", widthDp = 390, heightDp = 800)
+@Preview(name = "여정별 러닝·종료 확인·목표 도달", widthDp = 390, heightDp = 800)
 @Composable
 internal fun RunJourneyPreview(
     @PreviewParameter(JourneyPreviewProvider::class) case: JourneyPreviewCase,

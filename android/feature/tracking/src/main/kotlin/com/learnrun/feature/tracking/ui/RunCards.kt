@@ -203,7 +203,7 @@ private fun streakRule(
 
 /** 아래 버튼 둘을 담는 자리. 조작 독 대신 화면 아래에 둔다. */
 @Composable
-private fun BottomActions(
+internal fun BottomActions(
     modifier: Modifier,
     content: @Composable () -> Unit,
 ) {

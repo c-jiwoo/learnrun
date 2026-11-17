@@ -21,6 +21,9 @@ object TrackingPhrases : PhraseSource {
     const val BACK_IN_RANGE = "pace.back_in_range"
     const val SPLIT_KM = "split.km"
     const val GOAL_COMPLETED = "goal.completed"
+
+    // 자동 종료를 끈 러닝의 목표 달성 안내(006 FR-025, 2026-11-17).
+    const val GOAL_COMPLETED_CONTINUE = "goal.completed_continue"
     const val GOAL_HALF = "goal.half"
     const val CADENCE_UNAVAILABLE = "cadence.unavailable"
     const val HEADWIND = "wind.headwind"
@@ -50,6 +53,7 @@ object TrackingPhrases : PhraseSource {
             BACK_IN_RANGE to "좋아요, 다시 알맞은 속도로 돌아왔어요",
             SPLIT_KM to "{km}킬로 달렸어요, {pace}앞으로 {remaining} 남았어요",
             GOAL_COMPLETED to "목표를 달성해서 러닝을 마칠게요",
+            GOAL_COMPLETED_CONTINUE to "목표를 달성했어요, 끝낼 때까지 기록해요",
             GOAL_HALF to "절반을 달렸어요, 앞으로 {remaining} 남았어요",
             CADENCE_UNAVAILABLE to "이번에는 케이던스를 기록할 수 없어요",
             HEADWIND to "지금은 맞바람이 불어요",

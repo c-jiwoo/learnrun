@@ -1023,10 +1023,14 @@ class RunEngine(
         commitDistancesBefore(firstSlowDistanceNanos)
     }
 
-    /** "목표를 달성해서 러닝을 마칠게요" 한 번(FR-025). 정책이 이어서 GOAL로 끝낸다. 정책이 끈 달리기는 말하지 않는다. */
+    /**
+     * 목표 달성 안내 한 번(FR-025). 자동 종료면 "목표를 달성해서 러닝을 마칠게요" 뒤 정책이 GOAL로 끝내고,
+     * 설정으로 끈 러닝은 "목표를 달성했어요, 끝낼 때까지 기록해요"를 듣고 이어 간다. 정책이 끈 달리기는 말하지 않는다.
+     */
     private fun onGoalCompleted() {
         if (TrackingCue.GOAL_COMPLETED in decision.disableCues) return
-        voice.request(GuidanceRequest(TrackingPhrases.GOAL_COMPLETED, GuidanceSource.TRACKING, expiresAfterMs = config.defaultCueExpiresMs))
+        val phrase = if (policy.autoFinishesOnGoal(policyState)) TrackingPhrases.GOAL_COMPLETED else TrackingPhrases.GOAL_COMPLETED_CONTINUE
+        voice.request(GuidanceRequest(phrase, GuidanceSource.TRACKING, expiresAfterMs = config.defaultCueExpiresMs))
     }
 
     // ---------- 절반 안내·카운트다운(FR-043) ----------
@@ -1343,6 +1347,7 @@ class RunEngine(
                     tracker.remainingDistanceMeters() ?: targetDistance?.let { (it - distanceMeters).coerceAtLeast(0.0) },
                 restRemainingMs = restRemainingMs(sample.at),
                 goalCompleted = goalCompletedAt != null,
+                continuesAfterGoal = context.kind.isStageRun && !policy.autoFinishesOnGoal(policyState),
                 currentSplitIndex = splits.nextIndex,
                 firstKilometer = distanceMeters < config.firstKilometerMeters,
                 metronome = MetronomeView(session.metronome.enabled, session.metronome.targetSpm),

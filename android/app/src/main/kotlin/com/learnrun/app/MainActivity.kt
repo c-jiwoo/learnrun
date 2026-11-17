@@ -73,6 +73,7 @@ import com.learnrun.feature.stage.usecase.StartNextJourney
 import com.learnrun.feature.tracking.engine.ActiveRunSessionHolder
 import com.learnrun.feature.tracking.engine.RunSessionControllerImpl
 import com.learnrun.feature.tracking.service.RunNotification
+import com.learnrun.feature.tracking.settings.GoalAutoFinishSettings
 import com.learnrun.feature.tracking.settings.VoiceGuidanceSettings
 import com.learnrun.feature.tracking.ui.RunRoute
 import dagger.hilt.android.AndroidEntryPoint
@@ -140,6 +141,9 @@ class MainActivity : ComponentActivity() {
 
     @Inject
     lateinit var voiceGuidance: VoiceGuidanceSettings
+
+    @Inject
+    lateinit var goalAutoFinish: GoalAutoFinishSettings
 
     @Inject
     lateinit var records: Optional<RecordsReadRepository>
@@ -295,6 +299,7 @@ class MainActivity : ComponentActivity() {
                                 detailFatigue = { runId -> RecordFatigueCard(runs, runId) },
                                 // 기록 상세에는 자동 기록 카드·오늘의 한 장·인증하기 영역을 두지 않는다(2026-11-13 사용자 결정). 카드는 결과 화면에서 만든다.
                                 voiceGuidance = voiceGuidance,
+                                goalAutoFinish = goalAutoFinish,
                                 homeTopBar = { HomeEngagementBarRoute(viewModel = hiltViewModel()) },
                                 homeProgress = {
                                     val summary: EngagementSummaryViewModel = hiltViewModel()

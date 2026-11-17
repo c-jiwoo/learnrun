@@ -64,7 +64,10 @@ class RunRecovery(
         if (session.state == RunSessionState.FINISHING) return Plan.Close(session, session.finishReason ?: FinishReason.APP_EXIT)
         val record = runs.observe(session.runId).first() ?: return Plan.None
         // 목표를 채운 스테이지 러닝은 자동 종료 직전에 끊긴 것이다. 이어 달리기를 묻지 않고 목표 달성으로 닫는다(FR-025).
-        if (session.kind.isStageRun && session.goalCompletedAt != null) return Plan.Close(session, FinishReason.GOAL)
+        // 설정으로 자동 종료를 끈 러닝은 목표 뒤에도 달리던 중이라 평소처럼 이어 달리기를 묻는다(2026-11-17).
+        if (session.kind.isStageRun && session.goalCompletedAt != null && autoFinishesOnGoal(session, record)) {
+            return Plan.Close(session, FinishReason.GOAL)
+        }
         if (permissions?.refresh()?.location == LocationPermission.NONE) return Plan.Close(session, FinishReason.PERMISSION_REVOKED)
         val gap = gapMs(session)
         val sinceSaved = Duration.between(session.lastCheckpointAt, clock.now()).toMillis()
@@ -88,6 +91,16 @@ class RunRecovery(
         } else {
             Duration.between(session.lastCheckpointAt, clock.now()).toMillis().coerceAtLeast(0)
         }
+
+    // 저장된 정책 상태로 시작 때 정한 자동 종료 설정을 읽는다. 상태가 없거나 읽지 못하면 켜짐이다.
+    private fun autoFinishesOnGoal(
+        session: RunSessionRecord,
+        record: RunRecord,
+    ): Boolean {
+        val context = RunContext.of(record)
+        val policy = policies[context.policy.name] ?: StageRunPolicy
+        return policy.autoFinishesOnGoal(policy.decodeState(session.policyState, context.policyInput(NoPolicyInput), context.start))
+    }
 
     /**
      * 저장된 기록으로 마지막 저장 지점에서 끝낸다. FINISHING 행(지난 종료 저장 실패)도 같은 길로 다시 확정한다.
