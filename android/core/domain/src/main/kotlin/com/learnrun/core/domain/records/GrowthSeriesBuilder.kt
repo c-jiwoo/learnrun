@@ -130,7 +130,10 @@ class GrowthSeriesBuilder {
             points
                 .filter {
                     it.seriesKey.axis == selectedAxis &&
-                        (selectedAxis != Axis.RECORD || it.seriesKey.targetDistanceMeters == selectedDistance) &&
+                        (
+                            selectedAxis != Axis.RECORD || it.metric == GrowthMetric.CONTINUOUS_DISTANCE ||
+                                it.seriesKey.targetDistanceMeters == selectedDistance
+                        ) &&
                         (it.metric != GrowthMetric.FIXED_TIME_DISTANCE || it.seriesKey.fixedDurationMs == selectedFixed)
                 }.groupBy { it.seriesKey }
                 .map { (key, values) ->
@@ -167,12 +170,12 @@ class GrowthSeriesBuilder {
         points
             .filter {
                 it.runKind == RunKind.CHALLENGE && it.journeyId != null && it.valueState == GrowthValueState.VALUE && it.value != null &&
-                    (it.metric == GrowthMetric.FIXED_TIME_DISTANCE || it.metric == GrowthMetric.RECORD_ACTUAL)
+                    it.metric in BEST_METRICS
             }.groupBy { checkNotNull(it.journeyId) }
             .mapValues { (_, values) ->
                 val metric = values.first().metric
                 val same = values.filter { it.metric == metric }.mapNotNull { it.value }
-                GrowthJourneyBest(metric, if (metric == GrowthMetric.RECORD_ACTUAL) same.min() else same.max())
+                GrowthJourneyBest(metric, if (metric.lowerIsBetter) same.min() else same.max())
             }
 
     /** 지금 여정의 성장세 축과 고정값. 프로필만 바뀌고 새 여정이 아직 없으면 지금 여정 그대로다(FR-012). */
@@ -252,15 +255,26 @@ class GrowthSeriesBuilder {
                 listOfNotNull(
                     point(run, null, axis, GrowthMetric.CHALLENGE_MOVING, run.tracking.movingMs.toDouble()),
                     if (run.start.journeyKind == JourneyKind.EXTEND) fixedTimeDistance(run) else null,
+                    if (run.start.journeyKind == JourneyKind.HOLD) {
+                        continuous(run, axis, GrowthMetric.CONTINUOUS_TIME, run.tracking.maxContinuousMovingMs?.toDouble())
+                    } else {
+                        null
+                    },
                 )
             }
+
 
             Axis.DISTANCE -> {
                 listOf(point(run, null, axis, GrowthMetric.DISTANCE, run.tracking.distanceMeters))
             }
 
             Axis.RECORD -> {
-                listOf(actual(run, null))
+                // 거리 고정 버티기는 목표 거리 실측(009 FR-034)을 만들지 않으므로 완주 점 대신 이어 달린 거리를 쓴다.
+                if (run.start.journeyKind == JourneyKind.HOLD) {
+                    listOf(continuous(run, axis, GrowthMetric.CONTINUOUS_DISTANCE, run.tracking.maxContinuousDistanceMeters))
+                } else {
+                    listOf(actual(run, null))
+                }
             }
 
             Axis.WEIGHT -> {
@@ -291,6 +305,20 @@ class GrowthSeriesBuilder {
                         state == GrowthValueState.INCOMPLETE && run.tracking.movingMs < fixedDurationMs
                     },
             )
+    }
+
+    /**
+     * 버티기 여정 기록 도전의 점. 006이 저장한 쉬지 않고 이어 달린 값만 쓰고 총 거리·이동 시간으로 채우지 않는다.
+     * 단계마다 목표 거리가 바뀌어도 한 선으로 잇도록 계열 key에서 목표 거리를 뺀다.
+     */
+    private fun continuous(
+        run: RunRecord,
+        axis: Axis,
+        metric: GrowthMetric,
+        value: Double?,
+    ): GrowthPoint {
+        val point = point(run, null, axis, metric, value, if (value != null) GrowthValueState.VALUE else GrowthValueState.INCOMPLETE)
+        return point.copy(seriesKey = point.seriesKey.copy(targetDistanceMeters = null))
     }
 
     private fun actual(
@@ -366,6 +394,15 @@ class GrowthSeriesBuilder {
     )
 
     companion object {
+        /** 지난 목표 최고 기록으로 쓰는 기록 도전 지표. */
+        private val BEST_METRICS =
+            setOf(
+                GrowthMetric.FIXED_TIME_DISTANCE,
+                GrowthMetric.RECORD_ACTUAL,
+                GrowthMetric.CONTINUOUS_TIME,
+                GrowthMetric.CONTINUOUS_DISTANCE,
+            )
+
         /**
          * 성장세 축. 시작 조건의 journeyKind를 먼저 보고, 없으면 저장된 축을 쓴다.
          * `DISTANCE` 기록이 거리 고정(`RECORD`)인지 이전 달리는 거리(`DISTANCE`)인지는 저장된 규칙 버전으로만 가른다.

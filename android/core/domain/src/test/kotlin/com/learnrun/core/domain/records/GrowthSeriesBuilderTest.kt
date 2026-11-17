@@ -553,6 +553,74 @@ class GrowthSeriesBuilderTest {
         assertTrue(points.all { it.value == null })
     }
 
+    @Test fun `hold journey challenges on fixed time plot the stored continuous moving time and keep the longest as best`() {
+        val runs =
+            listOf(
+                holdRun(40, Axis.DURATION, maxMovingMs = 580_000),
+                holdRun(41, Axis.DURATION, maxMovingMs = 640_000),
+                holdRun(42, Axis.DURATION, maxMovingMs = null),
+            )
+        val result = builder.build(runs, emptyList(), null, emptyList(), journeys = listOf(journey(JOURNEY_D, JourneyKind.HOLD)))
+
+        assertEquals(Axis.DURATION, result.axis)
+        assertTrue(result.series.none { it.key.metric == GrowthMetric.FIXED_TIME_DISTANCE })
+        val line = result.series.single { it.key.metric == GrowthMetric.CONTINUOUS_TIME }
+        assertEquals(listOf(580_000.0, 640_000.0, null), line.points.map { it.value })
+        assertEquals(
+            listOf(GrowthValueState.VALUE, GrowthValueState.VALUE, GrowthValueState.INCOMPLETE),
+            line.points.map { it.valueState },
+        )
+        assertTrue(line.connectPoints)
+        assertEquals(GrowthJourneyBest(GrowthMetric.CONTINUOUS_TIME, 640_000.0), result.journeyBests[JOURNEY_D])
+    }
+
+    @Test fun `hold journey challenges on fixed distance plot the stored continuous distance on one line across stage goals`() {
+        val runs =
+            listOf(
+                holdRun(40, Axis.DISTANCE, target = 1_100.0, maxDistance = 1_220.0),
+                holdRun(41, Axis.DISTANCE, target = 1_200.0, maxDistance = 1_280.0),
+                holdRun(42, Axis.DISTANCE, target = 1_300.0, maxDistance = 1_600.0),
+            )
+        val hold =
+            journey(JOURNEY_D, JourneyKind.HOLD).copy(
+                axis = Axis.DISTANCE,
+                fixedGoal = Goal(Axis.DISTANCE, distanceMeters = 5_000.0),
+                finalGoal = Goal(Axis.DISTANCE, distanceMeters = 5_000.0),
+            )
+        val result = builder.build(runs, emptyList(), null, emptyList(), journeys = listOf(hold))
+
+        assertEquals(Axis.RECORD, result.axis)
+        assertTrue(result.series.none { it.key.metric == GrowthMetric.RECORD_ACTUAL })
+        val line = result.series.single { it.key.metric == GrowthMetric.CONTINUOUS_DISTANCE }
+        assertNull(line.key.targetDistanceMeters)
+        assertEquals(listOf(1_220.0, 1_280.0, 1_600.0), line.points.map { it.value })
+        assertEquals(GrowthJourneyBest(GrowthMetric.CONTINUOUS_DISTANCE, 1_600.0), result.journeyBests[JOURNEY_D])
+    }
+
+    /** 버티기 여정 기록 도전. 009는 버티기에 목표 거리 실측·고정 시간 안 거리를 만들지 않는다. */
+    private fun holdRun(
+        day: Int,
+        axis: Axis,
+        target: Double? = null,
+        maxMovingMs: Long? = null,
+        maxDistance: Double? = null,
+    ): RunRecord {
+        val base = reduceRun(day, NEW_RULE, movingMs = 1_000_000)
+        val goal = if (axis == Axis.DURATION) Goal(axis, durationMs = 540_000) else Goal(axis, distanceMeters = target)
+        return base.copy(
+            start =
+                base.start.copy(
+                    axis = axis,
+                    targetDistanceMeters = target,
+                    journeyKind = JourneyKind.HOLD,
+                    challengeGoal = goal,
+                ),
+            goalSnapshot = base.goalSnapshot.copy(goal = goal),
+            tracking = base.tracking.copy(maxContinuousMovingMs = maxMovingMs, maxContinuousDistanceMeters = maxDistance),
+            report = base.report!!.copy(targetDistanceMeasurement = null, fixedTimeDistanceMeasurement = null),
+        )
+    }
+
     private fun extendRun(
         day: Int,
         fixedDurationMs: Long,

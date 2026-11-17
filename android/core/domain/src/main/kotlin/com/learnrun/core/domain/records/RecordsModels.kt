@@ -330,6 +330,20 @@ enum class GrowthMetric {
     DISTANCE,
     RECORD_ACTUAL,
     RECORD_ESTIMATE,
+
+    /** 시간 고정 버티기 여정 기록 도전의 쉬지 않고 이어 달린 시간(ms). 006 `maxContinuousMovingMs`를 그대로 쓴다. */
+    CONTINUOUS_TIME,
+
+    /** 거리 고정 버티기 여정 기록 도전의 쉬지 않고 이어 달린 거리(m). 006 `maxContinuousDistanceMeters`를 그대로 쓴다. */
+    CONTINUOUS_DISTANCE,
+    ;
+
+    /** 값이 작을수록 좋아진 것인가. 목표 거리 완주 시간만 그렇다. */
+    val lowerIsBetter: Boolean get() = this == RECORD_ACTUAL || this == RECORD_ESTIMATE
+
+    /** 값이 시간(ms)인가. 아니면 거리(m)다. */
+    val isTime: Boolean
+        get() = this == RECORD_ACTUAL || this == RECORD_ESTIMATE || this == CONTINUOUS_TIME || this == ASSESSMENT_SUSTAINED || this == CHALLENGE_MOVING
 }
 
 /**
