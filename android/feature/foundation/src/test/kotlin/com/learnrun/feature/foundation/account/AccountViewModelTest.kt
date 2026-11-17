@@ -91,6 +91,29 @@ class AccountViewModelTest {
     }
 
     @Test
+    fun `닉네임 시트는 연 직후엔 오류가 없고, 고치다 길이를 벗어나면 바로 오류를 보인다`() {
+        account.value = AccountSnapshot(nickname = "러너")
+        val vm = viewModel()
+        vm.openProfileSheet(ProfileSheet.NICKNAME)
+        assertNull(vm.state.value.nicknameError)
+
+        vm.onNicknameChange("러")
+        assertEquals(NicknameError.LENGTH, vm.state.value.nicknameError)
+        assertFalse(vm.state.value.nicknameSavable)
+
+        vm.onNicknameChange("")
+        assertEquals(NicknameError.LENGTH, vm.state.value.nicknameError)
+
+        // 한글을 조합하는 중의 홑자모는 입력 중엔 오류로 띄우지 않는다. 저장은 여전히 꺼져 있다.
+        vm.onNicknameChange("러너ㄱ")
+        assertNull(vm.state.value.nicknameError)
+        assertFalse(vm.state.value.nicknameSavable)
+
+        vm.onNicknameChange("러너01")
+        assertNull(vm.state.value.nicknameError)
+    }
+
+    @Test
     fun `닉네임은 2~12자로 정리해 프로필에 저장한다`() {
         val vm = viewModel()
 

@@ -151,7 +151,6 @@
     <string name="account_nickname_save">저장</string>
     <string name="account_nickname_saved">닉네임을 바꿨어요</string>
     <string name="account_nickname_help">한글·영문·숫자 2~12자</string>
-    <string name="account_nickname_count">%1$d/%2$d</string>
 
     <string name="account_logout_message">같은 계정으로 다시 로그인하면 기록을 그대로 볼 수 있어요</string>
     <string name="account_logout_button">로그아웃</string>
