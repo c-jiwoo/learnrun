@@ -102,6 +102,39 @@ fun LearnRunButtonDialog(
     )
 }
 
+/**
+ * 버튼 자리를 직접 채우는 확인 창. 끝내기 전 확인(측정 10분·300m 전)처럼 [LearnRunEndConfirmButtons]를 넣을 때 쓴다.
+ * 제목·본문 모양은 위 [LearnRunButtonDialog]와 같다.
+ */
+@Composable
+fun LearnRunButtonDialog(
+    title: String,
+    message: String,
+    onDismissRequest: () -> Unit,
+    modifier: Modifier = Modifier,
+    buttons: @Composable () -> Unit,
+) {
+    AlertDialog(
+        onDismissRequest = onDismissRequest,
+        modifier = modifier,
+        title = { Text(text = title, style = LearnRunTheme.typography.title, color = LearnRunTheme.colors.textPrimary) },
+        text = { Text(text = message, style = LearnRunTheme.typography.body, color = LearnRunTheme.colors.textSecondary) },
+        confirmButton = buttons,
+        shape = LearnRunTheme.shapes.card,
+        containerColor = LearnRunTheme.colors.surface,
+    )
+}
+
+@Preview(name = "끝내기 전 확인 창")
+@Composable
+private fun EndConfirmDialogPreview() {
+    LearnRunTheme {
+        LearnRunButtonDialog(title = "지금 끝내면 무효예요", message = "9분 16초만 더 달리면 측정이 인정돼요", onDismissRequest = {}) {
+            LearnRunEndConfirmButtons(continueText = "계속 달리기", endText = "길게 눌러 종료", onContinue = {}, onEnd = {})
+        }
+    }
+}
+
 @Preview(name = "버튼 확인 창")
 @Composable
 private fun ButtonDialogPreview() {

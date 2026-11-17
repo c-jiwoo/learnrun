@@ -19,6 +19,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import com.learnrun.core.designsystem.component.LearnRunButtonDialog
+import com.learnrun.core.designsystem.component.LearnRunEndConfirmButtons
 import com.learnrun.core.designsystem.component.LearnRunPrimaryButton
 import com.learnrun.core.designsystem.component.LearnRunTag
 import com.learnrun.core.designsystem.component.LearnRunTagTone
@@ -37,6 +38,7 @@ object AssessmentHudTestTags {
     const val STOP = "assessment_hud_stop"
     const val STOPPED = "assessment_hud_stopped"
     const val STOP_CONFIRM = "assessment_hud_stop_confirm"
+    const val STOP_CONFIRM_END = "assessment_hud_stop_confirm_end"
 }
 
 /**
@@ -105,7 +107,8 @@ fun AssessmentHud(
         )
         if (confirmStop) {
             val shortByMs = state.movingShortByMs
-            // 버튼은 "더 이상 못 뛰겠어요"와 같은 감싼 버튼이다. 계속 달리기가 주 버튼이고 뒤로가기·바깥 탭도 계속 달리기다.
+            // 버튼은 러닝 목표 전 종료 확인과 같은 한 쌍이다(2026-11-16 사용자 후속 의견). 계속 달리기가 주 키이고 끝내기는 길게 누른다.
+            // 뒤로가기·바깥 탭도 계속 달리기다.
             LearnRunButtonDialog(
                 title = stringResource(R.string.assessment_hud_stop_confirm_title),
                 message =
@@ -114,15 +117,20 @@ fun AssessmentHud(
                     } else {
                         stringResource(R.string.assessment_hud_stop_confirm_distance, AssessmentRules.MIN_DISTANCE_METERS.toInt())
                     },
-                primaryText = stringResource(R.string.assessment_hud_stop_confirm_continue),
-                onPrimary = { confirmStop = false },
-                secondaryText = stringResource(R.string.assessment_hud_stop_confirm_end),
-                onSecondary = {
-                    confirmStop = false
-                    onStop()
-                },
+                onDismissRequest = { confirmStop = false },
                 modifier = Modifier.testTag(AssessmentHudTestTags.STOP_CONFIRM),
-            )
+            ) {
+                LearnRunEndConfirmButtons(
+                    continueText = stringResource(R.string.assessment_hud_stop_confirm_continue),
+                    endText = stringResource(R.string.assessment_hud_stop_confirm_end),
+                    onContinue = { confirmStop = false },
+                    onEnd = {
+                        confirmStop = false
+                        onStop()
+                    },
+                    endModifier = Modifier.testTag(AssessmentHudTestTags.STOP_CONFIRM_END),
+                )
+            }
         }
     }
 }

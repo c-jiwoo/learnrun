@@ -7,20 +7,17 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.testTag
@@ -31,8 +28,7 @@ import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.withStyle
 import com.learnrun.core.designsystem.component.LearnRunCard
-import com.learnrun.core.designsystem.component.LearnRunHoldKeycapButton
-import com.learnrun.core.designsystem.component.LearnRunHoldStyle
+import com.learnrun.core.designsystem.component.LearnRunEndConfirmButtons
 import com.learnrun.core.designsystem.component.LearnRunIconBadge
 import com.learnrun.core.designsystem.component.LearnRunInlineNote
 import com.learnrun.core.designsystem.component.LearnRunKeycapButton
@@ -42,7 +38,6 @@ import com.learnrun.core.designsystem.component.LearnRunNoticeCard
 import com.learnrun.core.designsystem.component.LearnRunProgressBar
 import com.learnrun.core.designsystem.component.LearnRunProgressTone
 import com.learnrun.core.designsystem.component.LearnRunRoundIconButton
-import com.learnrun.core.designsystem.component.LearnRunRunPill
 import com.learnrun.core.designsystem.component.LearnRunStatTile
 import com.learnrun.core.designsystem.component.RunMap
 import com.learnrun.core.designsystem.component.RunMapDefaults
@@ -50,7 +45,6 @@ import com.learnrun.core.designsystem.component.RunMapDot
 import com.learnrun.core.designsystem.component.RunMapRoute
 import com.learnrun.core.designsystem.component.RunMapTagPlacement
 import com.learnrun.core.designsystem.component.RunNoteTone
-import com.learnrun.core.designsystem.component.RunPillTone
 import com.learnrun.core.designsystem.component.enterUp
 import com.learnrun.core.designsystem.theme.LearnRunTheme
 import com.learnrun.core.domain.assessment.AssessmentRules
@@ -72,7 +66,11 @@ import com.learnrun.core.designsystem.R as DesignR
 
 // 달리기 화면의 상태별 카드: 일시정지, 목표 도달, 목표 전 종료 확인, 위치 끊김, 펼친 지도.
 
-/** 멈춘 동안 첫 카드. 멈춘 종류 태그, 멈춘 지 지난 시간, 이번 연속 구간에서 이어 달린 시간. */
+/**
+ * 멈춘 동안 첫 카드. 멈춘 지 지난 시간, 이번 연속 구간에서 이어 달린 시간.
+ * 제목 "잠깐 멈췄어요"와 같은 말이라 "직접 일시정지" 태그는 두지 않는다(2026-11-16). 태그가 빠진 윗줄에 "멈춘 지"만 혼자 남지 않게
+ * 제목 줄 오른쪽에 함께 둔다.
+ */
 @Composable
 internal fun PausedCard(
     snapshot: RunSessionSnapshot,
@@ -83,13 +81,12 @@ internal fun PausedCard(
     val spacing = LearnRunTheme.spacing
     LearnRunCard(modifier = Modifier.fillMaxWidth().testTag(RunScreenTags.PAUSED_CARD), contentPadding = runCardPadding()) {
         Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            LearnRunRunPill(
-                text = stringResource(R.string.run_paused_manual),
-                tone = RunPillTone.NEUTRAL,
-                icon = DesignR.drawable.ic_lucide_pause,
-                modifier = Modifier.testTag(RunScreenTags.STATUS),
+            Text(
+                text = stringResource(R.string.run_paused_manual_title),
+                color = colors.textPrimary,
+                style = typography.headlineLarge,
+                modifier = Modifier.weight(1f),
             )
-            Spacer(Modifier.weight(1f))
             Text(text = stringResource(R.string.run_paused_for), color = colors.textSecondary, style = typography.caption)
             Text(
                 text = clock(snapshot.pausedForMs),
@@ -98,12 +95,6 @@ internal fun PausedCard(
                 modifier = Modifier.padding(start = spacing.xxs),
             )
         }
-        Text(
-            text = stringResource(R.string.run_paused_manual_title),
-            color = colors.textPrimary,
-            style = typography.headlineLarge,
-            modifier = Modifier.padding(top = spacing.md),
-        )
         if (streak != null) {
             Row(modifier = Modifier.fillMaxWidth().padding(top = spacing.sm), verticalAlignment = Alignment.Bottom) {
                 NumberText(
@@ -113,7 +104,12 @@ internal fun PausedCard(
                     modifier = Modifier.weight(1f).testTag(RunScreenTags.REMAINING),
                 )
                 Text(
-                    text = stringResource(R.string.run_streak_label, streak.segment),
+                    text =
+                        if (snapshot.journeyKind == JourneyKind.EXTEND) {
+                            stringResource(R.string.run_streak_label_extend)
+                        } else {
+                            stringResource(R.string.run_streak_label, streak.segment)
+                        },
                     color = colors.textSecondary,
                     style = typography.labelSmall,
                 )
@@ -143,42 +139,37 @@ internal fun PausedCard(
 }
 
 /**
- * 일시정지한 동안의 노란 안내(006 FR-040·FR-044, 2026-11-12).
- * 늘리기·줄이기는 다시 달리면 이어 간다고 알리고, 버티기는 자동 종료까지 남은 초를 보여 준다.
+ * 일시정지한 동안의 노란 안내(006 FR-040·FR-044, 2026-11-16).
+ * 위 카드 제목 "잠깐 멈췄어요"와 겹치는 제목은 두지 않는다. 줄이기는 다시 달리면 이어 간다고 알리고, 늘리기는 채울 시간만 알린다.
+ * 버티기는 자동 종료까지 남은 초만 보여 준다. 30초 안에 다시 달리면 이어 세므로(FR-044) "한 번에 이어 달려야" 규칙은 여기 붙이지 않는다.
  * 여정 종류가 없는 이전 시작 조건만 다시 달리면 새 구간이라고 알린다.
  */
 @Composable
 internal fun PausedNotice(
     snapshot: RunSessionSnapshot,
     streak: Streak?,
-    values: RunExtras,
 ) {
-    val next = values.streakSegment + 1
-    val restSeconds = restSeconds(snapshot)
-    val body =
-        listOfNotNull(
-            when (snapshot.journeyKind) {
-                JourneyKind.REDUCE, JourneyKind.EXTEND -> stringResource(R.string.run_paused_resume_notice)
-                JourneyKind.HOLD -> stringResource(R.string.run_paused_rest_notice)
-                null -> stringResource(R.string.run_paused_manual_notice, next)
-            },
-            journeyRule(snapshot, streak),
-        ).joinToString(" ")
-    val title =
+    val lines: List<String> =
         when (snapshot.journeyKind) {
-            JourneyKind.REDUCE, JourneyKind.EXTEND -> {
-                stringResource(R.string.run_paused_resume_title)
+            JourneyKind.REDUCE -> {
+                listOfNotNull(stringResource(R.string.run_paused_resume_notice), journeyRule(snapshot, streak))
+            }
+
+            JourneyKind.EXTEND -> {
+                listOfNotNull(journeyRule(snapshot, streak))
             }
 
             JourneyKind.HOLD -> {
-                restSeconds?.let { stringResource(R.string.run_paused_rest_title, it) }
-                    ?: stringResource(R.string.run_paused_resume_title)
+                listOfNotNull(restSeconds(snapshot)?.let { stringResource(R.string.run_paused_rest_title, it) })
             }
 
             null -> {
-                stringResource(R.string.run_paused_notice_title)
+                listOfNotNull(stringResource(R.string.run_paused_notice_title), journeyRule(snapshot, streak))
             }
         }
+    // 첫 줄을 제목으로, 남은 규칙 문장을 본문으로 둔다. 한 줄뿐이면 본문 없이 제목만 보인다.
+    val title = lines.firstOrNull() ?: return
+    val body = lines.drop(1).joinToString(" ").ifEmpty { null }
     LearnRunNoticeCard(
         // 아래 지표 카드와 한 묶음으로 보이지 않게 조금 더 띄운다.
         modifier = Modifier.padding(bottom = LearnRunTheme.spacing.xl),
@@ -209,24 +200,6 @@ private fun streakRule(
         else -> null
     }
 }
-
-/** 기록이 이어지고 있음을 알리는 초록 점. */
-@Composable
-private fun LiveDot() {
-    val colors = LearnRunTheme.colors
-    val halo = LearnRunTheme.spacing.xxs
-    Box(
-        Modifier
-            .padding(halo)
-            .size(LearnRunTheme.sizes.statusDot)
-            .drawBehind {
-                drawCircle(colors.success.copy(alpha = LIVE_HALO_ALPHA), radius = size.minDimension / 2 + halo.toPx())
-                drawCircle(colors.success)
-            },
-    )
-}
-
-private const val LIVE_HALO_ALPHA = 0.18f
 
 /** 아래 버튼 둘을 담는 자리. 조작 독 대신 화면 아래에 둔다. */
 @Composable
@@ -298,7 +271,7 @@ private fun journeyRule(
     }
 }
 
-/** 목표 전에 종료를 길게 눌렀을 때 한 번 더 묻는 카드. 확인하는 동안에도 기록은 이어진다. */
+/** 목표 전에 종료를 길게 눌렀을 때 한 번 더 묻는 카드. 확인하는 동안에도 기록은 이어지지만 화면에 따로 쓰지 않는다(2026-11-16). */
 @Composable
 internal fun EndConfirmCard(
     snapshot: RunSessionSnapshot,
@@ -427,18 +400,6 @@ internal fun EndConfirmCard(
                 )
             }
         }
-        Row(
-            modifier = Modifier.padding(top = spacing.sm),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(spacing.sm),
-        ) {
-            LiveDot()
-            Text(
-                text = stringResource(if (assessment) R.string.run_end_status_assessment else R.string.run_end_status),
-                color = colors.textSecondary,
-                style = typography.caption,
-            )
-        }
     }
 }
 
@@ -448,18 +409,15 @@ internal fun EndConfirmActions(
     onFinish: () -> Unit,
     modifier: Modifier,
 ) {
+    // 측정 10분·300m 전 확인 창과 같은 버튼 한 쌍을 쓴다(2026-11-16 사용자 후속 의견).
     BottomActions(modifier) {
-        LearnRunKeycapButton(
-            text = stringResource(R.string.run_continue),
-            onClick = onContinue,
-            modifier = Modifier.testTag(RunScreenTags.END_CONTINUE),
-        )
-        LearnRunHoldKeycapButton(
-            text = stringResource(R.string.run_end_hold),
-            holdMillis = TrackingTokens.FINISH_HOLD_MS,
-            onHoldComplete = onFinish,
-            style = LearnRunHoldStyle.CAUTION,
-            modifier = Modifier.testTag(RunScreenTags.END_HOLD),
+        LearnRunEndConfirmButtons(
+            continueText = stringResource(R.string.run_continue),
+            endText = stringResource(R.string.run_end_hold),
+            onContinue = onContinue,
+            onEnd = onFinish,
+            continueModifier = Modifier.testTag(RunScreenTags.END_CONTINUE),
+            endModifier = Modifier.testTag(RunScreenTags.END_HOLD),
         )
     }
 }
@@ -500,7 +458,7 @@ internal fun LocationLostCard(
         }
         if (streak != null && streak.bestMs < streak.goalMs) {
             LearnRunInlineNote(
-                text = stringResource(R.string.run_lost_note, clock(streak.bestMs), minutes(streak.goalMs)),
+                text = stringResource(R.string.run_lost_note, minutes(streak.goalMs)),
                 tone = RunNoteTone.WARNING,
                 modifier = Modifier.padding(top = spacing.md),
             )
@@ -682,7 +640,7 @@ private const val LOCATE_EMPHASIS_MS = 1_500L
 
 /** 7분 30초, 2분, 45초. */
 @Composable
-private fun durationText(ms: Long): String {
+internal fun durationText(ms: Long): String {
     val total = (ms.coerceAtLeast(0) / 1_000).toInt()
     val m = total / 60
     val s = total % 60

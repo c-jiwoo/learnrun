@@ -44,12 +44,13 @@ class StageSheetChallengeTest {
         show(stage = 8, onStartRun = { defaultStarts++ }, onStartChallenge = { starts += it })
 
         composeRule.onNodeWithTag("stage_next_kind").assertTextContains("기록 도전", substring = true)
-        composeRule.onNodeWithTag("stage_sheet_locked").assertIsDisplayed()
+        // 건너뛰는 단계도 "잠김" 알약은 두지 않는다(2026-11-16).
+        composeRule.onNodeWithTag("stage_sheet_locked").assertDoesNotExist()
         composeRule.onNodeWithTag("stage_selection_goal").assertTextContains("27", substring = true)
         // 목표 아래 페이스와 아래 목표 줄(T174)의 목표 페이스에 같은 범위가 보인다.
         composeRule.onAllNodesWithText("7'10\"", substring = true).onFirst().assertIsDisplayed()
         composeRule.onNodeWithTag("stage_selection_pace").assertTextContains("7'10\"", substring = true)
-        composeRule.onNodeWithText("통과하면 스테이지 8까지 한 번에 열려요", substring = true).assertIsDisplayed()
+        composeRule.onNodeWithText("통과하면 스테이지 8까지 한 번에 올라가요").assertIsDisplayed()
         composeRule.onNodeWithTag("stage_start_run").assertTextContains("기록 도전 준비").performClick()
 
         composeRule.runOnIdle {

@@ -9,6 +9,7 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performTouchInput
 import com.learnrun.core.designsystem.theme.LearnRunTheme
 import com.learnrun.core.domain.assessment.model.AssessmentHudState
 import com.learnrun.core.domain.model.RunMode
@@ -97,7 +98,7 @@ class AssessmentRunSlotTest {
     fun `측정 HUD가 갱신되고 한 번 눌러 종료하며 종료 처리 중에는 다시 요청하지 않는다`() {
         show(snapshot)
         compose.onNodeWithTag(AssessmentHudTestTags.HUD).assertExists()
-        compose.onNodeWithText("안전 상한까지 89분", substring = true).assertIsDisplayed()
+        compose.onNodeWithText("안전 상한까지 89분", substring = true).performScrollTo().assertIsDisplayed()
         compose.onNodeWithTag(RunScreenTags.FINISH).assertDoesNotExist()
         compose.runOnIdle {
             state =
@@ -117,7 +118,9 @@ class AssessmentRunSlotTest {
         // 이동 10분 전이라 확인 창을 거쳐 끝낸다(S15P31E104-575).
         compose.onNodeWithTag(AssessmentHudTestTags.STOP).performScrollTo().performClick()
         assertEquals(0, finishes)
-        compose.onNodeWithText("끝내기").performClick()
+        // 끝내기는 길게 눌러야 한다(2026-11-16, 러닝 목표 전 종료 확인과 같은 버튼).
+        compose.onNodeWithTag(AssessmentHudTestTags.STOP_CONFIRM_END).performTouchInput { down(center) }
+        compose.mainClock.advanceTimeBy(1_600)
         assertEquals(1, finishes)
         compose.runOnIdle { state = RunUiState(snapshot = snapshot.copy(state = RunSessionState.FINISHING)) }
         compose.onNodeWithTag(AssessmentHudTestTags.STOP).performScrollTo().performClick()

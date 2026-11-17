@@ -44,4 +44,37 @@ class StageHomeCardToggleTest {
         composeRule.onNodeWithTag("stage_home_card").assertExists()
         composeRule.onNodeWithTag("stage_home_card_toggle").assertDoesNotExist()
     }
+
+    // S15P31E104-663: 접기·펴기는 한 번에 바뀌지 않고 애니메이션으로 이어진다. 다 바뀐 뒤에는 섬 노드를 그대로 누를 수 있다.
+    @Test
+    fun `안내를 접는 동안 카드가 바로 사라지지 않고 다 접힌 뒤 섬을 누를 수 있다`() {
+        composeRule.setContent {
+            LearnRunTheme(darkTheme = false) {
+                LearnRunNavHost(
+                    hasValidMeasurement = false,
+                    todayRunPlanReader = FakeTodayRunPlanReader(readyStagePlan(completedRuns = 0, current = 1)),
+                    navController = rememberNavController(),
+                )
+            }
+        }
+        composeRule.waitForIdle()
+        composeRule.mainClock.autoAdvance = false
+        composeRule.onNodeWithContentDescription("안내 접기").performClick()
+        composeRule.mainClock.advanceTimeByFrame()
+        composeRule.mainClock.advanceTimeByFrame()
+        composeRule.onNodeWithTag("stage_home_card").assertExists()
+
+        composeRule.mainClock.advanceTimeBy(FOLD_SETTLE_MILLIS)
+        composeRule.mainClock.autoAdvance = true
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("stage_home_card").assertDoesNotExist()
+        composeRule.onNodeWithTag("stage_node_current").performClick()
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("stage_start_run").assertExists()
+    }
+
+    private companion object {
+        // 카드 접기(exit)와 섬 옮기기(enter)가 다 끝나고 이름표가 다시 떠오를 만큼
+        const val FOLD_SETTLE_MILLIS = 2_000L
+    }
 }

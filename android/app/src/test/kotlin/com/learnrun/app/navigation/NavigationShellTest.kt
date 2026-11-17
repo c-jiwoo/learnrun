@@ -19,6 +19,7 @@ import com.learnrun.app.settings.PrivacyPolicyTestTags
 import com.learnrun.app.settings.SettingsItem
 import com.learnrun.app.settings.SettingsTestTags
 import com.learnrun.core.designsystem.theme.LearnRunTheme
+import com.learnrun.feature.assessment.AssessmentRoutes
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Rule
@@ -52,6 +53,13 @@ class NavigationShellTest {
     }
 
     private fun tabLabels(): List<String> = textsOf(NavigationTestTags.BOTTOM_TAB)
+
+    // S15P31E104-634: 첫 여정·새 여정 제안 화면은 측정 결과 흐름이라 하단 탭을 숨긴다. 탭이 "여정 시작" 키를 가렸다.
+    @Test
+    fun `첫 여정 화면은 측정 결과처럼 하단 탭을 숨긴다`() {
+        assertTrue(LearnRunRoutes.hidesBottomBar(AssessmentRoutes.RESULT))
+        assertTrue(LearnRunRoutes.hidesBottomBar(AssessmentRoutes.RECOMMEND))
+    }
 
     private fun settingsGroupTitles(): List<String> = textsOf(SettingsTestTags.GROUP_HEADER)
 

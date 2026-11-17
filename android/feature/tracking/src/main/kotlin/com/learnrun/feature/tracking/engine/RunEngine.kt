@@ -150,6 +150,9 @@ class RunEngine(
     private val restLimit = HoldRestLimit.forRun(tracker, config)
     private var restSince: Instant? = null
 
+    // 쉬는 시간 제한으로 끝났는지. 3분 미만이라 저장하지 않았을 때 홈 안내를 "30초 넘게 멈춰 끝났어요"로 고른다.
+    private var restTimedOut = false
+
     // 멈춤 후보의 거리는 완료·최장값·체크포인트에 넣기 전에 이동 여부를 확인한다.
     private data class PendingDistance(
         val atNanos: Long,
@@ -695,6 +698,7 @@ class RunEngine(
                     ),
                 )
                 pendingFinish = if (state == RunSessionState.PAUSED) FinishReason.PAUSE_TIMEOUT else FinishReason.STOP
+                restTimedOut = true
             }
         }
         onRestAlert(alert)
@@ -854,7 +858,7 @@ class RunEngine(
                 // 시작 실패는 시작한 쪽이 실패로 받는다. 결과 화면으로 보내지 않는다.
                 if (reason != FinishReason.START_FAILED) {
                     if (discardIfTooShort(tracking)) {
-                        holder.markDiscarded(context.runId)
+                        holder.markDiscarded(context.runId, restTimeout = restTimedOut)
                     } else {
                         holder.markFinished(context.runId, context.kind)
                     }

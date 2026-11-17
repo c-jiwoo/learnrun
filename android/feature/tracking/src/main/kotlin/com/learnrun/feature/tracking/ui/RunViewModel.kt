@@ -117,6 +117,9 @@ class RunViewModel
 
         fun onFinishedShown(runId: RunId) = reader.consumeFinished(runId)
 
+        /** 버티기 쉬는 시간 제한(30초)으로 끝나 저장하지 않은 run이면 true다. [onDiscardedShown] 전에 읽는다. */
+        fun isRestTimeoutDiscard(runId: RunId): Boolean = reader.isRestTimeoutDiscard(runId)
+
         fun onDiscardedShown(runId: RunId) = reader.consumeDiscarded(runId)
 
         /** 카카오맵 오류. 이번 run이 끝날 때까지 지도 자리를 대체 화면으로 그린다. 기록·코칭은 그대로다. */

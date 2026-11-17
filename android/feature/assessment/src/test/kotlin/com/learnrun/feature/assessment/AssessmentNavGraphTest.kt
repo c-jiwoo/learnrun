@@ -106,7 +106,7 @@ class AssessmentNavGraphTest {
 
         composeRule.onNodeWithText("적당해요", substring = true).performScrollTo().performClick()
         composeRule.onNodeWithTag(AssessmentResultTestTags.NEXT).performScrollTo().performClick()
-        composeRule.onNodeWithText("지금은 7단계 수준이에요").assertIsDisplayed()
+        composeRule.onNodeWithText("지금은 스테이지 7 수준이에요").assertIsDisplayed()
         composeRule.onNodeWithTag(ReassessmentLevelTestTags.CONFIRM).performClick()
         composeRule.waitForIdle()
 

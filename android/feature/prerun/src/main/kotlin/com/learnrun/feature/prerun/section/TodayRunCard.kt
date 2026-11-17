@@ -14,7 +14,7 @@ import com.learnrun.core.domain.prerun.model.PreRunState
 import com.learnrun.feature.prerun.R
 
 /**
- * "스테이지 정보" 카드. 스테이지·목표 줄(app이 넣는 slot, 004가 확정한 목표·목표 페이스 포함)을 담는다. 재측정 교체 예약 안내는 004 2.0.0에서 없앴다.
+ * "오늘 목표" 카드(2026-11-16, 옛 "스테이지 정보"). 스테이지·목표 줄(app이 넣는 slot, 004가 확정한 목표·목표 페이스 포함)을 담는다. 재측정 교체 예약 안내는 004 2.0.0에서 없앴다.
  * 단계는 [PreRunHeader]가 맨 위에 보여 준다. 이번 주 회차 줄은 2026-11-06에 뺐다.
  */
 @Composable

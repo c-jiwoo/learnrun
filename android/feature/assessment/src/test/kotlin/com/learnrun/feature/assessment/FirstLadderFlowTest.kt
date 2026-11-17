@@ -64,7 +64,11 @@ class FirstLadderFlowTest {
         composeRule.onNodeWithText("버틴 시간").assertIsDisplayed()
         composeRule.onNodeWithText("20:00").assertIsDisplayed()
         composeRule.onNodeWithText("2.86").assertIsDisplayed()
-        composeRule.onNodeWithText("20분 동안 쉬지 않고 달렸어요").assertIsDisplayed()
+        // 제목은 "실력 측정을 마쳤어요" 하나이고 "실력 측정 완료" 알약과 체감 강도 설명은 두지 않는다(2026-11-16).
+        composeRule.onNodeWithText("실력 측정을 마쳤어요").assertIsDisplayed()
+        composeRule.onNodeWithText("실력 측정 완료").assertDoesNotExist()
+        composeRule.onNodeWithText("얼마나 힘들었나요?").performScrollTo().assertIsDisplayed()
+        composeRule.onNodeWithText("체감 강도를 골라야", substring = true).assertDoesNotExist()
         composeRule.onNodeWithText("7'00\"").assertIsDisplayed()
         listOf("거뜬해요", "괜찮아요", "적당해요", "힘들어요", "한계예요").forEach {
             composeRule.onNodeWithText(it, substring = true).performScrollTo().assertIsDisplayed()
@@ -140,7 +144,8 @@ class FirstLadderFlowTest {
         assertEquals(1, retried)
     }
 
-    // T096: 체감 강도 뒤 첫 여정 화면은 1단계 목표·이유·페이스와 "시작" 하나만 준다. "조금 쉽게"와 확인 화면은 없다(US2 AS2·AS8).
+    // T096: 체감 강도 뒤 첫 여정 화면은 스테이지 1 목표·페이스와 "여정 시작" 하나만 준다. "조금 쉽게"와 확인 화면은 없다(US2 AS2·AS8).
+    // 2026-11-16: 카드 머리는 "추천 시작 스테이지"만, 추천 이유 한 줄과 가운데 페이스·"여기서 시작해요"는 두지 않는다.
     @Test
     fun recommendShowsFirstGoalReasonAndPaceAndOnlyStart() {
         var started = 0
@@ -160,12 +165,16 @@ class FirstLadderFlowTest {
             )
         composeRule.setContent { LearnRunTheme(darkTheme = false) { LadderRecommendScreen(state = state, onStart = { started++ }) } }
 
-        composeRule.onNodeWithText("추천 시작 스테이지 · 버티기 여정").performScrollTo().assertIsDisplayed()
+        composeRule.onNodeWithText("추천 시작 스테이지").performScrollTo().assertIsDisplayed()
+        composeRule.onNodeWithText("버티기 여정", substring = true).assertDoesNotExist()
+        composeRule.onNodeWithText("여기서 시작해요").assertDoesNotExist()
         composeRule.onNodeWithText("스테이지 1 · 쉬지 않고 9분").performScrollTo().assertIsDisplayed()
         // 30단계로 최종 목표에 닿으면 중간 목표 선택은 보이지 않는다.
         composeRule.onNodeWithTag(LadderRecommendTestTags.INTERMEDIATE).assertDoesNotExist()
-        composeRule.onNodeWithText("10분을 쉬지 않고 달렸으니 9분부터 늘려 가요").performScrollTo().assertIsDisplayed()
+        composeRule.onNodeWithText("10분을 쉬지 않고 달렸으니 9분부터 늘려 가요").assertDoesNotExist()
         composeRule.onNodeWithText("6'45\" ~ 7'15\"", substring = true).performScrollTo().assertIsDisplayed()
+        composeRule.onNodeWithText("가운데", substring = true).assertDoesNotExist()
+        composeRule.onNodeWithText("여정 시작").performScrollTo().assertIsDisplayed()
         composeRule.onNodeWithText("조금 쉽게", substring = true).assertDoesNotExist()
         composeRule.onNodeWithTag(LadderRecommendTestTags.START).performScrollTo().performClick()
 
@@ -199,7 +208,7 @@ class FirstLadderFlowTest {
         }
 
         composeRule.onNodeWithText("이번 여정의 중간 목표").performScrollTo().assertIsDisplayed()
-        composeRule.onNodeWithText("최종 목표 쉬지 않고 30분까지", substring = true).performScrollTo().assertIsDisplayed()
+        composeRule.onNodeWithText("최종 목표 쉬지 않고 30분은 이번 여정에서 닿기 어려워요").performScrollTo().assertIsDisplayed()
         composeRule.onNodeWithTag(LadderRecommendTestTags.intermediateOption(1)).performScrollTo().assertIsSelected()
         composeRule.onNodeWithTag(LadderRecommendTestTags.intermediateOption(0)).performScrollTo().assertIsNotSelected()
         composeRule.onNodeWithText("쉬지 않고 5분").performScrollTo().performClick()
@@ -207,13 +216,14 @@ class FirstLadderFlowTest {
         assertEquals(five, picked)
     }
 
-    // S15P31E104-614: 넣은 최종 목표가 1단계보다 쉬워 바꿨으면 조절기 위 경고 자리에 이유를 한 줄로 보인다.
+    // S15P31E104-614: 넣은 최종 목표가 스테이지 1보다 쉬워 바꿨으면 조절기 위 경고 자리에 이유를 한 줄로 보인다.
+    // 2026-11-16부터 바꾼 값은 조절기가 보여 문장에는 쓰지 않는다.
     @Test
     fun recommendShowsEasierNoticeWhenFinalGoalIsEasierThanFirstStage() {
         val extend = { meters: Double -> Goal(Axis.DURATION, durationMs = 20 * 60_000L, distanceMeters = meters) }
         setJourneyGoal(JourneyKind.EXTEND, first = extend(1_800.0), final = extend(1_500.0), candidate = extend(2_300.0), easier = true)
 
-        composeRule.onNodeWithText("1단계보다 쉬워서 2.3km로 맞췄어요").performScrollTo().assertIsDisplayed()
+        composeRule.onNodeWithText("넣은 목표가 스테이지 1보다 쉬워서 바꿨어요").performScrollTo().assertIsDisplayed()
         composeRule.onNodeWithText("닿기 어려워요", substring = true).assertDoesNotExist()
     }
 
@@ -222,7 +232,7 @@ class FirstLadderFlowTest {
         val reduce = { minutes: Long -> Goal(Axis.DISTANCE, distanceMeters = 5_000.0, targetTimeMs = minutes * 60_000L) }
         setJourneyGoal(JourneyKind.REDUCE, first = reduce(30), final = reduce(32), candidate = reduce(27), easier = true)
 
-        composeRule.onNodeWithText("1단계보다 쉬워서 27분으로 맞췄어요").performScrollTo().assertIsDisplayed()
+        composeRule.onNodeWithText("넣은 목표가 스테이지 1보다 쉬워서 바꿨어요").performScrollTo().assertIsDisplayed()
     }
 
     @Test
@@ -231,7 +241,7 @@ class FirstLadderFlowTest {
         setJourneyGoal(JourneyKind.EXTEND, first = extend(1_800.0), final = extend(2_300.0), candidate = extend(2_300.0), easier = false)
 
         composeRule.onNodeWithTag(LadderRecommendTestTags.INTERMEDIATE).performScrollTo().assertIsDisplayed()
-        composeRule.onNodeWithText("1단계보다 쉬워서", substring = true).assertDoesNotExist()
+        composeRule.onNodeWithText("보다 쉬워서", substring = true).assertDoesNotExist()
     }
 
     private fun setJourneyGoal(

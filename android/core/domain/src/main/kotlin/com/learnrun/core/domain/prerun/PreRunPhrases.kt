@@ -27,17 +27,17 @@ object PreRunPhrases : PhraseSource {
     val SCREEN: Map<String, String> =
         linkedMapOf(
             PAIN_NOTICE to "아픈 데가 있으면 오늘은 가볍게 가요. 심해지면 멈추고 쉬어요",
-            STRONG_WIND_NOTICE to "오늘은 바람이 강해요, 맞바람 구간은 편하게 가요",
+            STRONG_WIND_NOTICE to "맞바람 구간은 편하게 달려요",
             GPS_JUMP_NOTICE to "바로 출발하면 첫 100~200m 기록이 튈 수 있어요",
             GPS_SEARCHING to "위치를 잡는 중이에요. 잡히면 시작할 수 있어요",
             GPS_READY to "위치를 잡았어요",
             GPS_SLOW to "위치가 잘 안 잡혀요. 건물이나 나무가 없는 탁 트인 곳으로 옮겨 보세요",
             WATCH_PERMISSION_LOCK to "워치에서 측정 권한을 허용해 주세요",
             WATCH_DISCONNECTED_LOCK to "워치 연결이 끊겼어요",
-            CADENCE_POSITION_NOTICE to "두는 곳에 따라 케이던스 값이 달라져요",
+            CADENCE_POSITION_NOTICE to "두는 곳에 따라 케이던스가 달라져요",
             WATCH_START_WAIT to "워치 연결을 확인하고 있어요",
             WEATHER_UNAVAILABLE to "날씨를 못 가져왔어요",
-            WEATHER_OFFLINE to "인터넷에 연결되면 날씨를 보여 드려요",
+            WEATHER_OFFLINE to "인터넷에 연결되면 날씨를 보여 줘요",
         )
 
     fun text(phraseKey: String): String = SCREEN.getValue(phraseKey)

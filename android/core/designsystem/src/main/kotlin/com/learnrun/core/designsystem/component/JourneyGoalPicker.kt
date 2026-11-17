@@ -89,19 +89,17 @@ data class JourneyGoalDirectInput(
     val errorText: String? = null,
 )
 
-/** 조절기 시작 값 표시. 넣은 목표가 닿으면 [MY_GOAL], 아니면 늘리기 [FARTHEST]·줄이기 [FASTEST]다. */
+/** 조절기 시작 값 표시. 넣은 목표가 닿을 때만 [MY_GOAL]을 둔다. "가장 먼 거리"·"가장 빠른 기록"은 2026-11-16에 없앴다. */
 enum class JourneyGoalStepTag(
     @param:StringRes val text: Int,
 ) {
     MY_GOAL(R.string.journey_goal_step_tag_my_goal),
-    FARTHEST(R.string.journey_goal_step_tag_farthest),
-    FASTEST(R.string.journey_goal_step_tag_fastest),
 }
 
 /**
  * 늘리기·줄이기 여정 목표 +/− 조절기(004 FR-010, 2026-11-10). 후보·직접 입력 대신 쓴다.
  * [value]는 큰 글 값("6.5km", "23분"), [prefix]는 그 위 작은 글("30분 동안", "5km를")이다.
- * [easyEnd]·[hardEnd]는 양 끝 값 글이고, [tag]는 [showTag]일 때만 두 끝 값 사이에 보인다(숨겨도 자리는 남겨 높이가 바뀌지 않는다).
+ * [easyEnd]·[hardEnd]는 양 끝 값 글이고, [tag]는 있고 [showTag]일 때만 두 끝 값 사이에 보인다(숨겨도 자리는 남겨 높이가 바뀌지 않는다).
  * −는 [onEasier](한 칸 쉽게), +는 [onHarder](한 칸 어렵게)이고 끝에 닿은 쪽은 끈다.
  * [testTagPrefix]가 있으면 `_minus`·`_value`·`_plus`·`_tag`를 붙인 test tag를 단다.
  */
@@ -110,7 +108,7 @@ data class JourneyGoalStepper(
     val prefix: String?,
     val easyEnd: String,
     val hardEnd: String,
-    val tag: JourneyGoalStepTag,
+    val tag: JourneyGoalStepTag?,
     val showTag: Boolean,
     val canEasier: Boolean,
     val canHarder: Boolean,
@@ -251,9 +249,11 @@ private fun JourneyGoalStepperCard(stepper: JourneyGoalStepper) {
                     maxLines = 1,
                     modifier = Modifier.weight(1f),
                 )
+                // 표시가 없어도 같은 크기 자리를 남겨 두 끝 값 위치가 그대로다.
+                val shown = stepper.showTag && stepper.tag != null
                 LearnRunTag(
-                    text = stringResource(stepper.tag.text),
-                    modifier = Modifier.alpha(if (stepper.showTag) 1f else 0f).then(if (stepper.showTag) tag("tag") else Modifier),
+                    text = stringResource((stepper.tag ?: JourneyGoalStepTag.MY_GOAL).text),
+                    modifier = Modifier.alpha(if (shown) 1f else 0f).then(if (shown) tag("tag") else Modifier),
                 )
                 Text(
                     text = stringResource(R.string.journey_goal_step_hard_end, stepper.hardEnd),
@@ -270,7 +270,7 @@ private fun JourneyGoalStepperCard(stepper: JourneyGoalStepper) {
 
 private fun previewStepper(
     value: String,
-    tag: JourneyGoalStepTag,
+    tag: JourneyGoalStepTag?,
     showTag: Boolean,
     canEasier: Boolean,
     canHarder: Boolean,
@@ -290,7 +290,7 @@ private fun previewStepper(
     onHarder = {},
 )
 
-@Preview(name = "조절기 · 못 닿음 · 가장 먼 거리")
+@Preview(name = "조절기 · 못 닿음")
 @Composable
 private fun JourneyGoalStepperFarthestPreview() {
     PreviewScreen {
@@ -300,7 +300,7 @@ private fun JourneyGoalStepperFarthestPreview() {
             options = emptyList(),
             selectedIndex = -1,
             onSelect = {},
-            stepper = previewStepper("6.5km", JourneyGoalStepTag.FARTHEST, showTag = true, canEasier = true, canHarder = false),
+            stepper = previewStepper("6.5km", null, showTag = true, canEasier = true, canHarder = false),
         )
     }
 }
@@ -329,12 +329,12 @@ private fun JourneyGoalStepperMovedPreview() {
             options = emptyList(),
             selectedIndex = -1,
             onSelect = {},
-            stepper = previewStepper("5.5km", JourneyGoalStepTag.FARTHEST, showTag = false, canEasier = true, canHarder = true),
+            stepper = previewStepper("5.5km", null, showTag = false, canEasier = true, canHarder = true),
         )
     }
 }
 
-@Preview(name = "조절기 · 줄이기 · 가장 빠른 기록")
+@Preview(name = "조절기 · 줄이기 · 못 닿음")
 @Composable
 private fun JourneyGoalStepperFastestPreview() {
     PreviewScreen {
@@ -346,7 +346,7 @@ private fun JourneyGoalStepperFastestPreview() {
             stepper =
                 previewStepper(
                     "23분",
-                    JourneyGoalStepTag.FASTEST,
+                    null,
                     showTag = true,
                     canEasier = true,
                     canHarder = false,

@@ -123,7 +123,7 @@ sealed interface FeedbackView {
      * @property displayOnResult 서버 보조 지표(생성 지연 15초 이내). 결과 화면 표시 판단에는 쓰지 않는다.
      * @property shownOnResultAt 결과 화면에서 처음 보인 시각. 다시 열면 이 값이 있는 run만 결과 화면에 문장을 보여 준다.
      * @property sections 세 칸 리포트(018 contracts/android-interfaces.md). 문장형 결과면 null이다.
-     * @property placement 첫 측정 배치 요약(018 FR-043). true면 세 칸을 "측정 결과 / 이렇게 정했어요 / 1단계는"으로 읽는다.
+     * @property placement 첫 측정 배치 요약(018 FR-043). true면 세 칸을 "측정 결과 / 이렇게 정했어요 / 이렇게 달려요"로 읽는다.
      */
     data class Ready(
         val sentences: List<String>,

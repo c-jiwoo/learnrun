@@ -398,12 +398,8 @@ private fun pickStepper(
             },
         easyEnd = stepValueText(steps.easiest, reduce),
         hardEnd = stepValueText(steps.hardest, reduce),
-        tag =
-            when {
-                steps.ownGoal -> JourneyGoalStepTag.MY_GOAL
-                reduce -> JourneyGoalStepTag.FASTEST
-                else -> JourneyGoalStepTag.FARTHEST
-            },
+        // 넣은 목표가 닿을 때만 "내 목표" 표시를 둔다(2026-11-16).
+        tag = if (steps.ownGoal) JourneyGoalStepTag.MY_GOAL else null,
         showTag = index == steps.startIndex,
         canEasier = index > 0,
         canHarder = index < steps.values.lastIndex,

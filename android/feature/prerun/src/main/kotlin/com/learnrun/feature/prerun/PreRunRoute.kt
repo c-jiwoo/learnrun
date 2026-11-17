@@ -4,6 +4,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -101,10 +102,24 @@ fun PreRunDestination(
         onWatchSettings = onWatchSettings,
         onRequestWatchPermission = onRequestWatchPermission,
         mapLocation = mapLocation,
+        onStrongWind = viewModel::showWindNotice,
     )
-    if (painNotice) LearnRunAlertDialog("오늘은 가볍게 가요", PreRunPhrases.text(PreRunPhrases.PAIN_NOTICE), "확인", viewModel::dismissPainNotice)
-    // 두 안내가 겹치면 통증 안내를 먼저 보여 준다.
+    val confirm = stringResource(R.string.prerun_notice_confirm)
+    if (painNotice) {
+        LearnRunAlertDialog(
+            stringResource(R.string.prerun_pain_notice_title),
+            PreRunPhrases.text(PreRunPhrases.PAIN_NOTICE),
+            confirm,
+            viewModel::dismissPainNotice,
+        )
+    }
+    // 두 안내가 겹치면 통증 안내를 먼저 보여 준다. 바람 안내는 경고색 바람 칩을 눌렀을 때만 뜬다(2026-11-16).
     if (windNotice && !painNotice) {
-        LearnRunAlertDialog("바람이 강해요", PreRunPhrases.text(PreRunPhrases.STRONG_WIND_NOTICE), "확인", viewModel::dismissWindNotice)
+        LearnRunAlertDialog(
+            stringResource(R.string.prerun_wind_notice_title),
+            PreRunPhrases.text(PreRunPhrases.STRONG_WIND_NOTICE),
+            confirm,
+            viewModel::dismissWindNotice,
+        )
     }
 }
