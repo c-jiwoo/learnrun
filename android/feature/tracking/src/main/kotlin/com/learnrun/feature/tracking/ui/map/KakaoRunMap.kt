@@ -84,6 +84,8 @@ internal fun KakaoRunMap(
         val widthPx = with(density) { maxWidth.roundToPx() }
         val heightPx = with(density) { maxHeight.roundToPx() }
         val padPx = with(density) { KakaoPadding(args.padSide.roundToPx(), args.padTop.roundToPx(), args.padBottom.roundToPx()) }
+        // 지도를 만들 때 이미 따라갈 위치를 알면 처음 카메라를 그 자리에 둔다. SDK 기본 위치(판교)를 그렸다가 옮겨 가지 않는다(S15P31E104-683).
+        val initialCamera = remember { initialFollowCamera(args, centered = padPx.top == padPx.bottom) }
         AndroidView(
             modifier =
                 Modifier.fillMaxSize().mapPauseCover(cover, coverColor).semantics {
@@ -100,6 +102,10 @@ internal fun KakaoRunMap(
                             override fun onMapError(error: Exception) = currentOnMapError()
                         },
                         object : KakaoMapReadyCallback() {
+                            override fun getPosition(): LatLng = initialCamera?.latLng() ?: super.getPosition()
+
+                            override fun getZoomLevel(): Int = if (initialCamera != null) FOLLOW_ZOOM else super.getZoomLevel()
+
                             override fun onMapReady(kakaoMap: KakaoMap) {
                                 kakaoMap.setOnCameraMoveEndListener { movedMap, _, _ ->
                                     // 첫 이동이 끝난 뒤에야 화면 좌표가 새 카메라 기준이라, 가운데 맞춤 보정은 여기서 한다(T072).
@@ -409,6 +415,18 @@ private class KakaoRouteLines {
             }
         }
 }
+
+/**
+ * 지도를 처음 띄울 카메라 중심. 따라가기이고 지금 위치를 이미 알며, 가려지는 위아래 여백이 같아 가운데 맞춤 보정이 필요 없을 때만
+ * 그 위치를 돌려준다. 보정이 필요하면 null이라 지금처럼 띄운 뒤 옮긴다.
+ */
+internal fun initialFollowCamera(
+    args: LiveRouteMapArgs,
+    centered: Boolean,
+): RouteCoordinate? =
+    args.route.current
+        ?.at
+        ?.takeIf { args.mode == LiveRouteCameraMode.FOLLOW && centered }
 
 private fun RouteCoordinate.latLng(): LatLng = LatLng.from(latitude, longitude)
 
