@@ -48,6 +48,7 @@ import com.learnrun.core.fixtures.onboarding.OnboardingFixtures
 import com.learnrun.feature.foundation.account.AccountDemo
 import com.learnrun.feature.foundation.account.AccountViewModel
 import com.learnrun.feature.foundation.account.ProfileScreen
+import com.learnrun.feature.foundation.account.ProfileSheet
 import com.learnrun.feature.foundation.consent.ConsentItemUi
 import com.learnrun.feature.foundation.consent.ConsentMessage
 import com.learnrun.feature.foundation.consent.ConsentSettingsScreen
@@ -108,7 +109,16 @@ internal fun settingsGroup(voiceGuidance: VoiceGuidanceSettings) =
                     states =
                         listOf(
                             account("프로필 (177:2)"),
-                            account("닉네임 길이 오류", nickname = "곰", setup = { saveNickname() }),
+                            account("닉네임 시트", setup = { openProfileSheet(ProfileSheet.NICKNAME) }),
+                            account(
+                                "닉네임 길이 오류",
+                                nickname = "곰",
+                                setup = {
+                                    openProfileSheet(ProfileSheet.NICKNAME)
+                                    saveNickname()
+                                },
+                            ),
+                            account("성별 시트", setup = { openProfileSheet(ProfileSheet.SEX) }),
                             account("로그아웃 시트 (178:2)", setup = { requestLogout() }),
                             account("미반영 기록 시트", pendingCount = 2, setup = { requestLogout() }),
                             account("계정 삭제 1/2 (179:2)", setup = { startDeletion() }),

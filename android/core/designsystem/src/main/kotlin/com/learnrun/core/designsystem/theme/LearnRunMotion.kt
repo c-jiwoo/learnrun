@@ -64,6 +64,8 @@ data class LearnRunMotion(
     val labelEnterScale: Float = 0.9f,
     /** 홈 섬 위 마스코트 스프라이트를 넘기는 속도(초당 프레임). 걷기·달리기·하드 런 모두 같다. */
     val mascotFps: Int = 24,
+    /** 토스트(LearnRunToastHost)가 떠 있다가 저절로 사라지기까지의 시간. */
+    val toastMillis: Int = 2400,
 )
 
 internal val LocalLearnRunMotion = staticCompositionLocalOf { LearnRunMotion() }

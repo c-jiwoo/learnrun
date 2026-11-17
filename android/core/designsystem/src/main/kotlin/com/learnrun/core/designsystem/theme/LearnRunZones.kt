@@ -1,6 +1,7 @@
 package com.learnrun.core.designsystem.theme
 
 import androidx.compose.runtime.Immutable
+import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
@@ -136,3 +137,9 @@ internal val DioramaZones =
     )
 
 internal val LocalLearnRunZones = staticCompositionLocalOf { DioramaZones }
+
+/**
+ * 지형 하늘 위에 바탕 없이 바로 쓰는 글자의 색. 홈이 화면에 보이는 하늘 지형의 [ZonePalette.onSky]를 넣고,
+ * 홈 위 줄처럼 다른 모듈이 그리는 하늘 위 글자가 읽는다. 하늘 밖이면 [Color.Unspecified]다(S15P31E104-673).
+ */
+val LocalSkyContentColor = compositionLocalOf { Color.Unspecified }

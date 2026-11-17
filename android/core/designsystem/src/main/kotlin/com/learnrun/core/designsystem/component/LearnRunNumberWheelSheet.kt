@@ -102,7 +102,7 @@ fun LearnRunNumberWheelSheet(
 
 /**
  * 창 위에 띄우는 [LearnRunNumberWheelSheet]. 스크롤 화면 안이나 대화 창 위처럼 화면 전체 레이어를 둘 수 없는 곳에서 조건문으로 넣고 뺀다.
- * 고르는 동안의 값은 시트 안에만 두고 [onConfirm]으로만 내보낸다. [onClear]가 있으면 확인 아래 "비우기"를 두어 값을 지울 수 있게 한다.
+ * 고르는 동안의 값은 시트 안에만 두고 [onConfirm]으로만 내보낸다. [onClear]가 있으면 확인 아래 "지우기"를 두어 값을 지울 수 있게 한다.
  */
 @Composable
 fun LearnRunNumberWheelModalSheet(
@@ -219,7 +219,7 @@ private fun LearnRunNumberWheelSheetPreview() {
     }
 }
 
-@Preview(name = "숫자 휠 시트 · 키 · 비우기", heightDp = 640)
+@Preview(name = "숫자 휠 시트 · 키 · 지우기", heightDp = 640)
 @Composable
 private fun LearnRunNumberWheelSheetClearPreview() {
     LearnRunTheme {

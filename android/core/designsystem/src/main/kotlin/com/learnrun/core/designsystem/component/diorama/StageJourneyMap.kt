@@ -231,11 +231,12 @@ private fun MapChip(
 ) {
     val colors = LearnRunTheme.colors
     val shape = LearnRunTheme.shapes.segmentOption
+    // 잠긴 단계 면은 반투명이라 우주 하늘 위에서도 4.5:1을 넘도록 글자를 textStrong으로 쓴다(S15P31E104-673).
     val (face, lip, text) =
         when (state) {
             StageNodeState.CURRENT -> Triple(colors.primary.brush(), colors.primaryLip, colors.onAccent)
             StageNodeState.NEXT -> Triple(SolidColor(colors.surface), CHIP_NEXT_LIP, colors.accentText)
-            StageNodeState.LOCKED -> Triple(SolidColor(CHIP_LOCKED_FACE), colors.glassLip, colors.textSecondary)
+            StageNodeState.LOCKED -> Triple(SolidColor(CHIP_LOCKED_FACE), colors.glassLip, colors.textStrong)
             else -> Triple(SolidColor(CHIP_DONE_FACE), colors.glassLip, colors.textStrong)
         }
     Column(

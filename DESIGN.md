@@ -35,7 +35,7 @@
 | `LearnRunCard` | toy 카드 | 있음 |
 | `LearnRunNumberKeys` | 큰 숫자와 짧은 라벨 키 한 줄에서 하나 고르기(기록 상세 체감 강도 1~5) | 있음 |
 | `LearnRunInsetTile` / `LearnRunCardSegment` | 카드 안 옅은 숫자 칸(얇은 lip), 여러 줄을 한 카드처럼 잇는 위·가운데·아래 조각 | 있음 |
-| `LearnRunAiReportPanel` / `LearnRunAiReportSections` | AI가 쓴 글 자리: 옅은 보라 패널(머리 아이콘·제목·안내), 칸 이름 알약이 붙은 흰 조각 쌓기(결과 화면 코치 한마디, 기록 상세 AI 피드백) | 있음 |
+| `LearnRunAiReportPanel` / `LearnRunAiReportSections` | AI가 쓴 글 자리: 옅은 보라 패널(머리 아이콘·제목·안내), 칸 이름 알약이 붙은 흰 조각 쌓기(결과 화면·기록 상세 "AI 코치 한마디"는 안내 줄 없이 쓴다 (2026-11-17 변경, S15P31E104-661)) | 있음 |
 | `LearnRunKeycapButton` | 주요·보조·위험 키캡 | 있음 |
 | `LearnRunControlButton` / `LearnRunControlToggle` / `LearnRunPlayButton` / `LearnRunHoldButton` / `LearnRunControlDock` | 러닝 원형 조작: 기본·음소거·메트로놈 토글·재생/일시정지·길게 눌러 종료, 흰 알약 조작 독 | 있음 |
 | `LearnRunSegmented` | 세그먼트·키 선택 | 있음 |
@@ -44,6 +44,7 @@
 | `LearnRunTag` | 상태 태그 | 있음 |
 | `LearnRunNewBadge` | 아직 열지 않은 항목의 "새" 표시(주간 리포트 목록 "새 리포트"). `LearnRunStatusPill` 주요색 작은 알약, 기존 토큰만 쓴다 | 있음 |
 | `LearnRunSheet` | 하단 시트 | 있음 |
+| `LearnRunToastHost` / `LearnRunToastState` | 화면 아래 가운데에 잠깐 떴다 사라지는 어두운 안내(프로필 저장 결과 등). 상태는 `rememberLearnRunToastState()`로 만든다 | 있음 |
 | `LearnRunTopBar` / `LearnRunRoundIconButton` | 뒤로·제목, 원형 아이콘 키 | 있음 |
 | `LearnRunStepButton` | 면·lip 없이 아이콘만 있는 넘김 키(앨범 이전 달·다음 달). 아이콘 `sizes.icon`·`textSecondary`, 막히면 `textDisabled`, 터치 영역 `touchTarget`. 뒤로 키(흰 원형 키)와 구분하려고 따로 둔다 | 있음 |
 | `LearnRunNavIsland` | 하단 메뉴 아일랜드: 홈·기록·설정 | 있음 |
@@ -253,6 +254,10 @@ LearnRunTheme {
 | 하늘 | #4F9DF2 / #8CC2F7 / #C4E0FB | #DDEEFF | #3D8BF2 | #FFFFFF / #E8F1FC / #EDF4FD / #D2E1F5 | #141A2E |
 | 우주 | #070A22 / #121641 / #161A4A | #22266A | #7C4DFF | #3A3F8F / #8A63FF / #2D3176 / #1E2155 | #FFFFFF |
 
+- `onSky`는 하늘 위에 바탕 없이 바로 쓰는 글자색이다. 홈 위 줄(누적 XP·연속 주)의 숫자와 단위가 이 색을 쓰고, 지금 단계가 아니라 화면에 보이는 하늘의 지형을 따른다. 섬을 끌어 지형 경계를 넘으면 다음 지형 하늘이 절반 넘게 겹친 순간 그 지형 색으로 바꾼다. 홈은 이 색을 `LocalSkyContentColor`로 위 줄 slot에 넣고, 012 위 줄(`HomeEngagementBar`)은 이 값이 있으면 숫자·단위를 그 색으로 쓴다. 글자 뒤에 판을 깔지 않는다(S15P31E104-673).
+- `onSky`는 그 지형 `skyTop`·`skyMiddle`·`skyHorizon` 모두에서 대비 4.5:1 이상이다. 가장 낮은 값은 하늘 `skyTop` 6.1:1, 가장 높은 값은 우주 `skyTop` 19.5:1이다(`LearnRunTokensTest`).
+- 섬 이름표 중 잠긴 단계 면(반투명 흰색 78%)은 하늘이 비치므로 글자를 `textStrong`으로 쓴다. 우주 하늘 위에서 `textSecondary`는 3.8:1, `textStrong`은 5.7:1이다(`IslandLabelContrastTest`). 전체 여정 지도 단계 이름표도 같다.
+
 ## 누적 거리 장면
 
 `LearnRunTheme.distanceScene` 아래 이름이다(`DistanceSceneColors.kt`). 내 기록 > 누적 거리 장면에서만 쓴다.
@@ -439,11 +444,14 @@ LearnRunTheme {
 | `squareKey` | 60 |
 | `selectionBorder` | 2 |
 | `fieldBorder` | 1.5 |
+| `tagBorder` | 1 |
 | `focusRing` | 6 |
 | `iconKey` | 32 |
 | `settingsRow` | 58 |
 | `avatar` | 64 |
 | `avatarSmall` | 44 |
+| `avatarLarge` | 84 |
+| `avatarBadge` | 32 |
 | `settingsHeader` | 176 |
 | `settingsObject` | 160 |
 | `settingsObjectLarge` | 168 |
@@ -485,7 +493,13 @@ LearnRunTheme {
 | `CAUTION` | `warningBackground` | 맞바람 안내 구간 |
 | `FATIGUE` | `paceFast.background` | 피로 시작 이후 |
 
-`avatar`는 설정 프로필 카드·프로필 화면의 이니셜 아바타다. 프로필 사진이 있으면(019) 같은 원 키캡 안을 사진으로 가운데 맞춰 채우고(Crop) 첫 글자는 그리지 않는다. 사진은 본인 화면(설정 프로필 카드·프로필)에만 보인다. `avatarSmall`은 친구 목록·요청 행처럼 목록 행 앞에 두는 작은 이니셜 아바타다. 설정 하위 화면 머리 소품은 권한 소품까지 모두 높이 `settingsHeader` 칸 가운데에 `settingsObject` 크기로 세우고, 탈퇴 시트의 휴지통은 `settingsObjectLarge`로 그리고 그 칸 높이는 `settingsObjectSmall`에 `spacing.xxs`를 더한다.
+`avatar`는 설정 프로필 카드·프로필 화면의 이니셜 아바타다. 프로필 사진이 있으면(019) 같은 원 키캡 안을 사진으로 가운데 맞춰 채우고(Crop) 첫 글자는 그리지 않는다. 사진은 본인 화면(설정 프로필 카드·프로필)에만 보인다. `avatarSmall`은 친구 목록·요청 행처럼 목록 행 앞에 두는 작은 이니셜 아바타다. `avatarLarge`는 프로필 화면 머리의 큰 아바타(`LearnRunAvatar(large = true)`, 첫 글자 `typography.numberLarge`)이고, 그 오른쪽 아래에 사진을 바꿀 수 있다는 카메라 배지(`LearnRunAvatarCameraBadge`)를 `avatarBadge` 크기 흰(`surface`) 원 키캡으로 겹친다. 배지는 lip `keyLip`·`elevation.option`, 가운데 카메라 아이콘은 `iconSmall`·`primaryText`이고 장식이라 읽어 주지 않는다. 설정 하위 화면 머리 소품은 권한 소품까지 모두 높이 `settingsHeader` 칸 가운데에 `settingsObject` 크기로 세우고, 탈퇴 시트의 휴지통은 `settingsObjectLarge`로 그리고 그 칸 높이는 `settingsObjectSmall`에 `spacing.xxs`를 더한다.
+
+설정 행(`LearnRunSettingsRow`)을 누르는 동안에는 물결 대신 행 뒤에 `shapes.iconTile` 둥근 면을 깔고 위 구분선을 숨긴다. 면은 글자 들여쓰기보다 `spacing.lg - spacing.xxs`만큼 양옆으로 넓혀 카드 안쪽 끝 가까이까지 닿게 한다. 색은 보통 행 `surfaceTint`, 로그아웃·기록 초기화처럼 조심해서 누를 행(`pressedTone = CAUTION`) `cautionSurface`이고, 애니메이션·축소 없이 바로 바뀌며 손을 올려 두기만 해서는 바뀌지 않는다. 꺾쇠는 `showChevron`으로 끌 수 있다.
+
+작은 알약(`LearnRunPill`)의 흰 면 톤 `SURFACE`·`SURFACE_CAUTION`은 `surface` 바탕에 `tagBorder` 두께 테두리(`cardLip`, 주의는 `cautionLip`)를 두르고 글자는 `typography.bodySmall`·`textStrong`, 위아래 여백 `spacing.xs`다. 기록 초기화 시트에서 지울 항목을 늘어놓을 때 쓴다.
+
+토스트(`LearnRunToastHost`)는 화면 아래 가운데에 `inverseSurface` 둥근 면(`shapes.iconTile`, 안쪽 `spacing.lg`×`spacing.md`, 화면 양옆 여백 `spacing.lg`, 그림자 `elevation.option`)으로 `typography.label`·`onAccent` 글자를 가운데 맞춰 띄운다. `motion.short`로 나타나 `toastMillis` 뒤 `motion.exit`로 사라지고, 떠 있는 중에 새 문구를 띄우면 시간을 다시 잰다. 접근성 서비스에는 polite 라이브 영역으로 알린다.
 
 휠 피커(`LearnRunWheelPicker`)는 한 줄 높이 `wheelRow`에 보이는 줄 5개(가운데가 선택 줄)라 열 높이가 `wheelRow`의 다섯 배다. 선택 줄은 `surfaceSunken` 바탕·`shapes.inset`으로 열 뒤에 깔고, 위아래 두 줄은 `surface`에서 투명으로 가는 세로 그라데이션으로 흐리게 덮는다. 선택 줄 글자는 `typography.title`·`textPrimary`, 나머지 줄은 `typography.body`·`textSecondary`다. 열 사이 간격은 `spacing.sm`, 단위 글자는 `typography.label`·`textSecondary`로 열 오른쪽에 둔다. 손을 떼면 가장 가까운 줄에 맞춰 멈춘다(snap). 접근성 서비스에는 지금 값과 늘리기·줄이기 동작을 준다.
 
@@ -580,8 +594,9 @@ tailnet 전용 어드민 웹(`web/app/(console)/admin`)은 Figma 시안 없이 �
 | `stageEdgeDamping` | 1 | 스테이지 1·마지막 스테이지에 멈출 때 감쇠비(넘치지 않음) |
 | `labelEnterOffset` / `labelEnterScale` | 8dp / 0.9 | 섬 이름표·깃발·추천 알약이 떠오를 때 올라오는 거리와 시작 배율 |
 | `mascotFps` | 24 | 홈 섬 위 마스코트 스프라이트를 넘기는 속도(초당 프레임) |
+| `toastMillis` | 2400ms | 토스트가 떠 있다가 저절로 사라지기까지의 시간 |
 
-- 화면 진입은 0.35초(`enter`) 동안 `enterOffset`만큼 아래에서 위로 올라오며 페이드한다. `Modifier.enterUp()`, 여러 요소는 `StaggeredColumn`을 쓴다. 지연 목록이나 여러 조각을 한 순서로 묶어 올리는 스크롤 칸(기록 탭 카드)과 홈(요약 카드·오프라인 배너·섬 장면·아래 안내 카드, 잠긴 홈은 제목·측정 안내)은 화면에서 `rememberStaggeredEntrance()`로 시계 하나를 만들고 항목마다 `Modifier.staggeredEnter(entrance, 순서)`를 붙인다. 화면을 열 때 한 번만 재생하고, 스크롤로 다시 보인 항목이나 하위 화면에서 돌아온 화면은 끝난 모습으로 보인다. 하단 탭으로 탭 첫 화면을 다시 열거나 앱 시작 덮개가 걷히면 `LocalTabEntranceKey`가 바뀌어 처음부터 다시 재생한다(홈은 탭을 오가도 같은 화면 기록이 남기 때문). 투명도는 칸 밖 그림자·키캡 lip이 잘리지 않게 그리는 동작마다 곱한다(`CompositingStrategy.ModulateAlpha`). 홈 섬 장면처럼 겹친 그림이 서로 비치면 안 되는 요소만 한 장으로 흐린다.
+- 화면 진입은 0.35초(`enter`) 동안 `enterOffset`만큼 아래에서 위로 올라오며 페이드한다. `Modifier.enterUp()`, 여러 요소는 `StaggeredColumn`을 쓴다. 지연 목록이나 여러 조각을 한 순서로 묶어 올리는 스크롤 칸(기록 탭 제목·카드)과 홈(XP·연속 줄·요약 카드·오프라인 배너·섬 장면·아래 안내 카드, 잠긴 홈은 제목·측정 안내)은 화면에서 `rememberStaggeredEntrance()`로 시계 하나를 만들고 항목마다 `Modifier.staggeredEnter(entrance, 순서)`를 붙인다. 화면을 열 때 한 번만 재생하고, 스크롤로 다시 보인 항목이나 하위 화면에서 돌아온 화면은 끝난 모습으로 보인다. 하단 탭으로 탭 첫 화면을 다시 열거나 앱 시작 덮개가 걷히면 `LocalTabEntranceKey`가 바뀌어 처음부터 다시 재생한다(홈은 탭을 오가도 같은 화면 기록이 남기 때문). 탭 맨 위 제목(기록·설정 제목, 홈 XP·연속 줄)도 첫 순서로 올라오고, 설정 탭은 제목을 `enterUp()`으로 올린 뒤 그룹을 `staggerMillis`만큼 늦춰 `StaggeredColumn`으로 잇는다. 하단 탭끼리 바꿀 때 NavHost 전환은 바로 바뀌므로 화면 안 등장만 재생된다. 투명도는 칸 밖 그림자·키캡 lip이 잘리지 않게 그리는 동작마다 곱한다(`CompositingStrategy.ModulateAlpha`). 홈 섬 장면처럼 겹친 그림이 서로 비치면 안 되는 요소만 한 장으로 흐린다.
 - 키캡은 lip 변화와 면 이동으로 눌림을 표현하고, 주요·보조 버튼(`LearnRunKeycapButton`)은 `pressScale`(0.97배) 축소를 함께 쓴다.
 - 섬처럼 떠 있는 그림은 `Modifier.floating()`, 현재 스테이지 노드는 `Modifier.pulseRing()`, 진행 값은 `animatedProgress()`를 쓴다(`component/Motion.kt`).
 - 로그인 첫 화면의 러너 무리(`RunnerCrowd`)는 그림 안 움직임이라 위 토큰 대신 컴포넌트 안 상수와 그림 파일(`runner_crowd.webp`, 640×320·24fps·13초 애니메이션 WebP. 원본 띠에서 휴대폰에 보이는 가운데 절반만 남겼다)을 쓴다. 그림 높이를 내용 위 남는 높이의 46%에 맞추고 가운데를 보여 주므로 양옆은 잘리고, 그림보다 넓은 화면에서는 너비에 맞춰 키운다. 화면에 보이지 않는 동안은 재생을 멈춘다. 홀수 번째 재생은 왼쪽에서 오른쪽으로, 짝수 번째는 좌우를 뒤집어 오른쪽에서 왼쪽으로 달린다. 미리보기와 시스템 애니메이션을 끈 기기에서는 정지 그림(`runner_crowd_still.webp`)을 보여 준다.
@@ -597,6 +612,8 @@ tailnet 전용 어드민 웹(`web/app/(console)/admin`)은 Figma 시안 없이 �
 결과 화면·기록 상세의 "페이스 흐름" 카드(`PaceFlowChart`, 2026-11-16 변경)는 `LearnRunCard` 안에 제목 줄(`LearnRunInfoCardTitle`), 한 줄 요약(`typography.body`·`textPrimary`), 선 차트(`sizes.chartHeight`)를 `spacing.sm` 간격으로 쌓는다. 3분 평균 페이스는 `ChartColor.PRIMARY`, 5분 평균 페이스는 `ChartColor.SECONDARY` 곡선이다. 목표 페이스 범위는 `ChartBandColor.TARGET` 가로 띠, 유지 기준은 `paceSlow.line`, 후반 페이스 기준은 `cautionText` 가로 점선(두께 `sizes.chartStroke`, 점선 길이 `spacing.sm`, 간격 `spacing.xs`)이다. 세로축은 페이스라 작은 값이 위다. 범례와 판정 제외 구간 띠는 카드에 그리지 않고, 범례(`PaceFlowLegend`)는 i 버튼 설명 창 맨 위에 둔다. 선 범례는 `sizes.icon` 폭에 `sizes.chartStroke` 두께 막대(기준선은 같은 두께의 짧은 막대 세 개), 띠 범례는 `ChartBandLegendItem`을 쓴다.
 
 카드 제목 오른쪽 i 버튼(`LearnRunInfoButton`)은 `LearnRunSmallRoundIconButton`(`ic_lucide_info`, `surfaceTint`, lip 없음)이고, 누르면 `LearnRunInfoSheet`(`LearnRunModalSheet`)가 올라와 제목(`typography.headline`), 선택 머리(범례 등), 항목(`typography.body`·`textStrong`, 앞 점은 `textSecondary`) 사이를 `spacing.md`로 쌓고 맨 아래에 `spacing.xl` 띄워 보조 키캡 "닫기"를 둔다.
+
+(2026-11-17 변경, S15P31E104-661) 결과 화면·기록 상세의 카드 제목(`LearnRunInfoCardTitle`, 기록 카드 제목, 짧은 러닝 저장 질문 제목)은 `typography.headlineSmall`·`textPrimary`다(이전 `typography.title`). AI 패널(`LearnRunAiReportPanel`) 머리 제목은 "AI 코치 한마디"이고 아래 안내 줄(`typography.micro`)은 두지 않는다. 대기 카드도 제목 아래 줄 없이 완료 카드와 같은 크기로 그리고, 대기 문구 "코치 한마디를 쓰고 있어요"는 흰 본문 칸 안 왼쪽 가운데에 `typography.bodySmall`·`textSecondary`로 둔다. 위 009 AI 피드백 문단의 "코치 한마디"·안내 줄 설명은 이 변경 전 기준이다. 체감 강도 키는 고른 뒤에도 다섯 개를 그대로 두고, 고른 키는 눌린 주요 색 키(`primary` 바탕·`onAccent` 글자), 나머지 키는 lip 없는 흐린 평면(`surfaceSunken` 바탕·`textSecondary` 글자)으로 그리며 모두 누를 수 없다.
 
 결과 화면·기록 상세의 피로도 카드는 워치를 찬 러닝이면 심박수(`ChartColor.CAUTION`)와 케이던스(`ChartColor.PRIMARY`) 선 차트를 `sizes.chartCompactHeight` 높이로 위아래에 둔다. 차트 위 머리 줄은 이름(`typography.label`·`textPrimary`)과 평균·최고 값(`typography.caption`·`textSecondary`)이다.
 

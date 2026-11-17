@@ -90,11 +90,16 @@ data class LearnRunSizeScale(
     val squareKey: Dp = 60.dp,
     val selectionBorder: Dp = 2.dp,
     val fieldBorder: Dp = 1.5.dp,
+    // 흰 알약(LearnRunPillTone.SURFACE·SURFACE_CAUTION) 테두리.
+    val tagBorder: Dp = 1.dp,
     val focusRing: Dp = 6.dp,
     val iconKey: Dp = 32.dp,
     val settingsRow: Dp = 58.dp,
     val avatar: Dp = 64.dp,
     val avatarSmall: Dp = 44.dp,
+    // 프로필 화면 머리의 큰 아바타와 그 오른쪽 아래에 붙는 카메라 배지.
+    val avatarLarge: Dp = 84.dp,
+    val avatarBadge: Dp = 32.dp,
     val settingsHeader: Dp = 176.dp,
     val settingsObject: Dp = 160.dp,
     val settingsObjectLarge: Dp = 168.dp,

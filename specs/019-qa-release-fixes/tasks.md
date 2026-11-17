@@ -109,6 +109,7 @@ Epic: S15P31E104-551
 - [x] T031 [US5] 서버 V54 `user_avatars`, `PUT/DELETE/GET /me/avatar`(본인 전용, ETag·304, JPEG 바이트 본문 512KB 한도는 컨트롤러에서 확인), `UserView` `avatarUrl`, 기록 초기화는 사진을 남김, 통합 테스트 (server/src/main/java/com/learnrun/profile/avatar/, server/src/test/java/com/learnrun/profile/avatar/). 2026-11-13 범위 축소: 친구 기능 제거로 `GET /users/{id}/avatar`(친구·요청 상대 허용)는 만들지 않는다. V51은 dev 친구 표 삭제, V52는 U1 닉네임, V53은 T029가 써서 V54다
 - [x] T032 [US5] 001 계약 1.8.0에 본인 사진 API(`PUT·DELETE·GET /me/avatar`)·`User.avatarUrl` 추가(U1에서 올린 버전에 덧붙임) (specs/001-foundation/contracts/openapi.yaml)
 - [x] T033 [US5] 앱 사진 선택(PickVisualMedia)·정사각 512px JPEG 변환·업로드·삭제, 아바타 이미지 로더와 캐시, `LearnRunAvatar`에 이미지 받기, Room 29(`users.avatar_url`, 28은 dev 친구 표 삭제), 프로필·설정 계정 카드에 본인 사진 표시, 프로필을 열 때 사진 주소 다시 받기 (android/core/data/src/main/kotlin/com/learnrun/core/data/avatar/, android/core/designsystem/src/main/kotlin/com/learnrun/core/designsystem/component/LearnRunSettingsPage.kt, android/feature/foundation/src/main/kotlin/com/learnrun/feature/foundation/account/, android/app/src/main/kotlin/com/learnrun/app/settings/)
+- [x] T047 [US5] (T030 변경) 프로필을 목록형으로 바꾼다. 머리는 84dp 아바타·카메라 배지·닉네임만 두고 지형·스테이지 알약과 바닥 그림자를 뺀다. "내 정보"(닉네임·체중·키·성별)는 행마다 시트에서 바로 저장하고 저장하면 토스트를 띄운다. 계정 카드는 로그아웃·기록 초기화·탈퇴만 둔다. 기록 초기화 1/2 시트를 지워지는 것·남는 것 태그로 바꾼다. 닉네임 확인 문구를 "사용"으로 맞춘다 (android/feature/foundation/src/main/kotlin/com/learnrun/feature/foundation/account/, android/core/designsystem/, DESIGN.md, specs/001-foundation/spec.md, docs/design/screens.md) (S15P31E104-674)
 
 ---
 

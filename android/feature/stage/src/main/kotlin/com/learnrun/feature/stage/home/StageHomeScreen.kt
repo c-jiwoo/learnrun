@@ -30,6 +30,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
@@ -85,6 +86,7 @@ import com.learnrun.core.designsystem.component.rememberStaggeredEntrance
 import com.learnrun.core.designsystem.component.staggeredEnter
 import com.learnrun.core.designsystem.format.LocalTimeFormatter
 import com.learnrun.core.designsystem.theme.LearnRunTheme
+import com.learnrun.core.designsystem.theme.LocalSkyContentColor
 import com.learnrun.core.domain.model.Axis
 import com.learnrun.core.domain.model.Goal
 import com.learnrun.core.domain.model.Id
@@ -297,8 +299,8 @@ private fun HomeScene(
     var lastSheet by remember { mutableIntStateOf(current) }
     if (sheetStage != null) lastSheet = sheetStage
     val motion = LearnRunTheme.motion
-    // 홈을 열면 기록 탭 카드처럼 요약 카드·오프라인 배너·섬 장면·아래 안내 카드가 위에서부터 차례로 올라온다(S15P31E104-644, 667).
-    // 위 XP·연속 줄은 다른 탭 제목처럼 그대로 둔다. 하위 화면에서 돌아오면 끝난 모습이다.
+    // 홈을 열면 기록 탭 카드처럼 위 XP·연속 줄·요약 카드·오프라인 배너·섬 장면·아래 안내 카드가 위에서부터 차례로 올라온다
+    // (S15P31E104-644, 667). 위 줄도 기록·설정 탭 제목처럼 첫 순서로 올라온다(S15P31E104-671). 하위 화면에서 돌아오면 끝난 모습이다.
     val entrance = rememberStaggeredEntrance()
     // 안내를 접는 동안에도 카드를 그리도록 마지막 안내를 남긴다.
     var shownCard by remember { mutableStateOf(statusCard) }
@@ -331,7 +333,9 @@ private fun HomeScene(
             }
         }.takeIf { moving }
     val zones = LearnRunTheme.zones
-    val dark = zones.forStage(current) == zones.all.last()
+    // 위 줄 글자는 하늘 위에 바로 놓이므로 지금 보이는 하늘의 지형 글자색을 쓴다. 1단계 사용자가 우주까지 끌어 봐도 읽힌다(S15P31E104-673).
+    val skyStage by remember(browser) { derivedStateOf { browseSkyStage(browser.position, upper) } }
+    val headerInk = zones.forStage(skyStage).onSky
     // 상태 표시줄이 낮아도 시안처럼 화면 위 48dp(터치 높이)를 비우고 그 아래에 위 줄을 둔다.
     val statusTop = with(density) { WindowInsets.safeDrawing.getTop(this).toDp() }
     val topPadding = max(statusTop, LearnRunTheme.sizes.touchTarget) + spacing.xxs
@@ -452,11 +456,17 @@ private fun HomeScene(
             ) {
                 // 012가 누적 XP·연속 주를 주면 그것을 쓰고, 없으면(테스트·debug 갤러리) 데모 값을 그린다.
                 // 시안 위 줄은 28dp 높이다. 아이콘(22dp) 위아래로 여백을 둬 요약 카드 위치를 맞춘다.
-                val header = Modifier.onSizeChanged { headerHeight = it.height }.padding(horizontal = spacing.xxl, vertical = spacing.xxs)
+                // 올라오는 동안 그리기만 옮기므로 잰 높이(고른 섬 자리)는 그대로다.
+                val header =
+                    Modifier
+                        .onSizeChanged { headerHeight = it.height }
+                        .staggeredEnter(entrance, ENTER_HEADER)
+                        .padding(horizontal = spacing.xxl, vertical = spacing.xxs)
                 if (topBarContent != null) {
-                    Box(header) { topBarContent() }
+                    // 012 위 줄도 하늘 위에 바로 놓이므로 보이는 하늘의 지형 글자색을 넘긴다(S15P31E104-673).
+                    Box(header) { CompositionLocalProvider(LocalSkyContentColor provides headerInk) { topBarContent() } }
                 } else {
-                    HomeHeader(progress, dark, header)
+                    HomeHeader(progress, headerInk, header)
                 }
                 // 단계 시트가 열리면 고른 섬이 이 자리로 올라오므로 요약 카드·오프라인 배너를 흐려 숨긴다.
                 // 자리는 그대로 둬 섬 띠가 다시 배치되지 않게 한다.
@@ -612,12 +622,13 @@ internal fun guideStackHeight(
     return shown.sum() + gap * (shown.size - 1).coerceAtLeast(0)
 }
 
-// 홈을 열 때 올라오는 순서. 위에서부터 요약 카드, 오프라인 배너, 섬 장면, 아래 안내 카드(접었으면 펴기 버튼), 012 카드 순이다.
-private const val ENTER_SUMMARY = 0
-private const val ENTER_OFFLINE = 1
-private const val ENTER_ISLANDS = 2
-private const val ENTER_CARD = 3
-private const val ENTER_EXTRA = 4
+// 홈을 열 때 올라오는 순서. 위에서부터 XP·연속 줄, 요약 카드, 오프라인 배너, 섬 장면, 아래 안내 카드(접었으면 펴기 버튼), 012 카드 순이다.
+private const val ENTER_HEADER = 0
+private const val ENTER_SUMMARY = 1
+private const val ENTER_OFFLINE = 2
+private const val ENTER_ISLANDS = 3
+private const val ENTER_CARD = 4
+private const val ENTER_EXTRA = 5
 
 // 하늘길 방향(다음 단계 쪽, 오른쪽 위)의 단위 벡터. 끝에서 넘쳐 끌 때 장면을 이 반대 방향으로 민다.
 private const val PATH_X = 0.8f
@@ -727,16 +738,14 @@ private fun pickFor(
     }
 }
 
-/** 위 줄: 누적 XP와 연속 주. 우주 지형에서는 글자를 밝게 바꾼다. */
+/** 위 줄: 누적 XP와 연속 주. 글자는 [ink](뒤 하늘 지형의 `onSky`)로 쓴다. */
 @Composable
 private fun HomeHeader(
     progress: HomeProgress,
-    dark: Boolean,
+    ink: Color,
     modifier: Modifier = Modifier,
 ) {
     val colors = LearnRunTheme.colors
-    val ink = if (dark) colors.onAccent else colors.textPrimary
-    val sub = if (dark) colors.onAccent else colors.textStrong
     val xp = NumberFormat.getNumberInstance(Locale.KOREA).format(progress.xp)
     val xpDescription = stringResource(R.string.stage_home_xp_description, xp)
     val streakDescription = stringResource(R.string.stage_home_streak_description, progress.streakWeeks)
@@ -751,7 +760,6 @@ private fun HomeHeader(
             value = xp,
             unit = stringResource(R.string.stage_home_xp_unit),
             ink = ink,
-            sub = sub,
             modifier = Modifier.clearAndSetSemantics { contentDescription = xpDescription },
         )
         HeaderStat(
@@ -760,7 +768,6 @@ private fun HomeHeader(
             value = stringResource(R.string.stage_home_streak_weeks, progress.streakWeeks),
             unit = stringResource(R.string.stage_home_streak_unit),
             ink = ink,
-            sub = sub,
             modifier = Modifier.clearAndSetSemantics { contentDescription = streakDescription },
         )
     }
@@ -773,7 +780,6 @@ private fun HeaderStat(
     value: String,
     unit: String,
     ink: Color,
-    sub: Color,
     modifier: Modifier,
 ) {
     Row(modifier, horizontalArrangement = Arrangement.spacedBy(LearnRunTheme.spacing.xs), verticalAlignment = Alignment.CenterVertically) {
@@ -784,7 +790,7 @@ private fun HeaderStat(
             style = LearnRunTheme.typography.numberMedium,
             modifier = Modifier.numberLine(LearnRunTheme.typography.numberMedium),
         )
-        Text(unit, color = sub, style = LearnRunTheme.typography.labelSmall)
+        Text(unit, color = ink, style = LearnRunTheme.typography.labelSmall)
     }
 }
 

@@ -1,12 +1,21 @@
 package com.learnrun.feature.prerun
 
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.Text
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.unit.width
+import com.learnrun.core.designsystem.component.LearnRunSettingsPage
 import com.learnrun.core.designsystem.theme.LearnRunTheme
 import com.learnrun.core.domain.assessment.AssessmentPlanFactory
 import com.learnrun.core.domain.common.DomainResult
@@ -23,6 +32,8 @@ import com.learnrun.core.fixtures.SampleRunGenerator
 import com.learnrun.core.fixtures.SampleScenario
 import com.learnrun.core.fixtures.fake.FixedClock
 import com.learnrun.core.fixtures.prerun.PreRunPlans
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -70,7 +81,7 @@ class PreRunScreenSkeletonTest {
     }
 
     @Test
-    fun assessmentModeShowsGuideOnTopWithoutTodayRunAndCheckIn() {
+    fun assessmentModeShowsGuideBelowMapWithoutTodayRunAndCheckIn() {
         val goal = Goal(Axis.DURATION, durationMs = 20 * 60_000L)
         val profile = UserProfile.initial(owner).copy(experience = Experience.NEW, axis = Axis.DURATION, goal = goal)
         val plan = (AssessmentPlanFactory.create(profile, null) as DomainResult.Success).value
@@ -82,10 +93,37 @@ class PreRunScreenSkeletonTest {
         )
 
         composeRule.onNodeWithText("측정 안내 FIRST").assertIsDisplayed()
+        // 지도가 맨 위, 측정 안내는 그 아래다(S15P31E104-675).
+        val map = composeRule.onNodeWithTag(PreRunTestTags.MAP).getUnclippedBoundsInRoot()
+        val guide = composeRule.onNodeWithTag(PreRunTestTags.ASSESSMENT_GUIDE).getUnclippedBoundsInRoot()
+        assertTrue("측정 안내가 지도보다 아래에 있어야 한다", map.top < guide.top)
         composeRule.onNodeWithTag(PreRunTestTags.TODAY_RUN).assertDoesNotExist()
         composeRule.onNodeWithTag(PreRunTestTags.CHECK_IN).assertDoesNotExist()
         composeRule.onNodeWithText("선택 패널 MAINTENANCE").assertDoesNotExist()
         composeRule.onNodeWithTag(PreRunTestTags.RUN_MODE).assertExists()
+    }
+
+    @Test
+    fun headerBackKeySitsWhereOtherSubPagesPutIt() {
+        // 러닝 준비 헤더의 뒤로 키는 다른 하위 화면(LearnRunSettingsPage: 운동 목표·프로필 등)과 같은 자리다(S15P31E104-675).
+        composeRule.setContent {
+            LearnRunTheme(darkTheme = false) {
+                Row(Modifier.fillMaxSize()) {
+                    Box(Modifier.weight(1f)) {
+                        PreRunScreen(state = null, slots = slots, onSelectionChange = {}, onBack = {})
+                    }
+                    Box(Modifier.weight(1f)) {
+                        LearnRunSettingsPage(title = "운동 목표", onBack = {}, backContentDescription = "설정으로") {}
+                    }
+                }
+            }
+        }
+
+        val preRun = composeRule.onNodeWithContentDescription("뒤로").getUnclippedBoundsInRoot()
+        val settings = composeRule.onNodeWithContentDescription("설정으로").getUnclippedBoundsInRoot()
+        val half = composeRule.onRoot().getUnclippedBoundsInRoot().width / 2
+        assertEquals(settings.top, preRun.top)
+        assertEquals(settings.left - half, preRun.left)
     }
 
     @Test

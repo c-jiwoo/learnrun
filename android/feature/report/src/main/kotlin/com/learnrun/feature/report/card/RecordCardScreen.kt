@@ -8,6 +8,7 @@ import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts.PickVisualMedia
 import androidx.activity.result.contract.ActivityResultContracts.TakePicture
 import androidx.compose.foundation.background
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -50,6 +51,7 @@ import com.learnrun.core.designsystem.component.LearnRunSecondaryButton
 import com.learnrun.core.designsystem.component.LearnRunSheet
 import com.learnrun.core.designsystem.component.LearnRunSwitch
 import com.learnrun.core.designsystem.component.LocalNavIslandInset
+import com.learnrun.core.designsystem.component.ShapedPressIndication
 import com.learnrun.core.designsystem.theme.LearnRunTheme
 import com.learnrun.core.domain.report.card.CardContent
 import com.learnrun.feature.report.R
@@ -227,28 +229,34 @@ private fun ComparisonRow(
     on: Boolean,
     onToggle: () -> Unit,
 ) {
-    Row(
-        modifier =
-            Modifier
-                .fillMaxWidth()
-                .toggleable(value = on, role = Role.Switch, onValueChange = { onToggle() })
-                .testTag(RecordCardTestTags.COMPARISON),
-        horizontalArrangement = Arrangement.spacedBy(LearnRunTheme.spacing.md),
-        verticalAlignment = Alignment.CenterVertically,
+    // 눌림 물결은 둥근 칸 안에만 그린다. 글자·스위치가 칸 끝에 붙어 있어 겹 칸만 자른다(S15P31E104-670).
+    val interaction = remember { MutableInteractionSource() }
+    Box(
+        Modifier
+            .fillMaxWidth()
+            .toggleable(value = on, interactionSource = interaction, indication = null, role = Role.Switch, onValueChange = { onToggle() })
+            .testTag(RecordCardTestTags.COMPARISON),
     ) {
-        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(LearnRunTheme.spacing.xxs)) {
-            Text(
-                text = stringResource(R.string.report_card_comparison),
-                style = LearnRunTheme.typography.title,
-                color = LearnRunTheme.colors.textPrimary,
-            )
-            Text(
-                text = stringResource(R.string.report_card_comparison_detail),
-                style = LearnRunTheme.typography.caption,
-                color = LearnRunTheme.colors.textSecondary,
-            )
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(LearnRunTheme.spacing.md),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(LearnRunTheme.spacing.xxs)) {
+                Text(
+                    text = stringResource(R.string.report_card_comparison),
+                    style = LearnRunTheme.typography.title,
+                    color = LearnRunTheme.colors.textPrimary,
+                )
+                Text(
+                    text = stringResource(R.string.report_card_comparison_detail),
+                    style = LearnRunTheme.typography.caption,
+                    color = LearnRunTheme.colors.textSecondary,
+                )
+            }
+            LearnRunSwitch(checked = on, onCheckedChange = null)
         }
-        LearnRunSwitch(checked = on, onCheckedChange = null)
+        ShapedPressIndication(interaction, LearnRunTheme.shapes.inset)
     }
 }
 

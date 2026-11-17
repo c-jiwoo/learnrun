@@ -3,7 +3,6 @@ package com.learnrun.feature.onboarding.settings
 import androidx.annotation.DrawableRes
 import androidx.annotation.StringRes
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -30,7 +29,6 @@ import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.AnnotatedString
@@ -748,8 +746,9 @@ private fun MeasurementCard(onReassess: () -> Unit) {
     LearnRunCard(
         Modifier
             .fillMaxWidth()
-            .clickable(role = Role.Button, onClick = onReassess)
             .testTag(GoalSettingsTestTags.MEASUREMENT),
+        // 눌림 물결이 카드 모양 밖으로 네모나게 번지지 않도록 카드의 onClick을 쓴다(S15P31E104-670).
+        onClick = onReassess,
         contentPadding = PaddingValues(horizontal = spacing.lg, vertical = spacing.section),
     ) {
         Row(horizontalArrangement = Arrangement.spacedBy(spacing.md), verticalAlignment = Alignment.CenterVertically) {

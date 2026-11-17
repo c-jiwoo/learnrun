@@ -64,3 +64,35 @@ internal fun ProfileBodyForm.changeFrom(account: AccountSnapshot): ProfileBodyCh
         weightKg = weight?.takeIf { it != storedWeight },
     )
 }
+
+/**
+ * 시트 하나가 바꾼 칸만 남긴다. 시트를 열어 둔 사이 다른 기기에서 바뀐 칸을 이 기기 값으로 되돌리지 않기 위해서다.
+ * [sheet]가 없으면(시트 없이 부른 저장) 그대로 둔다.
+ */
+internal fun ProfileBodyChange.only(sheet: ProfileSheet?): ProfileBodyChange =
+    when (sheet) {
+        ProfileSheet.WEIGHT -> ProfileBodyChange(weightKg = weightKg)
+        ProfileSheet.HEIGHT -> ProfileBodyChange(heightCm = heightCm)
+        ProfileSheet.SEX -> ProfileBodyChange(sex = sex)
+        ProfileSheet.NICKNAME -> ProfileBodyChange()
+        null -> this
+    }
+
+/** 저장을 마친 뒤 띄울 토스트. 칸 하나만 바꾸는 시트라 먼저 맞는 칸 하나로 고른다. */
+internal fun ProfileBodyChange.notice(): ProfileNotice? {
+    val height = heightCm
+    return when {
+        weightKg != null -> ProfileNotice.WEIGHT_SAVED
+        height is Patch.Set -> if (height.value == null) ProfileNotice.HEIGHT_CLEARED else ProfileNotice.HEIGHT_SAVED
+        sex != Patch.Keep -> ProfileNotice.SEX_SAVED
+        else -> null
+    }
+}
+
+/** 이 시트에서 고치는 칸의 범위 오류. 닉네임·성별 시트는 범위가 없다. */
+internal fun ProfileSheet.bodyError(): BodyError? =
+    when (this) {
+        ProfileSheet.WEIGHT -> BodyError.WEIGHT
+        ProfileSheet.HEIGHT -> BodyError.HEIGHT
+        ProfileSheet.SEX, ProfileSheet.NICKNAME -> null
+    }

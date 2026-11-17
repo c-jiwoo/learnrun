@@ -151,6 +151,15 @@ internal fun browseMoving(
     return clamped != floor(clamped)
 }
 
+/**
+ * 지금 화면 하늘을 주로 차지한 단계. 단계 사이를 옮기는 동안 다음 지형 하늘이 절반 넘게 겹치면 그 단계로 본다.
+ * 하늘 위에 바로 쓰는 글자(홈 위 줄)의 지형 글자색을 고를 때 쓴다.
+ */
+internal fun browseSkyStage(
+    position: Float,
+    upper: Int,
+): Int = position.coerceIn(1f, upper.toFloat()).roundToInt()
+
 /** 고무줄 저항: 1단계 앞·[upper] 뒤로 넘친 만큼은 [resistance] 비율로만 따라온다. */
 internal fun rubberStage(
     raw: Float,
