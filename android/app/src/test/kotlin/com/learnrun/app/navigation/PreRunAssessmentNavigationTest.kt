@@ -91,7 +91,8 @@ class PreRunAssessmentNavigationTest {
         composeRule.onNodeWithTag(PreRunTestTags.ASSESSMENT_GUIDE).assertExists()
         val guide = composeRule.onNodeWithTag(PreRunTestTags.ASSESSMENT_GUIDE).getUnclippedBoundsInRoot()
         val map = composeRule.onNodeWithTag(PreRunTestTags.MAP).getUnclippedBoundsInRoot()
-        assertTrue("측정 안내가 지도보다 위에 있어야 한다", guide.top < map.top)
+        // 지도는 다른 러닝 준비 화면처럼 맨 위이고 측정 안내는 그 아래다(S15P31E104-675).
+        assertTrue("측정 안내가 지도보다 아래에 있어야 한다", map.top < guide.top)
         composeRule.onNodeWithTag(PreRunTestTags.TODAY_RUN).assertDoesNotExist()
         composeRule.onNodeWithTag(PreRunTestTags.CHECK_IN).assertDoesNotExist()
     }

@@ -25,7 +25,9 @@ import com.learnrun.core.domain.port.SyncReason
 import com.learnrun.core.domain.port.SyncStatus
 import com.learnrun.core.domain.port.UnsyncedPolicy
 import com.learnrun.feature.foundation.signup.BodyError
+import com.learnrun.feature.foundation.signup.NicknameCheck
 import com.learnrun.feature.foundation.signup.NicknameError
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
@@ -105,7 +107,74 @@ class AccountViewModelTest {
         vm.onNicknameChange("  새이름 ")
         vm.saveNickname()
         assertEquals(listOf(ProfilePatch(nickname = Patch.Set("새이름"))), profiles.patches)
-        assertTrue(vm.state.value.nicknameSaved)
+        assertEquals(ProfileNotice.NICKNAME_SAVED, vm.state.value.notice)
+    }
+
+    @Test
+    fun `닉네임 시트는 저장된 닉네임으로 열고 저장에 성공하면 닫고 토스트를 한 번 낸다`() {
+        account.value = AccountSnapshot(nickname = "러너01")
+        val vm = viewModel()
+
+        vm.openProfileSheet(ProfileSheet.NICKNAME)
+        vm.onNicknameChange("러너0")
+        vm.dismissProfileSheet()
+        // 닫았다 다시 열면 고치던 값은 버리고 저장된 닉네임에서 시작한다.
+        vm.openProfileSheet(ProfileSheet.NICKNAME)
+        assertEquals("러너01", vm.state.value.nickname)
+        assertEquals(ProfileSheet.NICKNAME, vm.state.value.profileSheet)
+
+        vm.onNicknameChange("러너02")
+        vm.saveNickname()
+
+        assertNull(vm.state.value.profileSheet)
+        assertEquals(ProfileNotice.NICKNAME_SAVED, vm.state.value.notice)
+        vm.onNoticeShown()
+        assertNull(vm.state.value.notice)
+    }
+
+    @Test
+    fun `닉네임 저장에 실패하면 시트를 그대로 두고 토스트를 내지 않는다`() {
+        account.value = AccountSnapshot(nickname = "러너01")
+        var availability = NicknameAvailability.TAKEN
+        val vm = AccountViewModel(auth, profiles, sync, account, nicknames = { DomainResult.Success(availability) })
+
+        vm.openProfileSheet(ProfileSheet.NICKNAME)
+        vm.onNicknameChange("러너02")
+        vm.saveNickname()
+
+        assertEquals(ProfileSheet.NICKNAME, vm.state.value.profileSheet)
+        assertNull(vm.state.value.notice)
+
+        // 저장소가 실패해도 시트를 두고 문제 대화상자로만 알린다.
+        availability = NicknameAvailability.AVAILABLE
+        profiles.failure = DomainError.Offline
+        vm.onNicknameChange("러너03")
+        vm.saveNickname()
+        assertEquals(AccountProblem.OFFLINE, vm.state.value.problem)
+        assertEquals(ProfileSheet.NICKNAME, vm.state.value.profileSheet)
+        assertNull(vm.state.value.notice)
+    }
+
+    @Test
+    fun `닉네임 저장 키는 저장된 값과 다르고 쓸 수 있다고 확인된 값일 때만 켠다`() {
+        val saved = AccountSnapshot(nickname = "Runner01")
+        val base = AccountUiState(account = saved, nickname = "Runner01")
+
+        // 저장된 값 그대로다.
+        assertFalse(base.nicknameSavable)
+        // 확인 전이거나 확인 중이다.
+        assertFalse(base.copy(nickname = "러너02").nicknameSavable)
+        assertFalse(base.copy(nickname = "러너02", nicknameCheck = NicknameCheck.CHECKING).nicknameSavable)
+        // 다른 사람이 쓰고 있다.
+        assertFalse(base.copy(nickname = "러너02", nicknameCheck = NicknameCheck.TAKEN).nicknameSavable)
+        // 글자 규칙에 맞지 않는다.
+        assertFalse(base.copy(nickname = "곰", nicknameCheck = NicknameCheck.AVAILABLE).nicknameSavable)
+        val available = base.copy(nickname = "러너02", nicknameCheck = NicknameCheck.AVAILABLE)
+        assertFalse(available.copy(nicknameError = NicknameError.TAKEN).nicknameSavable)
+
+        assertTrue(available.nicknameSavable)
+        // 내 닉네임의 대소문자만 바꾼 값은 서버에 묻지 않아 확인 결과 없이 켠다.
+        assertTrue(base.copy(nickname = "RUNNER01").nicknameSavable)
     }
 
     @Test
@@ -140,7 +209,7 @@ class AccountViewModelTest {
         vm.saveNickname()
         assertEquals(AccountProblem.NICKNAME_UNCHECKED, vm.state.value.problem)
         assertTrue(profiles.patches.isEmpty())
-        assertFalse(vm.state.value.nicknameSaved)
+        assertNull(vm.state.value.notice)
 
         // 연결되면 다시 확인하고 저장한다.
         vm.dismissProblem()
@@ -153,9 +222,13 @@ class AccountViewModelTest {
     private val bodySaves = mutableListOf<ProfileBodyChange>()
     private var bodyResult: DomainResult<Unit> = DomainResult.Success(Unit)
 
+    // 채워 두면 저장이 이 값을 받을 때까지 멈춘다. 저장 중에 다른 시트를 여는 경우를 본다.
+    private var bodyGate: CompletableDeferred<Unit>? = null
+
     private fun bodyViewModel() =
         AccountViewModel(auth, profiles, sync, account) { change ->
             bodySaves += change
+            bodyGate?.await()
             bodyResult
         }
 
@@ -175,23 +248,108 @@ class AccountViewModelTest {
         account.value = savedBody
         val vm = bodyViewModel()
 
+        vm.openProfileSheet(ProfileSheet.SEX)
         vm.onSexChange(Sex.UNSPECIFIED)
         vm.saveBody()
 
         assertEquals(listOf(ProfileBodyChange(sex = Patch.Set(Sex.UNSPECIFIED))), bodySaves)
-        assertTrue(vm.state.value.bodySaved)
+        assertEquals(ProfileNotice.SEX_SAVED, vm.state.value.notice)
+        assertNull(vm.state.value.profileSheet)
     }
 
     @Test
-    fun `성별을 넣지 않은 계정에서 선택 안 함을 눌러도 바뀐 것이 없다`() {
+    fun `성별을 넣지 않은 계정은 시트에서도 비어 있고 다른 칸을 저장해도 비운 채로 둔다`() {
         account.value = AccountSnapshot(heightCm = 172.0)
         val vm = bodyViewModel()
-        assertEquals("172.0", vm.state.value.body.heightCm)
 
-        vm.onSexChange(Sex.UNSPECIFIED)
+        vm.openProfileSheet(ProfileSheet.SEX)
+        assertNull(vm.state.value.body.sex)
+        vm.dismissProfileSheet()
 
-        assertEquals(null, vm.state.value.body.sex)
-        assertEquals(ProfileBodyForm(heightCm = "172.0"), vm.state.value.body)
+        vm.openProfileSheet(ProfileSheet.WEIGHT)
+        vm.saveWeight("70.0")
+
+        assertEquals(listOf(ProfileBodyChange(weightKg = 70.0)), bodySaves)
+        assertNull(vm.state.value.body.sex)
+    }
+
+    @Test
+    fun `시트에서는 그 시트의 칸만 저장한다`() {
+        account.value = savedBody
+        val vm = bodyViewModel()
+
+        vm.openProfileSheet(ProfileSheet.WEIGHT)
+        // 시트를 연 사이 다른 기기에서 키가 바뀌어도 이 기기 값으로 되돌리지 않는다.
+        vm.onHeightChange("180.0")
+        vm.saveWeight("72.5")
+
+        assertEquals(listOf(ProfileBodyChange(weightKg = 72.5)), bodySaves)
+        assertEquals(ProfileNotice.WEIGHT_SAVED, vm.state.value.notice)
+    }
+
+    @Test
+    fun `키를 고르면 바로 저장하고 지우기를 누르면 지웠다고 알린다`() {
+        account.value = savedBody
+        val vm = bodyViewModel()
+
+        vm.openProfileSheet(ProfileSheet.HEIGHT)
+        vm.saveHeight("175.0")
+        assertEquals(listOf(ProfileBodyChange(heightCm = Patch.Set(175.0))), bodySaves)
+        assertEquals(ProfileNotice.HEIGHT_SAVED, vm.state.value.notice)
+        assertNull(vm.state.value.profileSheet)
+        vm.onNoticeShown()
+
+        vm.openProfileSheet(ProfileSheet.HEIGHT)
+        vm.saveHeight("")
+        assertEquals(ProfileBodyChange(heightCm = Patch.Set(null)), bodySaves.last())
+        assertEquals(ProfileNotice.HEIGHT_CLEARED, vm.state.value.notice)
+    }
+
+    @Test
+    fun `다른 칸이 범위 밖이어도 열린 시트의 칸은 저장한다`() {
+        // 예전에 들어온 체중이 범위(30~200kg) 밖이어도 키 저장을 막지 않는다.
+        account.value = savedBody.copy(weightKg = 210.0)
+        val vm = bodyViewModel()
+
+        vm.openProfileSheet(ProfileSheet.HEIGHT)
+        vm.saveHeight("175.0")
+
+        assertEquals(listOf(ProfileBodyChange(heightCm = Patch.Set(175.0))), bodySaves)
+        assertEquals(ProfileNotice.HEIGHT_SAVED, vm.state.value.notice)
+        assertTrue(
+            vm.state.value.bodyErrors
+                .isEmpty(),
+        )
+    }
+
+    @Test
+    fun `저장하는 동안 다른 시트를 열면 저장이 끝나도 새 시트는 닫지 않는다`() {
+        account.value = savedBody.copy(weightKg = 70.0)
+        val gate = CompletableDeferred<Unit>()
+        bodyGate = gate
+        val vm = bodyViewModel()
+
+        vm.openProfileSheet(ProfileSheet.WEIGHT)
+        vm.saveWeight("72.0")
+        vm.openProfileSheet(ProfileSheet.NICKNAME)
+        gate.complete(Unit)
+
+        assertEquals(listOf(ProfileBodyChange(weightKg = 72.0)), bodySaves)
+        assertEquals(ProfileNotice.WEIGHT_SAVED, vm.state.value.notice)
+        assertEquals(ProfileSheet.NICKNAME, vm.state.value.profileSheet)
+    }
+
+    @Test
+    fun `휠에서 저장된 값 그대로 확인하면 저장하지 않고 시트만 닫는다`() {
+        account.value = savedBody.copy(weightKg = 70.0)
+        val vm = bodyViewModel()
+
+        vm.openProfileSheet(ProfileSheet.WEIGHT)
+        vm.saveWeight("70.0")
+
+        assertTrue(bodySaves.isEmpty())
+        assertNull(vm.state.value.profileSheet)
+        assertNull(vm.state.value.notice)
     }
 
     @Test
@@ -246,7 +404,7 @@ class AccountViewModelTest {
         vm.saveBody()
 
         assertEquals(listOf(ProfileBodyChange(weightKg = 72.5)), bodySaves)
-        assertTrue(vm.state.value.bodySaved)
+        assertEquals(ProfileNotice.WEIGHT_SAVED, vm.state.value.notice)
     }
 
     @Test
@@ -304,6 +462,7 @@ class AccountViewModelTest {
         avatars.uploadResult = DomainResult.Failure(DomainError.Offline)
         vm.uploadAvatar(byteArrayOf(1))
         assertEquals(AvatarProblem.OFFLINE, vm.state.value.avatarProblem)
+        assertNull(vm.state.value.notice)
         assertTrue(!vm.state.value.avatarMenu)
         assertEquals(
             "/api/v1/me/avatar?v=1",
@@ -319,6 +478,17 @@ class AccountViewModelTest {
         vm.uploadAvatar(byteArrayOf(2))
         assertNull(vm.state.value.avatarProblem)
         assertEquals(3, avatars.uploads)
+        assertEquals(ProfileNotice.AVATAR_CHANGED, vm.state.value.notice)
+    }
+
+    @Test
+    fun `사진을 지우면 지웠다고 알린다`() {
+        account.value = AccountSnapshot(nickname = "러너", avatarUrl = "/api/v1/me/avatar?v=1")
+        val vm = avatarViewModel()
+
+        vm.deleteAvatar()
+
+        assertEquals(ProfileNotice.AVATAR_DELETED, vm.state.value.notice)
     }
 
     @Test
@@ -358,11 +528,13 @@ class AccountViewModelTest {
         bodyResult = DomainResult.Failure(DomainError.Offline)
         val vm = bodyViewModel()
 
-        vm.onHeightChange("171")
-        vm.saveBody()
+        vm.openProfileSheet(ProfileSheet.HEIGHT)
+        vm.saveHeight("171")
 
         assertEquals(AccountProblem.OFFLINE, vm.state.value.problem)
-        assertTrue(!vm.state.value.bodySaved)
+        assertNull(vm.state.value.notice)
+        // 시트를 닫지 않아 다시 고를 수 있다.
+        assertEquals(ProfileSheet.HEIGHT, vm.state.value.profileSheet)
     }
 
     @Test
@@ -538,10 +710,12 @@ class AccountViewModelTest {
 
     private class FakeProfiles : ProfileRepository {
         val patches = mutableListOf<ProfilePatch>()
+        var failure: DomainError? = null
 
         override fun observe(): Flow<UserProfile> = emptyFlow()
 
         override suspend fun patch(patch: ProfilePatch): DomainResult<UserProfile> {
+            failure?.let { return DomainResult.Failure(it) }
             patches += patch
             return DomainResult.Success(UserProfile.initial(USER_ID))
         }

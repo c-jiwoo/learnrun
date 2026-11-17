@@ -109,7 +109,7 @@ fun LearnRunSettingsPage(
                     Modifier
                         .fillMaxWidth()
                         .heightIn(min = viewportHeight)
-                        .padding(top = spacing.xxl + spacing.xl, bottom = spacing.xxl),
+                        .padding(top = LearnRunTopBarDefaults.pageTopPadding, bottom = spacing.xxl),
             ) {
                 LearnRunSettingsTitle(
                     title = title,
@@ -262,9 +262,18 @@ enum class LearnRunPillTone {
 
     // 옅은 회색 면에 회색 글자. 필수·선택 같은 작은 표시.
     MUTED,
+
+    // 흰 면에 회색 테두리, 진한 글자. 기록 초기화 시트에서 지울 항목을 늘어놓는 태그.
+    SURFACE,
+
+    // 흰 면에 주의 색 테두리, 진한 글자. SURFACE와 같이 쓰되 되돌릴 수 없는 항목을 짚는다.
+    SURFACE_CAUTION,
 }
 
-/** 작은 알약 표시. 상태를 알리는 [LearnRunTag]와 달리 점·lip 없이 납작하다. [small]이면 이름 옆에 붙는 작은 크기다. */
+/**
+ * 작은 알약 표시. 상태를 알리는 [LearnRunTag]와 달리 점·lip 없이 납작하다. [small]이면 이름 옆에 붙는 작은 크기다.
+ * 흰 면 톤([LearnRunPillTone.SURFACE]·[LearnRunPillTone.SURFACE_CAUTION])은 얇은 테두리를 두르고 본문보다 작은 글자(`bodySmall`)를 쓴다.
+ */
 @Composable
 fun LearnRunPill(
     text: String,
@@ -279,19 +288,40 @@ fun LearnRunPill(
             LearnRunPillTone.INVERSE -> colors.inverseSurface to colors.onAccent
             LearnRunPillTone.INFO -> colors.surfaceTint to colors.primaryText
             LearnRunPillTone.MUTED -> colors.surfaceSunken to colors.textSecondary
+            LearnRunPillTone.SURFACE, LearnRunPillTone.SURFACE_CAUTION -> colors.surface to colors.textStrong
+        }
+    val border =
+        when (tone) {
+            LearnRunPillTone.SURFACE -> colors.cardLip
+            LearnRunPillTone.SURFACE_CAUTION -> colors.cautionLip
+            else -> null
+        }
+    val shape = LearnRunTheme.shapes.pill
+    val style =
+        when {
+            small -> LearnRunTheme.typography.micro
+            border != null -> LearnRunTheme.typography.bodySmall
+            else -> LearnRunTheme.typography.labelSmall
         }
     Text(
         text = text,
-        style = if (small) LearnRunTheme.typography.micro else LearnRunTheme.typography.labelSmall,
+        style = style,
         color = content,
         maxLines = 1,
         modifier =
             modifier
-                .clip(LearnRunTheme.shapes.pill)
+                .clip(shape)
                 .background(background)
+                .then(if (border != null) Modifier.border(LearnRunTheme.sizes.tagBorder, border, shape) else Modifier)
                 .padding(horizontal = if (small) spacing.xs else spacing.md)
-                // 작은 알약은 위아래 여백 없이 글자 높이만 쓴다.
-                .then(if (small) Modifier else Modifier.padding(vertical = spacing.xxs)),
+                // 작은 알약은 위아래 여백 없이 글자 높이만 쓴다. 흰 면 알약은 테두리 안이 답답하지 않게 조금 더 띄운다.
+                .then(
+                    when {
+                        small -> Modifier
+                        border != null -> Modifier.padding(vertical = spacing.xs)
+                        else -> Modifier.padding(vertical = spacing.xxs)
+                    },
+                ),
     )
 }
 
@@ -300,6 +330,8 @@ fun LearnRunPill(
  * [compact]면 목록 행에 넣는 작은 크기(`avatarSmall`)로, 퍼지는 그림자 없이 lip만 둔다.
  * [image]가 있으면(019 프로필 사진) 같은 원 키캡 안을 사진으로 채우고 첫 글자는 그리지 않는다.
  * [onClick]이 있으면 원 안을 누르는 버튼이 되고 [onClickLabel]을 읽어 준다.
+ * [large]면 프로필 화면 머리의 큰 크기(`avatarLarge`)로 그리고 첫 글자도 그만큼 키운다. [compact]와 같이 주면 [compact]를 따른다.
+ * 사진 바꾸기를 알리려면 쓰는 쪽에서 [LearnRunAvatarCameraBadge]를 오른쪽 아래에 겹쳐 둔다.
  */
 @Composable
 fun LearnRunAvatar(
@@ -309,13 +341,27 @@ fun LearnRunAvatar(
     image: ImageBitmap? = null,
     onClick: (() -> Unit)? = null,
     onClickLabel: String? = null,
+    large: Boolean = false,
 ) {
     val colors = LearnRunTheme.colors
+    val sizes = LearnRunTheme.sizes
     val shape = LearnRunTheme.shapes.circle
+    val size =
+        when {
+            compact -> sizes.avatarSmall
+            large -> sizes.avatarLarge
+            else -> sizes.avatar
+        }
+    val initialStyle =
+        when {
+            compact -> LearnRunTheme.typography.headlineSmall
+            large -> LearnRunTheme.typography.numberLarge
+            else -> LearnRunTheme.typography.display
+        }
     Box(
         modifier =
             modifier
-                .size(if (compact) LearnRunTheme.sizes.avatarSmall else LearnRunTheme.sizes.avatar)
+                .size(size)
                 .keycap(shape, colors.primaryLip, if (compact) LearnRunTheme.elevation.iconKey else LearnRunTheme.elevation.primary)
                 .clip(shape)
                 .then(
@@ -334,10 +380,36 @@ fun LearnRunAvatar(
         } else {
             Text(
                 text = initial,
-                style = if (compact) LearnRunTheme.typography.headlineSmall else LearnRunTheme.typography.display,
+                style = initialStyle,
                 color = colors.onAccent,
             )
         }
+    }
+}
+
+/**
+ * 프로필 사진을 바꿀 수 있다는 표시. 흰 원 키캡 가운데에 카메라 아이콘을 둔다.
+ * 장식이라 읽어 주지 않는다. 쓰는 쪽이 [LearnRunAvatar] 오른쪽 아래에 겹쳐 두고, 누르는 동작은 아바타 쪽에 단다.
+ */
+@Composable
+fun LearnRunAvatarCameraBadge(modifier: Modifier = Modifier) {
+    val colors = LearnRunTheme.colors
+    val shape = LearnRunTheme.shapes.circle
+    Box(
+        modifier =
+            modifier
+                .size(LearnRunTheme.sizes.avatarBadge)
+                .keycap(shape, colors.keyLip, LearnRunTheme.elevation.option)
+                .clip(shape)
+                .background(colors.surface),
+        contentAlignment = Alignment.Center,
+    ) {
+        Icon(
+            painter = painterResource(R.drawable.ic_lucide_camera),
+            contentDescription = null,
+            tint = colors.primaryText,
+            modifier = Modifier.size(LearnRunTheme.sizes.iconSmall),
+        )
     }
 }
 
@@ -517,6 +589,37 @@ private fun previewAvatarImage(): ImageBitmap {
 }
 
 private const val PREVIEW_AVATAR_PX = 64
+
+@Preview(name = "큰 아바타 · 카메라 배지 · 이니셜/사진")
+@Composable
+private fun LearnRunAvatarLargePreview() {
+    PreviewScreen {
+        Row(horizontalArrangement = Arrangement.spacedBy(LearnRunTheme.spacing.xl), verticalAlignment = Alignment.CenterVertically) {
+            Box {
+                LearnRunAvatar("지", large = true, onClick = {})
+                LearnRunAvatarCameraBadge(Modifier.align(Alignment.BottomEnd))
+            }
+            Box {
+                LearnRunAvatar("지", large = true, image = previewAvatarImage(), onClick = {})
+                LearnRunAvatarCameraBadge(Modifier.align(Alignment.BottomEnd))
+            }
+            LearnRunAvatar("지")
+            LearnRunAvatar("지", compact = true)
+        }
+    }
+}
+
+@Preview(name = "흰 알약 · 기본/주의")
+@Composable
+private fun LearnRunPillSurfacePreview() {
+    PreviewScreen {
+        Row(horizontalArrangement = Arrangement.spacedBy(LearnRunTheme.spacing.xs)) {
+            LearnRunPill("러닝 기록", tone = LearnRunPillTone.SURFACE)
+            LearnRunPill("주간 리포트", tone = LearnRunPillTone.SURFACE)
+            LearnRunPill("스테이지 진행", tone = LearnRunPillTone.SURFACE_CAUTION)
+        }
+    }
+}
 
 @Preview(name = "선택 키 · 고름/안 고름/오류")
 @Composable

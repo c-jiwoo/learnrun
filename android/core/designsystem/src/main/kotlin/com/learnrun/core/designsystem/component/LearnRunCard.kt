@@ -19,6 +19,7 @@ import com.learnrun.core.designsystem.theme.LearnRunTheme
 /**
  * 두꺼운 아랫단(lip)이 있는 흰 toy 카드. lip은 누르기 전후가 같다. 항목 사이 간격은 [verticalArrangement]로 정한다.
  * [onClick]이 있으면 카드 전체가 버튼이다(018 주간 리포트 짚어보기 카드). 눌림 표시는 카드 모양 안에만 그린다.
+ * 누르는 카드는 바깥 `modifier`에 `clickable`을 붙이지 말고 [onClick]을 쓴다. 바깥에 붙이면 물결이 lip·모서리 밖까지 네모로 번진다.
  */
 @Composable
 fun LearnRunCard(
@@ -26,6 +27,7 @@ fun LearnRunCard(
     contentPadding: PaddingValues = PaddingValues(LearnRunTheme.spacing.cardPadding),
     verticalArrangement: Arrangement.Vertical = Arrangement.Top,
     onClick: (() -> Unit)? = null,
+    onClickLabel: String? = null,
     content: @Composable ColumnScope.() -> Unit,
 ) {
     val shape = LearnRunTheme.shapes.card
@@ -34,7 +36,7 @@ fun LearnRunCard(
             modifier
                 .keycap(shape, LearnRunTheme.colors.cardLip, LearnRunTheme.elevation.card)
                 .clip(shape)
-                .then(if (onClick != null) Modifier.clickable(role = Role.Button, onClick = onClick) else Modifier)
+                .then(onClick?.let { Modifier.clickable(role = Role.Button, onClickLabel = onClickLabel, onClick = it) } ?: Modifier)
                 .background(LearnRunTheme.colors.surface)
                 .padding(contentPadding),
         verticalArrangement = verticalArrangement,

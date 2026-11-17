@@ -832,7 +832,7 @@ private fun labelPosition(
     }
 }
 
-/** 단계 이름표. 지금 단계는 주요 색, 다음 단계는 흰 바탕에 보라 테두리, 지난 단계는 반투명 흰 바탕이다. */
+/** 단계 이름표. 지금 단계는 주요 색, 다음 단계는 흰 바탕에 보라 테두리, 지난·잠긴 단계는 반투명 흰 바탕이다. */
 @Composable
 private fun IslandLabel(
     state: StageNodeState,
@@ -860,7 +860,8 @@ private fun IslandLabel(
         StageNodeState.LOCKED -> {
             face = SolidColor(LOCKED_LABEL_FACE)
             lip = colors.glassLip
-            text = colors.textSecondary
+            // 반투명 면이라 우주 하늘 위에서는 textSecondary가 3.8:1로 흐려진다. 모든 지형에서 4.5:1을 넘도록 textStrong을 쓴다(S15P31E104-673).
+            text = colors.textStrong
         }
 
         else -> {
@@ -1493,7 +1494,7 @@ private fun layoutIslands(
 private val labelKeycap = Keycap(lip = 3.dp, pressedLip = 3.dp, shadowColor = Color.Transparent, shadowBlur = 0.dp, shadowOffsetY = 0.dp)
 private val NEXT_LABEL_LIP = Color(0xFFB9A3F7)
 private val DONE_LABEL_FACE = Color(0xEBFFFFFF)
-private val LOCKED_LABEL_FACE = Color(0xC7FFFFFF)
+internal val LOCKED_LABEL_FACE = Color(0xC7FFFFFF)
 private val PICK_LIP = Color.Black
 
 private val SKY_BOTTOM_LIGHT = Color(0xFFF7FAFD)
@@ -1627,6 +1628,33 @@ private fun StageIslandsLockedPreview() {
                             6
                         },
                     )
+                },
+            )
+        }
+    }
+}
+
+@Preview(name = "우주 28단계 · 1단계에서 끌어 본 잠긴 섬 이름표", widthDp = 390, heightDp = 560)
+@Composable
+private fun StageIslandsSpaceLockedPreview() {
+    PreviewScreen {
+        ZoneSky(stage = 28, modifier = Modifier.size(390.dp, 540.dp)) {
+            StageIslands(
+                center = StageIslandSpec(28, StageNodeState.LOCKED),
+                previous = StageIslandSpec(27, StageNodeState.LOCKED),
+                next = StageIslandSpec(29, StageNodeState.LOCKED),
+                currentStage = 1,
+                layout = StageIslandsLayout.FIT,
+                bandTop = 182.dp,
+                modifier = Modifier.fillMaxSize(),
+                label = { role ->
+                    val stage =
+                        when (role) {
+                            StageIslandRole.PREVIOUS -> 27
+                            StageIslandRole.CURRENT -> 28
+                            StageIslandRole.NEXT -> 29
+                        }
+                    PreviewLabel(role, stage)
                 },
             )
         }

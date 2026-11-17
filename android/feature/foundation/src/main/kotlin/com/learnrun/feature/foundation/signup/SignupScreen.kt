@@ -200,6 +200,7 @@ private fun LoginStep(
                 text = stringResource(R.string.signup_login_google),
                 onClick = actions.signInWithGoogle,
                 style = LearnRunKeycapStyle.SECONDARY,
+                // 로그인 중에는 키만 막아 두 번 눌리지 않게 한다. 스피너는 아래 공간을 차지해 키를 밀어 올려서 두지 않는다(S15P31E104-669).
                 enabled = !state.busy,
                 modifier = Modifier.testTag(SignupTestTags.GOOGLE_BUTTON),
             )
@@ -211,7 +212,7 @@ private fun LoginStep(
                 modifier = Modifier.fillMaxWidth(),
             )
         }
-        SignupStatus(state, onRetry = actions.retry)
+        SignupStatus(state, onRetry = actions.retry, showBusy = false)
     }
 }
 
@@ -513,14 +514,15 @@ private fun FieldError(
     )
 }
 
-/** 가입 문제 안내와 처리 중 표시. 단계 내용 아래에 붙는다. */
+/** 가입 문제 안내와 처리 중 표시. 단계 내용 아래에 붙는다. [showBusy]가 false면 처리 중 스피너를 그리지 않는다. */
 @Composable
 internal fun ColumnScope.SignupStatus(
     state: SignupUiState,
     onRetry: () -> Unit,
+    showBusy: Boolean = true,
 ) {
     state.problem?.let { SignupProblemCard(it, onRetry = onRetry) }
-    if (state.busy) {
+    if (showBusy && state.busy) {
         CircularProgressIndicator(
             color = LearnRunTheme.colors.primary.mid,
             modifier = Modifier.align(Alignment.CenterHorizontally).testTag(SignupTestTags.BUSY),

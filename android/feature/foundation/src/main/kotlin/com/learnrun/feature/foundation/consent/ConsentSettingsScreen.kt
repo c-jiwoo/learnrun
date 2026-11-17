@@ -152,6 +152,8 @@ private fun HistoryLink(onClick: () -> Unit) {
         modifier =
             Modifier
                 .fillMaxWidth()
+                // 글자가 가운데에 있어 알약 모양으로 잘라도 내용이 잘리지 않는다. 눌림 물결을 그 안에만 그린다(S15P31E104-670).
+                .clip(LearnRunTheme.shapes.pill)
                 .clickable(role = Role.Button, onClick = onClick)
                 .heightIn(min = LearnRunTheme.sizes.roundButton),
         horizontalArrangement = Arrangement.spacedBy(LearnRunTheme.spacing.xxs, Alignment.CenterHorizontally),

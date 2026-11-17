@@ -61,7 +61,7 @@ fun LearnRunInfoCardTitle(
     ) {
         Text(
             text = title,
-            style = LearnRunTheme.typography.title,
+            style = LearnRunTheme.typography.headlineSmall,
             color = colors.textPrimary,
             modifier = Modifier.weight(1f).semantics { heading() },
         )

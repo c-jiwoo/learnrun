@@ -2,6 +2,7 @@ package com.learnrun.feature.records.list
 
 import androidx.annotation.DrawableRes
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -21,6 +22,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -32,7 +34,6 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.style.TextAlign
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.paging.LoadState
@@ -51,6 +52,7 @@ import com.learnrun.core.designsystem.component.LearnRunTextButton
 import com.learnrun.core.designsystem.component.LearnRunTextLink
 import com.learnrun.core.designsystem.component.LocalNavIslandInset
 import com.learnrun.core.designsystem.component.ScrollToTopOnTabReselect
+import com.learnrun.core.designsystem.component.ShapedPressIndication
 import com.learnrun.core.designsystem.component.diorama.MiniIslandTile
 import com.learnrun.core.designsystem.component.diorama.SettingsKey
 import com.learnrun.core.designsystem.component.rememberStaggeredEntrance
@@ -179,7 +181,7 @@ fun RecordsListScreen(
     // 최근 러닝은 펼친 개수만큼만 그리므로 목록이 길어지지 않는다.
     val scroll = rememberScrollState()
     ScrollToTopOnTabReselect(scroll)
-    // 설정 탭처럼 제목 아래 카드가 차례로 올라온다. 화면을 열 때 한 번만 재생하고 스크롤로 다시 보인 카드는 다시 올라오지 않는다.
+    // 설정 탭처럼 제목과 카드가 차례로 올라온다. 화면을 열 때 한 번만 재생하고 스크롤로 다시 보인 카드는 다시 올라오지 않는다.
     val entrance = rememberStaggeredEntrance()
     Column(
         modifier
@@ -193,11 +195,11 @@ fun RecordsListScreen(
                 bottom = spacing.xxl + LocalNavIslandInset.current,
             ),
     ) {
-        // 지난 달리기 조각은 붙여 그려야 해서 목록 간격 대신 항목마다 아래 여백을 둔다.
-        Spaced { RecordsTitle() }
-        // 카드는 위에서부터 순서대로 올라온다. 제목은 설정 탭 제목처럼 그대로 둔다.
+        // 제목과 카드가 위에서부터 순서대로 올라온다. 제목도 첫 순서로 올라와 탭을 바꿀 때 제목만 먼저 바뀌어 보이지 않는다(S15P31E104-671).
         var order = 0
         val enter = { Modifier.staggeredEnter(entrance, order++) }
+        // 지난 달리기 조각은 붙여 그려야 해서 목록 간격 대신 항목마다 아래 여백을 둔다.
+        Spaced(enter()) { RecordsTitle() }
         if (showHeader) Spaced(enter()) { RecordsHeader(header) }
         if (cumulativeDistance != null) {
             Spaced(enter()) { CumulativeDistanceCard(cumulativeDistance, onRotateComparison, onRetryCumulativeDistance) }
@@ -315,41 +317,49 @@ private fun RecordRow(
     val spacing = LearnRunTheme.spacing
     val colors = LearnRunTheme.colors
     val icon = recordIcon(item.kind, item.verdict, item.promoted)
-    Row(
+    // 눌림 물결은 둥근 칸 안에만 그린다. 앞 아이콘 키의 lip·그림자는 자르지 않도록 겹 칸만 자른다(S15P31E104-670).
+    val interaction = remember { MutableInteractionSource() }
+    Box(
         Modifier
             .fillMaxWidth()
             .testTag("record_${item.runId}")
-            .clickable(onClick = onClick)
-            .padding(vertical = spacing.md),
-        horizontalArrangement = Arrangement.spacedBy(spacing.md),
-        verticalAlignment = Alignment.CenterVertically,
+            .clickable(interaction, indication = null, onClick = onClick),
     ) {
-        // 설정 그룹 머리와 같은 색 아이콘 키. 장식이라 접근성 문구는 없고 테스트용 tag만 둔다.
-        Box(Modifier.testTag("record_icon_${icon.name}")) { SettingsKey(icon.icon, icon.tone) }
-        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(spacing.xxs)) {
-            Text(
-                recordStartedAtText(item.startedAt, item.zoneId),
-                style = LearnRunTheme.typography.caption,
-                color = colors.textSecondary,
-            )
-            Row(horizontalArrangement = Arrangement.spacedBy(spacing.xs), verticalAlignment = Alignment.CenterVertically) {
-                Text(kindText(item.kind), style = LearnRunTheme.typography.title, color = colors.textPrimary)
-                // 판정 배지는 종류 제목 옆에 붙인다. 서버 미반영 배지는 상세 머리에만 둔다(DEC-011-14).
-                item.verdict?.let { RecordBadge(stringResource(verdictTextRes(it)), verdictTone(it)) }
-                // 무효 측정도 판정처럼 제목 옆 배지로만 알린다. 사유는 상세에서 보인다.
-                if (item.assessment?.valid == false) {
-                    RecordBadge(stringResource(R.string.record_assessment_invalid), LearnRunStatusPillTone.GRAY)
+        Row(
+            Modifier
+                .fillMaxWidth()
+                .padding(vertical = spacing.md),
+            horizontalArrangement = Arrangement.spacedBy(spacing.md),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            // 설정 그룹 머리와 같은 색 아이콘 키. 장식이라 접근성 문구는 없고 테스트용 tag만 둔다.
+            Box(Modifier.testTag("record_icon_${icon.name}")) { SettingsKey(icon.icon, icon.tone) }
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(spacing.xxs)) {
+                Text(
+                    recordStartedAtText(item.startedAt, item.zoneId),
+                    style = LearnRunTheme.typography.caption,
+                    color = colors.textSecondary,
+                )
+                Row(horizontalArrangement = Arrangement.spacedBy(spacing.xs), verticalAlignment = Alignment.CenterVertically) {
+                    Text(kindText(item.kind), style = LearnRunTheme.typography.title, color = colors.textPrimary)
+                    // 판정 배지는 종류 제목 옆에 붙인다. 서버 미반영 배지는 상세 머리에만 둔다(DEC-011-14).
+                    item.verdict?.let { RecordBadge(stringResource(verdictTextRes(it)), verdictTone(it)) }
+                    // 무효 측정도 판정처럼 제목 옆 배지로만 알린다. 사유는 상세에서 보인다.
+                    if (item.assessment?.valid == false) {
+                        RecordBadge(stringResource(R.string.record_assessment_invalid), LearnRunStatusPillTone.GRAY)
+                    }
+                    if (item.isNewResult) RecordBadge("새 결과", LearnRunStatusPillTone.VIOLET)
                 }
-                if (item.isNewResult) RecordBadge("새 결과", LearnRunStatusPillTone.VIOLET)
+                // 여정·스테이지 줄은 두지 않는다. 지금 여정은 기록 탭 위쪽에, 그 기록의 스테이지는 상세에 있다.
             }
-            // 여정·스테이지 줄은 두지 않는다. 지금 여정은 기록 탭 위쪽에, 그 기록의 스테이지는 상세에 있다.
+            Text(
+                "${distanceText(item.distanceMeters)} · ${durationText(item.movingMs)}",
+                style = LearnRunTheme.typography.numberSmall,
+                color = colors.textPrimary,
+                textAlign = TextAlign.End,
+            )
         }
-        Text(
-            "${distanceText(item.distanceMeters)} · ${durationText(item.movingMs)}",
-            style = LearnRunTheme.typography.numberSmall,
-            color = colors.textPrimary,
-            textAlign = TextAlign.End,
-        )
+        ShapedPressIndication(interaction, LearnRunTheme.shapes.inset)
     }
 }
 
@@ -482,7 +492,8 @@ private fun RecordsWideShortcutCard(
 ) {
     val colors = LearnRunTheme.colors
     val spacing = LearnRunTheme.spacing
-    LearnRunCard(modifier.clip(LearnRunTheme.shapes.card).clickable(onClickLabel = "$title 열기", role = Role.Button, onClick = onClick)) {
+    // 바깥 clip이 lip까지 잘라 내고 물결도 카드 둘레와 어긋나서, 카드의 onClick으로 누른다(S15P31E104-670).
+    LearnRunCard(modifier, onClick = onClick, onClickLabel = "$title 열기") {
         Row(horizontalArrangement = Arrangement.spacedBy(spacing.md), verticalAlignment = Alignment.CenterVertically) {
             LearnRunSoftIconTile(icon, tile.first, tile.second, tile.third)
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(spacing.xxs)) {

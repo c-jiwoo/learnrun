@@ -2,12 +2,16 @@ package com.learnrun.feature.records.album
 
 import android.graphics.BitmapFactory
 import android.util.LruCache
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.Image
+import androidx.compose.foundation.LocalIndication
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.snapping.rememberSnapFlingBehavior
+import androidx.compose.foundation.indication
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -30,7 +34,9 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
@@ -93,6 +99,12 @@ import java.util.Locale
 import java.util.UUID
 import com.learnrun.core.designsystem.R as DesignR
 
+/** 앨범 하루 시트가 떠 있으면 앱이 하단 메뉴를 숨겨 시트가 화면 아래까지 덮게 한다. [com.learnrun.feature.stage.home.StageHomeChrome]과 같은 방식이다. */
+object AlbumChrome {
+    var coversBottomBar by mutableStateOf(false)
+        internal set
+}
+
 @Composable
 fun AlbumRoute(
     viewModel: AlbumViewModel,
@@ -105,16 +117,36 @@ fun AlbumRoute(
     // 하루 시트에서 보던 러닝. 기록 상세에 다녀오는 동안 시트가 다시 그려져도 그 카드로 돌아오게 여기 둔다.
     var currentRun by rememberSaveable(day.date) { mutableStateOf<String?>(null) }
     val original = day.runs?.flatMap { it.cards }?.firstOrNull { it.id == originalId }
-    AlbumScreen(state, onBack, viewModel::moveMonth, viewModel::openDay, viewModel::openLatest, onSelectMonth = viewModel::selectMonth)
     // 크게 보기를 닫으면 보던 카드로 돌아가게 하루 시트를 내리지 않고 그 위에 띄운다.
-    if (day.date != null) {
+    // 하루 시트는 별도 창이 아니라 앨범 화면 안에 그린다. 기록 상세로 가고 올 때 앨범과 같이 전환되고,
+    // 시스템 뒤로가기도 창이 가로채지 않는다(S15P31E104-665).
+    val dayOpen = day.date != null
+    // 이 날짜의 시트를 한 번 띄웠으면, 상세에서 돌아와 다시 그릴 때 아래에서 올라오지 않고 열린 채로 보인다.
+    var daySheetShown by rememberSaveable(day.date) { mutableStateOf(false) }
+    // LearnRunSheet는 이 값을 처음 그릴 때만 읽는다. 그 뒤 닫았다 다시 열거나 다른 날짜를 열면 늘 아래에서 올라오므로 키를 두지 않는다.
+    val animateDaySheet = remember { !daySheetShown }
+    LaunchedEffect(dayOpen) { if (dayOpen) daySheetShown = true }
+    // 닫으면 뷰모델이 바로 날짜를 비운다. 시트가 내려가는 동안에는 마지막으로 열려 있던 날을 그대로 그려 "불러오는 중"으로 바뀌지 않게 한다.
+    var lastOpenDay by remember { mutableStateOf(day) }
+    SideEffect { if (dayOpen) lastOpenDay = day }
+    val sheetDay = if (dayOpen) day else lastOpenDay
+    BackHandler(enabled = dayOpen, onBack = viewModel::closeDay)
+    // 시트가 떠 있는 동안 하단 메뉴를 숨겨 시트가 화면 아래까지 덮게 한다.
+    DisposableEffect(dayOpen) {
+        AlbumChrome.coversBottomBar = dayOpen
+        onDispose { AlbumChrome.coversBottomBar = false }
+    }
+    Box(Modifier.fillMaxSize()) {
+        AlbumScreen(state, onBack, viewModel::moveMonth, viewModel::openDay, viewModel::openLatest, onSelectMonth = viewModel::selectMonth)
         AlbumDaySheet(
-            state = day,
+            visible = dayOpen,
+            state = sheetDay,
             onDismiss = viewModel::closeDay,
             onDetail = onOpenDetail,
             onOriginal = { originalId = it.id },
             currentRun = currentRun,
             onCurrentRunChange = { currentRun = it.toString() },
+            animateInitially = animateDaySheet,
         )
     }
     original?.let { card ->
@@ -318,10 +350,20 @@ private fun MonthCard(
                         stringResource(R.string.album_stat_distance),
                     stringResource(R.string.album_stat_photos_value, album.photoCards) to stringResource(R.string.album_photo),
                 )
-            Row(horizontalArrangement = Arrangement.spacedBy(spacing.sm)) {
+            // 세 칸은 같은 폭으로 나누고, 칸마다 숫자와 설명을 가운데 맞춘다(S15P31E104-672).
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(spacing.sm)) {
                 stats.forEach { (value, label) ->
-                    LearnRunInsetTile(Modifier.weight(1f), contentPadding = PaddingValues(horizontal = spacing.md, vertical = spacing.sm)) {
-                        RecordStat(value, label, valueStyle = LearnRunTheme.typography.numberMedium)
+                    LearnRunInsetTile(
+                        Modifier.weight(1f).testTag("album_stat"),
+                        contentPadding = PaddingValues(horizontal = spacing.md, vertical = spacing.sm),
+                    ) {
+                        RecordStat(
+                            value,
+                            label,
+                            Modifier.fillMaxWidth(),
+                            valueStyle = LearnRunTheme.typography.numberMedium,
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                        )
                     }
                 }
             }
@@ -352,11 +394,13 @@ private fun AlbumCell(
             (if (cell.runIds.size > 1) stringResource(R.string.album_cell_runs, cell.runIds.size) else "") +
             (if (cell.isToday) stringResource(R.string.album_cell_today) else "")
     // 칸 하나를 한 번에 읽는다. 안쪽 날짜 알약은 라벨에 이미 있어 다시 읽지 않는다.
+    // 눌림 물결은 칸 네모가 아니라 앞 카드 모양 안에만 그린다(S15P31E104-670).
+    val interaction = remember { MutableInteractionSource() }
     Box(
         Modifier
             .fillMaxWidth()
             .testTag("album_day_${cell.localDate}")
-            .clickable(onClick = onClick)
+            .clickable(interaction, indication = null, onClick = onClick)
             .clearAndSetSemantics { contentDescription = label },
     ) {
         if (cell.runIds.size > 1) {
@@ -378,7 +422,8 @@ private fun AlbumCell(
                 .aspectRatio(CELL_RATIO)
                 .keycap(shape, colors.cardLip, LearnRunTheme.elevation.option)
                 .then(if (cell.isToday) Modifier.border(LearnRunTheme.sizes.selectionBorder, colors.primary.mid, shape) else Modifier)
-                .clip(shape),
+                .clip(shape)
+                .indication(interaction, LocalIndication.current),
         ) {
             AlbumThumbnail(cell, Modifier.fillMaxSize())
             LearnRunStatusPill(
@@ -578,7 +623,8 @@ private fun PickerWheel(
                 Modifier
                     .fillMaxWidth()
                     .height(row)
-                    .clickable { scope.launch { list.animateScrollToItem(index) } }
+                    // 휠 줄은 공용 휠(LearnRunWheelPicker)처럼 눌림 물결 없이 가운데로 굴린다(S15P31E104-670).
+                    .clickable(interactionSource = null, indication = null) { scope.launch { list.animateScrollToItem(index) } }
                     .testTag(tag(value)),
                 horizontalArrangement = Arrangement.spacedBy(spacing.xs, Alignment.CenterHorizontally),
                 verticalAlignment = Alignment.CenterVertically,

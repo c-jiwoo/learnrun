@@ -37,8 +37,8 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import com.learnrun.core.designsystem.component.LearnRunCard
 import com.learnrun.core.designsystem.component.LearnRunInsetTile
-import com.learnrun.core.designsystem.component.LearnRunModalSheet
 import com.learnrun.core.designsystem.component.LearnRunRoundIconButton
+import com.learnrun.core.designsystem.component.LearnRunSheet
 import com.learnrun.core.designsystem.component.LearnRunStatusPill
 import com.learnrun.core.designsystem.component.diorama.Island
 import com.learnrun.core.designsystem.component.diorama.IslandDetail
@@ -107,12 +107,15 @@ fun AlbumDaySheet(
     onOriginal: (RecordCard) -> Unit,
     currentRun: String? = null,
     onCurrentRunChange: (Id) -> Unit = {},
+    visible: Boolean = true,
+    animateInitially: Boolean = true,
 ) {
     val spacing = LearnRunTheme.spacing
-    // 끌어내리거나 뒤로 가기를 누르면 반쯤 펼친 상태에서 멈추지 않고 바로 닫는다.
-    LearnRunModalSheet(onDismissRequest = onDismiss, skipPartiallyExpanded = true) {
+    // 앨범 화면 안에 그리는 시트다. 끌어내리거나 어둠막을 누르면 닫히고, 뒤로 가기는 쓰는 쪽 BackHandler가 닫는다.
+    LearnRunSheet(visible = visible, onDismissRequest = onDismiss, animateInitially = animateInitially) {
         val runs = state.runs
-        Row(verticalAlignment = Alignment.Top) {
+        // 날짜 아래 줄을 뺀 뒤로 날짜 한 줄과 닫기 키를 세로 가운데로 맞춘다(2026-11-17).
+        Row(verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(spacing.xxs)) {
                 // 날짜만 둔다. 횟수·합계 거리 줄은 2026-11-16에 뺐다.
                 state.date?.let { Text(dayTitle(it), style = LearnRunTheme.typography.headline, color = LearnRunTheme.colors.textPrimary) }

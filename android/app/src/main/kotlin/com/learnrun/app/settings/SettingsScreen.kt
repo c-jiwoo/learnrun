@@ -3,7 +3,6 @@ package com.learnrun.app.settings
 import android.graphics.BitmapFactory
 import androidx.annotation.DrawableRes
 import androidx.annotation.StringRes
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -30,7 +29,6 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.AnnotatedString
@@ -51,6 +49,7 @@ import com.learnrun.core.designsystem.component.LocalNavIslandInset
 import com.learnrun.core.designsystem.component.ScrollToTopOnTabReselect
 import com.learnrun.core.designsystem.component.StaggeredColumn
 import com.learnrun.core.designsystem.component.diorama.SettingsKeyTone
+import com.learnrun.core.designsystem.component.enterUp
 import com.learnrun.core.designsystem.component.settingsBackdrop
 import com.learnrun.core.designsystem.theme.LearnRunTheme
 import com.learnrun.core.domain.watch.WatchStatus
@@ -160,13 +159,15 @@ fun SettingsScreen(
                 LearnRunTheme.typography.labelSmall.lineHeight
                     .toDp()
             }
+        // 제목이 먼저 올라오고 그룹이 한 순서씩 늦게 뒤따른다. 탭을 바꿀 때 제목만 먼저 바뀌어 보이지 않게 한다(S15P31E104-671).
         LearnRunPageHeading(
             eyebrow = null,
             title = stringResource(R.string.settings_title),
-            modifier = Modifier.padding(top = eyebrowHeight),
+            modifier = Modifier.padding(top = eyebrowHeight).enterUp(),
         )
         StaggeredColumn(
             modifier = Modifier.fillMaxWidth().padding(top = spacing.xl + spacing.sm),
+            delayMillis = LearnRunTheme.motion.staggerMillis,
             // 원본 그룹 사이 간격은 22다.
             verticalArrangement = Arrangement.spacedBy(spacing.xl + spacing.xxs / 2),
         ) {
@@ -221,8 +222,9 @@ private fun ProfileCard(
         modifier =
             Modifier
                 .fillMaxWidth()
-                .clickable(role = Role.Button, onClick = onClick)
                 .testTag(SettingsTestTags.item(SettingsItem.PROFILE)),
+        // 눌림 물결이 카드 모양 밖으로 네모나게 번지지 않도록 카드의 onClick을 쓴다(S15P31E104-670).
+        onClick = onClick,
         contentPadding = PaddingValues(start = spacing.sm, end = spacing.lg, top = spacing.sm, bottom = spacing.sm),
     ) {
         Row(horizontalArrangement = Arrangement.spacedBy(spacing.md), verticalAlignment = Alignment.CenterVertically) {
