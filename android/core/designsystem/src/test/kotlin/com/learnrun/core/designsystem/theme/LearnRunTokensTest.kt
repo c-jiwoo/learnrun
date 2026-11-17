@@ -65,6 +65,16 @@ class LearnRunTokensTest {
     }
 
     @Test
+    fun `지형마다 하늘 위 글자색은 그 지형 하늘 세 단계 모두에서 대비 4_5 이상이다`() {
+        for (zone in DioramaZones.all) {
+            for (sky in listOf(zone.skyTop, zone.skyMiddle, zone.skyHorizon)) {
+                val ratio = contrast(zone.onSky, sky)
+                assertTrue(ratio >= 4.5, "${zone.name} onSky ${zone.onSky} on $sky = $ratio")
+            }
+        }
+    }
+
+    @Test
     fun `영문 brand 말고 모든 글자 토큰은 어절 단위로 줄을 바꾼다`() {
         val t = DioramaTypography
         val body = listOf(t.body, t.bodySmall, t.caption)

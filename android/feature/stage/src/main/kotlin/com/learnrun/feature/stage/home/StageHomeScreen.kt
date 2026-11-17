@@ -331,7 +331,9 @@ private fun HomeScene(
             }
         }.takeIf { moving }
     val zones = LearnRunTheme.zones
-    val dark = zones.forStage(current) == zones.all.last()
+    // 위 줄 글자는 하늘 위에 바로 놓이므로 지금 보이는 하늘의 지형 글자색을 쓴다. 1단계 사용자가 우주까지 끌어 봐도 읽힌다(S15P31E104-673).
+    val skyStage by remember(browser) { derivedStateOf { browseSkyStage(browser.position, upper) } }
+    val headerInk = zones.forStage(skyStage).onSky
     // 상태 표시줄이 낮아도 시안처럼 화면 위 48dp(터치 높이)를 비우고 그 아래에 위 줄을 둔다.
     val statusTop = with(density) { WindowInsets.safeDrawing.getTop(this).toDp() }
     val topPadding = max(statusTop, LearnRunTheme.sizes.touchTarget) + spacing.xxs
@@ -456,7 +458,7 @@ private fun HomeScene(
                 if (topBarContent != null) {
                     Box(header) { topBarContent() }
                 } else {
-                    HomeHeader(progress, dark, header)
+                    HomeHeader(progress, headerInk, header)
                 }
                 // 단계 시트가 열리면 고른 섬이 이 자리로 올라오므로 요약 카드·오프라인 배너를 흐려 숨긴다.
                 // 자리는 그대로 둬 섬 띠가 다시 배치되지 않게 한다.
@@ -727,16 +729,14 @@ private fun pickFor(
     }
 }
 
-/** 위 줄: 누적 XP와 연속 주. 우주 지형에서는 글자를 밝게 바꾼다. */
+/** 위 줄: 누적 XP와 연속 주. 글자는 [ink](뒤 하늘 지형의 `onSky`)로 쓴다. */
 @Composable
 private fun HomeHeader(
     progress: HomeProgress,
-    dark: Boolean,
+    ink: Color,
     modifier: Modifier = Modifier,
 ) {
     val colors = LearnRunTheme.colors
-    val ink = if (dark) colors.onAccent else colors.textPrimary
-    val sub = if (dark) colors.onAccent else colors.textStrong
     val xp = NumberFormat.getNumberInstance(Locale.KOREA).format(progress.xp)
     val xpDescription = stringResource(R.string.stage_home_xp_description, xp)
     val streakDescription = stringResource(R.string.stage_home_streak_description, progress.streakWeeks)
@@ -751,7 +751,6 @@ private fun HomeHeader(
             value = xp,
             unit = stringResource(R.string.stage_home_xp_unit),
             ink = ink,
-            sub = sub,
             modifier = Modifier.clearAndSetSemantics { contentDescription = xpDescription },
         )
         HeaderStat(
@@ -760,7 +759,6 @@ private fun HomeHeader(
             value = stringResource(R.string.stage_home_streak_weeks, progress.streakWeeks),
             unit = stringResource(R.string.stage_home_streak_unit),
             ink = ink,
-            sub = sub,
             modifier = Modifier.clearAndSetSemantics { contentDescription = streakDescription },
         )
     }
@@ -773,7 +771,6 @@ private fun HeaderStat(
     value: String,
     unit: String,
     ink: Color,
-    sub: Color,
     modifier: Modifier,
 ) {
     Row(modifier, horizontalArrangement = Arrangement.spacedBy(LearnRunTheme.spacing.xs), verticalAlignment = Alignment.CenterVertically) {
@@ -784,7 +781,7 @@ private fun HeaderStat(
             style = LearnRunTheme.typography.numberMedium,
             modifier = Modifier.numberLine(LearnRunTheme.typography.numberMedium),
         )
-        Text(unit, color = sub, style = LearnRunTheme.typography.labelSmall)
+        Text(unit, color = ink, style = LearnRunTheme.typography.labelSmall)
     }
 }
 
