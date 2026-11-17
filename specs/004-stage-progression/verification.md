@@ -146,3 +146,12 @@ dev에 새 홈 화면(디오라마 섬 지도, !243)이 들어와 `feature/stage
 - 최신 dev `e627358c8`을 병합하면서 첫 카드 문구 변경과의 충돌을 해결했다. 첫 카드 제거는 유지하고, 다른 카드·새 접기 애니메이션·조사 처리 등의 dev 변경은 유지했다. 새 접기 애니메이션 테스트도 주간 목표 카드로 검증하도록 맞췄다.
 - 관련 테스트 3개 통과 후 `:app:testFakeDebugUnitTest` 전체 395개와 `:feature:stage:testDebugUnitTest` 44개 통과(실패·오류·건너뜀 0). `:app:ktlintCheck`, `:feature:stage:ktlintCheck`, `:feature:stage:lintDebug`, `git diff --check` 통과.
 - 666 문구 제거 변경은 별도 stash·패치에 보존했으며 이 수정에 포함하지 않았다. Jenkins 서버·파이프라인 설정은 변경하지 않았다.
+
+### T228 섬 상태 문구 간소화 (S15P31E104-666, 2026-11-17)
+
+- 최신 dev `aeb5c527b`에서 별도 `fix/S15P31E104-666` 브랜치를 만들었다. 653 카드 제거 변경과 분리했다.
+- 홈·전체 여정 지도 이름표에서 "현재"와 목표 앞 "기록 도전" 문구만 제거했다. 목표 계산·상세 시트·상태별 색상·마스코트·잠금·접근성 설명은 변경하지 않았다.
+- `:feature:stage:compileDebugKotlin`, `:feature:stage:lintDebug`, `:feature:stage:ktlintCheck`, `git diff --check` 통과. 문구만 바꾸는 작업이므로 별도 테스트를 추가하지 않았다.
+- 사용자 확인용으로 653 카드 제거 변경을 임시로 함께 적용해 `:app:assembleServerDebug`를 빌드하고, Galaxy S24+(SM-S926N)에 기존 서명·지도 설정으로 덮어썼다(2026-11-17 09:57:53). 최초 설치 시각은 유지되며 사용자 화면 확인은 대기 중이다. 빌드 후 임시 변경을 걷어내 666 브랜치에는 문구 제거만 남겼고, 빌드 전후 원본 패치의 SHA-256이 같은지 확인했다.
+- Figma 192:2 디자인 컨텍스트·191:2 스크린샷은 접근 권한 오류로 확인하지 못했다. 사용자가 지정한 기존 문구만 제거했다.
+- MR 준비 시 최신 dev `318c9f7bb`(653 머지 포함)을 병합했다. 현재 단계 목표 둘째 줄을 생략하는 dev 동작은 보존했고, 기존 문구를 기대하던 `NavigationShellTest`·`StageLowerSelectionNavigationTest`의 기대값을 맞췄다. `:app:testFakeDebugUnitTest` 395개, `:feature:stage:testDebugUnitTest` 44개 통과(실패·오류·건너뜀 0). `:app:ktlintCheck`, `:feature:stage:ktlintCheck`, `:feature:stage:lintDebug`, `git diff --check` 통과.

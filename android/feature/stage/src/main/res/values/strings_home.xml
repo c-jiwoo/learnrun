@@ -14,7 +14,6 @@
     <string name="stage_home_streak_description">%1$d주 연속 달성</string>
     <string name="stage_home_island_zone_stage">%1$s 스테이지 %2$d</string>
     <string name="stage_home_island_summit">정상 스테이지 %1$d</string>
-    <string name="stage_home_island_challenge">기록 도전 %1$s</string>
     <string name="stage_home_islands_description">하늘에 떠 있는 %1$s 스테이지 %2$d 섬</string>
     <string name="stage_home_browse_next">다음 스테이지 보기</string>
     <string name="stage_home_browse_previous">지난 스테이지 보기</string>

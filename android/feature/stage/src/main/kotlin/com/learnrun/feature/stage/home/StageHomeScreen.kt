@@ -80,7 +80,6 @@ import com.learnrun.core.designsystem.component.diorama.StageIslandsDefaults
 import com.learnrun.core.designsystem.component.diorama.StageIslandsLayout
 import com.learnrun.core.designsystem.component.diorama.StageIslandsShift
 import com.learnrun.core.designsystem.component.diorama.StageMascotMotion
-import com.learnrun.core.designsystem.component.diorama.StageNodeState
 import com.learnrun.core.designsystem.component.diorama.ZoneSky
 import com.learnrun.core.designsystem.component.rememberStaggeredEntrance
 import com.learnrun.core.designsystem.component.staggeredEnter
@@ -680,7 +679,7 @@ private fun islandSpec(
 ) = StageIslandSpec(stage, plan.nodeState(stage), flags[stage] ?: 0)
 
 /**
- * 섬 이름표 글. 지금 단계는 "현재 스테이지 N", 지형이 다른 이웃은 지형 이름을, 설산 꼭대기는 "정상"을 붙인다.
+ * 섬 이름표는 상태 문구 없이 단계를 보인다. 지형이 다른 이웃과 설산 꼭대기는 기존 지형·정상 이름을 유지한다.
  * 지금 단계 목표는 위 요약 카드와 같아 둘째 줄을 두지 않고, 다른 단계를 둘러볼 때만 그 단계 목표를 둔다(2026-11-16).
  */
 @Composable
@@ -691,23 +690,21 @@ private fun IslandLabelText(
 ) {
     val current = plan.current()
     val zones = LearnRunTheme.zones
-    val state = plan.nodeState(stage)
     val goal = plan.goalText(plan.goalFor(stage))
     val title =
         when {
-            stage == current -> stringResource(R.string.stage_current_stage, stage)
+            stage == current -> stringResource(R.string.stage_home_stage_number, stage)
             isSummit(stage) -> stringResource(R.string.stage_home_island_summit, stage)
             zoneOf(stage) != zoneOf(center) -> stringResource(R.string.stage_home_island_zone_stage, zones.forStage(stage).name, stage)
             else -> stringResource(R.string.stage_home_stage_number, stage)
         }
-    val detail = if (state == StageNodeState.NEXT) stringResource(R.string.stage_home_island_challenge, goal) else goal
     Text(
         text = title,
         style = LearnRunTheme.typography.labelSmall,
         maxLines = 1,
         modifier = if (stage == current) Modifier.testTag("stage_current_stage").semantics { heading() } else Modifier,
     )
-    if (stage != current) Text(text = detail, style = LearnRunTheme.typography.micro, maxLines = 1)
+    if (stage != current) Text(text = goal, style = LearnRunTheme.typography.micro, maxLines = 1)
 }
 
 /** 오늘 남은 회차가 기록 도전이고 도전할 수 있는지. 그러면 오늘 추천은 한 단계 위다. */
