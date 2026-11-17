@@ -1,11 +1,11 @@
 package com.learnrun.core.designsystem.component
 
 import androidx.annotation.DrawableRes
-import androidx.compose.foundation.LocalIndication
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.PaddingValues
@@ -96,7 +96,7 @@ fun LearnRunSettingsGroupHeader(
     }
 }
 
-/** 설정 행을 누르고 있는 동안 행 뒤에 까는 면의 색. */
+/** 설정 행을 누르고 있는 동안 행 뒤에 까는 면의 색. [LearnRunSettingsRow]의 `pressedFill`을 켠 행에서만 쓴다. */
 enum class LearnRunSettingsRowTone {
     // 옅은 파랑(`surfaceTint`). 보통 이동 행.
     DEFAULT,
@@ -107,8 +107,9 @@ enum class LearnRunSettingsRowTone {
 
 /**
  * 설정 카드 안 한 줄. 제목 아래 [description]을, 오른쪽에 [value]와 [trailing](스위치 등)을 둔다.
- * [onClick]이 있으면 줄 전체를 누를 수 있고, [showChevron]이면 오른쪽 끝에 꺾쇠를 보인다. [leading]은 제목 앞 아이콘 키 자리다.
- * 기본은 누르면 물결이 퍼진다. [pressedFill]이면 물결 대신 누르는 동안만 [pressedTone] 색의 둥근 면을 행 뒤에 깔고 위 구분선을 숨긴다(프로필 목록).
+ * [onClick]이 있으면 줄 전체를 누를 수 있고 오른쪽 끝에 꺾쇠를 보인다([chevron]으로 끌 수 있다). [leading]은 제목 앞 아이콘 키 자리다.
+ * 눌림 물결은 행 둘레를 `inset` 모양으로 둥글게 감싼다.
+ * [pressedFill]이면 물결 대신 누르는 동안만 [pressedTone] 색의 둥근 면을 행 뒤에 깔고 위 구분선을 숨긴다(프로필 목록).
  * 이 면은 애니메이션 없이 바로 바뀌고, 손을 올려 두기만 해서는(hover) 바뀌지 않는다.
  */
 @Composable
@@ -126,9 +127,9 @@ fun LearnRunSettingsRow(
     onClick: (() -> Unit)? = null,
     pressedFill: Boolean = false,
     pressedTone: LearnRunSettingsRowTone = LearnRunSettingsRowTone.DEFAULT,
-    showChevron: Boolean = onClick != null,
     leading: (@Composable () -> Unit)? = null,
     trailing: (@Composable () -> Unit)? = null,
+    chevron: Boolean = onClick != null,
 ) {
     val interaction = remember { MutableInteractionSource() }
     val pressed by interaction.collectIsPressedAsState()
@@ -145,7 +146,7 @@ fun LearnRunSettingsRow(
         enabled = enabled,
         onClick = onClick,
         pressedTone = pressedTone,
-        showChevron = showChevron,
+        chevron = chevron,
         pressed = pressed && onClick != null && pressedFill,
         pressedFill = pressedFill,
         interaction = interaction,
@@ -169,7 +170,7 @@ private fun SettingsRowLayout(
     enabled: Boolean,
     onClick: (() -> Unit)?,
     pressedTone: LearnRunSettingsRowTone,
-    showChevron: Boolean,
+    chevron: Boolean,
     pressed: Boolean,
     pressedFill: Boolean,
     interaction: MutableInteractionSource,
@@ -201,55 +202,57 @@ private fun SettingsRowLayout(
                 },
             ),
     ) {
-        // 누르는 동안에는 위 구분선을 숨긴다. 자리는 그대로 둬 행 높이가 흔들리지 않게 한다.
+        // 눌림 면을 그리는 동안에는 위 구분선을 숨긴다. 자리는 그대로 둬 행 높이가 흔들리지 않게 한다.
         if (divider) HorizontalDivider(color = if (pressed) Color.Transparent else colors.line)
-        Row(
-            modifier =
-                Modifier
-                    .fillMaxWidth()
-                    .then(
-                        if (onClick != null) {
-                            Modifier.clickable(
-                                interactionSource = interaction,
-                                // 눌림 면을 쓰는 행만 물결을 끈다. 다른 설정 화면은 예전처럼 물결이 퍼진다.
-                                indication = if (pressedFill) null else LocalIndication.current,
-                                enabled = enabled,
-                                role = Role.Button,
-                                onClick = onClick,
-                            )
-                        } else {
-                            Modifier
-                        },
-                    ).heightIn(min = LearnRunTheme.sizes.settingsRow)
-                    .padding(horizontal = spacing.xxs),
-            horizontalArrangement = Arrangement.spacedBy(spacing.md),
-            verticalAlignment = Alignment.CenterVertically,
+        // 눌림 물결은 둥근 칸 안에만 그린다. 앞 아이콘 키의 lip·그림자는 자르지 않도록 겹 칸만 자른다(S15P31E104-670).
+        Box(
+            Modifier
+                .fillMaxWidth()
+                .then(
+                    if (onClick != null) {
+                        Modifier.clickable(interaction, indication = null, enabled = enabled, role = Role.Button, onClick = onClick)
+                    } else {
+                        Modifier
+                    },
+                ),
         ) {
-            leading?.invoke()
-            // 원본 `.sr`의 위아래 10px. 글자 상자가 원본 줄 높이보다 커서 여백을 줄여 두 줄 행을 원본 높이(약 60)에 맞춘다.
-            // 여백은 글자 쪽에만 두어 스위치 터치 영역(48)이 줄 높이를 키우지 않게 한다.
-            Column(Modifier.weight(1f).padding(vertical = spacing.sm)) {
-                Text(
-                    text = title,
-                    style = LearnRunTheme.typography.body.let { if (titleBold) it.copy(fontWeight = FontWeight.Bold) else it },
-                    color = if (enabled) titleColor else colors.textDisabled,
-                )
-                if (description != null) {
-                    Text(text = description, style = LearnRunTheme.typography.caption, color = descriptionColor)
+            Row(
+                modifier =
+                    Modifier
+                        .fillMaxWidth()
+                        .heightIn(min = LearnRunTheme.sizes.settingsRow)
+                        .padding(horizontal = spacing.xxs),
+                horizontalArrangement = Arrangement.spacedBy(spacing.md),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                leading?.invoke()
+                // 원본 `.sr`의 위아래 10px. 글자 상자가 원본 줄 높이보다 커서 여백을 줄여 두 줄 행을 원본 높이(약 60)에 맞춘다.
+                // 여백은 글자 쪽에만 두어 스위치 터치 영역(48)이 줄 높이를 키우지 않게 한다.
+                Column(Modifier.weight(1f).padding(vertical = spacing.sm)) {
+                    Text(
+                        text = title,
+                        style = LearnRunTheme.typography.body.let { if (titleBold) it.copy(fontWeight = FontWeight.Bold) else it },
+                        color = if (enabled) titleColor else colors.textDisabled,
+                    )
+                    if (description != null) {
+                        Text(text = description, style = LearnRunTheme.typography.caption, color = descriptionColor)
+                    }
+                }
+                if (value != null) {
+                    Text(text = value, style = LearnRunTheme.typography.labelSmall, color = valueColor)
+                }
+                trailing?.invoke()
+                if (chevron) {
+                    Icon(
+                        painter = painterResource(R.drawable.ic_lucide_chevron_right),
+                        contentDescription = null,
+                        tint = colors.textSecondary,
+                        modifier = Modifier.size(LearnRunTheme.sizes.icon),
+                    )
                 }
             }
-            if (value != null) {
-                Text(text = value, style = LearnRunTheme.typography.labelSmall, color = valueColor)
-            }
-            trailing?.invoke()
-            if (showChevron) {
-                Icon(
-                    painter = painterResource(R.drawable.ic_lucide_chevron_right),
-                    contentDescription = null,
-                    tint = colors.textSecondary,
-                    modifier = Modifier.size(LearnRunTheme.sizes.icon),
-                )
-            }
+            // 눌림 면을 쓰는 행은 물결을 그리지 않는다.
+            if (onClick != null && !pressedFill) ShapedPressIndication(interaction, LearnRunTheme.shapes.inset)
         }
     }
 }
@@ -274,17 +277,35 @@ private fun LearnRunSettingsGroupPreview() {
     }
 }
 
-@Preview(name = "누르는 중 · 기본/주의 · 꺾쇠 없음")
+@Preview(name = "동작 행 · 꺾쇠 없음")
+@Composable
+private fun LearnRunSettingsRowActionPreview() {
+    PreviewScreen {
+        LearnRunSettingsCard {
+            LearnRunSettingsRow("내 정보", onClick = {})
+            LearnRunSettingsRow(
+                "로그아웃",
+                titleColor = LearnRunTheme.colors.cautionText,
+                divider = true,
+                onClick = {},
+                chevron = false,
+                leading = { SettingsKey(R.drawable.ic_lucide_bell, SettingsKeyTone.ORANGE) },
+            )
+        }
+    }
+}
+
+@Preview(name = "눌림 면 · 누르는 중 · 기본/주의")
 @Composable
 private fun LearnRunSettingsRowPressedPreview() {
     PreviewScreen {
         LearnRunSettingsCard {
-            LearnRunSettingsRow("닉네임", value = "지윤", onClick = {})
+            LearnRunSettingsRow("닉네임", value = "지윤", onClick = {}, pressedFill = true)
             PreviewPressedRow("키·몸무게", value = "165cm · 55kg", tone = LearnRunSettingsRowTone.DEFAULT)
-            LearnRunSettingsRow("생년월일", value = "2000년 1월 1일", divider = true, onClick = {})
+            LearnRunSettingsRow("생년월일", value = "2000년 1월 1일", divider = true, onClick = {}, pressedFill = true)
         }
         LearnRunSettingsCard {
-            LearnRunSettingsRow("로그아웃", onClick = {}, showChevron = false)
+            LearnRunSettingsRow("로그아웃", onClick = {}, pressedFill = true, chevron = false)
             PreviewPressedRow("기록 초기화", value = null, tone = LearnRunSettingsRowTone.CAUTION)
         }
     }
@@ -311,7 +332,7 @@ private fun PreviewPressedRow(
         enabled = true,
         onClick = {},
         pressedTone = tone,
-        showChevron = !caution,
+        chevron = !caution,
         pressed = true,
         pressedFill = true,
         interaction = remember { MutableInteractionSource() },

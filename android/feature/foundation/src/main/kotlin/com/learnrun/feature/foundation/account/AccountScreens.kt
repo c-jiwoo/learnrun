@@ -390,7 +390,7 @@ private fun ActionRow(
         onClick = onClick,
         pressedFill = true,
         pressedTone = pressedTone,
-        showChevron = false,
+        chevron = false,
         modifier = Modifier.testTag(tag),
         leading = {
             Icon(

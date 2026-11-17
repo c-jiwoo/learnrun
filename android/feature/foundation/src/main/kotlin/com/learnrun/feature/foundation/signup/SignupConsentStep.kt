@@ -5,6 +5,7 @@ import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -53,6 +54,7 @@ import com.learnrun.core.designsystem.component.LearnRunCard
 import com.learnrun.core.designsystem.component.LearnRunCheckBox
 import com.learnrun.core.designsystem.component.LearnRunRequirementTag
 import com.learnrun.core.designsystem.component.LearnRunSwitch
+import com.learnrun.core.designsystem.component.ShapedPressIndication
 import com.learnrun.core.designsystem.component.diorama.FirstRunScaffold
 import com.learnrun.core.designsystem.component.diorama.FirstRunScene
 import com.learnrun.core.designsystem.component.enterUp
@@ -167,14 +169,15 @@ private fun ConsentHeader(
                 modifier = Modifier.padding(end = LearnRunTheme.sizes.touchTarget * 2).semantics { heading() },
             )
             Box(Modifier.matchParentSize(), contentAlignment = Alignment.CenterEnd) {
-                // 시안의 "전문 보기"는 밑줄 친 작은 글자 링크다. 누르는 영역은 LearnRunTextLink처럼 48dp를 둔다.
+                // 시안의 "전문 보기"는 밑줄 친 작은 글자 링크다. 누르는 영역은 LearnRunTextLink처럼 48dp를 두고 눌림은 알약 모양으로 그린다.
+                val interaction = remember { MutableInteractionSource() }
                 Box(
                     modifier =
                         Modifier
                             .wrapContentHeight(unbounded = true)
                             .testTag(SignupConsentTestTags.TERMS)
                             .minimumInteractiveComponentSize()
-                            .clickable(role = Role.Button, onClick = onTerms),
+                            .clickable(interaction, indication = null, role = Role.Button, onClick = onTerms),
                     contentAlignment = Alignment.Center,
                 ) {
                     Text(
@@ -184,6 +187,7 @@ private fun ConsentHeader(
                         // 시안은 링크를 제목 줄 아래쪽에 맞춘다.
                         modifier = Modifier.padding(top = spacing.sm),
                     )
+                    ShapedPressIndication(interaction, LearnRunTheme.shapes.pill)
                 }
             }
         }
@@ -216,23 +220,35 @@ private fun RequiredItem(
             .background(colors.surface)
             .padding(spacing.lg),
     ) {
-        Row(
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(spacing.md),
-            modifier =
-                Modifier
-                    .fillMaxWidth()
-                    .toggleable(value = agreed, enabled = document != null, role = Role.Checkbox, onValueChange = onAgreedChange)
-                    .testTag(SignupConsentTestTags.checkbox(kind)),
+        // 눌림 물결은 둥근 칸 안에만 그린다. 앞 체크 키의 lip·그림자는 자르지 않도록 겹 칸만 자른다(S15P31E104-670).
+        val interaction = remember { MutableInteractionSource() }
+        Box(
+            Modifier
+                .fillMaxWidth()
+                .toggleable(
+                    value = agreed,
+                    interactionSource = interaction,
+                    indication = null,
+                    enabled = document != null,
+                    role = Role.Checkbox,
+                    onValueChange = onAgreedChange,
+                ).testTag(SignupConsentTestTags.checkbox(kind)),
         ) {
-            LearnRunCheckBox(checked = agreed)
-            Text(
-                text = stringResource(R.string.signup_consent_ai_title),
-                style = LearnRunTheme.typography.title,
-                color = colors.textPrimary,
-                modifier = Modifier.weight(1f),
-            )
-            LearnRunRequirementTag(text = stringResource(R.string.signup_consent_required), required = true)
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(spacing.md),
+                modifier = Modifier.fillMaxWidth(),
+            ) {
+                LearnRunCheckBox(checked = agreed)
+                Text(
+                    text = stringResource(R.string.signup_consent_ai_title),
+                    style = LearnRunTheme.typography.title,
+                    color = colors.textPrimary,
+                    modifier = Modifier.weight(1f),
+                )
+                LearnRunRequirementTag(text = stringResource(R.string.signup_consent_required), required = true)
+            }
+            ShapedPressIndication(interaction, LearnRunTheme.shapes.inset)
         }
         Spacer(Modifier.height(spacing.md))
         DataBox(
@@ -278,35 +294,41 @@ private fun OptionalItem(
                 enabled = document != null,
                 modifier = Modifier.testTag(SignupConsentTestTags.checkbox(kind)),
             )
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(spacing.md),
-                modifier =
-                    Modifier
-                        .weight(1f)
-                        .clickable(role = Role.Button) { expanded = !expanded }
-                        .semantics {
-                            stateDescription = stateText
-                            if (expanded) {
-                                collapse { true.also { expanded = false } }
-                            } else {
-                                expand { true.also { expanded = true } }
-                            }
-                        }.testTag(SignupConsentTestTags.TRAINING_HEADER),
+            // 눌림 물결은 둥근 칸 안에만 그린다. 글자가 칸 끝에 붙어 있어 겹 칸만 자른다(S15P31E104-670).
+            val interaction = remember { MutableInteractionSource() }
+            Box(
+                Modifier
+                    .weight(1f)
+                    .clickable(interaction, indication = null, role = Role.Button) { expanded = !expanded }
+                    .semantics {
+                        stateDescription = stateText
+                        if (expanded) {
+                            collapse { true.also { expanded = false } }
+                        } else {
+                            expand { true.also { expanded = true } }
+                        }
+                    }.testTag(SignupConsentTestTags.TRAINING_HEADER),
             ) {
-                Text(
-                    text = stringResource(R.string.signup_consent_training_title),
-                    style = LearnRunTheme.typography.title,
-                    color = colors.textPrimary,
-                    modifier = Modifier.weight(1f),
-                )
-                LearnRunRequirementTag(text = stringResource(R.string.signup_consent_optional), required = false)
-                Icon(
-                    painter = painterResource(DesignR.drawable.ic_lucide_chevron_down),
-                    contentDescription = null,
-                    tint = colors.textSecondary,
-                    modifier = Modifier.size(LearnRunTheme.sizes.iconSmall).rotate(rotation),
-                )
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(spacing.md),
+                    modifier = Modifier.fillMaxWidth(),
+                ) {
+                    Text(
+                        text = stringResource(R.string.signup_consent_training_title),
+                        style = LearnRunTheme.typography.title,
+                        color = colors.textPrimary,
+                        modifier = Modifier.weight(1f),
+                    )
+                    LearnRunRequirementTag(text = stringResource(R.string.signup_consent_optional), required = false)
+                    Icon(
+                        painter = painterResource(DesignR.drawable.ic_lucide_chevron_down),
+                        contentDescription = null,
+                        tint = colors.textSecondary,
+                        modifier = Modifier.size(LearnRunTheme.sizes.iconSmall).rotate(rotation),
+                    )
+                }
+                ShapedPressIndication(interaction, LearnRunTheme.shapes.inset)
             }
         }
         AnimatedVisibility(visible = expanded) {
