@@ -269,17 +269,23 @@ private fun BoxScope.GrowthNextSlot(
     val spacing = LearnRunTheme.spacing
     val density = LocalDensity.current
     val slot = Offset(plot.position(1.0, plot.yRange.min).x, first.y - plot.bounds.height * NEXT_SLOT_RISE)
-    val radius = with(density) { sizes.chartMarker.toPx() / 2 }
+    // 빈 원은 강조한 첫 점과 같은 크기로 둔다.
+    val radius = with(density) { sizes.iconSmall.toPx() / 2 }
     val gap = with(density) { spacing.xs.toPx() }
     Canvas(Modifier.matchParentSize().testTag("growth_chart_next_slot")) {
         val dash = PathEffect.dashPathEffect(floatArrayOf(spacing.xs.toPx(), spacing.xs.toPx()))
-        drawLine(colors.controlBorder, first, slot, sizes.chartGapStroke.toPx(), StrokeCap.Round, pathEffect = dash)
+        // 선은 빈 원 테두리에서 멈춘다.
+        val toward = slot - first
+        val end = slot - toward / toward.getDistance() * radius
+        drawLine(colors.controlBorder, first, end, sizes.chartGapStroke.toPx(), StrokeCap.Round, pathEffect = dash)
         drawCircle(colors.surface, radius, slot)
+        // 둘레를 12칸으로 나눠 촘촘한 점선 원을 그린다.
+        val step = (2 * Math.PI * radius / NEXT_SLOT_DASHES).toFloat()
         drawCircle(
             colors.textDisabled,
             radius,
             slot,
-            style = Stroke(sizes.chartStroke.toPx(), pathEffect = PathEffect.dashPathEffect(floatArrayOf(gap / 2, gap / 2))),
+            style = Stroke(sizes.chartStroke.toPx() / 2, pathEffect = PathEffect.dashPathEffect(floatArrayOf(step / 2, step / 2))),
         )
     }
     Text(
@@ -618,6 +624,7 @@ private const val HALO_ALPHA = 0.18f
 
 // 다음 기록 빈 원을 첫 점보다 그림 높이의 이만큼 위에 둔다(시안 H-B).
 private const val NEXT_SLOT_RISE = 0.12f
+private const val NEXT_SLOT_DASHES = 12
 private const val GOAL_LINE_ALPHA = 0.7f
 
 // 미리보기 비율은 시안(높이 150 중 눈금 20·70·120, 안내 상자 가운데 105)을 따른다.
