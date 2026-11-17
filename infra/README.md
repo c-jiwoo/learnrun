@@ -17,7 +17,7 @@
   - `k15e104.p.ssafy.io`: SSAFY 주소. SSH, GitLab webhook(`/jenkins/project/`), Mattermost 알림 GIF(`/static/ci/`)가 쓴다. `/api/`도 그대로 열어 둔다.
 - SSH는 SSAFY가 준 주소(`ssh K15E104`, `k15e104.p.ssafy.io:22`)로 접속한다.
 - Tailscale은 관리 콘솔 전용이다. Jenkins UI, PostgreSQL, 앞으로 붙일 Redis·Grafana는 tailnet에서만 열고 공개 nginx에 올리지 않는다.
-- 공개는 nginx(80·443)의 `/api/`, GitLab webhook 경로(`/jenkins/project/`, POST만), dev 빌드 APK 다운로드(`learn-run.run/download/`)뿐이다.
+- 공개는 nginx(80·443)의 `/api/`, GitLab webhook 경로(`/jenkins/project/`, POST만), dev 빌드 APK 다운로드(`learn-run.run/download/`), 정적 랜딩 페이지(`learn-run.run/`와 그림 경로 `/landing/`, 파일은 `nginx/static/landing/`)뿐이다. 랜딩은 정적 파일이라 `git pull` 뒤 바로 바뀌고, nginx 설정을 바꿨을 때만 reload한다.
 - ufw: 기본 차단(`default deny incoming`)에 공개 인터페이스는 22·80·443, `tailscale0`은 전부 허용한다. Jenkins는 ufw와 별개로 Tailscale IP에만 listen한다.
 - Docker가 publish한 포트는 ufw를 거치지 않는다. 그래서 기본 publish 주소를 `127.0.0.1`로 두고(`/etc/docker/daemon.json`의 `"ip"`), 관리 포트는 Tailscale IP(`100.117.255.125`)에만 publish한다. 부팅 때 그 IP가 먼저 있어야 하므로 Docker는 tailscaled 다음에 뜬다(`systemd/docker-after-tailscale.conf`).
 - 서버에서만 만드는 파일: `jenkins/jenkins.env`, `dev-server/server.env`, `observability/observability.env`, `observability/postgres-exporter.env`, `admin-web/admin-web.env`. 각 `.example`을 복사해 채운다.
