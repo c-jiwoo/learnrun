@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Icon
@@ -38,6 +39,7 @@ import com.learnrun.core.designsystem.component.LearnRunSecondaryButton
 import com.learnrun.core.designsystem.component.LearnRunSoftIconTile
 import com.learnrun.core.designsystem.component.LearnRunTag
 import com.learnrun.core.designsystem.component.LearnRunTopBar
+import com.learnrun.core.designsystem.component.LearnRunTopBarDefaults
 import com.learnrun.core.designsystem.component.LocalNavIslandInset
 import com.learnrun.core.designsystem.theme.LearnRunTheme
 import com.learnrun.core.domain.model.RunId
@@ -109,7 +111,8 @@ fun WeeklyReportDetailScreen(
             .recordsSky(recordsZone(null), fromTop = true)
             .verticalScroll(rememberScrollState())
             // 하단 메뉴 아일랜드가 본문 위에 떠 있으므로 마지막 내용이 아일랜드에 가리지 않게 그 높이만큼 더 띄운다.
-            .padding(top = spacing.xxl + spacing.xl, bottom = spacing.lg + LocalNavIslandInset.current),
+            .windowInsetsPadding(LearnRunTopBarDefaults.pageTopInsets)
+            .padding(bottom = spacing.lg + LocalNavIslandInset.current),
         // 위 여백·상단 바와 첫 카드 사이는 설정 하위 화면(LearnRunSettingsPage)과 같다.
         verticalArrangement = Arrangement.spacedBy(spacing.xxl),
     ) {

@@ -91,6 +91,29 @@ class AccountViewModelTest {
     }
 
     @Test
+    fun `닉네임 시트는 연 직후엔 오류가 없고, 고치다 길이를 벗어나면 바로 오류를 보인다`() {
+        account.value = AccountSnapshot(nickname = "러너")
+        val vm = viewModel()
+        vm.openProfileSheet(ProfileSheet.NICKNAME)
+        assertNull(vm.state.value.nicknameError)
+
+        vm.onNicknameChange("러")
+        assertEquals(NicknameError.LENGTH, vm.state.value.nicknameError)
+        assertFalse(vm.state.value.nicknameSavable)
+
+        vm.onNicknameChange("")
+        assertEquals(NicknameError.LENGTH, vm.state.value.nicknameError)
+
+        // 한글을 조합하는 중의 홑자모는 입력 중엔 오류로 띄우지 않는다. 저장은 여전히 꺼져 있다.
+        vm.onNicknameChange("러너ㄱ")
+        assertNull(vm.state.value.nicknameError)
+        assertFalse(vm.state.value.nicknameSavable)
+
+        vm.onNicknameChange("러너01")
+        assertNull(vm.state.value.nicknameError)
+    }
+
+    @Test
     fun `닉네임은 2~12자로 정리해 프로필에 저장한다`() {
         val vm = viewModel()
 
@@ -579,6 +602,61 @@ class AccountViewModelTest {
     }
 
     @Test
+    fun `다시 시도는 바로 올리기를 다시 부르고 올리는 동안 키를 막는다`() {
+        sync.status.value = SyncStatus(SyncPhase.RETRY_SCHEDULED, pendingCount = 1, lastSucceededAt = null, lastError = null)
+        auth.logoutFailure = DomainError.Offline
+        val vm = viewModel()
+        vm.requestLogout()
+        vm.logout(UnsyncedPolicy.UPLOAD_FIRST)
+        assertEquals(LogoutDialog.UPLOAD_FAILED, vm.state.value.logoutDialog)
+
+        val gate = CompletableDeferred<Unit>()
+        auth.logoutGate = gate
+        vm.logout(UnsyncedPolicy.UPLOAD_FIRST)
+
+        assertEquals(listOf(UnsyncedPolicy.UPLOAD_FIRST, UnsyncedPolicy.UPLOAD_FIRST), auth.logouts)
+        assertTrue(vm.state.value.busy)
+        assertEquals(UnsyncedPolicy.UPLOAD_FIRST, vm.state.value.logoutInProgress)
+        assertNull(vm.state.value.problem)
+        // 올리는 동안 다시 누르거나 닫아도 아무것도 하지 않는다.
+        vm.logout(UnsyncedPolicy.KEEP_LOCAL)
+        vm.dismissLogout()
+        assertEquals(2, auth.logouts.size)
+        assertEquals(LogoutDialog.UPLOAD_FAILED, vm.state.value.logoutDialog)
+
+        gate.complete(Unit)
+
+        assertNull(vm.state.value.logoutDialog)
+        assertFalse(vm.state.value.busy)
+        assertNull(vm.state.value.logoutInProgress)
+    }
+
+    @Test
+    fun `다시 시도도 실패하면 이유를 바꿔 보여 주고 기기에 두고 로그아웃할 수 있다`() {
+        sync.status.value = SyncStatus(SyncPhase.RETRY_SCHEDULED, pendingCount = 1, lastSucceededAt = null, lastError = null)
+        auth.logoutFailure = DomainError.Offline
+        val vm = viewModel()
+        vm.requestLogout()
+        vm.logout(UnsyncedPolicy.UPLOAD_FIRST)
+        assertEquals(AccountProblem.OFFLINE, vm.state.value.problem)
+
+        auth.logoutFailure = DomainError.Unavailable()
+        vm.logout(UnsyncedPolicy.UPLOAD_FIRST)
+
+        assertEquals(LogoutDialog.UPLOAD_FAILED, vm.state.value.logoutDialog)
+        assertEquals(AccountProblem.SERVER_UNAVAILABLE, vm.state.value.problem)
+        assertFalse(vm.state.value.busy)
+        assertNull(vm.state.value.logoutInProgress)
+
+        vm.logout(UnsyncedPolicy.KEEP_LOCAL)
+        assertEquals(
+            listOf(UnsyncedPolicy.UPLOAD_FIRST, UnsyncedPolicy.UPLOAD_FIRST, UnsyncedPolicy.KEEP_LOCAL),
+            auth.logouts,
+        )
+        assertNull(vm.state.value.logoutDialog)
+    }
+
+    @Test
     fun `계정 삭제는 두 번 확인한 뒤에만 확정한다`() {
         val vm = viewModel()
 
@@ -729,6 +807,9 @@ class AccountViewModelTest {
     private class FakeAuth : AuthRepository {
         val logouts = mutableListOf<UnsyncedPolicy>()
         var logoutFailure: DomainError? = null
+
+        // 값이 있으면 로그아웃 응답을 이 값이 끝날 때까지 미룬다. 올리는 동안의 화면 상태를 본다.
+        var logoutGate: CompletableDeferred<Unit>? = null
         var deletionRequests = 0
         val confirmedTokens = mutableListOf<String>()
         var resetRequests = 0
@@ -745,6 +826,7 @@ class AccountViewModelTest {
 
         override suspend fun logout(policy: UnsyncedPolicy): DomainResult<Unit> {
             logouts += policy
+            logoutGate?.await()
             logoutFailure?.let {
                 logoutFailure = null
                 return DomainResult.Failure(it)

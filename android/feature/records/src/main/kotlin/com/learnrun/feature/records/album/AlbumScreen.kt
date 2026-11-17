@@ -76,6 +76,7 @@ import com.learnrun.core.designsystem.component.LearnRunStatusPill
 import com.learnrun.core.designsystem.component.LearnRunStatusPillTone
 import com.learnrun.core.designsystem.component.LearnRunStepButton
 import com.learnrun.core.designsystem.component.LearnRunTopBar
+import com.learnrun.core.designsystem.component.LearnRunTopBarDefaults
 import com.learnrun.core.designsystem.component.LocalNavIslandInset
 import com.learnrun.core.designsystem.component.diorama.Island
 import com.learnrun.core.designsystem.component.diorama.IslandDetail
@@ -238,7 +239,8 @@ fun AlbumScreen(
                 // 다른 하위 화면과 같은 뒤로 키(기본 설명 "뒤로"). 목록 여백(screenHorizontal)에 xxs를 더해 다른 화면의 xl 자리와 맞춘다.
                 backButtonModifier = Modifier.testTag("album_back"),
                 horizontalPadding = spacing.xxs,
-                modifier = Modifier.padding(top = spacing.xxl),
+                // 목록이 상태 표시줄 아래에서 시작하므로 그 아래 여백만 둔다. 다른 하위 화면 뒤로 키와 같은 높이다(S15P31E104-676).
+                modifier = Modifier.padding(top = LearnRunTopBarDefaults.pageTopPadding),
             )
         }
         stickyHeader {

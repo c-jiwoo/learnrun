@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Icon
@@ -25,7 +26,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
-import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
@@ -45,6 +45,7 @@ import com.learnrun.core.designsystem.component.LearnRunSettingsCard
 import com.learnrun.core.designsystem.component.LearnRunSettingsGroupHeader
 import com.learnrun.core.designsystem.component.LearnRunSettingsRow
 import com.learnrun.core.designsystem.component.LearnRunSwitch
+import com.learnrun.core.designsystem.component.LearnRunTopBarDefaults
 import com.learnrun.core.designsystem.component.LocalNavIslandInset
 import com.learnrun.core.designsystem.component.ScrollToTopOnTabReselect
 import com.learnrun.core.designsystem.component.StaggeredColumn
@@ -151,19 +152,15 @@ fun SettingsScreen(
                 .settingsBackdrop()
                 .verticalScroll(scroll)
                 .padding(horizontal = spacing.screenHorizontal)
-                .padding(top = spacing.xxl + spacing.xl + spacing.sm, bottom = spacing.xxl + LocalNavIslandInset.current),
+                // 제목은 기록 탭 제목·하위 화면 뒤로 키 줄과 같은 높이(상태 표시줄 + pageTopPadding)에 둔다(S15P31E104-676).
+                .windowInsetsPadding(LearnRunTopBarDefaults.pageTopInsets)
+                .padding(bottom = spacing.xxl + LocalNavIslandInset.current),
     ) {
-        // 머리말 줄을 지워도 제목 높이는 기록 탭 제목과 같게 둔다(지운 줄 높이만큼 위를 띄운다).
-        val eyebrowHeight =
-            with(LocalDensity.current) {
-                LearnRunTheme.typography.labelSmall.lineHeight
-                    .toDp()
-            }
         // 제목이 먼저 올라오고 그룹이 한 순서씩 늦게 뒤따른다. 탭을 바꿀 때 제목만 먼저 바뀌어 보이지 않게 한다(S15P31E104-671).
         LearnRunPageHeading(
             eyebrow = null,
             title = stringResource(R.string.settings_title),
-            modifier = Modifier.padding(top = eyebrowHeight).enterUp(),
+            modifier = Modifier.enterUp(),
         )
         StaggeredColumn(
             modifier = Modifier.fillMaxWidth().padding(top = spacing.xl + spacing.sm),

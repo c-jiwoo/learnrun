@@ -17,13 +17,13 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.wrapContentSize
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.selection.toggleable
-import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.Icon
@@ -39,7 +39,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
@@ -49,9 +48,7 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.error
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.input.ImeAction
-import androidx.compose.ui.text.input.KeyboardType
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.learnrun.core.designsystem.component.LearnRunAlertDialog
 import com.learnrun.core.designsystem.component.LearnRunAvatar
@@ -67,6 +64,7 @@ import com.learnrun.core.designsystem.component.LearnRunSettingsPage
 import com.learnrun.core.designsystem.component.LearnRunSettingsRow
 import com.learnrun.core.designsystem.component.LearnRunSettingsRowTone
 import com.learnrun.core.designsystem.component.LearnRunSheet
+import com.learnrun.core.designsystem.component.LearnRunTextField
 import com.learnrun.core.designsystem.component.LearnRunTextLink
 import com.learnrun.core.designsystem.component.LearnRunToastHost
 import com.learnrun.core.designsystem.component.diorama.SettingsKey
@@ -75,13 +73,13 @@ import com.learnrun.core.designsystem.component.diorama.SettingsObject
 import com.learnrun.core.designsystem.component.diorama.SettingsObjectKind
 import com.learnrun.core.designsystem.component.rememberLearnRunToastState
 import com.learnrun.core.designsystem.theme.LearnRunTheme
-import com.learnrun.core.domain.input.TextInputFilter
+import com.learnrun.core.domain.input.InputFilters
 import com.learnrun.core.domain.model.Sex
-import com.learnrun.core.domain.model.User
 import com.learnrun.core.domain.port.UnsyncedPolicy
 import com.learnrun.feature.foundation.R
 import com.learnrun.feature.foundation.signup.BodyWheel
 import com.learnrun.feature.foundation.signup.NicknameCheck
+import com.learnrun.feature.foundation.signup.NicknameError
 import com.learnrun.feature.foundation.signup.NicknameLineText
 import com.learnrun.feature.foundation.signup.formatBodyNumber
 import com.learnrun.feature.foundation.signup.nicknameErrorText
@@ -106,6 +104,7 @@ object AccountTestTags {
     const val NICKNAME_FIELD = "account_nickname_field"
     const val NICKNAME_SAVE = "account_nickname_save"
     const val NICKNAME_CANCEL = "account_nickname_cancel"
+    const val NICKNAME_ERROR = "account_nickname_error"
     const val NICKNAME_STATUS = "account_nickname_status"
     const val SEX_SAVE = "account_sex_save"
     const val SEX_CANCEL = "account_sex_cancel"
@@ -125,6 +124,7 @@ object AccountTestTags {
     const val RESET_CANCEL = "account_reset_cancel"
     const val RESET_ACKNOWLEDGE = "account_reset_acknowledge"
     const val RESET_CONFIRM = "account_reset_confirm"
+    const val RESET_BODY = "account_reset_body"
 }
 
 // 계정 삭제 확인은 두 단계다(FR-004).
@@ -178,7 +178,7 @@ fun ProfileScreen(
             DeletionSheets(state, viewModel)
             LearnRunToastHost(
                 state = toast,
-                modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = LearnRunTheme.spacing.xxl),
+                modifier = Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(bottom = LearnRunTheme.spacing.xxl),
             )
         },
     ) {
@@ -412,53 +412,79 @@ private fun NicknameSheet(
     state: AccountUiState,
     viewModel: AccountViewModel,
 ) {
-    val spacing = LearnRunTheme.spacing
     AccountSheet(visible = state.profileSheet == ProfileSheet.NICKNAME, onDismiss = viewModel::dismissProfileSheet) {
-        SheetTitle(R.string.signup_nickname_label)
-        val errorText = state.nicknameError?.let { stringResource(nicknameErrorText(it)) }
-        val filter = remember(viewModel) { nicknameFilter(viewModel::onNicknameCharsRejected) }
-        val savable = state.nicknameSavable && !state.busy
-        InsetField(
-            value = state.nickname,
-            onValueChange = viewModel::onNicknameChange,
-            suffix =
-                stringResource(
-                    R.string.account_nickname_count,
-                    state.nickname.codePointCount(0, state.nickname.length),
-                    User.NICKNAME_LENGTH.last,
+        NicknameSheetContent(
+            state = state,
+            actions =
+                NicknameSheetActions(
+                    onChange = viewModel::onNicknameChange,
+                    onCharsRejected = viewModel::onNicknameCharsRejected,
+                    onSave = viewModel::saveNickname,
+                    onDismiss = viewModel::dismissProfileSheet,
                 ),
-            isError = state.nicknameError != null || state.nicknameCheck == NicknameCheck.TAKEN,
-            inputFilter = filter,
-            onDone = { if (savable) viewModel.saveNickname() },
-            modifier =
-                Modifier
-                    .padding(top = spacing.lg)
-                    .testTag(AccountTestTags.NICKNAME_FIELD)
-                    .semantics { if (errorText != null) error(errorText) },
         )
-        val line =
-            nicknameLine(
-                error = state.nicknameError,
-                check = state.nicknameCheck,
-                charsetHint = state.nicknameCharsetHint,
-                help = R.string.account_nickname_help,
-                statusTag = AccountTestTags.NICKNAME_STATUS,
-            )
-        NicknameLineText(line, Modifier.padding(top = spacing.sm))
-        SheetButtons {
-            LearnRunKeycapButton(
-                text = stringResource(R.string.account_nickname_save),
-                onClick = viewModel::saveNickname,
-                enabled = savable,
-                modifier = Modifier.testTag(AccountTestTags.NICKNAME_SAVE),
-            )
-            LearnRunKeycapButton(
-                text = stringResource(R.string.account_cancel),
-                onClick = viewModel::dismissProfileSheet,
-                style = LearnRunKeycapStyle.SECONDARY,
-                modifier = Modifier.testTag(AccountTestTags.NICKNAME_CANCEL),
-            )
-        }
+    }
+}
+
+/** 닉네임 시트에서 누르고 쓰는 동작. 미리보기·테스트는 빈 동작을 쓴다. */
+internal class NicknameSheetActions(
+    val onChange: (String) -> Unit = {},
+    val onCharsRejected: () -> Unit = {},
+    val onSave: () -> Unit = {},
+    val onDismiss: () -> Unit = {},
+)
+
+@Composable
+internal fun ColumnScope.NicknameSheetContent(
+    state: AccountUiState,
+    actions: NicknameSheetActions,
+) {
+    val spacing = LearnRunTheme.spacing
+    SheetTitle(R.string.signup_nickname_label)
+    // 길이 오류·중복은 칸을 빨간 테두리로 바꾸고 아래 줄을 오류 문구로 바꾼다. 가입 닉네임 단계와 같은 칸이다(S15P31E104-681).
+    val fieldError = state.nicknameError ?: NicknameError.TAKEN.takeIf { state.nicknameCheck == NicknameCheck.TAKEN }
+    val errorText = fieldError?.let { stringResource(nicknameErrorText(it)) }
+    val filter = remember(actions) { nicknameFilter(actions.onCharsRejected) }
+    val savable = state.nicknameSavable && !state.busy
+    LearnRunTextField(
+        value = state.nickname,
+        onValueChange = actions.onChange,
+        isError = fieldError != null,
+        maxLength = InputFilters.NICKNAME_MAX_LENGTH,
+        inputFilter = filter,
+        showCounter = true,
+        keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
+        keyboardActions = KeyboardActions(onDone = { if (savable) actions.onSave() }),
+        modifier =
+            Modifier
+                .fillMaxWidth()
+                .padding(top = spacing.lg)
+                .testTag(AccountTestTags.NICKNAME_FIELD)
+                .semantics { if (errorText != null) error(errorText) },
+    )
+    val line =
+        nicknameLine(
+            error = state.nicknameError,
+            check = state.nicknameCheck,
+            charsetHint = state.nicknameCharsetHint,
+            help = R.string.account_nickname_help,
+            errorTag = AccountTestTags.NICKNAME_ERROR,
+            statusTag = AccountTestTags.NICKNAME_STATUS,
+        )
+    NicknameLineText(line, Modifier.padding(top = spacing.sm))
+    SheetButtons {
+        LearnRunKeycapButton(
+            text = stringResource(R.string.account_nickname_save),
+            onClick = actions.onSave,
+            enabled = savable,
+            modifier = Modifier.testTag(AccountTestTags.NICKNAME_SAVE),
+        )
+        LearnRunKeycapButton(
+            text = stringResource(R.string.account_cancel),
+            onClick = actions.onDismiss,
+            style = LearnRunKeycapStyle.SECONDARY,
+            modifier = Modifier.testTag(AccountTestTags.NICKNAME_CANCEL),
+        )
     }
 }
 
@@ -543,66 +569,6 @@ private val SEX_OPTIONS =
         Sex.FEMALE to R.string.signup_body_sex_female,
         Sex.UNSPECIFIED to R.string.signup_body_sex_unspecified,
     )
-
-/**
- * 원본 `.fld`. 오목한 회색 칸에 글자를 쓰고 오른쪽에 글자 수·단위를 보인다. [numeric]이면 숫자 글꼴이다.
- * [inputFilter]는 `InputFilters`의 칸별 규칙이고, null을 돌려주면 이번 입력을 버린다.
- */
-@Composable
-private fun InsetField(
-    value: String,
-    onValueChange: (String) -> Unit,
-    suffix: String,
-    modifier: Modifier = Modifier,
-    isError: Boolean = false,
-    numeric: Boolean = false,
-    inputFilter: TextInputFilter? = null,
-    onDone: (() -> Unit)? = null,
-) {
-    val colors = LearnRunTheme.colors
-    val spacing = LearnRunTheme.spacing
-    val shape = LearnRunTheme.shapes.inset
-    val style: TextStyle =
-        (if (numeric) LearnRunTheme.typography.numberMedium else LearnRunTheme.typography.title).copy(color = colors.textPrimary)
-    BasicTextField(
-        value = value,
-        // LearnRunTextField와 같이 필터가 null을 돌려주면 이번 입력을 버린다(019 research R1).
-        onValueChange = { new ->
-            val accepted = if (inputFilter == null) new else inputFilter(value, new)
-            if (accepted != null && accepted != value) onValueChange(accepted)
-        },
-        singleLine = true,
-        textStyle = style,
-        cursorBrush = SolidColor(colors.primaryText),
-        keyboardOptions =
-            KeyboardOptions(
-                keyboardType = if (numeric) KeyboardType.Decimal else KeyboardType.Text,
-                imeAction = ImeAction.Done,
-            ),
-        keyboardActions = KeyboardActions(onDone = { onDone?.invoke() }),
-        modifier = modifier.fillMaxWidth(),
-        decorationBox = { innerTextField ->
-            Row(
-                modifier =
-                    Modifier
-                        .fillMaxWidth()
-                        .heightIn(min = LearnRunTheme.sizes.field)
-                        .clip(shape)
-                        .background(if (isError) colors.warningBackground else colors.field)
-                        .padding(horizontal = spacing.lg),
-                horizontalArrangement = Arrangement.spacedBy(spacing.sm),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Box(Modifier.weight(1f)) { innerTextField() }
-                Text(
-                    text = suffix,
-                    style = if (numeric) LearnRunTheme.typography.label else LearnRunTheme.typography.caption,
-                    color = colors.textSecondary,
-                )
-            }
-        },
-    )
-}
 
 /**
  * 프로필 사진 고르기·지우기(019 FR-019). 시스템 사진 선택기(PickVisualMedia)라 사진 접근 권한을 묻지 않는다.
@@ -690,7 +656,10 @@ private fun LogoutSheets(
                 SheetMessage(R.string.account_logout_message)
                 SheetButtons {
                     LearnRunKeycapButton(
-                        text = stringResource(R.string.account_logout_button),
+                        text =
+                            stringResource(
+                                if (state.logoutInProgress == null) R.string.account_logout_button else R.string.account_logout_uploading,
+                            ),
                         onClick = { viewModel.logout(UnsyncedPolicy.UPLOAD_FIRST) },
                         enabled = !state.busy,
                     )
@@ -707,15 +676,18 @@ private fun LogoutSheets(
                     R.string.account_logout_unsynced_title,
                     R.string.account_logout_unsynced_message,
                     R.string.account_logout_upload_first,
+                    state,
                     viewModel,
                 )
             }
 
+            // 다시 시도도 실패하면 같은 시트가 남으므로 이유를 문구로 나눠 보여 준다(S15P31E104-682).
             LogoutDialog.UPLOAD_FAILED -> {
                 LogoutChoice(
                     R.string.account_logout_upload_failed_title,
-                    R.string.account_logout_upload_failed_message,
+                    uploadFailedMessage(state.problem),
                     R.string.signup_retry,
+                    state,
                     viewModel,
                 )
             }
@@ -733,32 +705,46 @@ private fun LogoutKey() {
     )
 }
 
+@StringRes
+private fun uploadFailedMessage(problem: AccountProblem?): Int =
+    when (problem) {
+        AccountProblem.OFFLINE -> R.string.account_logout_upload_failed_message
+        AccountProblem.SERVER_UNAVAILABLE -> R.string.account_logout_upload_failed_server
+        else -> R.string.account_logout_upload_failed_other
+    }
+
+/** 올리고 로그아웃(또는 다시 시도)·기기에 두고 로그아웃·취소. 보내는 동안은 키를 모두 막고 누른 키에 "올리는 중"을 보여 준다. */
 @Composable
 private fun LogoutChoice(
     @StringRes title: Int,
     @StringRes message: Int,
     @StringRes uploadText: Int,
+    state: AccountUiState,
     viewModel: AccountViewModel,
 ) {
+    val uploading = state.logoutInProgress == UnsyncedPolicy.UPLOAD_FIRST
     LogoutKey()
     SheetTitle(title, Modifier.padding(top = LearnRunTheme.spacing.lg))
     SheetMessage(message)
     SheetButtons {
         LearnRunKeycapButton(
-            text = stringResource(uploadText),
+            text = stringResource(if (uploading) R.string.account_logout_uploading else uploadText),
             onClick = { viewModel.logout(UnsyncedPolicy.UPLOAD_FIRST) },
+            enabled = !state.busy,
             modifier = Modifier.testTag(AccountTestTags.UPLOAD_FIRST),
         )
         LearnRunKeycapButton(
             text = stringResource(R.string.account_logout_keep_local),
             onClick = { viewModel.logout(UnsyncedPolicy.KEEP_LOCAL) },
             style = LearnRunKeycapStyle.SECONDARY,
+            enabled = !state.busy,
             modifier = Modifier.testTag(AccountTestTags.KEEP_LOCAL),
         )
         LearnRunKeycapButton(
             text = stringResource(R.string.account_cancel),
             onClick = viewModel::dismissLogout,
             style = LearnRunKeycapStyle.SECONDARY,
+            enabled = !state.busy,
         )
     }
 }
@@ -899,11 +885,11 @@ internal fun AccountSheet(
     content: @Composable ColumnScope.() -> Unit,
 ) {
     if (visible) BackHandler(onBack = onDismiss)
-    // 원본 시트는 화면 가장자리에서 조금 떠 있다.
+    // 다른 시트처럼 화면 양옆과 아래 끝(내비게이션 바 뒤)까지 붙인다. 떠 있으면 아래 내비게이션 바 자리가 따로 보였다(S15P31E104-676).
     LearnRunSheet(
         visible = visible,
         onDismissRequest = onDismiss,
-        modifier = Modifier.imePadding().padding(horizontal = LearnRunTheme.spacing.md).padding(bottom = LearnRunTheme.spacing.md),
+        modifier = Modifier.imePadding(),
         content = content,
     )
 }

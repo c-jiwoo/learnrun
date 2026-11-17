@@ -144,7 +144,7 @@ class SignupViewModel(
     }
 
     fun onNicknameChange(value: String) {
-        mutableState.update { it.copy(nickname = value, nicknameError = null) }
+        mutableState.update { it.copy(nickname = value, nicknameError = liveNicknameError(value)) }
         nicknameTracker.onChange(value)
     }
 

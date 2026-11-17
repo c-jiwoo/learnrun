@@ -5,6 +5,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Text
@@ -56,6 +57,8 @@ fun WeightScreen(
             .fillMaxSize()
             .background(LearnRunTheme.colors.screen)
             .verticalScroll(rememberScrollState())
+            // 바탕은 상태 표시줄 뒤까지 칠하고 내용만 그 아래에서 시작한다(S15P31E104-676).
+            .statusBarsPadding()
             .padding(LearnRunTheme.spacing.screenHorizontal)
             // 하단 메뉴 아일랜드가 본문 위에 떠 있으므로 마지막 내용이 아일랜드에 가리지 않게 그 높이만큼 더 띄운다.
             .padding(bottom = LocalNavIslandInset.current),

@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Text
@@ -41,6 +42,7 @@ import com.learnrun.core.designsystem.component.LearnRunTag
 import com.learnrun.core.designsystem.component.LearnRunTagTone
 import com.learnrun.core.designsystem.component.LearnRunTextButton
 import com.learnrun.core.designsystem.component.LearnRunTimeSummary
+import com.learnrun.core.designsystem.component.LearnRunTopBarDefaults
 import com.learnrun.core.designsystem.component.LocalNavIslandInset
 import com.learnrun.core.designsystem.component.diorama.Island
 import com.learnrun.core.designsystem.component.floating
@@ -224,7 +226,8 @@ private fun DetailHero(
             DesignR.drawable.ic_lucide_chevron_left,
             "뒤로",
             onBack,
-            Modifier.statusBarsPadding().padding(top = spacing.xl),
+            // 다른 하위 화면 뒤로 키와 같은 높이(상태 표시줄 + pageTopPadding)에 둔다(S15P31E104-676).
+            Modifier.windowInsetsPadding(LearnRunTopBarDefaults.pageTopInsets),
         )
     }
 }

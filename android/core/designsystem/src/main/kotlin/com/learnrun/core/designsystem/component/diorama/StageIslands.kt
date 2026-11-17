@@ -63,6 +63,8 @@ import com.learnrun.core.designsystem.theme.Keycap
 import com.learnrun.core.designsystem.theme.LearnRunMotion
 import com.learnrun.core.designsystem.theme.LearnRunTheme
 import com.learnrun.core.designsystem.theme.ZonePalette
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import java.util.Collections
 import java.util.IdentityHashMap
 import kotlin.math.max
@@ -146,6 +148,8 @@ object StageIslandsDefaults {
  * 홈 아래 안내를 접고 펼 때 섬이 한 번에 튀지 않게 쓴다. 시스템 애니메이션을 끈 기기와 미리보기에서는 바로 바꾼다.
  * [mascot]이 있으면 모든 섬의 노드를 받침대 위 바닥 타일([StageTile])로 바꾸고, 가운데 섬 타일 위에 [StageMascot]을 세운다.
  * 마스코트는 섬을 옮기는 동안에는 빼고, 시트가 열리면 고른 섬과 함께 올라간다.
+ * [prefetch]에는 끌어서 곧 볼 수 있는 단계(가운데 앞뒤 두 단계)의 섬을 넘긴다. 이웃 단계로 옮기는 장면을 백그라운드에서
+ * 미리 만들어 둬, 끌기 시작하거나 단계를 넘는 순간 메인 스레드에서 섬 path 수백 개를 만들지 않게 한다.
  * 원본은 홈 4안 화면 소스의 `L`(첫 화면)과 `lay`·`extent`(안내 카드가 있는 화면) 배치다.
  */
 @Composable
@@ -165,6 +169,7 @@ fun StageIslands(
     ring: StageIslandRole? = null,
     shift: StageIslandsShift? = null,
     morphKey: Any? = null,
+    prefetch: List<StageIslandSpec> = emptyList(),
     contentDescription: String? = null,
     onNodeClick: ((StageIslandRole) -> Unit)? = null,
     nodeModifier: (StageIslandRole) -> Modifier = { Modifier },
@@ -180,10 +185,16 @@ fun StageIslands(
                 next?.let { add(StageIslandRole.NEXT to it) }
             }
         }
-    val models = remember(islands) { islands.associate { (_, spec) -> spec.stage to islandModel(spec.stage) } }
+    // 섬 모양은 단계 번호로만 정해지므로 끌어서 단계를 넘을 때마다 다시 만들지 않고 만들어 둔 것을 쓴다(S15P31E104-680).
+    val modelCache = remember { IslandModelCache() }
+    val models = remember(islands) { islands.associate { (_, spec) -> spec.stage to modelCache.get(spec.stage) } }
     val pickRole = pick?.role?.takeIf { role -> islands.any { it.first == role } }
     val motion = LearnRunTheme.motion
     val animated = !LocalInspectionMode.current && animatorDurationScale() > 0f
+    // 마스코트 시트는 섬을 끄는 동안 마스코트가 빠졌다 다시 들어와도 다시 디코딩하지 않게 장면 분기 밖에서 들고 있는다(S15P31E104-680).
+    val mascotSheets = rememberStageMascotSheets()
+    val hasMascot = mascot != null
+    LaunchedEffect(hasMascot) { if (hasMascot) mascotSheets.preload() }
     BoxWithConstraints(modifier.semantics { if (contentDescription != null) this.contentDescription = contentDescription }) {
         val width = maxWidth.value.toDouble()
         val height = (if (constraints.hasBoundedHeight) maxHeight else StageIslandsDefaults.MinHeight).value.toDouble()
@@ -198,6 +209,34 @@ fun StageIslands(
                     layoutIslands(islands, models, width, top, bandBottom, layout, pickRole, currentStage)
                 }
             }
+        // 끌어서 앞뒤 단계로 옮길 때 쓰는 장면(가운데 앞뒤 한 단계를 가운데 둔 장면, 추천 알약 없음)을 백그라운드에서 미리 만든다.
+        // 섬 장면 하나에 path 수백 개라 메인 스레드에서 만들면 끌기 시작·단계를 넘는 프레임이 크게 밀린다(S15P31E104-680).
+        // 장면 분기 앞에 둬 끄는 중에도 이어서 만든다.
+        val known =
+            remember(islands, prefetch) {
+                (prefetch + islands.map { it.second }).associateBy { it.stage }
+            }
+        if (!LocalInspectionMode.current) {
+            LaunchedEffect(known, center.stage, width, top, bandBottom, layout, currentStage) {
+                for (stage in center.stage - 1..center.stage + 1) {
+                    val mid = known[stage] ?: continue
+                    val around =
+                        buildList {
+                            known[stage - 1]?.let { add(StageIslandRole.PREVIOUS to it) }
+                            add(StageIslandRole.CURRENT to mid)
+                            known[stage + 1]?.let { add(StageIslandRole.NEXT to it) }
+                        }
+                    val key = SceneKey(around, width, top, bandBottom, layout, null, currentStage)
+                    if (cache.contains(key)) continue
+                    val aroundModels = around.associate { (_, spec) -> spec.stage to modelCache.get(spec.stage) }
+                    val built =
+                        withContext(Dispatchers.Default) {
+                            layoutIslands(around, aroundModels, width, top, bandBottom, layout, null, currentStage)
+                        }
+                    cache.put(key, built)
+                }
+            }
+        }
         // morphKey가 바뀐 뒤 처음 바뀐 장면은 이전 장면에서 옮겨 간다. 장면이 또 바뀌면(끌기 등) 옮기기를 멈추고 새 장면을 그린다.
         val tracker = remember { SceneMorphTracker(morphKey) }
         var morph by remember { mutableStateOf<SceneMorph?>(null) }
@@ -227,7 +266,7 @@ fun StageIslands(
                     cache.get(SceneKey(arrival, width, top, bandBottom, layout, null, currentStage)) {
                         layoutIslands(
                             arrival,
-                            arrival.associate { (_, spec) -> spec.stage to (models[spec.stage] ?: islandModel(spec.stage)) },
+                            arrival.associate { (_, spec) -> spec.stage to (models[spec.stage] ?: modelCache.get(spec.stage)) },
                             width,
                             top,
                             bandBottom,
@@ -362,7 +401,11 @@ fun StageIslands(
                     // 마스코트는 타일 위에 서므로 노드들 다음에 그린다.
                     // 마스코트는 시트가 열려도 섬과 함께 남는다.
                     if (mascot != null && mascotSlot != null) {
-                        StageMascot(mascot, Modifier.layoutId(MASCOT_ID).size((mascotSlot.unit * MASCOT_UNITS).dp))
+                        StageMascot(
+                            mascot,
+                            mascotSheets.sheet(mascot),
+                            Modifier.layoutId(MASCOT_ID).size((mascotSlot.unit * MASCOT_UNITS).dp),
+                        )
                     }
                     if (pick != null && pickRole != null && showLabels) PickPill(pick.text, Modifier.layoutId(PICK_ID))
                 },
@@ -503,7 +546,7 @@ private data class SceneKey(
     val currentStage: Int,
 )
 
-/** 최근에 만든 장면 몇 개. 오래 안 쓴 것부터 버려 메모리를 묶어 둔다. 그리기 스레드에서만 쓴다. */
+/** 최근에 만든 장면 몇 개. 오래 안 쓴 것부터 버려 메모리를 묶어 둔다. 메인 스레드에서만 읽고 쓴다(미리 만든 장면도 메인 스레드에서 넣는다). */
 private class SceneCache {
     private val scenes =
         object : LinkedHashMap<SceneKey, IslandScene>(SCENE_CACHE_SIZE + 1, 0.75f, true) {
@@ -514,10 +557,33 @@ private class SceneCache {
         key: SceneKey,
         build: () -> IslandScene,
     ): IslandScene = scenes.getOrPut(key, build)
+
+    fun contains(key: SceneKey) = key in scenes
+
+    /** 백그라운드에서 미리 만든 장면을 넣는다. 그사이 그리면서 만든 장면이 있으면 그것을 둔다. */
+    fun put(
+        key: SceneKey,
+        scene: IslandScene,
+    ) {
+        scenes.putIfAbsent(key, scene)
+    }
 }
 
-// 앞뒤 몇 단계를 오가는 동안 쓰는 장면 수(가운데 단계 하나당 정지·옮기는 중 장면이 하나씩)
-private const val SCENE_CACHE_SIZE = 8
+/** 만든 섬 모양. 단계 번호만으로 정해지는 값이라 단계마다 한 번만 만든다. 최근 몇 개만 남긴다. 메인 스레드에서만 쓴다. */
+private class IslandModelCache {
+    private val models =
+        object : LinkedHashMap<Int, IslandModel>(MODEL_CACHE_SIZE + 1, 0.75f, true) {
+            override fun removeEldestEntry(eldest: MutableMap.MutableEntry<Int, IslandModel>) = size > MODEL_CACHE_SIZE
+        }
+
+    fun get(stage: Int): IslandModel = models.getOrPut(stage) { islandModel(stage) }
+}
+
+// 앞뒤 몇 단계를 오가는 동안 쓰는 섬 모양 수
+private const val MODEL_CACHE_SIZE = 12
+
+// 앞뒤 몇 단계를 오가는 동안 쓰는 장면 수(가운데 단계 하나당 정지·옮기는 중 장면이 하나씩, 앞뒤로 미리 만든 장면까지)
+private const val SCENE_CACHE_SIZE = 16
 
 // 떠오르는 순서: 지금 섬, 오른쪽 위 섬, 왼쪽 아래 섬. 가장 늦은 순서 번호.
 private const val REVEAL_ORDER_MAX = 2
