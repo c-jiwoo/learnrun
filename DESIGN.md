@@ -538,6 +538,18 @@ tailnet 전용 어드민 웹(`web/app/(console)/admin`)은 Figma 시안 없이 �
   - 로그 수준은 상태 색이다: ERROR `danger.end`, WARN `warning`, INFO `primary.start`, DEBUG·TRACE·기타 `textDisabled`. 수준 배지는 ERROR 실패, WARN 주의, 그 밖은 기본 배지다.
 - 메뉴 현재 항목은 `primaryText` on `surfaceTint`다. 버튼은 웹 공용 `Button`(주요·보조·위험)을 쓴다. 위험 버튼은 `danger.start` → `danger.end` 면에 `primary`와 같은 lip 두께(5→2)로 `dangerLip`을 쓰고, 퍼지는 그림자는 넣지 않는다(웹 토큰 `shadow-danger`, `shadow-danger-pressed`).
 
+## 공개 랜딩(S15P31E104-686)
+
+`https://learn-run.run/`의 정적 랜딩(`infra/nginx/static/landing/index.html`)은 빌드 없이 HTML·CSS·JS 한 파일로 만든다. 앱 안에 들어간 것처럼 보이게 위 토큰을 같은 이름(kebab-case)의 CSS 변수로 옮겨 쓰고, 홈·기록·러닝 세 화면을 하단 메뉴 아일랜드로 바꾼다(앱의 설정 탭 자리에 러닝 체험을 둔다). 글꼴은 Google Fonts의 Noto Sans KR(500·700·800)과 로고 글자용 Fredoka(700)이고, 마스코트·로고는 designsystem `drawable-nodpi` 파일을 복사해 쓴다.
+
+랜딩에만 있는 값은 아래뿐이다. 앱 화면에는 쓰지 않는다.
+
+| 값 | 쓰는 곳 |
+| --- | --- |
+| 데스크톱(900px 이상) 휴대폰 틀: 화면 390×844 비율, 테두리 11px `inverseSurface`, 바깥 반경 56px·화면 반경 45px | 가운데 휴대폰 틀. 모바일에서는 틀과 가짜 상태 표시줄 없이 화면 전체가 앱 화면이다 |
+| 데스크톱 왼쪽 큰 문구 40px·ExtraBold, 강조는 `primary` 그라데이션 글자 | 휴대폰 옆 소개 |
+| 하단 메뉴 뒤 `screen` 색 세로 페이드(높이 130px) | 메뉴 아래로 지나가는 글자가 겹쳐 보이지 않게 |
+
 ## 그림자·키캡
 
 `LearnRunTheme.elevation`의 `Keycap` 값이다. 그림자 색은 알파를 포함한 코드 표기 `0xAARRGGBB`다.

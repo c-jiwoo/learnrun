@@ -1,0 +1,1082 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>런런 Learn Run · 한 스테이지씩 꾸준히 달려요</title>
+<meta name="description" content="편하게 달린 기록으로 내 스테이지를 찾고, 목표 페이스를 지키며 한 단계씩 올라가는 러닝 앱 런런(Learn Run). Android 앱을 받아 보세요.">
+<meta name="theme-color" content="#F7F8FF">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://learn-run.run/">
+<meta property="og:title" content="런런 Learn Run">
+<meta property="og:description" content="한 스테이지씩, 꾸준히 달려요. 떠 있는 섬을 하나씩 건너는 러닝 앱.">
+<meta property="og:image" content="https://learn-run.run/landing/assets/learnrun_logo.png">
+<link rel="icon" type="image/png" href="/landing/assets/learnrun_logo.png">
+<link rel="apple-touch-icon" href="/landing/assets/learnrun_logo.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fredoka:wght@700&family=Noto+Sans+KR:wght@500;700;800&display=swap">
+<link rel="preload" as="image" href="/landing/assets/mascot_run.webp">
+<style>
+/* 값은 레포 루트 DESIGN.md(LearnRunTheme) 토큰을 그대로 옮겼다. 새 색·크기를 여기서 만들지 않는다. */
+:root {
+  color-scheme: light;
+  /* 바탕·표면 */
+  --screen: #F7F8FF; --surface: #FFFFFF; --surface-sunken: #EEF1F8; --surface-tint: #F1F4FF; --field: #F4F6FB;
+  --card-lip: #DCE2F1; --key-lip: #D5DCEF; --inverse-surface: #141A2E; --line: rgba(20,26,46,.08);
+  --glass: rgba(255,255,255,.82); --glass-lip: rgba(205,214,236,.95);
+  --selected-surface: #F5F3FF; --focus-lip: #C9C2FF; --focus-ring: rgba(108,92,255,.10);
+  --progress-done: #9DB0FF; --progress-done-lip: #7686E0;
+  /* 글자 */
+  --text-primary: #141A2E; --text-strong: #3E4660; --text-secondary: #56607A; --text-disabled: #8A92A6; --on-accent: #FFFFFF;
+  /* 강조 */
+  --primary-start: #5C76FF; --primary-end: #7C4DFF; --primary-lip: #2F33B8; --primary-text: #2E46D8; --accent-text: #5B2FD6;
+  --primary: linear-gradient(135deg, var(--primary-start), var(--primary-end));
+  --tile-blue: linear-gradient(135deg, #6C8BFF, #3D5AFE); --tile-blue-lip: #2F33B8;
+  --tile-green: linear-gradient(135deg, #4CC38A, #2F9E5B); --tile-green-lip: #1F7A44;
+  --tile-violet: linear-gradient(135deg, #A07CFF, #7C4DFF); --tile-violet-lip: #5B2FD6;
+  --tile-amber: linear-gradient(135deg, #FFC65C, #E09A2B); --tile-amber-lip: #A9701A;
+  /* 상태·주의 */
+  --success: #1DB97A; --success-text: #17714A; --success-background: #EAF7EF; --success-lip: #C9EAD6;
+  --warning-text: #8A4E0E; --warning-background: #FFF4E0; --warning-lip: #F3DDB4;
+  --notice-background: #FFF8EA; --notice-lip: #F0D59D;
+  --caution-text: #B8461A; --caution-background: #FFE3DB; --caution-lip: #F2C4B8; --caution-fill: rgba(255,107,74,.18);
+  /* 페이스 */
+  --pace-slow-line: #E8892B; --pace-slow-bg: #FBE6D2;
+  --pace-in-line: #3D5AFE; --pace-in-text: #2E46D8; --pace-in-bg: #D9E0FF;
+  --pace-fast-line: #E0457A; --pace-fast-bg: #FBDCE7;
+  --gps-good: #3D5AFE;
+  /* 지형: 도시·강변 */
+  --city-sky-top: #A9CDF2; --city-sky-mid: #D3E3F3; --city-sky-hor: #E8ECF2;
+  --river-sky-top: #9CCFF5; --river-sky-mid: #CDE8F5; --river-sky-hor: #E1F1DA;
+  /* 간격 */
+  --xxs: 4px; --xs: 6px; --sm: 8px; --md: 12px; --lg: 16px; --xl: 20px; --xxl: 24px;
+  --screen-h: 16px; --section: 14px; --card-pad: 18px;
+  /* 반경 */
+  --r-card: 26px; --r-key: 18px; --r-inset: 18px; --r-badge: 10px; --r-choice: 22px; --r-icon-tile: 16px; --r-segment: 20px;
+  /* 크기 */
+  --touch: 48px; --primary-h: 58px; --secondary-h: 52px; --round: 44px; --control: 52px; --play: 72px;
+  --icon: 20px; --control-icon: 22px; --icon-small: 14px; --icon-tile: 46px; --step-badge: 30px;
+  --nav-item-h: 52px; --nav-item-w: 80px; --nav-pad: 7px; --gauge-h: 16px; --run-progress: 12px; --record-scene: 230px; --run-map: 300px;
+  /* 그림자·키캡(lip, 퍼지는 그림자) */
+  --sh-card: 0 5px 0 var(--card-lip), 0 18px 34px rgba(36,48,96,.13);
+  --sh-key: 0 4px 0 var(--key-lip), 0 10px 22px rgba(36,48,96,.10);
+  --sh-key-pressed: 0 1px 0 var(--key-lip), 0 10px 22px rgba(36,48,96,.10);
+  --sh-primary: 0 5px 0 var(--primary-lip), 0 16px 26px rgba(61,90,254,.32);
+  --sh-primary-pressed: 0 2px 0 var(--primary-lip), 0 16px 26px rgba(61,90,254,.32);
+  --sh-option: 0 3px 0 var(--key-lip), 0 6px 12px rgba(36,48,96,.10);
+  --sh-tag: 0 3px 0 var(--key-lip), 0 8px 16px rgba(36,48,96,.12);
+  --sh-nav: 0 5px 0 var(--glass-lip), 0 18px 34px rgba(20,30,60,.20);
+  /* 모션 */
+  --enter: 350ms cubic-bezier(.05,.7,.1,1); --exit: 200ms cubic-bezier(.3,0,.8,.15);
+  --short: 150ms cubic-bezier(.2,0,0,1); --medium: 250ms cubic-bezier(.2,0,0,1); --press: 100ms cubic-bezier(.2,0,0,1);
+  --enter-offset: 24px; --stagger: 60ms; --float-amp: 4px; --float-period: 3600ms; --pulse-period: 1600ms; --pulse-spread: 10px;
+  --font: "Noto Sans KR", system-ui, -apple-system, "Apple SD Gothic Neo", "Malgun Gothic", sans-serif;
+  --font-brand: "Fredoka", var(--font);
+}
+
+* { box-sizing: border-box; }
+html, body { margin: 0; height: 100%; }
+body {
+  font-family: var(--font); color: var(--text-primary); background: var(--screen);
+  -webkit-font-smoothing: antialiased; word-break: keep-all; overflow-wrap: break-word;
+  -webkit-tap-highlight-color: transparent;
+}
+h1, h2, h3, p { margin: 0; }
+img { display: block; }
+a { color: inherit; }
+svg.i { width: var(--icon); height: var(--icon); fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; flex: none; }
+svg.i.sm { width: var(--icon-small); height: var(--icon-small); }
+.sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+:focus-visible { outline: 3px solid var(--primary-start); outline-offset: 3px; border-radius: 12px; }
+
+/* ---- 타이포그래피 토큰 ---- */
+.t-display { font-size: 32px; line-height: 1.3; font-weight: 700; letter-spacing: -.02em; }
+.t-hl-lg { font-size: 27px; line-height: 1.3; font-weight: 700; letter-spacing: -.02em; }
+.t-hl { font-size: 23px; line-height: 1.3; font-weight: 700; letter-spacing: -.02em; }
+.t-hl-sm { font-size: 19px; line-height: 1.3; font-weight: 700; letter-spacing: -.02em; }
+.t-title { font-size: 16px; line-height: 1.35; font-weight: 700; }
+.t-body { font-size: 15px; line-height: 1.45; font-weight: 500; }
+.t-label { font-size: 14px; line-height: 1.3; font-weight: 700; }
+.t-body-sm { font-size: 13px; line-height: 1.45; font-weight: 500; }
+.t-label-sm { font-size: 12px; line-height: 1.3; font-weight: 700; }
+.t-caption { font-size: 12px; line-height: 1.45; font-weight: 500; }
+.t-micro { font-size: 11px; line-height: 1.3; font-weight: 700; }
+.n-hero, .n-big, .n-title, .n-card, .n-medium, .n-stat, .n-small { font-weight: 800; font-feature-settings: "tnum"; line-height: 1; }
+.n-hero { font-size: 64px; letter-spacing: -.05em; }
+.n-title { font-size: 30px; letter-spacing: -.04em; }
+.n-card { font-size: 24px; letter-spacing: -.04em; }
+.n-medium { font-size: 20px; letter-spacing: -.04em; }
+.n-stat { font-size: 18px; letter-spacing: -.04em; }
+.n-small { font-size: 14px; letter-spacing: -.04em; }
+.c-secondary { color: var(--text-secondary); } .c-strong { color: var(--text-strong); } .c-primary { color: var(--primary-text); } .c-accent { color: var(--accent-text); }
+
+.brand { font-family: var(--font-brand); font-weight: 700; letter-spacing: -.02em; display: inline-block; transform: skewX(-7deg); }
+.brand b { color: var(--primary-start); font-weight: 700; }
+
+/* ---- 바깥 무대(데스크톱은 휴대폰 틀) ---- */
+.stage { min-height: 100%; }
+.device { position: relative; }
+.screen {
+  position: relative; height: 100vh; height: 100dvh; overflow: hidden; background: var(--screen);
+}
+.scroller { position: absolute; inset: 0; overflow-y: auto; overflow-x: hidden; overscroll-behavior: contain; scroll-behavior: auto; scrollbar-width: none; }
+.scroller::-webkit-scrollbar { display: none; }
+.statusbar { display: none; }
+.side, .cloud-bg { display: none; }
+
+@media (min-width: 900px) {
+  body { overflow: hidden; }
+  .stage {
+    height: 100vh; display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: 56px; padding: 24px 48px;
+    background:
+      radial-gradient(60% 40% at 18% 22%, rgba(255,255,255,.75), transparent 70%),
+      radial-gradient(50% 35% at 85% 70%, rgba(255,255,255,.6), transparent 70%),
+      linear-gradient(180deg, var(--river-sky-top) 0%, var(--river-sky-mid) 55%, var(--river-sky-hor) 100%);
+    position: relative; overflow: hidden;
+  }
+  .device {
+    --h: min(866px, calc(100vh - 40px));
+    height: var(--h); width: calc((var(--h) - 22px) * 390 / 844 + 22px);
+    padding: 11px; border-radius: 56px; background: var(--inverse-surface);
+    box-shadow: 0 5px 0 #000, 0 40px 80px rgba(20,30,60,.35), inset 0 0 0 2px rgba(255,255,255,.08);
+    z-index: 2;
+  }
+  .device::before { /* 카메라 구멍 */
+    content: ""; position: absolute; top: 22px; left: 50%; width: 12px; height: 12px; margin-left: -6px; border-radius: 50%;
+    background: #000; box-shadow: inset 0 0 0 2px rgba(255,255,255,.08); z-index: 30;
+  }
+  .screen { height: 100%; border-radius: 45px; }
+  .statusbar {
+    display: flex; position: absolute; z-index: 25; top: 0; left: 0; right: 0; height: 40px; padding: 12px 26px 0;
+    justify-content: space-between; align-items: center; font-size: 13px; font-weight: 700; color: var(--text-primary); pointer-events: none;
+  }
+  .statusbar .sys { display: flex; gap: 5px; align-items: center; }
+  .scroller { padding-top: 28px; }
+  .side { display: flex; flex-direction: column; gap: var(--xl); max-width: 400px; z-index: 2; }
+  .side-left { justify-self: end; }
+  .side-right { justify-self: start; }
+  .cloud-bg { display: block; position: absolute; border-radius: 50%; background: #fff; opacity: .55; filter: blur(2px); z-index: 1; }
+}
+@media (min-width: 900px) and (max-width: 1180px) { .side-right { display: none; } .stage { grid-template-columns: 1fr auto; } .side-left { justify-self: center; } }
+
+.side-logo { display: flex; align-items: center; gap: var(--md); }
+.side-logo img { width: 56px; height: 56px; border-radius: var(--r-icon-tile); box-shadow: var(--sh-option); }
+.side-logo .brand { font-size: 34px; }
+.side .lead { font-size: 40px; line-height: 1.25; font-weight: 800; letter-spacing: -.03em; }
+.side .lead em { font-style: normal; background: var(--primary); -webkit-background-clip: text; background-clip: text; color: transparent; }
+.side-tour { display: grid; gap: var(--sm); }
+.tour-btn {
+  all: unset; cursor: pointer; display: flex; gap: var(--md); align-items: center; padding: var(--md) var(--lg);
+  background: var(--glass); border-radius: var(--r-choice); box-shadow: 0 3px 0 var(--glass-lip), 0 6px 12px rgba(36,48,96,.10);
+  transition: transform var(--press), box-shadow var(--press);
+}
+.tour-btn:hover { transform: translateY(-1px); }
+.tour-btn:active { transform: translateY(2px); box-shadow: 0 1px 0 var(--glass-lip); }
+.tour-btn:focus-visible { outline: 3px solid var(--primary-start); outline-offset: 3px; }
+.tour-btn[aria-pressed="true"] { background: var(--selected-surface); box-shadow: 0 3px 0 var(--primary-start), 0 6px 12px rgba(61,90,254,.28); }
+
+/* ---- 앱 공용 UI ---- */
+.view { padding: 0 var(--screen-h) 128px; position: relative; }
+.view[hidden] { display: none; }
+.stack { display: grid; gap: var(--section); }
+
+.card { background: var(--surface); border-radius: var(--r-card); box-shadow: var(--sh-card); padding: var(--card-pad); margin-bottom: 5px; }
+.inset { background: var(--surface-sunken); border-radius: var(--r-inset); padding: var(--md); box-shadow: inset 0 -2px 0 var(--card-lip); }
+.pill {
+  display: inline-flex; align-items: center; gap: var(--xxs); padding: var(--xxs) 10px; border-radius: 999px; white-space: nowrap;
+  font-size: 12px; line-height: 1.3; font-weight: 700;
+}
+.pill.blue { background: var(--surface-tint); color: var(--primary-text); }
+.pill.violet { background: var(--selected-surface); color: var(--accent-text); }
+.pill.green { background: var(--success-background); color: var(--success-text); }
+.pill.amber { background: var(--warning-background); color: var(--warning-text); }
+.pill.gray { background: var(--surface-sunken); color: var(--text-strong); }
+.pill.solid { background: var(--primary); color: var(--on-accent); box-shadow: 0 3px 0 var(--primary-lip), 0 6px 12px rgba(61,90,254,.28); }
+
+.icon-tile {
+  width: var(--icon-tile); height: var(--icon-tile); border-radius: var(--r-icon-tile); display: grid; place-items: center; color: var(--on-accent); flex: none;
+}
+.icon-tile.blue { background: var(--tile-blue); box-shadow: 0 3px 0 var(--tile-blue-lip); }
+.icon-tile.green { background: var(--tile-green); box-shadow: 0 3px 0 var(--tile-green-lip); }
+.icon-tile.violet { background: var(--tile-violet); box-shadow: 0 3px 0 var(--tile-violet-lip); }
+.icon-tile.amber { background: var(--tile-amber); box-shadow: 0 3px 0 var(--tile-amber-lip); }
+.icon-tile.small { width: 38px; height: 38px; border-radius: 12px; }
+
+.key {
+  --lip: 4px; --pressed: 1px;
+  appearance: none; border: 0; cursor: pointer; font: inherit; text-decoration: none; -webkit-user-select: none; user-select: none;
+  display: flex; align-items: center; justify-content: center; gap: var(--sm); width: 100%;
+  height: var(--secondary-h); border-radius: var(--r-key); background: var(--surface); color: var(--text-primary);
+  font-size: 16px; font-weight: 700; box-shadow: var(--sh-key); margin-bottom: var(--lip);
+  transition: transform var(--press), box-shadow var(--press);
+}
+.key:active, .key.is-pressed { transform: translateY(calc(var(--lip) - var(--pressed))) scale(.97); box-shadow: var(--sh-key-pressed); }
+.key.primary { --lip: 5px; --pressed: 2px; height: var(--primary-h); background: var(--primary); color: var(--on-accent); box-shadow: var(--sh-primary); }
+.key.primary:active, .key.primary.is-pressed { box-shadow: var(--sh-primary-pressed); }
+.key .sub { font-size: 12px; font-weight: 500; opacity: .9; }
+
+.row { display: flex; align-items: center; gap: var(--md); }
+.row.between { justify-content: space-between; }
+.grow { flex: 1; min-width: 0; }
+
+/* 진입: enter 350ms, 24px, 60ms씩 */
+.enter { opacity: 0; transform: translateY(var(--enter-offset)); }
+.enter.in { animation: enterUp var(--enter) both; animation-delay: var(--delay, 0ms); }
+@keyframes enterUp { from { opacity: 0; transform: translateY(var(--enter-offset)); } to { opacity: 1; transform: none; } }
+.floating { animation: floaty var(--float-period) ease-in-out infinite; }
+@keyframes floaty { 0%,100% { transform: translateY(0); } 50% { transform: translateY(calc(var(--float-amp) * -1)); } }
+
+/* ---- 홈 ---- */
+.home-sky {
+  position: absolute; left: 0; right: 0; top: -40px; height: 760px; z-index: 0; pointer-events: none;
+  background: linear-gradient(180deg, var(--river-sky-top) 0%, var(--river-sky-mid) 50%, var(--river-sky-hor) 78%, var(--screen) 100%);
+}
+.home-sky .cloud { position: absolute; background: #fff; border-radius: 999px; opacity: .85; }
+.home-sky .cloud::before, .home-sky .cloud::after { content: ""; position: absolute; background: #fff; border-radius: 50%; }
+.home-sky .cloud::before { width: 55%; height: 170%; left: 14%; bottom: 20%; }
+.home-sky .cloud::after { width: 38%; height: 130%; right: 12%; bottom: 25%; }
+.drift { animation: drift 38s linear infinite alternate; }
+@keyframes drift { from { transform: translateX(-14px); } to { transform: translateX(14px); } }
+.home-top { position: relative; z-index: 1; padding-top: var(--md); }
+.engage { display: flex; justify-content: space-between; align-items: center; min-height: var(--touch); }
+.engage .brand { font-size: 24px; }
+.engage .stats { display: flex; gap: var(--lg); }
+.engage .stat { display: flex; align-items: baseline; gap: 3px; }
+.engage .stat svg { align-self: center; margin-right: 2px; }
+.engage .stat .unit { font-size: 12px; font-weight: 700; color: var(--text-primary); }
+.hero-copy { margin-top: var(--sm); }
+.hero-copy p { margin-top: var(--sm); color: var(--text-strong); }
+
+.diorama { position: relative; z-index: 1; height: 330px; margin: 0 calc(var(--screen-h) * -1); }
+.diorama svg.scene { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
+.isl { position: absolute; }
+.isl.past { left: -2%; top: 52%; width: 38%; opacity: .95; }
+.isl.cur { left: 24%; top: 25%; width: 54%; }
+.isl.next { right: -4%; top: 0%; width: 34%; }
+.isl svg { width: 100%; height: auto; overflow: visible; }
+.mascot {
+  position: absolute; left: 50%; bottom: 58%; width: 34%; aspect-ratio: 1; transform: translateX(-46%);
+  background: url("/landing/assets/mascot_run.webp") 0 0 / 600% 200% no-repeat; pointer-events: none;
+}
+.mascot.hard { background-image: url("/landing/assets/mascot_hard_run.webp"); background-size: 500% 100%; }
+.isl-label {
+  position: absolute; left: 50%; transform: translateX(-50%); display: grid; justify-items: center; gap: var(--xxs); white-space: nowrap; z-index: 3;
+}
+.name-tag { background: var(--surface); border-radius: var(--r-badge); padding: var(--xs) var(--md); box-shadow: var(--sh-tag); text-align: center; }
+.name-tag.locked { background: rgba(255,255,255,.78); color: var(--text-strong); box-shadow: 0 3px 0 var(--key-lip); display: flex; gap: var(--xxs); align-items: center; }
+.name-tag.done { color: var(--text-strong); display: flex; gap: var(--xxs); align-items: center; }
+.pulse { position: absolute; left: 50%; top: 50%; width: 70%; aspect-ratio: 2 / 1; transform: translate(-50%,-50%); border-radius: 50%; border: 3px solid var(--primary-start); opacity: 0; animation: pulse var(--pulse-period) ease-out infinite; pointer-events: none; }
+@keyframes pulse { 0% { opacity: .55; transform: translate(-50%,-50%) scale(.9); } 100% { opacity: 0; transform: translate(-50%,-50%) scale(1.25); } }
+
+.summary .cells { display: grid; grid-template-columns: repeat(4, 1fr); gap: var(--xxs); margin-top: var(--md); }
+.summary .cell { text-align: center; padding: var(--md) 0; }
+.summary .cell .t-micro { color: var(--text-secondary); margin-bottom: var(--xs); display: block; white-space: nowrap; }
+.summary .cell .unit { font-size: 11px; font-weight: 700; color: var(--text-secondary); margin-left: 1px; letter-spacing: 0; }
+
+.cta-card .t-hl-sm { margin-bottom: var(--xxs); }
+.build { margin-top: var(--md); display: flex; gap: var(--xs); align-items: center; justify-content: center; color: var(--text-secondary); }
+.build .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--success); box-shadow: 0 0 0 3px var(--success-background); }
+.cta-note { margin-top: var(--sm); text-align: center; color: var(--text-secondary); }
+
+.sect-head { display: flex; align-items: center; gap: var(--md); margin-bottom: var(--md); }
+.feature-list { display: grid; gap: var(--md); margin-top: var(--lg); }
+.feature-list .row { align-items: flex-start; }
+.feature-list p { color: var(--text-secondary); margin-top: 2px; }
+
+.zones { display: grid; grid-template-columns: repeat(5, 1fr); gap: var(--sm); margin-top: var(--md); }
+.zone { display: grid; justify-items: center; gap: var(--xxs); }
+.zone .tile { width: 100%; aspect-ratio: 1; border-radius: var(--r-icon-tile); position: relative; overflow: hidden; box-shadow: 0 3px 0 var(--card-lip); }
+.zone .tile svg { position: absolute; left: 12%; bottom: 10%; width: 76%; }
+.zone .t-micro { color: var(--text-strong); }
+
+.week { display: grid; grid-template-columns: repeat(7, 1fr); gap: var(--xs); margin-top: var(--md); }
+.week .d { display: grid; justify-items: center; gap: var(--xxs); }
+.week .flag { width: 100%; aspect-ratio: 1; border-radius: 12px; display: grid; place-items: center; background: var(--surface-sunken); color: var(--text-disabled); }
+.week .flag.on { background: var(--primary); color: var(--on-accent); box-shadow: 0 3px 0 var(--primary-lip); }
+.week .flag.today { box-shadow: 0 3px 0 var(--primary-lip), 0 0 0 3px var(--focus-lip); }
+.week .t-micro { color: var(--text-secondary); }
+
+/* ---- 기록 ---- */
+.page-title { padding: var(--xl) 0 var(--md); }
+.page-title p { color: var(--text-secondary); margin-top: var(--xxs); }
+.tiles3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: var(--sm); margin-top: var(--md); }
+.tiles3 .inset .t-micro { color: var(--text-secondary); display: block; margin-bottom: var(--sm); }
+.tiles3 .unit { font-size: 12px; font-weight: 700; color: var(--text-secondary); }
+.rscene {
+  height: var(--record-scene); border-radius: var(--r-inset); position: relative; overflow: hidden; margin: var(--md) 0;
+  background: linear-gradient(180deg, var(--river-sky-top), var(--river-sky-hor));
+}
+.rscene svg.bg { position: absolute; inset: 0; width: 100%; height: 100%; }
+.rscene .mascot { width: 74px; left: 46%; bottom: 27%; transform: none; }
+.flame { position: absolute; left: calc(46% - 26px); bottom: calc(27% + 18px); width: 34px; height: 30px; }
+.goalbar { height: var(--run-progress); border-radius: 999px; background: var(--surface-sunken); overflow: hidden; box-shadow: inset 0 2px 0 var(--line); }
+.goalbar > span { display: block; height: 100%; border-radius: inherit; background: linear-gradient(90deg, #5C76FF, #7C4DFF); width: 0; transition: width 900ms cubic-bezier(.2,0,0,1); }
+.album { display: grid; grid-template-columns: repeat(7, 1fr); gap: var(--xxs); margin-top: var(--md); }
+.album .wd { text-align: center; color: var(--text-secondary); padding-bottom: var(--xxs); }
+.album .day { aspect-ratio: 1; border-radius: var(--r-badge); background: var(--field); position: relative; display: grid; place-items: start; padding: 3px 4px; font-size: 11px; font-weight: 700; color: var(--text-disabled); }
+.album .day.ran { background: var(--surface-tint); color: var(--primary-text); box-shadow: 0 2px 0 var(--key-lip); }
+.album .day.ran svg { position: absolute; inset: 22% 10% 8%; width: 80%; height: 70%; }
+.album .day.today { box-shadow: inset 0 0 0 2px var(--primary-start); color: var(--primary-text); }
+.album .blank { aspect-ratio: 1; }
+.chart { width: 100%; height: 170px; margin-top: var(--md); display: block; }
+.chart .ax { font: 500 12px var(--font); fill: var(--text-secondary); }
+.chart { height: auto; aspect-ratio: 320 / 172; }
+.coach-row { display: flex; gap: var(--md); align-items: flex-start; }
+.coach-row .icon-tile { background: var(--selected-surface); color: var(--accent-text); box-shadow: 0 2px 0 var(--focus-lip); }
+
+/* ---- 러닝 ---- */
+.runmap { position: relative; height: var(--run-map); margin: 0 calc(var(--screen-h) * -1); overflow: hidden; }
+.runmap svg { width: 100%; height: 100%; display: block; }
+.runmap::after { content: ""; position: absolute; left: 0; right: 0; bottom: 0; height: 70px; background: linear-gradient(180deg, rgba(247,248,255,0), var(--screen)); }
+.map-chips { position: absolute; top: var(--md); left: var(--screen-h); right: var(--screen-h); display: flex; justify-content: space-between; z-index: 2; }
+.chip { background: var(--surface); border-radius: 999px; padding: var(--xs) var(--md); box-shadow: var(--sh-tag); display: inline-flex; gap: var(--xs); align-items: center; font-size: 12px; font-weight: 700; }
+.chip .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--gps-good); }
+.hud { position: relative; z-index: 2; margin-top: -40px; }
+.hud .time { text-align: center; padding-top: var(--xxs); }
+.hud .time .t-label-sm { color: var(--text-secondary); margin-bottom: var(--sm); display: block; }
+.hud .stats3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: var(--xs); margin-top: var(--lg); }
+.hud .stats3 .inset { text-align: center; }
+.hud .stats3 .t-micro { color: var(--text-secondary); display: block; margin-bottom: var(--xs); }
+.hud .unit { font-size: 11px; font-weight: 700; color: var(--text-secondary); }
+.gauge { margin-top: var(--lg); }
+.gauge .track { position: relative; height: var(--gauge-h); border-radius: 999px; display: grid; grid-template-columns: 1fr 1.3fr 1fr; overflow: visible; }
+.gauge .track i { display: block; }
+.gauge .track i:nth-child(1) { background: var(--pace-slow-bg); border-radius: 999px 0 0 999px; }
+.gauge .track i:nth-child(2) { background: var(--pace-in-bg); }
+.gauge .track i:nth-child(3) { background: var(--pace-fast-bg); border-radius: 0 999px 999px 0; }
+.gauge .marker { position: absolute; top: 50%; width: 8px; height: 30px; margin: -15px 0 0 -4px; border-radius: 999px; background: var(--pace-in-line); border: 2px solid var(--surface); box-shadow: 0 2px 6px rgba(20,26,46,.25); left: 50%; transition: left 1000ms cubic-bezier(.2,0,0,1), background var(--short); }
+.gauge .legend { display: flex; justify-content: space-between; margin-top: var(--sm); color: var(--text-secondary); }
+.pace-tag { background: var(--pace-in-bg); color: var(--pace-in-text); }
+.progress { margin-top: var(--lg); }
+.progress .row { margin-bottom: var(--xs); }
+.dock {
+  display: flex; justify-content: center; align-items: center; gap: var(--xl); margin: var(--lg) auto 0; padding: var(--md) var(--xl);
+  background: var(--surface); border-radius: 999px; box-shadow: var(--sh-card); width: fit-content;
+}
+.ctl { --lip: 4px; --pressed: 1px; appearance: none; border: 0; cursor: pointer; width: var(--control); height: var(--control); border-radius: 50%; display: grid; place-items: center; background: var(--surface); color: var(--text-strong); box-shadow: var(--sh-key); transition: transform var(--press), box-shadow var(--press), background var(--short); position: relative; }
+.ctl svg.i { width: var(--control-icon); height: var(--control-icon); }
+.ctl:active { transform: translateY(3px) scale(.97); box-shadow: var(--sh-key-pressed); }
+.ctl[aria-pressed="true"] { background: var(--surface-tint); color: var(--primary-text); }
+.ctl.play { width: var(--play); height: var(--play); background: var(--primary); color: var(--on-accent); box-shadow: var(--sh-primary); }
+.ctl.play svg.i { width: 30px; height: 30px; }
+.ctl.play:active { transform: translateY(3px) scale(.97); box-shadow: var(--sh-primary-pressed); }
+.ctl.hold { color: var(--caution-text); box-shadow: 0 4px 0 var(--caution-lip), 0 10px 22px rgba(36,48,96,.10); }
+.ctl.hold .ring { position: absolute; inset: -4px; width: calc(100% + 8px); height: calc(100% + 8px); transform: rotate(-90deg); pointer-events: none; }
+.ctl.hold .ring circle { fill: none; stroke: var(--caution-text); stroke-width: 4; stroke-linecap: round; stroke-dasharray: 189; stroke-dashoffset: 189; }
+.ctl.hold.holding .ring circle { transition: stroke-dashoffset 1200ms linear; stroke-dashoffset: 0; }
+.ctl.hold.holding { background: var(--caution-background); }
+.dock-hint { text-align: center; margin-top: var(--sm); color: var(--text-secondary); }
+.paused .n-hero, .paused .stats3 .n-stat { color: #A3ACC2; }
+.notice { background: var(--notice-background); box-shadow: 0 5px 0 var(--notice-lip), 0 18px 34px rgba(36,48,96,.10); }
+.steps { display: grid; gap: var(--sm); margin-top: var(--md); }
+.steps .row { background: var(--field); border-radius: var(--r-inset); padding: var(--md); }
+.badge-n { width: var(--step-badge); height: var(--step-badge); border-radius: 50%; display: grid; place-items: center; background: var(--primary); color: var(--on-accent); font-weight: 800; font-size: 14px; box-shadow: 0 2px 0 var(--primary-lip); flex: none; }
+.ai-panel { background: var(--selected-surface); border-radius: var(--r-inset); padding: var(--md); margin-top: var(--md); }
+.ai-head { display: flex; gap: var(--sm); align-items: center; margin-bottom: var(--sm); }
+.ai-head .tile { width: var(--step-badge); height: var(--step-badge); border-radius: var(--r-badge); background: var(--surface); box-shadow: 0 2px 0 var(--focus-lip); display: grid; place-items: center; color: var(--accent-text); }
+.ai-sec { background: var(--surface); border-radius: var(--r-badge); padding: var(--md); margin-top: var(--xxs); }
+.ai-sec .pill { margin-bottom: var(--xs); }
+.ai-sec p { color: var(--text-strong); }
+.ai-sec.next p { color: var(--text-primary); }
+
+/* ---- 하단 메뉴 아일랜드 ---- */
+.nav-wrap { position: absolute; left: 0; right: 0; bottom: calc(var(--lg) + env(safe-area-inset-bottom)); display: flex; justify-content: center; z-index: 20; pointer-events: none; }
+.nav-wrap::before { /* 메뉴 뒤 글자가 겹쳐 보이지 않게 화면 바탕색으로 아래를 흐린다 */
+  content: ""; position: absolute; left: 0; right: 0; bottom: calc((var(--lg) + env(safe-area-inset-bottom)) * -1); height: 130px;
+  background: linear-gradient(180deg, rgba(247,248,255,0), rgba(247,248,255,.92) 55%); pointer-events: none;
+}
+.nav-island {
+  position: relative; pointer-events: auto; display: flex; gap: var(--xxs); padding: var(--nav-pad); border-radius: 999px; background: var(--glass); box-shadow: var(--sh-nav);
+}
+.nav-island button {
+  appearance: none; border: 0; background: transparent; cursor: pointer; font: inherit; color: var(--text-secondary);
+  width: var(--nav-item-w); min-height: var(--nav-item-h); border-radius: 999px; display: grid; place-items: center; align-content: center; gap: var(--xxs);
+  font-size: 11px; font-weight: 700; line-height: 1.3; transition: color var(--short), background var(--short), transform var(--press);
+}
+.nav-island button[aria-selected="true"] { background: var(--primary); color: var(--on-accent); box-shadow: 0 3px 0 var(--primary-lip); }
+.nav-island button:active { transform: scale(.97); }
+
+.toast {
+  position: absolute; left: var(--lg); right: var(--lg); bottom: calc(110px + env(safe-area-inset-bottom)); margin: 0 auto; width: fit-content; max-width: calc(100% - 32px);
+  background: var(--inverse-surface); color: var(--on-accent); border-radius: var(--r-icon-tile); padding: var(--md) var(--lg); text-align: center;
+  font-size: 14px; font-weight: 700; line-height: 1.3; z-index: 30; box-shadow: 0 6px 12px rgba(36,48,96,.10);
+  opacity: 0; transform: translateY(8px); transition: opacity var(--exit), transform var(--exit); pointer-events: none;
+}
+.toast.show { opacity: 1; transform: none; transition: opacity var(--short), transform var(--short); }
+
+.foot { text-align: center; color: var(--text-secondary); padding: var(--xl) 0 0; display: grid; gap: var(--xxs); }
+.foot a { color: var(--primary-text); text-decoration: none; font-weight: 700; }
+
+@media (prefers-reduced-motion: reduce) {
+  .enter, .enter.in { opacity: 1; transform: none; animation: none; }
+  .floating, .drift, .pulse { animation: none; }
+  .pulse { display: none; }
+  .key, .ctl, .tour-btn, .toast, .gauge .marker, .goalbar > span { transition: none; }
+  .scroller { scroll-behavior: auto; }
+}
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <defs>
+    <!-- lucide 아이콘(앱 core/designsystem drawable과 같은 path) -->
+    <symbol id="i-house" viewBox="0 0 24 24"><path d="M15,21v-8a1,1 0,0 0,-1 -1h-4a1,1 0,0 0,-1 1v8"/><path d="M3,10a2,2 0,0 1,0.709 -1.528l7,-5.999a2,2 0,0 1,2.582 0l7,5.999A2,2 0,0 1,21 10v9a2,2 0,0 1,-2 2H5a2,2 0,0 1,-2 -2z"/></symbol>
+    <symbol id="i-chart-column" viewBox="0 0 24 24"><path d="M3,3v16a2,2 0,0 0,2 2h16"/><path d="M18,17V9"/><path d="M13,17V5"/><path d="M8,17v-3"/></symbol>
+    <symbol id="i-person-running" viewBox="0 0 24 24"><path d="M15 4.5a1.5 1.5 0 1 1 -3 0a1.5 1.5 0 0 1 3 0z"/><path d="M5 18l4.5 0.5l1 -2"/><path d="M15 21v-4l-4 -3l1 -5.5"/><path d="M7 12V9.5L12 8.5l3 3l3 1"/></symbol>
+    <symbol id="i-flame" viewBox="0 0 24 24"><path d="M8.5,14.5A2.5,2.5 0,0 0,11 12c0,-1.38 -0.5,-2 -1,-3 -1.072,-2.143 -0.224,-4.054 2,-6 0.5,2.5 2,4.9 4,6.5 2,1.6 3,3.5 3,5.5a7,7 0,1 1,-14 0c0,-1.153 0.433,-2.294 1,-3a2.5,2.5 0,0 0,2.5 2.5z"/></symbol>
+    <symbol id="i-flag" viewBox="0 0 24 24"><path d="M4,15s1,-1 4,-1 5,2 8,2 4,-1 4,-1V3s-1,1 -4,1 -5,-2 -8,-2 -4,1 -4,1zM4,22L4,15"/></symbol>
+    <symbol id="i-download" viewBox="0 0 24 24"><path d="M21,15v4a2,2 0,0 1,-2 2H5a2,2 0,0 1,-2 -2v-4"/><path d="M7,10L12,15L17,10"/><path d="M12,15L12,3"/></symbol>
+    <symbol id="i-route" viewBox="0 0 24 24"><path d="M8 18a2 2 0 1 1-4 0a2 2 0 0 1 4 0z"/><path d="M20 6a2 2 0 1 1-4 0a2 2 0 0 1 4 0z"/><path d="M8 18h7.5a3.5 3.5 0 0 0 0-7h-7a3.5 3.5 0 0 1 0-7H16"/></symbol>
+    <symbol id="i-timer" viewBox="0 0 24 24"><path d="M10 2h4"/><path d="M12 14l3-3"/><path d="M20 14a8 8 0 1 1-16 0a8 8 0 1 1 16 0"/></symbol>
+    <symbol id="i-activity" viewBox="0 0 24 24"><path d="M22,12h-2.48a2,2 0,0 0,-1.93 1.46l-2.35,8.36a0.25,0.25 0,0 1,-0.48 0L9.24,2.18a0.25,0.25 0,0 0,-0.48 0l-2.35,8.36A2,2 0,0 1,4.49 12H2"/></symbol>
+    <symbol id="i-map-pin" viewBox="0 0 24 24"><path d="M20,10c0,4.993 -5.539,10.193 -7.399,11.799a1,1 0,0 1,-1.202 0C9.539,20.193 4,14.993 4,10a8,8 0,0 1,16 0"/><path d="M9,10a3,3 0,1 0,6,0a3,3 0,1 0,-6,0"/></symbol>
+    <symbol id="i-play" viewBox="0 0 24 24"><path d="M6,3L20,12L6,21V3Z" fill="currentColor" stroke="none"/></symbol>
+    <symbol id="i-pause" viewBox="0 0 24 24"><path d="M15.5,4H16.5A1.5,1.5 0,0 1,18 5.5V18.5A1.5,1.5 0,0 1,16.5 20H15.5A1.5,1.5 0,0 1,14 18.5V5.5A1.5,1.5 0,0 1,15.5 4Z" fill="currentColor" stroke="none"/><path d="M7.5,4H8.5A1.5,1.5 0,0 1,10 5.5V18.5A1.5,1.5 0,0 1,8.5 20H7.5A1.5,1.5 0,0 1,6 18.5V5.5A1.5,1.5 0,0 1,7.5 4Z" fill="currentColor" stroke="none"/></symbol>
+    <symbol id="i-square" viewBox="0 0 24 24"><path d="M8.5,5.5H15.5A3,3 0,0 1,18.5 8.5V15.5A3,3 0,0 1,15.5 18.5H8.5A3,3 0,0 1,5.5 15.5V8.5A3,3 0,0 1,8.5 5.5Z"/></symbol>
+    <symbol id="i-target" viewBox="0 0 24 24"><path d="M2,12a10,10 0,1 0,20,0a10,10 0,1 0,-20,0"/><path d="M6,12a6,6 0,1 0,12,0a6,6 0,1 0,-12,0"/><path d="M10,12a2,2 0,1 0,4,0a2,2 0,1 0,-4,0"/></symbol>
+    <symbol id="i-image" viewBox="0 0 24 24"><path d="M5,3L19,3a2,2 0,0 1,2,2L21,19a2,2 0,0 1,-2,2L5,21a2,2 0,0 1,-2,-2L3,5a2,2 0,0 1,2,-2z"/><path d="M7,9a2,2 0,1 0,4,0a2,2 0,1 0,-4,0"/><path d="M21,15L17.914,11.914a2,2 0,0 0,-2.828,0L6,21"/></symbol>
+    <symbol id="i-footprints" viewBox="0 0 24 24"><path d="M4 16v-2.38C4 11.5 2.97 10.5 3 8c0.03 -2.72 1.49 -6 4.5 -6C9.37 2 10 3.8 10 5.5c0 3.11 -2 5.66 -2 8.68V16a2 2 0 1 1 -4 0Z"/><path d="M20 20v-2.38c0 -2.12 1.03 -3.12 1 -5.62 -0.03 -2.72 -1.49 -6 -4.5 -6C14.63 6 14 7.8 14 9.5c0 3.11 2 5.66 2 8.68V20a2 2 0 1 0 4 0Z"/><path d="M16 17h4"/><path d="M4 13h4"/></symbol>
+    <symbol id="i-smartphone" viewBox="0 0 24 24"><path d="M7,2h10a2,2 0,0 1,2 2v16a2,2 0,0 1,-2 2H7a2,2 0,0 1,-2 -2V4a2,2 0,0 1,2 -2z"/><path d="M12,18h0.01"/></symbol>
+    <symbol id="i-check" viewBox="0 0 24 24"><path d="M20,6L9,17L4,12"/></symbol>
+    <symbol id="i-metronome" viewBox="0 0 24 24"><path d="M7,21H17L14,3H10Z"/><path d="M12,15L17,6"/><path d="M8.5,17H15.5"/></symbol>
+    <symbol id="i-sun" viewBox="0 0 24 24"><path d="M12,8a4,4 0,1 0,0 8a4,4 0,1 0,0 -8"/><path d="M12,2v2M12,20v2M4.93,4.93l1.41,1.41M17.66,17.66l1.41,1.41M2,12h2M20,12h2M6.34,17.66l-1.41,1.41M19.07,4.93l-1.41,1.41"/></symbol>
+    <symbol id="i-zap" viewBox="0 0 24 24"><path d="M4 14a1 1 0 0 1 -0.78 -1.63l9.9 -10.2a0.5 0.5 0 0 1 0.86 0.46l-1.92 6.02A1 1 0 0 0 13 10h7a1 1 0 0 1 0.78 1.63l-9.9 10.2a0.5 0.5 0 0 1 -0.86 -0.46l1.92 -6.02A1 1 0 0 0 11 14z"/></symbol>
+    <symbol id="i-volume-2" viewBox="0 0 24 24"><path d="M11,4.702a0.705,0.705 0,0 0,-1.203 -0.498L6.413,7.587A1.4,1.4 0,0 1,5.416 8H3a1,1 0,0 0,-1 1v6a1,1 0,0 0,1 1h2.416a1.4,1.4 0,0 1,0.997 0.413l3.383,3.384A0.705,0.705 0,0 0,11 19.298z"/><path d="M16,9a5,5 0,0 1,0 6"/><path d="M19.364,18.364a9,9 0,0 0,0 -12.728"/></symbol>
+    <symbol id="i-clock" viewBox="0 0 24 24"><path d="M2,12a10,10 0,1 0,20,0a10,10 0,1 0,-20,0"/><path d="M12,6L12,12L16,14"/></symbol>
+    <symbol id="i-chevron-right" viewBox="0 0 24 24"><path d="M9,18l6,-6l-6,-6"/></symbol>
+    <symbol id="i-arrow-right" viewBox="0 0 24 24"><path d="M5,12h14M12,5l7,7 -7,7"/></symbol>
+    <symbol id="i-scale" viewBox="0 0 24 24"><path d="M12 3v18"/><path d="M5 7h14"/><path d="M5 7l-3 7a3 3 0 0 0 6 0z"/><path d="M19 7l-3 7a3 3 0 0 0 6 0z"/><path d="M8 21h8"/></symbol>
+    <symbol id="i-settings" viewBox="0 0 24 24"><path d="M12.22,2h-0.44a2,2 0,0 0,-2 2v0.18a2,2 0,0 1,-1 1.73l-0.43,0.25a2,2 0,0 1,-2 0l-0.15,-0.08a2,2 0,0 0,-2.73 0.73l-0.22,0.38a2,2 0,0 0,0.73 2.73l0.15,0.1a2,2 0,0 1,1 1.72v0.51a2,2 0,0 1,-1 1.74l-0.15,0.09a2,2 0,0 0,-0.73 2.73l0.22,0.38a2,2 0,0 0,2.73 0.73l0.15,-0.08a2,2 0,0 1,2 0l0.43,0.25a2,2 0,0 1,1 1.73V20a2,2 0,0 0,2 2h0.44a2,2 0,0 0,2 -2v-0.18a2,2 0,0 1,1 -1.73l0.43,-0.25a2,2 0,0 1,2 0l0.15,0.08a2,2 0,0 0,2.73 -0.73l0.22,-0.39a2,2 0,0 0,-0.73 -2.73l-0.15,-0.08a2,2 0,0 1,-1 -1.74v-0.5a2,2 0,0 1,1 -1.74l0.15,-0.09a2,2 0,0 0,0.73 -2.73l-0.22,-0.38a2,2 0,0 0,-2.73 -0.73l-0.15,0.08a2,2 0,0 1,-2 0l-0.43,-0.25a2,2 0,0 1,-1 -1.73V4a2,2 0,0 0,-2 -2z"/><path d="M9,12a3,3 0,1 0,6 0a3,3 0,1 0,-6 0"/></symbol>
+    <linearGradient id="g-primary" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#5C76FF"/><stop offset="1" stop-color="#7C4DFF"/></linearGradient>
+    <!-- 떠 있는 섬: 윗면·lip·흙·바위 색은 지형 토큰(--top, --lip, --soil, --rock) -->
+    <symbol id="island" viewBox="0 0 200 180">
+      <path d="M14,64 C22,104 52,124 74,140 C88,152 96,168 101,178 C108,164 116,150 132,138 C156,120 180,102 186,64 Z" fill="var(--soil)"/>
+      <path d="M56,122 C76,138 92,156 101,178 C108,162 118,148 140,132 C118,140 82,136 56,122 Z" fill="var(--rock)"/>
+      <path d="M40,96 C50,104 60,108 70,110 M118,116 C134,112 148,104 160,94" stroke="var(--rock)" stroke-width="3" stroke-linecap="round" fill="none" opacity=".55"/>
+      <ellipse cx="100" cy="66" rx="86" ry="44" fill="var(--lip)"/>
+      <ellipse cx="100" cy="56" rx="86" ry="44" fill="var(--top)"/>
+      <ellipse cx="78" cy="44" rx="40" ry="16" fill="#FFFFFF" opacity=".22"/>
+    </symbol>
+    <symbol id="tree" viewBox="0 0 20 30">
+      <rect x="8.5" y="18" width="3" height="10" rx="1.5" fill="#A8988C"/>
+      <ellipse cx="10" cy="13" rx="9" ry="11" fill="#74B262"/>
+      <ellipse cx="7.5" cy="10" rx="4" ry="5" fill="#A9D899"/>
+    </symbol>
+    <symbol id="bush" viewBox="0 0 24 14"><ellipse cx="8" cy="9" rx="7" ry="5" fill="#74B262"/><ellipse cx="16" cy="8" rx="7" ry="6" fill="#93C27F"/><ellipse cx="14" cy="6" rx="3" ry="2.4" fill="#C6E4B8"/></symbol>
+    <symbol id="tile" viewBox="0 0 100 60">
+      <path d="M50,8 L94,30 L50,52 L6,30 Z" transform="translate(0,8)" fill="var(--tile-lip)"/>
+      <path d="M50,8 L94,30 L50,52 L6,30 Z" fill="var(--tile-top)"/>
+    </symbol>
+  </defs>
+</svg>
+
+<div class="stage">
+  <div class="cloud-bg" style="width:220px;height:60px;left:6%;top:12%" aria-hidden="true"></div>
+  <div class="cloud-bg" style="width:300px;height:80px;right:4%;top:78%" aria-hidden="true"></div>
+  <div class="cloud-bg" style="width:160px;height:44px;left:38%;top:6%" aria-hidden="true"></div>
+
+  <aside class="side side-left" aria-label="런런 소개">
+    <div class="side-logo">
+      <img src="/landing/assets/learnrun_logo.png" alt="" width="56" height="56">
+      <span class="brand" aria-label="Learn Run">Learn <b>Run</b></span>
+    </div>
+    <p class="lead">한 스테이지씩,<br><em>꾸준히 달려요</em></p>
+    <p class="t-body c-strong">편하게 달린 기록으로 내 스테이지를 찾고, 목표 페이스를 지키면 다음 섬으로 넘어가요. 도시에서 우주까지 30개 스테이지가 기다려요.</p>
+    <div style="max-width:320px">
+      <a class="key primary" href="/download/latest/learnrun-app.apk" data-apk>
+        <svg class="i"><use href="#i-download"/></svg>Android 앱 받기
+      </a>
+      <p class="build t-caption" data-build><span class="dot" aria-hidden="true"></span><span data-build-text>최신 개발 빌드</span></p>
+    </div>
+  </aside>
+
+  <div class="device">
+    <div class="screen" id="screen">
+      <div class="statusbar" aria-hidden="true">
+        <span data-clock>9:41</span>
+        <span class="sys">
+          <svg width="16" height="12" viewBox="0 0 16 12"><rect x="0" y="8" width="3" height="4" rx="1" fill="currentColor"/><rect x="4.3" y="5.5" width="3" height="6.5" rx="1" fill="currentColor"/><rect x="8.6" y="3" width="3" height="9" rx="1" fill="currentColor"/><rect x="12.9" y="0" width="3" height="12" rx="1" fill="currentColor"/></svg>
+          <svg width="16" height="12" viewBox="0 0 24 18" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><path d="M2 6.5a15 15 0 0 1 20 0"/><path d="M5.5 10.2a10 10 0 0 1 13 0"/><path d="M9 13.8a5 5 0 0 1 6 0"/><circle cx="12" cy="16.6" r="1" fill="currentColor"/></svg>
+          <svg width="26" height="12" viewBox="0 0 26 12"><rect x=".75" y=".75" width="21.5" height="10.5" rx="3" fill="none" stroke="currentColor" stroke-opacity=".45" stroke-width="1.5"/><rect x="2.5" y="2.5" width="15" height="7" rx="1.6" fill="currentColor"/><rect x="23.5" y="4" width="2" height="4" rx="1" fill="currentColor" fill-opacity=".45"/></svg>
+        </span>
+      </div>
+
+      <div class="scroller" id="scroller">
+
+        <!-- ========== 홈 ========== -->
+        <section class="view" id="view-home" role="tabpanel" aria-labelledby="tab-home">
+          <div class="home-sky" aria-hidden="true">
+            <div class="cloud drift" style="width:90px;height:22px;left:8%;top:300px"></div>
+            <div class="cloud drift" style="width:120px;height:28px;right:6%;top:470px;animation-duration:46s"></div>
+            <div class="cloud drift" style="width:70px;height:18px;left:58%;top:250px;animation-duration:30s"></div>
+          </div>
+          <div class="home-top">
+            <div class="engage enter">
+              <span class="brand" aria-label="Learn Run">Learn <b>Run</b></span>
+              <div class="stats" aria-label="예시 화면: 누적 XP 1,240, 연속 3주">
+                <span class="stat" aria-hidden="true"><svg class="i sm c-primary"><use href="#i-zap"/></svg><span class="n-small">1,240</span><span class="unit">XP</span></span>
+                <span class="stat" aria-hidden="true"><svg class="i sm" style="color:#E8892B"><use href="#i-flame"/></svg><span class="n-small">3</span><span class="unit">주 연속</span></span>
+              </div>
+            </div>
+            <div class="hero-copy enter">
+              <h1 class="t-display">한 스테이지씩,<br>꾸준히 달려요</h1>
+              <p class="t-body">편하게 달린 기록으로 내 스테이지를 찾고, 목표 페이스를 지키며 섬을 하나씩 건너요.</p>
+            </div>
+          </div>
+
+          <div class="diorama enter" role="img" aria-label="떠 있는 섬 세 개. 가운데 스테이지 4 섬 위에서 마스코트가 달리고, 오른쪽 위에 다음 스테이지 5, 왼쪽 아래에 지난 스테이지 3이 있어요.">
+            <svg class="scene" viewBox="0 0 360 330" preserveAspectRatio="none" aria-hidden="true">
+              <path d="M70,250 C110,240 120,210 168,190 M228,140 C262,120 280,96 300,70" fill="none" stroke="#FFFFFF" stroke-width="4" stroke-linecap="round" stroke-dasharray="2 10" opacity=".9"/>
+            </svg>
+            <!-- 지난 스테이지 3(도시) -->
+            <div class="isl past floating" style="animation-delay:-1.2s;--top:#CFE6C1;--lip:#93C27F;--soil:#DDB892;--rock:#AE9E91" aria-hidden="true">
+              <svg viewBox="0 0 200 180"><use href="#island"/>
+                <use href="#tree" x="34" y="22" width="20" height="30"/><use href="#bush" x="140" y="48" width="26" height="15"/>
+                <g style="--tile-top:#9DB0FF;--tile-lip:#7686E0"><use href="#tile" x="56" y="26" width="88" height="53"/></g>
+                <path d="M88,49 l8,5 l15,-10" stroke="#fff" stroke-width="5" fill="none" stroke-linecap="round" stroke-linejoin="round" transform="matrix(1,0,0,.75,0,12)"/>
+              </svg>
+              <div class="isl-label" style="top:96%"><span class="name-tag done t-micro"><svg class="i sm" style="color:var(--success)"><use href="#i-check"/></svg>스테이지 3</span></div>
+            </div>
+            <!-- 다음 스테이지 5(강변) -->
+            <div class="isl next floating" style="animation-delay:-2.4s;--top:#BFE3AE;--lip:#8CC377;--soil:#D9B48F;--rock:#A8988C" aria-hidden="true">
+              <svg viewBox="0 0 200 180"><use href="#island"/>
+                <use href="#tree" x="140" y="20" width="22" height="33"/><use href="#tree" x="156" y="34" width="16" height="24"/>
+                <g style="--tile-top:#FFFFFF;--tile-lip:#C5CCDC"><use href="#tile" x="56" y="26" width="88" height="53"/></g>
+                <g transform="translate(100 56) scale(1 .62)" fill="none" stroke="#8A92A6" stroke-width="3.4" stroke-linecap="round"><rect x="-8" y="-4" width="16" height="12" rx="2.5"/><path d="M-5 -4 v-4 a5 5 0 0 1 10 0 v4"/></g>
+              </svg>
+              <div class="isl-label" style="top:98%"><span class="name-tag locked t-micro"><svg class="i sm"><use href="#i-target"/></svg>스테이지 5</span></div>
+            </div>
+            <!-- 지금 스테이지 4(강변) -->
+            <div class="isl cur floating" style="--top:#BFE3AE;--lip:#8CC377;--soil:#D9B48F;--rock:#A8988C" aria-hidden="true">
+              <svg viewBox="0 0 200 180"><use href="#island"/>
+                <use href="#tree" x="22" y="30" width="22" height="33"/><use href="#tree" x="38" y="44" width="16" height="24"/>
+                <use href="#tree" x="156" y="26" width="20" height="30"/><use href="#bush" x="148" y="66" width="28" height="16"/><use href="#bush" x="34" y="74" width="22" height="13"/>
+                <path d="M166,82 C150,92 128,98 112,96" stroke="#8CCBEE" stroke-width="7" stroke-linecap="round" fill="none"/>
+                <g style="--tile-top:url(#g-primary);--tile-lip:#2F33B8"><use href="#tile" x="52" y="24" width="96" height="58"/></g>
+                <text x="0" y="0" transform="matrix(.9,.45,-.9,.45,100,56)" text-anchor="middle" dominant-baseline="central" font-family="Noto Sans KR, sans-serif" font-weight="800" font-size="30" fill="#FFFFFF">4</text>
+              </svg>
+              <div class="pulse" style="top:31%" aria-hidden="true"></div>
+              <div class="mascot" data-sprite="run"></div>
+              <div class="isl-label" style="bottom:118%">
+                <span class="pill solid">오늘 추천</span>
+              </div>
+              <div class="isl-label" style="top:100%">
+                <span class="name-tag"><span class="t-label-sm" style="display:block">스테이지 4</span><span class="t-caption c-secondary">30분 동안 3.97km</span></span>
+              </div>
+            </div>
+          </div>
+
+          <div class="stack">
+            <article class="card summary enter" aria-labelledby="sum-title">
+              <div class="row between">
+                <span class="t-micro c-secondary">늘리기 여정 · 강변</span>
+                <span class="pill blue">이번 주 2/3</span>
+              </div>
+              <h2 class="t-title" id="sum-title" style="margin-top:var(--xxs)">스테이지 4 · 30분 동안 3.97km</h2>
+              <div class="cells">
+                <div class="cell inset"><span class="t-micro">적정 스테이지</span><span class="n-stat">4</span></div>
+                <div class="cell inset"><span class="t-micro">거리</span><span class="n-stat">3.97</span><span class="unit">km</span></div>
+                <div class="cell inset"><span class="t-micro">시간</span><span class="n-stat">30</span><span class="unit">분</span></div>
+                <div class="cell inset"><span class="t-micro">페이스</span><span class="n-stat">7'33"</span></div>
+              </div>
+            </article>
+
+            <article class="card cta-card enter" aria-labelledby="cta-home">
+              <h2 class="t-hl-sm" id="cta-home">오늘 스테이지, 같이 달려요</h2>
+              <p class="t-body-sm c-secondary" style="margin-bottom:var(--lg)">설치하고 편하게 한 번 달리면 시작 스테이지를 정해 줘요.</p>
+              <a class="key primary" href="/download/latest/learnrun-app.apk" data-apk><svg class="i"><use href="#i-download"/></svg>Android 앱 받기</a>
+              <p class="build t-caption" data-build><span class="dot" aria-hidden="true"></span><span data-build-text>최신 개발 빌드</span></p>
+            </article>
+
+            <article class="card enter" aria-labelledby="f-journey">
+              <div class="sect-head"><span class="icon-tile blue"><svg class="i"><use href="#i-route"/></svg></span>
+                <div><span class="t-micro c-primary">스테이지 여정</span><h2 class="t-hl-sm" id="f-journey">섬 하나가 스테이지 하나예요</h2></div></div>
+              <p class="t-body c-strong">목표 페이스를 지키며 이번 주 러닝을 채우면 다음 섬으로 넘어가요. 자신 있으면 기록 도전으로 몇 단계를 한 번에 올라가요.</p>
+              <div class="feature-list">
+                <div class="row"><span class="icon-tile small green"><svg class="i"><use href="#i-flag"/></svg></span><div><h3 class="t-label">기록 유지와 기록 도전</h3><p class="t-body-sm">평소엔 지금 스테이지를 다지고, 도전 차례엔 다음 단계를 노려요.</p></div></div>
+                <div class="row"><span class="icon-tile small violet"><svg class="i"><use href="#i-target"/></svg></span><div><h3 class="t-label">늘리기 · 줄이기 · 버티기</h3><p class="t-body-sm">더 멀리, 더 빨리, 쉬지 않고 오래. 내 목표에 맞는 여정을 골라요.</p></div></div>
+              </div>
+            </article>
+
+            <article class="card enter" aria-labelledby="f-zones">
+              <div class="sect-head"><span class="icon-tile amber"><svg class="i"><use href="#i-map-pin"/></svg></span>
+                <div><span class="t-micro c-primary">디오라마</span><h2 class="t-hl-sm" id="f-zones">도시에서 우주까지, 지형 10곳</h2></div></div>
+              <p class="t-body-sm c-secondary">세 스테이지마다 하늘과 섬 색이 바뀌어요.</p>
+              <div class="zones" id="zones"></div>
+            </article>
+
+            <article class="card enter" aria-labelledby="f-week">
+              <div class="row between">
+                <div><span class="t-micro c-secondary">이번 주 완료</span><h2 class="t-title" id="f-week">깃발 2개 모았어요</h2></div>
+                <span class="pill green"><svg class="i sm"><use href="#i-flame"/></svg>3주 연속</span>
+              </div>
+              <div class="week" aria-label="예시: 월요일과 오늘 화요일에 달렸어요">
+                <div class="d"><span class="flag on"><svg class="i sm"><use href="#i-flag"/></svg></span><span class="t-micro">월</span></div>
+                <div class="d"><span class="flag on today"><svg class="i sm"><use href="#i-flag"/></svg></span><span class="t-micro">화</span></div>
+                <div class="d"><span class="flag"></span><span class="t-micro">수</span></div>
+                <div class="d"><span class="flag"></span><span class="t-micro">목</span></div>
+                <div class="d"><span class="flag"></span><span class="t-micro">금</span></div>
+                <div class="d"><span class="flag"></span><span class="t-micro">토</span></div>
+                <div class="d"><span class="flag"></span><span class="t-micro">일</span></div>
+              </div>
+              <p class="t-body-sm c-secondary" style="margin-top:var(--md)">주간 목표를 채우면 XP와 연속 주가 쌓이고, 정한 요일에 러닝 알림을 보내 줘요.</p>
+            </article>
+          </div>
+          <footer class="foot t-caption">
+            <span><a href="#records" data-go="records">기록 둘러보기</a> · <a href="#run" data-go="run">러닝 둘러보기</a></span>
+            <span>© 2026 런런 Learn Run · SSAFY 15기 E104</span>
+          </footer>
+        </section>
+
+        <!-- ========== 기록 ========== -->
+        <section class="view" id="view-records" role="tabpanel" aria-labelledby="tab-records" hidden>
+          <div class="page-title enter">
+            <h1 class="t-hl-lg">기록</h1>
+            <p class="t-body-sm">달린 만큼 장면이 늘고, 앨범이 채워져요.</p>
+          </div>
+          <div class="stack">
+            <article class="card enter" aria-labelledby="r-scene">
+              <span class="t-micro c-primary">누적 거리 장면</span>
+              <h2 class="t-hl-sm" id="r-scene">지금까지 128.4km 달렸어요</h2>
+              <div class="rscene" role="img" aria-label="강변 하늘 아래 떠 있는 섬들을 밧줄 다리로 잇고, 마스코트가 불꽃을 내며 다음 섬으로 달려가는 장면">
+                <svg class="bg" viewBox="0 0 320 230" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+                  <ellipse cx="60" cy="40" rx="30" ry="8" fill="#FFFFFF" opacity=".8"/><ellipse cx="250" cy="28" rx="38" ry="9" fill="#FFFFFF" opacity=".8"/>
+                  <g style="--top:#BFE3AE;--lip:#8CC377;--soil:#D9B48F;--rock:#A8988C"><use href="#island" x="-10" y="120" width="120" height="108"/></g>
+                  <g style="--top:#A9D899;--lip:#74B262;--soil:#C9A07A;--rock:#97887D"><use href="#island" x="110" y="118" width="110" height="99"/></g>
+                  <g style="--top:#F6E3B9;--lip:#EACB91;--soil:#E4BA84;--rock:#CB9165" opacity=".85"><use href="#island" x="236" y="96" width="96" height="86"/></g>
+                  <path d="M96,152 Q110,164 124,152" stroke="#A8988C" stroke-width="2" fill="none"/>
+                  <path d="M98,154 L122,154" stroke="#D9B48F" stroke-width="5" stroke-dasharray="3 2"/>
+                  <path d="M208,148 Q226,140 246,128" stroke="#A8988C" stroke-width="2" fill="none" stroke-dasharray="4 4"/>
+                  <path d="M20,150 C60,158 120,156 170,148" stroke="#5C76FF" stroke-width="5" fill="none" stroke-linecap="round"/>
+                  <path d="M20,150 C60,158 120,156 170,148" stroke="#FFFFFF" stroke-width="1.5" fill="none" stroke-dasharray="3 5" stroke-linecap="round"/>
+                  <use href="#tree" x="20" y="120" width="14" height="21"/><use href="#tree" x="186" y="122" width="14" height="21"/><use href="#tree" x="272" y="100" width="12" height="18"/>
+                </svg>
+                <svg class="flame" viewBox="0 0 34 30" aria-hidden="true"><path d="M34,15 C24,4 10,6 0,15 C10,24 24,26 34,15Z" fill="#FF8A4C"/><path d="M34,15 C26,8 16,9 9,15 C16,21 26,22 34,15Z" fill="#FFD36A"/><path d="M34,15 C28,11 22,12 18,15 C22,18 28,19 34,15Z" fill="#FFFBE6"/></svg>
+                <div class="mascot hard" data-sprite="hard"></div>
+              </div>
+              <div class="row between t-label-sm" style="margin-bottom:var(--xs)"><span>다음 섬까지</span><span class="c-primary">3.2km 남았어요</span></div>
+              <div class="goalbar"><span data-fill="78"></span></div>
+            </article>
+
+            <article class="card enter" aria-labelledby="r-week">
+              <h2 class="t-title" id="r-week">이번 주</h2>
+              <div class="tiles3">
+                <div class="inset"><span class="t-micro">완료</span><span class="n-medium">2</span><span class="unit">/3회</span></div>
+                <div class="inset"><span class="t-micro">거리</span><span class="n-medium">7.6</span><span class="unit">km</span></div>
+                <div class="inset"><span class="t-micro">연속</span><span class="n-medium">3</span><span class="unit">주</span></div>
+              </div>
+            </article>
+
+            <article class="card enter" aria-labelledby="r-album">
+              <div class="row between">
+                <div><span class="t-micro c-primary">러닝 앨범</span><h2 class="t-hl-sm" id="r-album">2026년 11월</h2></div>
+                <span class="pill blue"><svg class="i sm"><use href="#i-image"/></svg>9번 달렸어요</span>
+              </div>
+              <div class="album" id="album" aria-label="예시 달력: 11월에 9번 달린 날마다 경로 그림이 남아 있어요"></div>
+              <p class="t-body-sm c-secondary" style="margin-top:var(--md)">달린 날마다 경로가 사진처럼 남아요. 누르면 그날 기록 상세로 가요.</p>
+            </article>
+
+            <article class="card enter" aria-labelledby="r-growth">
+              <span class="t-micro c-primary">성장세</span>
+              <h2 class="t-hl-sm" id="r-growth">같은 30분, 1km 더 멀리</h2>
+              <svg class="chart" viewBox="0 0 320 172" role="img" aria-label="8주 동안 30분에 달린 거리가 2.9km에서 3.97km로 늘어난 선 그래프">
+                <line x1="34" y1="148" x2="312" y2="148" stroke="#56607A" stroke-width="1"/>
+                <line x1="34" y1="130" x2="312" y2="130" stroke="#DCE2F1" stroke-width="1"/>
+                <line x1="34" y1="85" x2="312" y2="85" stroke="#DCE2F1" stroke-width="1"/>
+                <line x1="34" y1="40" x2="312" y2="40" stroke="#DCE2F1" stroke-width="1"/>
+                <text class="ax" x="28" y="134" text-anchor="end">3</text><text class="ax" x="28" y="89" text-anchor="end">3.5</text><text class="ax" x="28" y="44" text-anchor="end">4km</text>
+                <text class="ax" x="44" y="168" text-anchor="middle">1주</text><text class="ax" x="302" y="168" text-anchor="middle">8주</text>
+                <polyline fill="none" stroke="#2E46D8" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" points="44,139 82,125.5 120,121 158,103 196,92.2 234,80.5 272,58 302,42.7"/>
+                <g fill="#2E46D8"><circle cx="44" cy="139" r="4"/><circle cx="82" cy="125.5" r="4"/><circle cx="120" cy="121" r="4"/><circle cx="158" cy="103" r="4"/><circle cx="196" cy="92.2" r="4"/><circle cx="234" cy="80.5" r="4"/><circle cx="272" cy="58" r="4"/></g>
+                <circle cx="302" cy="42.7" r="6" fill="#FFFFFF" stroke="#2E46D8" stroke-width="3"/>
+              </svg>
+              <p class="t-body-sm c-secondary">페이스·케이던스 흐름도 달마다 묶어 보여 줘요.</p>
+            </article>
+
+            <article class="card enter" aria-labelledby="r-weekly">
+              <div class="coach-row">
+                <span class="icon-tile small"><svg class="i"><use href="#i-activity"/></svg></span>
+                <div>
+                  <span class="t-label-sm c-accent">주간 리포트 · 코치 한마디</span>
+                  <h2 class="sr-only" id="r-weekly">주간 리포트</h2>
+                  <p class="t-body c-strong" style="margin-top:var(--xxs)">지난주 3회 12.4km를 달렸어요. 후반 페이스가 일정해져서 다음 스테이지도 충분해 보여요.</p>
+                </div>
+              </div>
+            </article>
+
+            <article class="card cta-card enter" aria-labelledby="cta-rec">
+              <h2 class="t-hl-sm" id="cta-rec">내 기록도 쌓아 볼까요?</h2>
+              <p class="t-body-sm c-secondary" style="margin-bottom:var(--lg)">러닝을 끝내면 장면·앨범·성장세가 바로 채워져요.</p>
+              <a class="key primary" href="/download/latest/learnrun-app.apk" data-apk><svg class="i"><use href="#i-download"/></svg>Android 앱 받기</a>
+              <p class="build t-caption" data-build><span class="dot" aria-hidden="true"></span><span data-build-text>최신 개발 빌드</span></p>
+            </article>
+          </div>
+        </section>
+
+        <!-- ========== 러닝 ========== -->
+        <section class="view" id="view-run" role="tabpanel" aria-labelledby="tab-run" hidden>
+          <h1 class="sr-only">러닝</h1>
+          <div class="runmap enter" role="img" aria-label="도심 지도 위에 지나온 경로와 지금 위치 표시">
+            <svg viewBox="0 0 390 300" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+              <rect width="390" height="300" fill="#E4E8EE"/>
+              <path d="M-10,210 C80,190 150,240 240,220 C300,206 340,170 400,176 L400,236 C340,232 300,262 240,270 C150,290 80,244 -10,262 Z" fill="#8CCBEE"/>
+              <g fill="#CFE6C1"><rect x="18" y="20" width="96" height="62" rx="10"/><rect x="262" y="96" width="110" height="58" rx="10"/></g>
+              <g fill="#F4F6FB"><rect x="134" y="18" width="110" height="64" rx="8"/><rect x="18" y="100" width="96" height="62" rx="8"/><rect x="134" y="100" width="110" height="62" rx="8"/><rect x="262" y="18" width="110" height="62" rx="8"/></g>
+              <g stroke="#FFFFFF" stroke-width="12" stroke-linecap="round"><path d="M0,91 H390"/><path d="M124,0 V180"/><path d="M253,0 V180"/></g>
+              <path d="M30,91 H124 V40 H253 V91 H330" fill="none" stroke="#FFFFFF" stroke-width="9" stroke-linecap="round" stroke-linejoin="round"/>
+              <path id="route" d="M30,91 H124 V40 H253 V91 H330" fill="none" stroke="url(#g-primary)" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/>
+              <circle cx="30" cy="91" r="6" fill="#FFFFFF" stroke="#2F33B8" stroke-width="3"/>
+              <circle cx="330" cy="91" r="10" fill="none" stroke="#3D5AFE" stroke-width="3" opacity=".6"><animate attributeName="r" values="8;18" dur="1.6s" repeatCount="indefinite"/><animate attributeName="opacity" values=".6;0" dur="1.6s" repeatCount="indefinite"/></circle>
+              <circle cx="330" cy="91" r="8" fill="#3D5AFE" stroke="#FFFFFF" stroke-width="3"/>
+            </svg>
+            <div class="map-chips"><span class="chip"><span class="dot"></span>GPS 잡힘</span><span class="chip"><svg class="i sm c-primary"><use href="#i-sun"/></svg>맑음 · 바람 약함</span></div>
+          </div>
+
+          <div class="stack hud-wrap">
+            <article class="card hud enter" id="hud" aria-labelledby="hud-title">
+              <div class="row between">
+                <span class="pill blue">스테이지 4 · 기록 유지</span>
+                <span class="pill pace-tag" id="pace-tag">범위 안</span>
+              </div>
+              <div class="time">
+                <h2 class="t-label-sm" id="hud-title">달린 시간</h2>
+                <div class="n-hero" id="hud-time" aria-live="off">18:42</div>
+              </div>
+              <div class="stats3">
+                <div class="inset"><span class="t-micro">거리</span><span class="n-stat" id="hud-dist">2.48</span><span class="unit">km</span></div>
+                <div class="inset"><span class="t-micro">페이스</span><span class="n-stat" id="hud-pace">7'31"</span></div>
+                <div class="inset"><span class="t-micro">케이던스</span><span class="n-stat" id="hud-cad">168</span><span class="unit">spm</span></div>
+              </div>
+              <div class="gauge" aria-hidden="true">
+                <div class="track"><i></i><i></i><i></i><span class="marker" id="gauge-marker"></span></div>
+                <div class="legend t-caption"><span>느림</span><span>7'50" ~ 7'15"</span><span>빠름</span></div>
+              </div>
+              <div class="progress">
+                <div class="row between t-label-sm"><span>목표 30분</span><span class="c-secondary" id="hud-left">11분 남았어요</span></div>
+                <div class="goalbar"><span id="hud-progress" style="width:62%"></span></div>
+              </div>
+              <div class="dock" role="group" aria-label="러닝 조작(체험)">
+                <button class="ctl" type="button" id="btn-voice" aria-pressed="true" aria-label="음성 안내"><svg class="i"><use href="#i-volume-2"/></svg></button>
+                <button class="ctl play" type="button" id="btn-play" aria-label="일시정지"><svg class="i"><use href="#i-pause"/></svg></button>
+                <button class="ctl hold" type="button" id="btn-hold" aria-label="길게 눌러 종료"><svg class="ring" viewBox="0 0 64 64" aria-hidden="true"><circle cx="32" cy="32" r="30"/></svg><svg class="i"><use href="#i-square"/></svg></button>
+              </div>
+              <p class="dock-hint t-caption">눌러 보세요. 종료는 길게 눌러야 해요.</p>
+            </article>
+
+            <article class="card notice enter" aria-labelledby="n-voice">
+              <div class="row" style="align-items:flex-start">
+                <span class="icon-tile small amber"><svg class="i"><use href="#i-volume-2"/></svg></span>
+                <div>
+                  <h2 class="t-label" id="n-voice" style="color:var(--warning-text)">음성 코치 · 메트로놈</h2>
+                  <p class="t-body c-strong" style="margin-top:var(--xxs)">"좋아요, 지금 페이스 그대로 가요." 화면을 안 봐도 페이스를 맞춰 줘요.</p>
+                </div>
+              </div>
+            </article>
+
+            <article class="card enter" aria-labelledby="f-measure">
+              <div class="sect-head"><span class="icon-tile green"><svg class="i"><use href="#i-person-running"/></svg></span>
+                <div><span class="t-micro c-primary">실력 측정</span><h2 class="t-hl-sm" id="f-measure">처음엔 편하게 한 번 달려요</h2></div></div>
+              <div class="steps">
+                <div class="row"><span class="badge-n">1</span><p class="t-body-sm c-strong">숨이 편한 속도로 달리기만 하면 돼요. 빨리 달릴 필요 없어요.</p></div>
+                <div class="row"><span class="badge-n">2</span><p class="t-body-sm c-strong">거리·페이스·심박을 읽어 내 페이스 범위를 찾아요.</p></div>
+                <div class="row"><span class="badge-n">3</span><p class="t-body-sm c-strong">늘리기·줄이기·버티기 중 목표에 맞는 시작 스테이지를 추천해요.</p></div>
+              </div>
+            </article>
+
+            <article class="card enter" aria-labelledby="f-coach">
+              <span class="t-micro c-primary">러닝 결과</span>
+              <h2 class="t-hl-sm" id="f-coach">끝나면 AI 코치가 짚어 줘요</h2>
+              <div class="ai-panel">
+                <div class="ai-head"><span class="tile"><svg class="i sm"><use href="#i-activity"/></svg></span>
+                  <div><p class="t-label c-accent">코치 한마디</p><p class="t-micro c-accent">AI가 기록을 읽고 썼어요</p></div></div>
+                <div class="ai-sec"><span class="pill green">잘한 점</span><p class="t-body">30분 내내 목표 페이스 범위 안에서 달렸어요.</p></div>
+                <div class="ai-sec"><span class="pill amber">아쉬운 점</span><p class="t-body">처음 1km가 조금 빨라서 중반에 숨이 찼어요.</p></div>
+                <div class="ai-sec next"><span class="pill blue">다음엔</span><p class="t-title">첫 1km는 7분 50초쯤으로 천천히 열어요.</p></div>
+              </div>
+            </article>
+
+            <article class="card cta-card enter" aria-labelledby="cta-run">
+              <h2 class="t-hl-sm" id="cta-run">진짜로 달려 볼 차례예요</h2>
+              <p class="t-body-sm c-secondary" style="margin-bottom:var(--lg)">워치를 연결하면 손목에서도 페이스를 봐요.</p>
+              <a class="key primary" href="/download/latest/learnrun-app.apk" data-apk><svg class="i"><use href="#i-download"/></svg>Android 앱 받기</a>
+              <p class="build t-caption" data-build><span class="dot" aria-hidden="true"></span><span data-build-text>최신 개발 빌드</span></p>
+            </article>
+          </div>
+        </section>
+      </div>
+
+      <div class="nav-wrap">
+        <nav class="nav-island" role="tablist" aria-label="화면 둘러보기">
+          <button role="tab" id="tab-home" aria-controls="view-home" aria-selected="true" data-tab="home"><svg class="i"><use href="#i-house"/></svg>홈</button>
+          <button role="tab" id="tab-records" aria-controls="view-records" aria-selected="false" tabindex="-1" data-tab="records"><svg class="i"><use href="#i-chart-column"/></svg>기록</button>
+          <button role="tab" id="tab-run" aria-controls="view-run" aria-selected="false" tabindex="-1" data-tab="run"><svg class="i"><use href="#i-person-running"/></svg>러닝</button>
+        </nav>
+      </div>
+      <div class="toast" id="toast" role="status" aria-live="polite"></div>
+    </div>
+  </div>
+
+  <aside class="side side-right" aria-label="둘러보기 안내">
+    <p class="t-hl-sm">앱 안을 미리 걸어 봐요</p>
+    <p class="t-body-sm c-strong">휴대폰 아래 메뉴를 눌러도 되고, 여기서 골라도 돼요.</p>
+    <div class="side-tour">
+      <button class="tour-btn" type="button" data-go="home" aria-pressed="true"><span class="icon-tile small blue"><svg class="i"><use href="#i-house"/></svg></span><span><span class="t-label" style="display:block">홈</span><span class="t-caption c-secondary">스테이지 여정 · 디오라마</span></span></button>
+      <button class="tour-btn" type="button" data-go="records" aria-pressed="false"><span class="icon-tile small violet"><svg class="i"><use href="#i-chart-column"/></svg></span><span><span class="t-label" style="display:block">기록</span><span class="t-caption c-secondary">누적 거리 장면 · 앨범 · 성장세</span></span></button>
+      <button class="tour-btn" type="button" data-go="run" aria-pressed="false"><span class="icon-tile small green"><svg class="i"><use href="#i-person-running"/></svg></span><span><span class="t-label" style="display:block">러닝</span><span class="t-caption c-secondary">실력 측정 · 러닝 HUD · AI 코치</span></span></button>
+    </div>
+  </aside>
+</div>
+
+<script>
+(function () {
+  "use strict";
+  var reduce = window.matchMedia("(prefers-reduced-motion: reduce)");
+  var scroller = document.getElementById("scroller");
+  var views = { home: "view-home", records: "view-records", run: "view-run" };
+  var current = "home";
+
+  /* ---- 지형 10곳 미니 섬 ---- */
+  var zones = [
+    ["도시", "#A9CDF2", "#E8ECF2", "#CFE6C1", "#93C27F", "#DDB892", "#AE9E91"],
+    ["강변", "#9CCFF5", "#E1F1DA", "#BFE3AE", "#8CC377", "#D9B48F", "#A8988C"],
+    ["숲", "#94CBEB", "#DDEFD3", "#A9D899", "#74B262", "#C9A07A", "#97887D"],
+    ["바다", "#6FC0F0", "#E6F2F2", "#8CCBEE", "#62B1E2", "#EED7A8", "#B3A18D"],
+    ["사막", "#8FC4F0", "#F6E3B9", "#F6E3B9", "#EACB91", "#E4BA84", "#CB9165"],
+    ["협곡", "#B9A6E8", "#F1D4BA", "#F1D4BA", "#E3AA86", "#D98860", "#B66141"],
+    ["설원", "#B7D2EE", "#F1F6FC", "#F1F6FC", "#DCE8F5", "#C4D6EB", "#9BA9BF"],
+    ["설산", "#7FB2F5", "#DCE9FA", "#E4ECF7", "#CCDAEE", "#B5C8E2", "#8E9CB6"],
+    ["하늘", "#4F9DF2", "#C4E0FB", "#FFFFFF", "#E8F1FC", "#EDF4FD", "#D2E1F5"],
+    ["우주", "#070A22", "#161A4A", "#3A3F8F", "#8A63FF", "#2D3176", "#1E2155"]
+  ];
+  var zoneHost = document.getElementById("zones");
+  zones.forEach(function (z) {
+    var d = document.createElement("div");
+    d.className = "zone";
+    var stars = z[0] === "우주" ? '<svg viewBox="0 0 60 60" style="inset:0;left:0;bottom:auto;width:100%"><g fill="#FFFFFF"><circle cx="10" cy="12" r="1.2"/><circle cx="44" cy="8" r="1"/><circle cx="30" cy="20" r=".9"/><circle cx="52" cy="24" r="1.3"/></g></svg>' : "";
+    d.innerHTML = '<div class="tile" style="background:linear-gradient(180deg,' + z[1] + "," + z[2] + ');--top:' + z[3] + ";--lip:" + z[4] + ";--soil:" + z[5] + ";--rock:" + z[6] + '">' + stars +
+      '<svg viewBox="0 0 200 180" aria-hidden="true"><use href="#island"/></svg></div><span class="t-micro">' + z[0] + "</span>";
+    zoneHost.appendChild(d);
+  });
+
+  /* ---- 러닝 앨범(2026년 11월, 1일이 일요일) ---- */
+  var album = document.getElementById("album");
+  var ran = { 2: 0, 4: 1, 6: 2, 9: 3, 11: 0, 13: 1, 15: 2, 16: 3, 17: 1 };
+  var routes = [
+    "M4,20 L10,6 L22,4 L26,16 L16,22 Z",
+    "M3,18 C8,4 16,22 22,8 S28,4 28,4",
+    "M6,22 L6,6 L24,6 L24,18 L12,18",
+    "M4,12 C4,2 26,2 26,12 C26,22 4,22 4,12"
+  ];
+  ["일", "월", "화", "수", "목", "금", "토"].forEach(function (w) {
+    var s = document.createElement("span"); s.className = "wd t-micro"; s.textContent = w; s.setAttribute("aria-hidden", "true"); album.appendChild(s);
+  });
+  for (var day = 1; day <= 30; day++) {
+    var cell = document.createElement("span");
+    cell.className = "day" + (day in ran ? " ran" : "") + (day === 17 ? " today" : "");
+    cell.setAttribute("aria-hidden", "true");
+    cell.textContent = day;
+    if (day in ran) {
+      cell.insertAdjacentHTML("beforeend", '<svg viewBox="0 0 30 26"><path d="' + routes[ran[day]] + '" fill="none" stroke="#3D5AFE" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg>');
+    }
+    album.appendChild(cell);
+  }
+
+  /* ---- 마스코트 스프라이트(mascotFps 24) ---- */
+  var sprites = { run: { cols: 6, rows: 2, frames: 12 }, hard: { cols: 5, rows: 1, frames: 5 } };
+  var mascots = Array.prototype.slice.call(document.querySelectorAll("[data-sprite]"));
+  function drawFrame(el, f) {
+    var s = sprites[el.getAttribute("data-sprite")];
+    var c = f % s.frames;
+    var x = s.cols > 1 ? (c % s.cols) / (s.cols - 1) * 100 : 0;
+    var y = s.rows > 1 ? Math.floor(c / s.cols) / (s.rows - 1) * 100 : 0;
+    el.style.backgroundPosition = x + "% " + y + "%";
+  }
+  var frame = 0, last = 0;
+  function tick(t) {
+    if (!reduce.matches && !document.hidden) {
+      if (t - last >= 1000 / 24) {
+        last = t; frame++;
+        mascots.forEach(function (m) { if (m.offsetParent) drawFrame(m, frame); });
+      }
+    }
+    requestAnimationFrame(tick);
+  }
+  mascots.forEach(function (m) { drawFrame(m, 0); });
+  requestAnimationFrame(tick);
+
+  /* ---- 진입 애니메이션: 보이는 순서대로 60ms씩 ---- */
+  var io = "IntersectionObserver" in window ? new IntersectionObserver(function (entries) {
+    var batch = entries.filter(function (e) { return e.isIntersecting; }).map(function (e) { return e.target; });
+    batch.sort(function (a, b) { return a.compareDocumentPosition(b) & 4 ? -1 : 1; });
+    batch.forEach(function (el, i) {
+      el.style.setProperty("--delay", i * 60 + "ms");
+      el.classList.add("in");
+      io.unobserve(el);
+    });
+  }, { root: scroller, rootMargin: "0px 0px -24px 0px", threshold: 0.01 }) : null;
+  function playEntrance(view) {
+    var items = document.querySelectorAll("#" + views[view] + " .enter");
+    Array.prototype.forEach.call(items, function (el) {
+      el.classList.remove("in");
+      if (io && !reduce.matches) { io.observe(el); } else { el.classList.add("in"); }
+    });
+    if (view === "records") {
+      Array.prototype.forEach.call(document.querySelectorAll("[data-fill]"), function (b) {
+        b.style.width = "0";
+        setTimeout(function () { b.style.width = b.getAttribute("data-fill") + "%"; }, reduce.matches ? 0 : 350);
+      });
+    }
+  }
+
+  /* ---- 하단 메뉴 탭 ---- */
+  var tabs = Array.prototype.slice.call(document.querySelectorAll("[role=tab]"));
+  var tourBtns = Array.prototype.slice.call(document.querySelectorAll(".tour-btn"));
+  function scrollTop(smooth) {
+    if (smooth && !reduce.matches && scroller.scrollTop > 0) {
+      var from = scroller.scrollTop, start = null;
+      var ease = function (x) { return 1 - Math.pow(1 - x, 3); };
+      (function step(ts) {
+        if (start === null) start = ts;
+        var p = Math.min(1, (ts - start) / 450);
+        scroller.scrollTop = from * (1 - ease(p));
+        if (p < 1) requestAnimationFrame(step);
+      })(performance.now());
+    } else { scroller.scrollTop = 0; }
+  }
+  function select(view, opts) {
+    opts = opts || {};
+    if (!views[view]) view = "home";
+    if (view === current && !opts.force) { scrollTop(true); return; }
+    current = view;
+    Object.keys(views).forEach(function (k) { document.getElementById(views[k]).hidden = k !== view; });
+    tabs.forEach(function (t) {
+      var on = t.getAttribute("data-tab") === view;
+      t.setAttribute("aria-selected", on ? "true" : "false");
+      t.tabIndex = on ? 0 : -1;
+    });
+    tourBtns.forEach(function (b) { b.setAttribute("aria-pressed", b.getAttribute("data-go") === view ? "true" : "false"); });
+    scrollTop(false);
+    playEntrance(view);
+    if (!opts.noHash) history.replaceState(null, "", view === "home" ? location.pathname : "#" + view);
+    run.setVisible(view === "run");
+  }
+  tabs.forEach(function (t, i) {
+    t.addEventListener("click", function () { select(t.getAttribute("data-tab")); });
+    t.addEventListener("keydown", function (e) {
+      var d = e.key === "ArrowRight" ? 1 : e.key === "ArrowLeft" ? -1 : 0;
+      if (!d) return;
+      e.preventDefault();
+      var n = tabs[(i + d + tabs.length) % tabs.length];
+      n.focus(); select(n.getAttribute("data-tab"));
+    });
+  });
+  Array.prototype.forEach.call(document.querySelectorAll("[data-go]"), function (el) {
+    el.addEventListener("click", function (e) { e.preventDefault(); select(el.getAttribute("data-go")); });
+  });
+
+  /* ---- 토스트(toastMillis 2400) ---- */
+  var toastEl = document.getElementById("toast"), toastTimer = 0;
+  function toast(msg) {
+    toastEl.textContent = msg;
+    toastEl.classList.add("show");
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(function () { toastEl.classList.remove("show"); }, 2400);
+  }
+
+  /* ---- 러닝 HUD 체험 ---- */
+  var run = (function () {
+    var secs = 18 * 60 + 42, km = 2.48, paused = false, visible = false, timer = 0;
+    var elTime = document.getElementById("hud-time"), elDist = document.getElementById("hud-dist"), elPace = document.getElementById("hud-pace");
+    var elLeft = document.getElementById("hud-left"), elProg = document.getElementById("hud-progress"), marker = document.getElementById("gauge-marker");
+    var hud = document.getElementById("hud"), play = document.getElementById("btn-play"), voice = document.getElementById("btn-voice"), hold = document.getElementById("btn-hold");
+    function fmt(s) { var m = Math.floor(s / 60), r = s % 60; return m + ":" + (r < 10 ? "0" : "") + r; }
+    function render() {
+      elTime.textContent = fmt(secs);
+      elDist.textContent = km.toFixed(2);
+      var goal = 30 * 60, left = Math.max(0, goal - secs);
+      elLeft.textContent = left > 0 ? Math.ceil(left / 60) + "분 남았어요" : "목표를 채웠어요";
+      elProg.style.width = Math.min(100, secs / goal * 100) + "%";
+    }
+    function step() {
+      if (paused || !visible || document.hidden) return;
+      secs++;
+      var pace = 451 + Math.round(Math.sin(secs / 7) * 6);
+      km += 1 / pace;
+      elPace.textContent = Math.floor(pace / 60) + "'" + (pace % 60 < 10 ? "0" : "") + (pace % 60) + '"';
+      marker.style.left = (50 + Math.sin(secs / 7) * 9) + "%";
+      if (secs >= 30 * 60) secs = 18 * 60;
+      render();
+    }
+    play.addEventListener("click", function () {
+      paused = !paused;
+      hud.classList.toggle("paused", paused);
+      play.setAttribute("aria-label", paused ? "다시 달리기" : "일시정지");
+      play.querySelector("use").setAttribute("href", paused ? "#i-play" : "#i-pause");
+      toast(paused ? "잠깐 멈췄어요" : "다시 달려요");
+    });
+    voice.addEventListener("click", function () {
+      var on = voice.getAttribute("aria-pressed") !== "true";
+      voice.setAttribute("aria-pressed", on ? "true" : "false");
+      toast(on ? "음성 안내를 켰어요" : "음성 안내를 껐어요");
+    });
+    var holdTimer = 0;
+    function holdStart(e) {
+      if (e.type === "keydown" && e.key !== " " && e.key !== "Enter") return;
+      if (e.type === "keydown") { if (e.repeat) return; e.preventDefault(); }
+      hold.classList.add("holding");
+      holdTimer = setTimeout(function () {
+        hold.classList.remove("holding");
+        toast("체험은 여기까지예요. 앱에서 진짜로 달려 봐요!");
+      }, reduce.matches ? 600 : 1200);
+    }
+    function holdEnd() {
+      if (!hold.classList.contains("holding")) return;
+      clearTimeout(holdTimer);
+      hold.classList.remove("holding");
+      toast("길게 눌러야 끝나요");
+    }
+    hold.addEventListener("pointerdown", holdStart);
+    hold.addEventListener("keydown", holdStart);
+    ["pointerup", "pointerleave", "pointercancel", "keyup", "blur"].forEach(function (ev) { hold.addEventListener(ev, holdEnd); });
+    hold.addEventListener("contextmenu", function (e) { e.preventDefault(); });
+    render();
+    return {
+      setVisible: function (v) {
+        visible = v;
+        clearInterval(timer);
+        if (v) timer = setInterval(step, 1000);
+      }
+    };
+  })();
+
+  /* ---- 상태 표시줄 시계(데스크톱 휴대폰 틀) ---- */
+  var clock = document.querySelector("[data-clock]");
+  function updateClock() {
+    var d = new Date();
+    clock.textContent = d.getHours() + ":" + (d.getMinutes() < 10 ? "0" : "") + d.getMinutes();
+  }
+  updateClock(); setInterval(updateClock, 30000);
+
+  /* ---- 최신 빌드 정보(/download/latest/build.txt). 없으면 기본 문구 그대로 ---- */
+  if (window.fetch) {
+    fetch("/download/latest/build.txt", { cache: "no-store" }).then(function (r) {
+      if (!r.ok) throw new Error(r.status);
+      return r.text();
+    }).then(function (txt) {
+      var num = /build #(\d+)/.exec(txt), built = /built (\d{4})-(\d{2})-(\d{2}) (\d{2}:\d{2})/.exec(txt);
+      if (!num) return;
+      var label = "최신 빌드 #" + num[1] + (built ? " · " + (+built[2]) + "월 " + (+built[3]) + "일 " + built[4] : "");
+      Array.prototype.forEach.call(document.querySelectorAll("[data-build-text]"), function (el) { el.textContent = label; });
+    }).catch(function () { /* 빌드 정보가 없어도 받기 버튼은 그대로 쓴다 */ });
+  }
+  Array.prototype.forEach.call(document.querySelectorAll("[data-apk]"), function (a) {
+    a.addEventListener("click", function () { toast("APK를 받고 있어요. 설치할 때 출처를 알 수 없는 앱 허용이 필요할 수 있어요"); });
+  });
+
+  select((location.hash || "").replace("#", "") || "home", { force: true, noHash: true });
+  window.addEventListener("hashchange", function () { select(location.hash.replace("#", ""), { noHash: true }); });
+})();
+</script>
+</body>
+</html>
