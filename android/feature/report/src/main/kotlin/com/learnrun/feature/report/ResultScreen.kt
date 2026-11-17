@@ -58,6 +58,7 @@ import com.learnrun.core.designsystem.component.LearnRunPrimaryButton
 import com.learnrun.core.designsystem.component.LearnRunRoundIconButton
 import com.learnrun.core.designsystem.component.LearnRunTag
 import com.learnrun.core.designsystem.component.LearnRunTagTone
+import com.learnrun.core.designsystem.component.LearnRunTopBarDefaults
 import com.learnrun.core.designsystem.component.LocalNavIslandInset
 import com.learnrun.core.designsystem.format.LocalTimeFormatter
 import com.learnrun.core.designsystem.route.RouteMapData
@@ -390,7 +391,12 @@ private fun TopBar(
 ) {
     val spacing = LearnRunTheme.spacing
     Row(
-        modifier = Modifier.fillMaxWidth().padding(horizontal = spacing.screenHorizontal).padding(top = spacing.lg),
+        // 다른 하위 화면 뒤로 키 줄과 같은 높이(상태 표시줄 + pageTopPadding)에 둔다(S15P31E104-676).
+        modifier =
+            Modifier
+                .fillMaxWidth()
+                .padding(horizontal = spacing.screenHorizontal)
+                .padding(top = LearnRunTopBarDefaults.pageTopPadding),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(spacing.md),
     ) {

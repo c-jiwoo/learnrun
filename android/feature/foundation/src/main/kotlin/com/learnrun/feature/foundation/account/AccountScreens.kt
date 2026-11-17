@@ -17,6 +17,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -178,7 +179,7 @@ fun ProfileScreen(
             DeletionSheets(state, viewModel)
             LearnRunToastHost(
                 state = toast,
-                modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = LearnRunTheme.spacing.xxl),
+                modifier = Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(bottom = LearnRunTheme.spacing.xxl),
             )
         },
     ) {
@@ -899,11 +900,11 @@ internal fun AccountSheet(
     content: @Composable ColumnScope.() -> Unit,
 ) {
     if (visible) BackHandler(onBack = onDismiss)
-    // 원본 시트는 화면 가장자리에서 조금 떠 있다.
+    // 다른 시트처럼 화면 양옆과 아래 끝(내비게이션 바 뒤)까지 붙인다. 떠 있으면 아래 내비게이션 바 자리가 따로 보였다(S15P31E104-676).
     LearnRunSheet(
         visible = visible,
         onDismissRequest = onDismiss,
-        modifier = Modifier.imePadding().padding(horizontal = LearnRunTheme.spacing.md).padding(bottom = LearnRunTheme.spacing.md),
+        modifier = Modifier.imePadding(),
         content = content,
     )
 }

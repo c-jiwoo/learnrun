@@ -307,7 +307,7 @@ fun LearnRunTimeInputModalSheet(
     hourFilter: (old: String, new: String) -> String?,
     minuteFilter: (old: String, new: String) -> String?,
     modifier: Modifier = Modifier,
-    skipPartiallyExpanded: Boolean = false,
+    skipPartiallyExpanded: Boolean = true,
 ) {
     LearnRunModalSheet(onDismissRequest = onDismissRequest, modifier = modifier, skipPartiallyExpanded = skipPartiallyExpanded) {
         LearnRunTimeInputPanel(

@@ -20,6 +20,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Text
@@ -412,6 +413,8 @@ private fun RunBody(
         modifier =
             Modifier
                 .fillMaxSize()
+                // 바탕만 상태 표시줄 뒤까지 칠하고 지도·카드는 그 아래에서 시작한다(S15P31E104-676).
+                .statusBarsPadding()
                 .navigationBarsPadding()
                 .padding(bottom = sizes.playButton + spacing.xxl * 2)
                 .verticalScroll(rememberScrollState()),

@@ -7,9 +7,12 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.add
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBars
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.material3.minimumInteractiveComponentSize
@@ -60,9 +63,19 @@ fun LearnRunRoundIconButton(
 
 /** 하위 화면 맨 위 뒤로 키·제목 줄의 공용 자리. 화면마다 위 여백을 따로 두면 제목 줄 높이가 어긋나서 한곳에 모은다. */
 object LearnRunTopBarDefaults {
-    /** 화면 맨 위(시스템 인셋 아래)에서 뒤로 키·제목 줄까지의 여백. [LearnRunSettingsPage]·성장·러닝 준비 화면이 같이 쓴다(S15P31E104-675). */
+    /**
+     * 상태 표시줄 바로 아래에서 화면 첫 줄(하위 화면의 뒤로 키·제목 줄, 탭 화면의 큰 제목, 홈의 XP·연속 줄)까지의 여백.
+     * 모든 화면이 이 값 하나를 같이 쓴다(S15P31E104-675, 676). 44dp였던 것을 상태 표시줄을 투명하게 바꾸며 12dp로 줄였다.
+     */
     val pageTopPadding: Dp
-        @Composable get() = LearnRunTheme.spacing.xxl + LearnRunTheme.spacing.xl
+        @Composable get() = LearnRunTheme.spacing.md
+
+    /**
+     * 상태 표시줄 높이 + [pageTopPadding]. 앱은 상태 표시줄 뒤까지 바탕을 그리므로(edge-to-edge) 바탕을 칠한 뒤 내용에만
+     * `windowInsetsPadding(pageTopInsets)`를 건다.
+     */
+    val pageTopInsets: WindowInsets
+        @Composable get() = WindowInsets.statusBars.add(WindowInsets(top = pageTopPadding))
 }
 
 /**

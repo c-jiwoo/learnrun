@@ -50,6 +50,7 @@ import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.withTransform
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
@@ -67,11 +68,12 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.constrainHeight
 import androidx.compose.ui.unit.constrainWidth
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.max
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.learnrun.core.designsystem.component.LearnRunCard
 import com.learnrun.core.designsystem.component.LearnRunRoundIconButton
+import com.learnrun.core.designsystem.component.LearnRunTopBarDefaults
 import com.learnrun.core.designsystem.component.LocalNavIslandInset
+import com.learnrun.core.designsystem.component.StatusBarIcons
 import com.learnrun.core.designsystem.component.diorama.StageIslandAnchor
 import com.learnrun.core.designsystem.component.diorama.StageIslandPick
 import com.learnrun.core.designsystem.component.diorama.StageIslandRole
@@ -336,9 +338,11 @@ private fun HomeScene(
     // 위 줄 글자는 하늘 위에 바로 놓이므로 지금 보이는 하늘의 지형 글자색을 쓴다. 1단계 사용자가 우주까지 끌어 봐도 읽힌다(S15P31E104-673).
     val skyStage by remember(browser) { derivedStateOf { browseSkyStage(browser.position, upper) } }
     val headerInk = zones.forStage(skyStage).onSky
-    // 상태 표시줄이 낮아도 시안처럼 화면 위 48dp(터치 높이)를 비우고 그 아래에 위 줄을 둔다.
+    // 상태 표시줄도 같은 하늘 위에 있으므로 위 줄 글자가 밝으면(우주처럼 어두운 하늘) 상태 표시줄 아이콘도 밝게 쓴다(S15P31E104-676).
+    StatusBarIcons(lightIcons = headerInk.luminance() > SKY_INK_LIGHT_LUMINANCE)
+    // 하늘은 투명한 상태 표시줄 뒤까지 칠하고, 위 줄은 다른 화면 첫 줄과 같은 높이(상태 표시줄 + pageTopPadding)에 둔다(S15P31E104-676).
     val statusTop = with(density) { WindowInsets.safeDrawing.getTop(this).toDp() }
-    val topPadding = max(statusTop, LearnRunTheme.sizes.touchTarget) + spacing.xxs
+    val topPadding = statusTop + LearnRunTopBarDefaults.pageTopPadding
     // 하늘은 하단 메뉴 아일랜드 아래까지 칠하고, 섬 띠와 아래 안내만 아일랜드 위에서 끝낸다.
     // 시트가 덮어 아일랜드가 내려가도 값이 그대로라 섬과 안내가 움직이지 않는다.
     val navInset = LocalNavIslandInset.current
@@ -637,6 +641,9 @@ private const val PATH_Y = 0.6f
 // 아래 안내가 차지할 수 있는 화면 높이 비율(최대, 섬 띠를 남기려고 줄일 때의 최소)
 private const val BOTTOM_MAX_FRACTION = 0.6f
 private const val BOTTOM_MIN_FRACTION = 0.3f
+
+// 하늘 글자색(onSky)이 이보다 밝으면 어두운 하늘로 보고 상태 표시줄 아이콘을 흰색으로 쓴다.
+private const val SKY_INK_LIGHT_LUMINANCE = 0.5f
 
 private fun roleOffset(role: StageIslandRole) =
     when (role) {

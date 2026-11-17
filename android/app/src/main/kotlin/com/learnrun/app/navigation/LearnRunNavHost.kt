@@ -17,6 +17,7 @@ import androidx.compose.animation.slideInVertically
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.calculateEndPadding
 import androidx.compose.foundation.layout.calculateStartPadding
 import androidx.compose.foundation.layout.fillMaxSize
@@ -709,6 +710,9 @@ fun LearnRunNavHost(
         modifier = modifier,
         // 화면이 바뀌는 사이 NavHost가 비는 프레임에도 기본 검은 바탕 대신 앱 화면 바탕이 보이게 한다(019 FR-013).
         containerColor = LearnRunTheme.colors.screen,
+        // 앱은 상태 표시줄·내비게이션 바 뒤까지 화면 바탕을 그린다(edge-to-edge). 기본값(systemBars)을 두면 NavHost가 두 바 안쪽에서
+        // 시작해 두 바 자리에 이 containerColor 띠가 보였다(S15P31E104-676). 시스템 바 인셋은 각 화면이 내용에만 건다.
+        contentWindowInsets = WindowInsets(0, 0, 0, 0),
         snackbarHost = { if (!hideBottomBar) SnackbarHost(snackbarHostState) },
         // 첫 실행 흐름·달리는 중·설정 하위 화면에서는 하단 탭을 숨긴다.
         bottomBar = {
@@ -726,14 +730,15 @@ fun LearnRunNavHost(
             }
         },
     ) { innerPadding ->
-        // 탭 첫 화면은 아일랜드 아래까지 그리고 LocalNavIslandInset만큼만 피한다. 나머지 화면은 아일랜드 위에서 끝난다.
+        // 탭 첫 화면은 아일랜드 아래까지 그리고 LocalNavIslandInset만큼만 피한다. 하단 탭을 숨긴 화면은 내비게이션 바 뒤까지 그리고
+        // 내비게이션 바는 화면이 피한다. 나머지 화면은 아일랜드 위에서 끝난다.
         // 시작 덮개의 읽는 중 표시도 같은 영역 가운데에 두어 홈 계획을 읽는 중 표시와 자리가 맞는다.
         val navHostArea =
             Modifier.padding(
                 start = innerPadding.calculateStartPadding(layoutDirection),
                 top = innerPadding.calculateTopPadding(),
                 end = innerPadding.calculateEndPadding(layoutDirection),
-                bottom = if (underIsland) 0.dp else innerPadding.calculateBottomPadding(),
+                bottom = if (underIsland || hideBottomBar) 0.dp else innerPadding.calculateBottomPadding(),
             )
         NavHost(
             navController = navController,

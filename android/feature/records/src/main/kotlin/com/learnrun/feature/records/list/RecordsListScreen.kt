@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.HorizontalDivider
@@ -30,7 +31,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.layout
-import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
@@ -50,6 +50,7 @@ import com.learnrun.core.designsystem.component.LearnRunStatusPill
 import com.learnrun.core.designsystem.component.LearnRunStatusPillTone
 import com.learnrun.core.designsystem.component.LearnRunTextButton
 import com.learnrun.core.designsystem.component.LearnRunTextLink
+import com.learnrun.core.designsystem.component.LearnRunTopBarDefaults
 import com.learnrun.core.designsystem.component.LocalNavIslandInset
 import com.learnrun.core.designsystem.component.ScrollToTopOnTabReselect
 import com.learnrun.core.designsystem.component.ShapedPressIndication
@@ -189,6 +190,8 @@ fun RecordsListScreen(
             .recordsSky(zone, fromTop = false)
             .testTag("records_home")
             .verticalScroll(scroll)
+            // 제목은 설정 탭 제목·하위 화면 뒤로 키 줄과 같은 높이(상태 표시줄 + pageTopPadding)에 둔다(S15P31E104-676).
+            .windowInsetsPadding(LearnRunTopBarDefaults.pageTopInsets)
             .padding(
                 start = spacing.screenHorizontal,
                 end = spacing.screenHorizontal,
@@ -250,13 +253,8 @@ private fun Spaced(
 
 @Composable
 private fun RecordsTitle() {
-    // 설정 탭 제목과 같은 높이에 둔다(SettingsScreen의 위 여백 + 지운 머리말 줄 높이, 2026-11-16 UI 검수).
-    val spacing = LearnRunTheme.spacing
-    val eyebrowLineHeight = LearnRunTheme.typography.labelSmall.lineHeight
-    val eyebrowHeight = with(LocalDensity.current) { eyebrowLineHeight.toDp() }
-    RecordsTitleText(
-        Modifier.fillMaxWidth().padding(top = spacing.xxl + spacing.xl + spacing.sm + eyebrowHeight, bottom = spacing.xxs),
-    )
+    // 위 여백은 목록이 둔다(설정 탭 제목과 같은 높이, S15P31E104-676).
+    RecordsTitleText(Modifier.fillMaxWidth().padding(bottom = LearnRunTheme.spacing.xxs))
 }
 
 @Composable
