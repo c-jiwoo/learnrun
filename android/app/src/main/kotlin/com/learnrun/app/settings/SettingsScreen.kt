@@ -90,6 +90,7 @@ enum class SettingsItem(
     GOAL(SettingsGroup.GOAL_RUNNING, R.string.settings_item_goal, "goal"), // 002
     WEEKLY_FREQUENCY(SettingsGroup.GOAL_RUNNING, R.string.settings_item_weekly_frequency, "weekly-frequency"), // 002
     VOICE_GUIDE(SettingsGroup.GOAL_RUNNING, R.string.settings_item_voice_guide, "voice-guide", toggle = true), // 006
+    GOAL_AUTO_FINISH(SettingsGroup.GOAL_RUNNING, R.string.settings_item_goal_auto_finish, "goal-auto-finish", toggle = true), // 006 FR-025
     NOTIFICATION(SettingsGroup.NOTIFICATION, R.string.settings_item_run_reminder, "notification"), // 012
     WEEKLY_REPORT(SettingsGroup.NOTIFICATION, R.string.settings_item_weekly_report, "weekly-report", toggle = true), // 018
     WATCH(SettingsGroup.CONNECTION, R.string.settings_item_watch, "watch"), // 013
@@ -114,6 +115,7 @@ object SettingsTestTags {
 /**
  * 설정 메인(FR-027, 디자인 176). 계정은 프로필 카드, 나머지 그룹은 현재 값과 설명이 붙은 행이다.
  * [summary]에서 null인 값(아직 읽지 못했거나 저장소가 없는 값)은 보여 주지 않는다. [voiceGuideOn]이 null이면 음성 안내 스위치도 화면 안 상태로만 바뀐다.
+ * [goalAutoFinishOn]도 같다(006 FR-025 "목표 달성 시 자동 종료", 2026-11-17).
  */
 @Composable
 fun SettingsScreen(
@@ -122,6 +124,8 @@ fun SettingsScreen(
     summary: SettingsSummary = SettingsSummary(),
     voiceGuideOn: Boolean? = null,
     onVoiceGuideChange: (Boolean) -> Unit = {},
+    goalAutoFinishOn: Boolean? = null,
+    onGoalAutoFinishChange: (Boolean) -> Unit = {},
     appVersion: String = BuildConfig.VERSION_NAME,
     // 018 "주간 리포트 알림"을 프로필에 저장한다. 없으면 화면 안 상태로만 바뀐다.
     onWeeklyReportChange: ((Boolean) -> Unit)? = null,
@@ -129,11 +133,18 @@ fun SettingsScreen(
     val values = summary
     val spacing = LearnRunTheme.spacing
     var localVoice by rememberSaveable { mutableStateOf(true) }
+    var localGoalAutoFinish by rememberSaveable { mutableStateOf(true) }
     var localWeeklyReport by rememberSaveable { mutableStateOf(true) }
     val toggles =
         mapOf(
             SettingsItem.VOICE_GUIDE to
                 ((voiceGuideOn ?: localVoice) to { on: Boolean -> if (voiceGuideOn == null) localVoice = on else onVoiceGuideChange(on) }),
+            SettingsItem.GOAL_AUTO_FINISH to
+                (
+                    (goalAutoFinishOn ?: localGoalAutoFinish) to { on: Boolean ->
+                        if (goalAutoFinishOn == null) localGoalAutoFinish = on else onGoalAutoFinishChange(on)
+                    }
+                ),
             SettingsItem.WEEKLY_REPORT to
                 (
                     (values.weeklyReportOn ?: localWeeklyReport) to { on: Boolean ->
@@ -306,6 +317,10 @@ private fun SettingsItem.description(values: SettingsSummary): String? =
     when (this) {
         SettingsItem.VOICE_GUIDE -> {
             stringResource(R.string.settings_desc_voice_guide)
+        }
+
+        SettingsItem.GOAL_AUTO_FINISH -> {
+            stringResource(R.string.settings_desc_goal_auto_finish)
         }
 
         SettingsItem.WEEKLY_REPORT -> {
