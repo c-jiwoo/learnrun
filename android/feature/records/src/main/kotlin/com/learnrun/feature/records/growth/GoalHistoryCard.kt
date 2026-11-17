@@ -172,7 +172,8 @@ private fun HistoryRow(
                 if (phrase.record != null) {
                     Text(
                         phrase.record,
-                        Modifier.padding(horizontal = spacing.xxs),
+                        // 앞 글자와 기록 숫자가 붙어 보이지 않게 앞쪽을 조금 더 띄운다(2026-11-17).
+                        Modifier.padding(start = spacing.xs, end = spacing.xxs),
                         style = typography.numberStat,
                         color = colors.primaryText,
                         maxLines = 1,
