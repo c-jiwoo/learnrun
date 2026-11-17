@@ -179,7 +179,7 @@ fun RecordsListScreen(
     // 최근 러닝은 펼친 개수만큼만 그리므로 목록이 길어지지 않는다.
     val scroll = rememberScrollState()
     ScrollToTopOnTabReselect(scroll)
-    // 설정 탭처럼 제목 아래 카드가 차례로 올라온다. 화면을 열 때 한 번만 재생하고 스크롤로 다시 보인 카드는 다시 올라오지 않는다.
+    // 설정 탭처럼 제목과 카드가 차례로 올라온다. 화면을 열 때 한 번만 재생하고 스크롤로 다시 보인 카드는 다시 올라오지 않는다.
     val entrance = rememberStaggeredEntrance()
     Column(
         modifier
@@ -193,11 +193,11 @@ fun RecordsListScreen(
                 bottom = spacing.xxl + LocalNavIslandInset.current,
             ),
     ) {
-        // 지난 달리기 조각은 붙여 그려야 해서 목록 간격 대신 항목마다 아래 여백을 둔다.
-        Spaced { RecordsTitle() }
-        // 카드는 위에서부터 순서대로 올라온다. 제목은 설정 탭 제목처럼 그대로 둔다.
+        // 제목과 카드가 위에서부터 순서대로 올라온다. 제목도 첫 순서로 올라와 탭을 바꿀 때 제목만 먼저 바뀌어 보이지 않는다(S15P31E104-671).
         var order = 0
         val enter = { Modifier.staggeredEnter(entrance, order++) }
+        // 지난 달리기 조각은 붙여 그려야 해서 목록 간격 대신 항목마다 아래 여백을 둔다.
+        Spaced(enter()) { RecordsTitle() }
         if (showHeader) Spaced(enter()) { RecordsHeader(header) }
         if (cumulativeDistance != null) {
             Spaced(enter()) { CumulativeDistanceCard(cumulativeDistance, onRotateComparison, onRetryCumulativeDistance) }
