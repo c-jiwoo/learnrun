@@ -670,9 +670,9 @@ class RecordsListDetailTest {
         assertEquals(0, callbacks)
     }
 
-    // 018 T127: 첫 측정 배치 요약은 같은 세 칸을 "측정 결과 / 이렇게 정했어요 / 1단계는"으로 보인다.
+    // 018 T127: 첫 측정 배치 요약은 같은 세 칸을 "측정 결과 / 이렇게 정했어요 / 이렇게 달려요"로 보인다.
     @Test
-    fun `배치 요약이면 칸 이름이 측정 결과 이렇게 정했어요 1단계는 순서로 보인다`() {
+    fun `배치 요약이면 칸 이름이 측정 결과 이렇게 정했어요 이렇게 달려요 순서로 보인다`() {
         val sections =
             ReportSections(
                 "쉬지 않고 20분 동안 3km를 달렸어요.",
@@ -698,7 +698,7 @@ class RecordsListDetailTest {
             }
         }
 
-        val labels = listOf("측정 결과", sections.good, "이렇게 정했어요", sections.shortfall, "1단계는", sections.next)
+        val labels = listOf("측정 결과", sections.good, "이렇게 정했어요", sections.shortfall, "이렇게 달려요", sections.next)
         labels.forEach { visible(it) }
         val tops = labels.map { compose.onNodeWithText(it).getUnclippedBoundsInRoot().top }
         assertTrue(tops.zipWithNext().all { (a, b) -> a < b })
@@ -727,7 +727,7 @@ class RecordsListDetailTest {
         }
 
         visible("잘한 점")
-        listOf("측정 결과", "이렇게 정했어요", "1단계는").forEach { compose.onNodeWithText(it).assertDoesNotExist() }
+        listOf("측정 결과", "이렇게 정했어요", "이렇게 달려요").forEach { compose.onNodeWithText(it).assertDoesNotExist() }
     }
 
     @Test
