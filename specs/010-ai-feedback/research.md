@@ -186,6 +186,8 @@ GMS가 JSON 모드를 지원하는지는 R10의 확인 항목이다. 지원하�
 - **Rationale**: SC-007은 "결과 화면에서 문장을 본 사용자 중" 비율이라 노출 기록이 분모로 필요하다. SC-001은 결과 화면 진입 시각이 있어야 체감 시간을 잴 수 있다. offline에서도 잃지 않도록 001 outbox를 탄다. 서버에 요청 행이 아직 없으면 409 `FEEDBACK_NOT_READY`로 거절하고, 앱은 그 반응 행만 따로 늦춰 다시 보낸다(행 단위 대기). 이 대기는 계정의 다른 outbox 전송을 막지 않는다. 8번 넘게 거절되면 그 반응은 버린다(2026-10-30). 측정 run은 결과 화면에 AI 자리가 없어 반응을 만들지 않는다(R7). 무효 측정 run에 이미 쌓인 반응 행은 보내지 않고 지운다(서버가 요청 행을 지우므로 영원히 409다).
 - **Alternatives considered**: 좋아요·싫어요 두 버튼은 spec에 없는 UI다. 외부 analytics SDK는 건강 관련 문맥을 제3자에게 보내게 되어 제외했다.
 
+**변경(2026-11-17)**: "도움이 됐어요" 버튼을 결과 화면과 기록 상세에서 모두 없앴다(spec Clarifications 2026-11-17). SC-007은 폐기해 더 재지 않는다. `resultOpenedAt`·`shownOnResultAt` 기록과 SC-001 계산은 위 결정 그대로다. 서버 `PUT /me/runs/{runId}/feedback/reaction`의 `helpfulAt` 필드·검사 규칙과 앱 `FeedbackRepository.markHelpful`·Room `helpful_at` 열은 코드에 남기지만 앱은 더 이상 `helpfulAt`을 채우지 않는다. 위 문단은 이력으로 둔다.
+
 ## R14. 초안 값 정리
 
 | 값 | 초안 | 위치 |

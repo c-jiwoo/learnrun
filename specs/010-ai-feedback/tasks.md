@@ -189,6 +189,8 @@ Epic: S15P31E104-208
 - [x] T083 spec Clarifications 2026-10-30(결과 화면 표시 한도 8초 → 15초, 늦게 생성된 피드백을 011 상세 진입·동기화 때 다시 받기)을 spec·plan·research R7·R9·R14·data-model·contracts·quickstart, 009 screen-slots, docs/architecture에 반영 (T034·T032 변경) (specs/010-ai-feedback/) (S15P31E104-356)
 - [x] T084 결과 화면 표시 한도를 15초로 바꾼다: `FeedbackAiSource.RESULT_DISPLAY_LIMIT`, 앱 테스트, 서버 보조 지표 `feedback.display-deadline`(15s)과 SC-001 지표 SQL·테스트 (T034·T069 변경) (android/feature/feedback/src/main/kotlin/com/learnrun/feature/feedback/FeedbackAiSource.kt, server/src/main/resources/feedback/metrics.sql, server/src/main/resources/application.yml) (S15P31E104-356)
 - [x] T085 늦게 생성된 피드백 다시 받기: `FeedbackRepository.refreshPending`을 더해 011 상세를 열 때 결과가 없거나 진행 중인 run을 한 번 조회하고, `syncChanges` 뒤 끝난 지 24시간 안의 최근 3개 run을 같은 규칙(같은 run 30초 안 재조회 없음)으로 받는다 (T032 변경) (android/core/data/src/main/kotlin/com/learnrun/core/data/feedback/DefaultFeedbackRepository.kt, FeedbackDao.kt, android/core/data/src/main/kotlin/com/learnrun/core/data/records/RecordsReadRepositoryImpl.kt) (S15P31E104-356)
+- [x] T123 "도움이 됐어요" 버튼 삭제(2026-11-17)를 010·009·018 문서에 반영하고 010 SC-007을 폐기한다. 반응 저장소·서버 API는 그대로 둔다 (T066 변경) (specs/010-ai-feedback/, specs/009-run-result-report/, specs/018-ai-report/) (S15P31E104-660)
+- [ ] T124 결과 화면·기록 상세 코치 한마디의 "도움이 됐어요" 버튼과 높이 예약용 버튼, 버튼 전용 콜백·저장 실패 안내·문자열, 공용 AI 패널 미리보기의 버튼을 지우고 관련 테스트를 맞춘다 (T066 변경) (android/feature/report/src/main/kotlin/com/learnrun/feature/report/, android/core/designsystem/src/main/kotlin/com/learnrun/core/designsystem/component/LearnRunAiReportPanel.kt) (S15P31E104-660)
 
 ---
 
