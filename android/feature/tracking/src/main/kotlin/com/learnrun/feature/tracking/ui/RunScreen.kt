@@ -652,23 +652,9 @@ private fun RemainingCard(
             style = typography.numberHero,
             modifier = Modifier.padding(top = spacing.xxs).testTag(RunScreenTags.REMAINING),
         )
-        if (snapshot.journeyKind == com.learnrun.core.domain.model.stage.JourneyKind.EXTEND) {
-            snapshot.remainingDistanceMeters?.let { distance ->
-                Text(
-                    text = stringResource(R.string.run_remaining_distance),
-                    color = colors.textSecondary,
-                    style = typography.labelSmall,
-                    modifier = Modifier.padding(top = spacing.md),
-                )
-                NumberText(
-                    text = withUnit("${km(distance)} $unit", unit, typography.title),
-                    color = colors.textPrimary,
-                    style = typography.numberHero,
-                    modifier = Modifier.padding(top = spacing.xxs).testTag("run_remaining_distance"),
-                )
-            }
-        }
-        if (streak != null) {
+        // 늘리기는 남은 시간만 보인다. 남은 거리와 이어 달린 시간 막대는 빼고(2026-11-17, S15P31E104-685),
+        // 막대는 남은 시간과 같은 값을 거꾸로 보여 줄 뿐이다. 버티기 시간 고정은 막대를 그대로 둔다.
+        if (streak != null && snapshot.journeyKind != com.learnrun.core.domain.model.stage.JourneyKind.EXTEND) {
             LearnRunProgressBar(streak.currentMs.toFloat() / streak.goalMs, Modifier.padding(top = spacing.sm))
             ProgressCaption(stringResource(R.string.run_streak_progress, clock(streak.currentMs)), clock(streak.goalMs))
         }
