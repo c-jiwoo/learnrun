@@ -591,7 +591,10 @@ private fun ActionRow(
         titleColor = color,
         divider = true,
         enabled = enabled,
-        modifier = Modifier.clickable(enabled = enabled, role = Role.Button, onClick = onClick).testTag(tag),
+        // 줄 둘레에 맞춰 눌림을 그리도록 행의 onClick을 쓴다. 동작 줄이라 꺾쇠는 두지 않는다(S15P31E104-670).
+        onClick = onClick,
+        chevron = false,
+        modifier = Modifier.testTag(tag),
         leading = {
             Icon(
                 painter = painterResource(icon),
