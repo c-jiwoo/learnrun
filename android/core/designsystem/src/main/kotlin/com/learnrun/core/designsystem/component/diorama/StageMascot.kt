@@ -117,12 +117,12 @@ internal fun StageMascot(
  * 메인 스레드에서 다시 디코딩해 멈추는 순간 프레임이 크게 밀렸다(S15P31E104-680). 한 번 디코딩한 시트를 들고 있고,
  * [preload]로 나머지 동작 시트도 백그라운드에서 미리 풀어 둬 추천 단계를 넘나들 때도 디코딩하지 않게 한다. 메인 스레드에서만 읽고 쓴다.
  */
-internal class StageMascotSheets(
-    private val decode: (StageMascotMotion) -> ImageBitmap,
+internal class StageMascotSheets<T : Any>(
+    private val decode: (StageMascotMotion) -> T,
 ) {
-    private val sheets = HashMap<StageMascotMotion, ImageBitmap>()
+    private val sheets = HashMap<StageMascotMotion, T>()
 
-    fun sheet(motion: StageMascotMotion): ImageBitmap = sheets.getOrPut(motion) { decode(motion) }
+    fun sheet(motion: StageMascotMotion): T = sheets.getOrPut(motion) { decode(motion) }
 
     suspend fun preload() {
         StageMascotMotion.entries.forEach { motion ->
@@ -134,9 +134,9 @@ internal class StageMascotSheets(
 }
 
 @Composable
-internal fun rememberStageMascotSheets(): StageMascotSheets {
+internal fun rememberStageMascotSheets(): StageMascotSheets<ImageBitmap> {
     val resources = LocalResources.current
-    return remember(resources) { StageMascotSheets { motion -> ImageBitmap.imageResource(resources, motion.sheet) } }
+    return remember(resources) { StageMascotSheets<ImageBitmap> { motion -> ImageBitmap.imageResource(resources, motion.sheet) } }
 }
 
 @Preview(name = "걷기 · 달리기 · 하드 런", widthDp = 390, heightDp = 160)
