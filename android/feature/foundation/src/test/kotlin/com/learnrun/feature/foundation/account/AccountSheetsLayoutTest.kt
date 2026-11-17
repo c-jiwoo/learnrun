@@ -97,10 +97,19 @@ class AccountSheetsLayoutTest {
             DataResetSheetContent(DataResetStep.FIRST_CONFIRM, acknowledged = false, busy = false, pendingCount = 3, DataResetActions())
         }
 
-        assertInsideScreen(composeRule.onNodeWithText(string(R.string.account_reset_first_title)).getUnclippedBoundsInRoot().top.value)
+        assertInsideScreen(
+            composeRule
+                .onNodeWithText(string(R.string.account_reset_first_title))
+                .getUnclippedBoundsInRoot()
+                .top.value,
+        )
         composeRule.onNodeWithTag(AccountTestTags.RESET_CONTINUE).assertIsDisplayed()
         composeRule.onNodeWithTag(AccountTestTags.RESET_CANCEL).assertIsDisplayed()
-        val cancelBottom = composeRule.onNodeWithTag(AccountTestTags.RESET_CANCEL).getUnclippedBoundsInRoot().bottom.value
+        val cancelBottom =
+            composeRule
+                .onNodeWithTag(AccountTestTags.RESET_CANCEL)
+                .getUnclippedBoundsInRoot()
+                .bottom.value
         assertTrue("취소 키가 화면 아래로 넘치면 안 된다", cancelBottom <= rootHeight())
         composeRule.onNodeWithTag(AccountTestTags.RESET_BODY).assert(hasScrollAction())
     }
@@ -112,7 +121,12 @@ class AccountSheetsLayoutTest {
             DataResetSheetContent(DataResetStep.FINAL_CONFIRM, acknowledged = true, busy = false, pendingCount = 0, DataResetActions())
         }
 
-        assertInsideScreen(composeRule.onNodeWithText(string(R.string.account_reset_final_title)).getUnclippedBoundsInRoot().top.value)
+        assertInsideScreen(
+            composeRule
+                .onNodeWithText(string(R.string.account_reset_final_title))
+                .getUnclippedBoundsInRoot()
+                .top.value,
+        )
         composeRule.onNodeWithTag(AccountTestTags.RESET_CONFIRM).assertIsDisplayed()
         composeRule.onNodeWithTag(AccountTestTags.RESET_ACKNOWLEDGE).assertIsDisplayed()
     }
