@@ -23,14 +23,13 @@
 | `TRACK_400M_5LAPS` 재생 | 거리 2,000m ±3%, 1km split 2개 | SC-002, US1 |
 | 시각을 +9시간 바꾼 뒤 재생 계속 | 경과 시간·점 순서 변화 없음 | FR-011 |
 | `TUNNEL_60S` | `SIGNAL_LOST` 구간 1개, 그 사이 거리 0, 경로 끊김 | FR-007 |
-| `SIGNAL_WAIT_30S` 자동 켜짐 | `Pause(AUTO)` 1개, 이동 시간에서 30초 빠짐, 신호음 2회 | US5-1·2 |
-| `SIGNAL_WAIT_30S` 자동 꺼짐 | 경과 시간 계속, `STOPPED_EXCLUDED` 1개 | US5-3, FR-031 |
+| `SIGNAL_WAIT_30S` | 경과 시간 계속, 움직인 시간은 멈춤 동안 늘지 않음, `Pause` 0개, `STOPPED_EXCLUDED` 1개(2026-11-06 자동 일시정지 제거) | US5-3, FR-031 |
 | `HILL_5PCT_1KM` | 매초 `liveGap` 값, 종료 `gapSplits`와 같은 식 | FR-006 |
 | 종료 저장 실패 주입 | `run_sessions` FINISHING 유지, 재시도 뒤 outbox tracking 1건 | FR-004 |
 | `LONG_RUN_6H` 재생 | 힙 상한 안, 중간 저장 p95 50ms 유지 | plan 성능 목표 |
 | 걷기 4km/h 2분 | 일시정지 0회 | 003 FR-006 |
-| 20분 목표, 10분 이동·5분 휴식·10분 이동 | `maxContinuousMovingMs`=10분, `durationGoalAchieved=false`, `completed=false` | FR-038 |
-| 25분 연속 → 휴식 | 달성 뒤 0·달성 표시 유지, `completed=true` 유지 | FR-002, FR-038 |
+| (2026-11-12 개정 전 기준. 지금은 늘리기가 이동 시간을 이어 세고 버티기는 30초 넘게 쉬면 자동 종료, FR-038·FR-044) 20분 목표, 10분 이동·5분 휴식·10분 이동 | `maxContinuousMovingMs`=10분, `durationGoalAchieved=false`, `completed=false` | FR-038 |
+| (2026-11-11 개정 전 기준. 지금은 목표를 채우면 `GOAL`로 자동 종료, FR-025) 25분 연속 → 휴식 | 달성 뒤 0·달성 표시 유지, `completed=true` 유지 | FR-002, FR-038 |
 | 5km 거리 축, 5.01km 종료 | `completed=true`, 남은 거리 표시 | US1-3, FR-039 |
 | `CADENCE_LOW_40PCT` | `cadenceValid=false`, 범위 안 비율·통과 계산 입력은 그대로 | US2-2, FR-013 |
 | 휴대폰+워치, 워치 3분 끊김 | 그 구간 케이던스 빈 칸, 무효 계산에서 제외, 출처 WATCH만 | US2-4·5 |
@@ -43,7 +42,7 @@
 | 빠름 상태 90초 유지 | `pace.fast` 2회, 간격 60초 이상 | US3-6, FR-020 |
 | `SWAY_1MIN` | `pace.sway` 1회, 문구 "일정한 속도로 달리세요" | US3-4 |
 | 008·006 요청을 같은 tick에 주입 | 재생 순서 008 → 페이스 | Edge Case |
-| `WEST_WIND_6MPS` 서쪽 100m / 동쪽 | 안내 1회·`HEADWIND` 구간 / 안내 없음·구간 닫힘 | US6-1·2 |
+| `WEST_WIND_6MPS` 서쪽 100m / 동쪽 | 안내 1회 / 안내 없음. `HEADWIND` 구간은 저장하지 않음(2026-11-16 변경, FR-035) | US6-1·2 |
 | 맞바람 4분 지속 | 안내 1회(3분 안 반복 없음), 3분 뒤 다시 1회 | US6-3 |
 | 날씨 빈 기록 | 맞바람 계산 안 함 | US6-4 |
 | 메트로놈 목표: 최근 5회 PHONE 기록 / 기록 없음 / 출처 다른 기록만 | 중앙값 / 170 / 170 | US4-1·2, FR-026 |

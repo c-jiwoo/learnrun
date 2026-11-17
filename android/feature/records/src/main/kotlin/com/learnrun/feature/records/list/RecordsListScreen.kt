@@ -12,7 +12,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.HorizontalDivider
@@ -29,12 +28,11 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.layout
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.semantics.heading
-import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.paging.LoadState
@@ -45,6 +43,7 @@ import androidx.paging.compose.itemKey
 import com.learnrun.core.designsystem.component.LearnRunCard
 import com.learnrun.core.designsystem.component.LearnRunCardSegment
 import com.learnrun.core.designsystem.component.LearnRunCardSegmentPosition
+import com.learnrun.core.designsystem.component.LearnRunPageHeading
 import com.learnrun.core.designsystem.component.LearnRunSoftIconTile
 import com.learnrun.core.designsystem.component.LearnRunStatusPill
 import com.learnrun.core.designsystem.component.LearnRunStatusPillTone
@@ -58,20 +57,17 @@ import com.learnrun.core.designsystem.component.rememberStaggeredEntrance
 import com.learnrun.core.designsystem.component.staggeredEnter
 import com.learnrun.core.designsystem.theme.LearnRunTheme
 import com.learnrun.core.domain.model.Id
-import com.learnrun.core.domain.model.run.RunKind
 import com.learnrun.core.domain.records.AlbumDayCell
 import com.learnrun.core.domain.records.RecordListItem
 import com.learnrun.core.domain.stage.model.StageReadiness
 import com.learnrun.feature.records.R
 import com.learnrun.feature.records.album.AlbumThumbnail
-import com.learnrun.feature.records.assessmentText
 import com.learnrun.feature.records.distance.CumulativeDistanceCard
 import com.learnrun.feature.records.distance.CumulativeDistanceLifecycle
 import com.learnrun.feature.records.distance.CumulativeDistanceState
 import com.learnrun.feature.records.distance.CumulativeDistanceViewModel
 import com.learnrun.feature.records.distanceText
 import com.learnrun.feature.records.durationText
-import com.learnrun.feature.records.journeyStageText
 import com.learnrun.feature.records.kindText
 import com.learnrun.feature.records.recordIcon
 import com.learnrun.feature.records.recordStartedAtText
@@ -252,21 +248,18 @@ private fun Spaced(
 
 @Composable
 private fun RecordsTitle() {
+    // 설정 탭 제목과 같은 높이에 둔다(SettingsScreen의 위 여백 + 지운 머리말 줄 높이, 2026-11-16 UI 검수).
+    val spacing = LearnRunTheme.spacing
+    val eyebrowLineHeight = LearnRunTheme.typography.labelSmall.lineHeight
+    val eyebrowHeight = with(LocalDensity.current) { eyebrowLineHeight.toDp() }
     RecordsTitleText(
-        Modifier.fillMaxWidth().statusBarsPadding().padding(top = LearnRunTheme.spacing.xxl, bottom = LearnRunTheme.spacing.xxs),
+        Modifier.fillMaxWidth().padding(top = spacing.xxl + spacing.xl + spacing.sm + eyebrowHeight, bottom = spacing.xxs),
     )
 }
 
 @Composable
 private fun RecordsTitleText(modifier: Modifier = Modifier) {
-    Column(modifier) {
-        Text(
-            "기록",
-            style = LearnRunTheme.typography.display,
-            color = LearnRunTheme.colors.textPrimary,
-            modifier = Modifier.semantics { heading() },
-        )
-    }
+    LearnRunPageHeading(eyebrow = null, title = "기록", modifier = modifier)
 }
 
 /** 최근 러닝(2026-11-06까지 "지난 러닝"). 앞에서 [count]개를 위·가운데·아래 조각으로 이어 한 장의 카드처럼 그리고, 남은 기록이 있으면 아래 조각에 "더보기"를 둔다. */
@@ -343,17 +336,13 @@ private fun RecordRow(
                 Text(kindText(item.kind), style = LearnRunTheme.typography.title, color = colors.textPrimary)
                 // 판정 배지는 종류 제목 옆에 붙인다. 서버 미반영 배지는 상세 머리에만 둔다(DEC-011-14).
                 item.verdict?.let { RecordBadge(stringResource(verdictTextRes(it)), verdictTone(it)) }
+                // 무효 측정도 판정처럼 제목 옆 배지로만 알린다. 사유는 상세에서 보인다.
+                if (item.assessment?.valid == false) {
+                    RecordBadge(stringResource(R.string.record_assessment_invalid), LearnRunStatusPillTone.GRAY)
+                }
                 if (item.isNewResult) RecordBadge("새 결과", LearnRunStatusPillTone.VIOLET)
             }
-            // 측정은 스테이지 기록이 아니라 번호를 붙이지 않는다. 기록 유지·도전은 여정 종류와 함께 보인다(FR-014).
-            if (item.kind != RunKind.ASSESSMENT) {
-                item.stageNumber?.let {
-                    Text(journeyStageText(item.journeyKind, it), style = LearnRunTheme.typography.caption, color = colors.textSecondary)
-                }
-            }
-            item.assessment?.let {
-                Text(assessmentText(it), style = LearnRunTheme.typography.caption, color = colors.textSecondary)
-            }
+            // 여정·스테이지 줄은 두지 않는다. 지금 여정은 기록 탭 위쪽에, 그 기록의 스테이지는 상세에 있다.
         }
         Text(
             "${distanceText(item.distanceMeters)} · ${durationText(item.movingMs)}",

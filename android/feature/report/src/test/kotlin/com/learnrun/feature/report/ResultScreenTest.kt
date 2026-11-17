@@ -30,6 +30,7 @@ import com.learnrun.core.domain.model.run.HeartRateSample
 import com.learnrun.core.domain.model.run.HeartRateSource
 import com.learnrun.core.domain.model.run.JudgementStatus
 import com.learnrun.core.domain.model.run.RunKind
+import com.learnrun.core.domain.model.run.SyncState
 import com.learnrun.core.domain.model.run.TargetDistanceMeasurement
 import com.learnrun.core.domain.model.stage.JourneyKind
 import com.learnrun.core.domain.report.slot.AiFeedbackSlot
@@ -52,7 +53,7 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 
-// T027·T147: 결과 화면 카드 순서(2026-11-16 새 배치), 판정 카드 줄·실패 이유, 측정 안 됨, 판정 중, 측정 넘김, 짧은 기록, 기록 상세 모드, 빈 자리.
+// T027·T147: 결과 화면 카드 순서(2026-11-16 새 배치), 판정 카드 줄·실패 이유, 측정 안 됨("-"), 판정 중, 측정 넘김, 짧은 기록, 기록 상세 모드, 빈 자리.
 // 같은 내용의 기기 테스트는 androidTest/ResultScreenTest.kt이고, 에뮬레이터가 없어 여기 Robolectric으로 돌린다.
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [36], application = android.app.Application::class)
@@ -151,6 +152,25 @@ class ResultScreenTest {
         composeRule.onNodeWithText("기록 상세").assertExists()
         composeRule.onNodeWithContentDescription("뒤로").assertExists()
         composeRule.onNodeWithContentDescription("닫기").assertDoesNotExist()
+    }
+
+    @Test
+    fun `서버에 반영되지 않은 기록은 기록 종류 카드 안에 업로드 전 배지를 보인다`() {
+        show(ready(record().copy(syncState = SyncState.RETRY), xp = XpBadge(20)), mode = ResultScreenMode.DETAIL)
+
+        composeRule.onNodeWithTag(ResultTestTags.NOT_UPLOADED).assertExists()
+        composeRule.onNodeWithText("업로드 전", useUnmergedTree = true).assertExists()
+        val kind = composeRule.onNodeWithTag(ResultTestTags.block(ResultBlock.HEADER)).getUnclippedBoundsInRoot()
+        val badge = composeRule.onNodeWithTag(ResultTestTags.NOT_UPLOADED, useUnmergedTree = true).getUnclippedBoundsInRoot()
+        assertTrue(badge.top >= kind.top && badge.bottom <= kind.bottom)
+    }
+
+    @Test
+    fun `서버에 반영된 기록은 업로드 전 배지가 없다`() {
+        show(ready(), mode = ResultScreenMode.DETAIL)
+
+        composeRule.onNodeWithTag(ResultTestTags.NOT_UPLOADED).assertDoesNotExist()
+        composeRule.onNodeWithText("업로드 전", useUnmergedTree = true).assertDoesNotExist()
     }
 
     @Test
@@ -318,10 +338,10 @@ class ResultScreenTest {
     }
 
     @Test
-    fun `케이던스가 없으면 케이던스와 걸음 수가 측정 안 됨이다`() {
+    fun `케이던스가 없으면 케이던스와 걸음 수가 대시로 보인다`() {
         show(ready(record(tracking = tracking(cadence = false))))
 
-        composeRule.onAllNodesWithText("측정 안 됨").assertCountEquals(2)
+        composeRule.onAllNodesWithText("-").assertCountEquals(2)
         composeRule.onNodeWithText("5.00 km").assertExists()
     }
 
@@ -359,7 +379,17 @@ class ResultScreenTest {
         composeRule.onNodeWithTag(ResultTestTags.block(ResultBlock.SUMMARY)).assertExists()
         composeRule.onNodeWithTag(ResultTestTags.block(ResultBlock.IMPROVEMENT)).assertDoesNotExist()
         composeRule.onNodeWithTag(ResultTestTags.SHARE_CARD).assertDoesNotExist()
+        // AI 피드백이 없으면 코치 카드에 그릴 것이 없어 카드째 빠진다(T157).
+        composeRule.onNodeWithTag(ResultTestTags.COACH).assertDoesNotExist()
         assertTrue(openedAssessments.isEmpty())
+    }
+
+    @Test
+    fun `기록 유지·도전은 AI 피드백이 없어도 고칠 점이 있는 코치 카드를 그린다`() {
+        show(ready(record()), ResultScreenSlots(), ResultScreenMode.DETAIL)
+        composeRule.waitForIdle()
+
+        composeRule.onNodeWithTag(ResultTestTags.COACH).assertExists()
     }
 
     @Test

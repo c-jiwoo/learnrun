@@ -52,7 +52,7 @@ class GoalViewModelTest {
     private fun GoalViewModel.violations() = state.value.violations
 
     @Test
-    fun `시간 칸은 120을 넘는 값과 네 번째 자리를 받지 않는다`() =
+    fun `시간 칸은 240을 넘는 값과 네 번째 자리를 받지 않는다`() =
         runTest {
             val viewModel = viewModel()
 
@@ -60,17 +60,17 @@ class GoalViewModelTest {
             assertEquals("99", viewModel.state.value.durationMinutes)
 
             viewModel.changeDuration("")
-            listOf("1", "12", "125").forEach(viewModel::changeDuration)
-            assertEquals("12", viewModel.state.value.durationMinutes)
+            listOf("2", "24", "245").forEach(viewModel::changeDuration)
+            assertEquals("24", viewModel.state.value.durationMinutes)
 
-            viewModel.changeDuration("120")
-            viewModel.changeDuration("1200")
+            viewModel.changeDuration("240")
+            viewModel.changeDuration("2400")
             viewModel.changeDuration("12345678901234567890")
-            assertEquals("120", viewModel.state.value.durationMinutes)
+            assertEquals("240", viewModel.state.value.durationMinutes)
         }
 
     @Test
-    fun `시간 칸에서 초점이 빠지면 5분 단위와 10~120분으로 맞춘다`() =
+    fun `시간 칸에서 초점이 빠지면 5분 단위와 10~240분으로 맞춘다`() =
         runTest {
             val viewModel = viewModel()
 

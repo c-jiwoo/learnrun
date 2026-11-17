@@ -79,7 +79,7 @@ class RunModeSectionTest {
     @Test fun `첫 PHONE 사용자는 위치 미선택으로 펼치고 선택 전 시작을 막는다`() {
         show()
         for (position in PhonePosition.entries) rule.onNodeWithTag("prerun_position_$position").performScrollTo().assertIsNotSelected()
-        rule.onNodeWithText(PreRunPhrases.text(PreRunPhrases.CADENCE_POSITION_NOTICE)).assertExists()
+        rule.onNodeWithText(PreRunPhrases.text(PreRunPhrases.CADENCE_POSITION_NOTICE)).assertDoesNotExist()
         rule.onNodeWithTag(PreRunTestTags.PRIMARY_ACTION).assertIsNotEnabled()
         rule
             .onNodeWithTag("prerun_position_POCKET")

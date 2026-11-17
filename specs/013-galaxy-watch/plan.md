@@ -4,6 +4,8 @@
 
 **Input**: `specs/013-galaxy-watch/spec.md`의 User Story 1~6과 FR-001~FR-036 전체
 
+> (2026-11-16, S15P31E104-622) "워치만"(`RunMode.WATCH`) 러닝 방식과 US6(FR-021~FR-026·FR-036), 심박 구간·최대 심박 추정(FR-031), 프로필 워치 연결 여부(FR-004)를 없앴다. 러닝 방식은 휴대폰만·휴대폰+워치 두 가지이고, 휴대폰+워치에서는 휴대폰이 페이스 안내를 낼 때 워치가 빠름·느림·범위 안을 진동으로 함께 알린다(FR-037, 메시지 protocol 1.4 `WatchPaceCue`). 아래의 WATCH 준비 전달·워치 단독 기록·전송·워치 배터리 경고 설명은 이전 설계다. `RunMode.WATCH`는 이전 기록 읽기용으로만 남는다.
+
 ## Summary
 
 Wear OS 앱과 휴대폰 앱을 Data Layer로 연결해 워치 상태, 준비 정보, 제어 명령, 실시간 심박·케이던스, 종료 기록을 주고받는다. `PHONE_WATCH`에서는 휴대폰의 006 엔진이 기록을 소유하고 워치는 센서 값만 보낸다. `WATCH`에서는 005가 발급한 `runId`와 004가 준비한 `RunStartSnapshot`을 워치가 보관한 뒤 워치 엔진이 위치·심박·케이던스를 기록하고, 완료 기록을 휴대폰의 001 저장소로 넘긴다. WATCH 준비값이 없거나 오늘 것이 아니면 시작을 막으며 013은 WATCH용 ID나 스냅샷을 자체 생성하지 않는다. PHONE_WATCH는 휴대폰의 `PhoneWatchSessionBridge.confirm`에서 ID를 확정한 뒤 006이 같은 ID로 시작 조건을 준비한다.
@@ -20,9 +22,9 @@ Health Connect는 실시간 수집 경로로 쓰지 않는다. 종료 뒤 심박
 - **Testing**: JUnit 5, kotlinx-coroutines-test, Turbine, Robolectric/Compose UI 테스트, phone·wear instrumentation, fake Data Layer·Health Connect adapter, 실기기 현장 테스트
 - **Target Platform**: Android phone minSdk 28, Wear OS 앱 minSdk 30(갤럭시 워치4 이후)
 - **Project Type**: Android 멀티 모듈 phone + Wear OS 앱
-- **Performance Goals**: 실시간 샘플 95%가 측정 뒤 5초 안에 도착, 시각 보정 오차 2초 이내 99%, 앱 실행 뒤 체중 반영 10초 이내, 워치 단독 60분 배터리 소모 40% 이하
+- **Performance Goals**: 실시간 샘플 95%가 측정 뒤 5초 안에 도착, 시각 보정 오차 2초 이내 99%, 앱 실행 뒤 체중 반영 10초 이내(워치 단독 60분 배터리 소모 40% 이하는 2026-11-16 "워치만" 폐기로 뺐다)
 - **Constraints**: 오프라인 기록 보존, 새 외부 서버 API 없음, 워치 부재 시 phone 기능 영향 없음, WATCH handoff의 ID·스냅샷 누락/불일치/날짜 불일치 차단, 오프라인 탈퇴 요청의 ACK 기반 재시도, 체중은 정보로만 수집하고 목표·스테이지 축으로 제공하지 않음
-**Scale/Scope**: User Story 6개, FR-001~FR-036, SC-001~SC-010. 여러 미전송 기록을 시작 순서대로 재전송한다.
+**Scale/Scope**: User Story 6개, FR-001~FR-037, SC-001~SC-010(2026-11-16 US6·FR-004·FR-021~FR-026·FR-031·FR-036·SC-008~SC-010 삭제, FR-037 추가). 여러 미전송 기록을 시작 순서대로 재전송한다.
 
 ## Constitution Check
 
@@ -115,5 +117,5 @@ android/
 - **US3**: 001의 종료 기록 심박 보충 계약을 확장하고, 연결 끊김 재전송과 Health Connect 심박 보충을 완성한다.
 - **US4**: Health Connect 체중을 011 입력 경계에 전달한다. 프로필 현재 체중 반영은 011이 한다.
 - **US5**: 권한 회수·앱 삭제·연결 끊김 중에도 phone 기록을 유지하고 사용자 안내를 제공한다.
-- **US6**: `WATCH` 준비 수신, 워치 단독 기록·복구·전송, 휴대폰 저장·결과 연결을 완성한다.
+- **US6**: (2026-11-16 삭제, S15P31E104-622) `WATCH` 준비 수신, 워치 단독 기록·복구·전송, 휴대폰 저장·결과 연결을 완성한다. 대신 휴대폰+워치 페이스 진동(FR-037)을 더했다.
 - **Polish**: 전체 계약·성능·배터리·실기기 시나리오를 검증한다.

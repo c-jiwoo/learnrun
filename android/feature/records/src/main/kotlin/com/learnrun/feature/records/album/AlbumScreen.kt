@@ -27,6 +27,7 @@ import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -37,6 +38,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
@@ -49,10 +51,13 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -60,10 +65,10 @@ import com.learnrun.core.designsystem.component.LearnRunCard
 import com.learnrun.core.designsystem.component.LearnRunInsetTile
 import com.learnrun.core.designsystem.component.LearnRunKeycapButton
 import com.learnrun.core.designsystem.component.LearnRunKeycapStyle
-import com.learnrun.core.designsystem.component.LearnRunRoundIconButton
 import com.learnrun.core.designsystem.component.LearnRunSecondaryButton
 import com.learnrun.core.designsystem.component.LearnRunStatusPill
 import com.learnrun.core.designsystem.component.LearnRunStatusPillTone
+import com.learnrun.core.designsystem.component.LearnRunStepButton
 import com.learnrun.core.designsystem.component.LearnRunTopBar
 import com.learnrun.core.designsystem.component.LocalNavIslandInset
 import com.learnrun.core.designsystem.component.diorama.Island
@@ -85,6 +90,7 @@ import java.io.File
 import java.time.YearMonth
 import java.time.format.TextStyle
 import java.util.Locale
+import java.util.UUID
 import com.learnrun.core.designsystem.R as DesignR
 
 @Composable
@@ -96,11 +102,20 @@ fun AlbumRoute(
     val state by viewModel.state.collectAsStateWithLifecycle()
     val day by viewModel.day.collectAsStateWithLifecycle()
     var originalId by remember(day.date) { mutableStateOf<Id?>(null) }
+    // 하루 시트에서 보던 러닝. 기록 상세에 다녀오는 동안 시트가 다시 그려져도 그 카드로 돌아오게 여기 둔다.
+    var currentRun by rememberSaveable(day.date) { mutableStateOf<String?>(null) }
     val original = day.runs?.flatMap { it.cards }?.firstOrNull { it.id == originalId }
     AlbumScreen(state, onBack, viewModel::moveMonth, viewModel::openDay, viewModel::openLatest, onSelectMonth = viewModel::selectMonth)
     // 크게 보기를 닫으면 보던 카드로 돌아가게 하루 시트를 내리지 않고 그 위에 띄운다.
     if (day.date != null) {
-        AlbumDaySheet(day, viewModel::closeDay, onOpenDetail) { originalId = it.id }
+        AlbumDaySheet(
+            state = day,
+            onDismiss = viewModel::closeDay,
+            onDetail = onOpenDetail,
+            onOriginal = { originalId = it.id },
+            currentRun = currentRun,
+            onCurrentRunChange = { currentRun = it.toString() },
+        )
     }
     original?.let { card ->
         val index = day.runs?.indexOfFirst { run -> run.cards.any { it.id == card.id } } ?: -1
@@ -143,7 +158,7 @@ private const val THUMB_CACHE_BYTES = 16 * 1024 * 1024
 private const val BYTES_PER_PIXEL = 4
 
 /**
- * 러닝 앨범(US5, DEC-011-16). 위에 뒤로 키와 제목, 스크롤해도 위에 붙는 달 카드(달 이동·달린 날·총 거리·사진 카드)를 두고,
+ * 러닝 앨범(US5, DEC-011-16). 위에 공용 뒤로 키와 제목, 스크롤해도 위에 붙는 달 카드(달 이동·달린 날·총 거리·사진 카드)를 두고,
  * 그 달 날짜를 최신순 4열로 이어 붙인다. 칸에는 사진 카드의 사진만 담은 이미지나 그날 스테이지 섬과 날짜만 그린다.
  * 기록 값은 칸을 눌러 여는 하루 시트([AlbumDaySheet])에서 본다. 기록 없는 달에는 기록이 있는 가장 최근 달로 가는 키([onLatest])를 둔다.
  */
@@ -188,7 +203,8 @@ fun AlbumScreen(
             LearnRunTopBar(
                 title = stringResource(R.string.album_title),
                 onBack = onBack,
-                backContentDescription = stringResource(R.string.album_back),
+                // 다른 하위 화면과 같은 뒤로 키(기본 설명 "뒤로"). 목록 여백(screenHorizontal)에 xxs를 더해 다른 화면의 xl 자리와 맞춘다.
+                backButtonModifier = Modifier.testTag("album_back"),
                 horizontalPadding = spacing.xxs,
                 modifier = Modifier.padding(top = spacing.xxl),
             )
@@ -242,33 +258,48 @@ private fun MonthCard(
         contentPadding = PaddingValues(spacing.md),
         verticalArrangement = Arrangement.spacedBy(spacing.md),
     ) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            LearnRunRoundIconButton(
+        // 달 이동은 뒤로 키(흰 원형 키)와 헷갈리지 않게 면 없는 옅은 넘김 키를 달 이름 바로 양옆에 붙인다(S15P31E104-651).
+        Row(
+            Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.Center,
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            LearnRunStepButton(
                 DesignR.drawable.ic_lucide_chevron_left,
                 stringResource(R.string.album_previous_month),
                 { onMonth(-1) },
+                Modifier.testTag("album_previous_month"),
                 enabled = state.canGoPrevious,
             )
-            // 달 이름을 누르면 월 선택 캘린더가 열린다(T263).
+            // 달 이름을 누르면 월 선택 캘린더가 열린다(T263). 아래 화살표로 눌러서 고를 수 있음을 보인다.
             val pickLabel = stringResource(R.string.album_pick_month)
-            Text(
-                stringResource(R.string.album_month, month.year, month.monthValue),
-                // 화면 제목·달 고르기 모달과 같은 둥근 글꼴
-                style = LearnRunTheme.typography.headlineSmall,
-                color = LearnRunTheme.colors.textPrimary,
-                textAlign = TextAlign.Center,
-                modifier =
-                    Modifier
-                        .weight(1f)
-                        .clip(LearnRunTheme.shapes.pill)
-                        .clickable(onClickLabel = pickLabel, onClick = onPick)
-                        .padding(vertical = spacing.sm)
-                        .testTag("album_month_title"),
-            )
-            LearnRunRoundIconButton(
+            Row(
+                Modifier
+                    .clip(LearnRunTheme.shapes.pill)
+                    .clickable(onClickLabel = pickLabel, role = Role.Button, onClick = onPick)
+                    .padding(horizontal = spacing.sm, vertical = spacing.sm)
+                    .testTag("album_month_title"),
+                horizontalArrangement = Arrangement.spacedBy(spacing.xxs),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(
+                    stringResource(R.string.album_month, month.year, month.monthValue),
+                    // 화면 제목·달 고르기 모달과 같은 둥근 글꼴
+                    style = LearnRunTheme.typography.headlineSmall,
+                    color = LearnRunTheme.colors.textPrimary,
+                )
+                Icon(
+                    painterResource(DesignR.drawable.ic_lucide_chevron_down),
+                    contentDescription = null,
+                    tint = LearnRunTheme.colors.textSecondary,
+                    modifier = Modifier.size(LearnRunTheme.sizes.iconSmall),
+                )
+            }
+            LearnRunStepButton(
                 DesignR.drawable.ic_lucide_chevron_right,
                 stringResource(R.string.album_next_month),
                 { onMonth(1) },
+                Modifier.testTag("album_next_month"),
                 enabled = state.canGoNext,
             )
         }
@@ -630,5 +661,54 @@ private const val EMPTY_ART_RATIO = 16f / 11f
 internal fun AlbumMessage(message: String) {
     LearnRunCard(Modifier.fillMaxWidth()) {
         Text(message, style = LearnRunTheme.typography.body, color = LearnRunTheme.colors.textSecondary)
+    }
+}
+
+private val PREVIEW_MONTH: YearMonth = YearMonth.of(2026, 11)
+
+private fun previewCells(): List<AlbumDayCell> =
+    (16 downTo 9).map { day ->
+        AlbumDayCell(
+            month = PREVIEW_MONTH,
+            localDate = PREVIEW_MONTH.atDay(day),
+            runIds = List(if (day == 12) 2 else 1) { Id(UUID.nameUUIDFromBytes(byteArrayOf(day.toByte(), it.toByte()))) },
+            cardKind = AlbumCardKind.AUTO,
+            isToday = day == 16,
+            stageNumber = day % 5 + 1,
+            distanceMeters = 3_200.0,
+        )
+    }
+
+@Preview(name = "이번 달 · 다음 달 막힘", heightDp = 720)
+@Composable
+private fun AlbumScreenCurrentMonthPreview() {
+    LearnRunTheme {
+        AlbumScreen(
+            AlbumState(AlbumSelection(PREVIEW_MONTH), AlbumMonth(PREVIEW_MONTH, previewCells(), photoCards = 0), canGoNext = false),
+            onBack = {},
+            onMonth = {},
+            onDay = {},
+            onLatest = {},
+        )
+    }
+}
+
+@Preview(name = "첫 달 · 이전 달 막힘 · 기록 없음", heightDp = 720)
+@Composable
+private fun AlbumScreenFirstMonthPreview() {
+    LearnRunTheme {
+        AlbumScreen(
+            AlbumState(
+                AlbumSelection(ALBUM_MIN_MONTH),
+                AlbumMonth(ALBUM_MIN_MONTH, emptyList()),
+                canGoPrevious = false,
+                latestMonth = PREVIEW_MONTH,
+                maxMonth = PREVIEW_MONTH,
+            ),
+            onBack = {},
+            onMonth = {},
+            onDay = {},
+            onLatest = {},
+        )
     }
 }

@@ -23,7 +23,7 @@
 
 **Testing**: 001과 같다. 계산·판정·추천은 `core/domain` JUnit5 golden fixture 테스트(같은 입력 → 같은 출력), 예약 전이는 Room in-memory, 화면은 Compose UI test, 서버의 측정 결과 검증은 Testcontainers.
 
-**Target Platform**: phone. 측정은 휴대폰만·휴대폰+워치에서만 하고 워치 단독은 막는다(FR-007, 005 FR-011·015).
+**Target Platform**: phone. 측정은 휴대폰만·휴대폰+워치로 한다(FR-007). 2026-11-16 워치만 러닝 방식을 없애(S15P31E104-622) 따로 막을 방식이 없다.
 
 **Project Type**: 001 monorepo의 `feature/assessment` 모듈 + 서버 `assessment` package(검증만).
 
@@ -72,7 +72,7 @@ specs/003-first-assessment/
 ```text
 android/
 ├── feature/assessment/src/main/kotlin/com/learnrun/feature/assessment/
-│   ├── AssessmentNavGraph.kt               # 결과 → 체감 강도 → 제안, "실력 재기" 진입
+│   ├── AssessmentNavGraph.kt               # 결과 → 체감 강도 → 제안, "실력 측정" 진입
 │   ├── guide/FirstAssessmentGuideCard.kt    # 005 측정 모드 시작 화면 상단 카드
 │   ├── locked/StageLockedContent.kt         # 004 홈의 첫 측정 전 잠금 내용
 │   ├── hud/AssessmentHud.kt                 # 006 추적 화면에 넣는 남은 목표·구간·"더 이상 못 뛰겠어요"
@@ -102,7 +102,7 @@ android/
 │   └── FakeLadderRules.kt                   # LadderRules fake
 └── app/src/main/kotlin/com/learnrun/app/
     ├── navigation/LearnRunNavHost.kt        # 001 NavHost. assessment route, 004 홈 slot 연결
-    └── settings/SettingsScreen.kt           # 001 설정 화면. "실력 재기" 항목
+    └── settings/SettingsScreen.kt           # 001 설정 화면. "실력 측정" 항목(2026-11-16 "실력 재기"에서 바꿈, FR-025)
 server/
 ├── src/main/java/com/learnrun/assessment/
 │   └── MeasurementValidationPolicy.java       # foundation:sync에서 측정 결과·예약 구조 검증

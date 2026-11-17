@@ -1,22 +1,22 @@
 <!--
 Sync Impact Report
-- Version change: (unfilled template, no version) → 1.0.0
-- Modified principles:
-  - [PRINCIPLE_1_NAME] → I. 세션 시작 시 컨텍스트 확인 (NON-NEGOTIABLE)
-  - [PRINCIPLE_2_NAME] → II. 스펙과 Jira가 먼저다
-  - [PRINCIPLE_3_NAME] → III. 브랜치·통합 규칙
-  - [PRINCIPLE_4_NAME] → IV. 이름 규칙과 커밋 단위
-  - [PRINCIPLE_5_NAME] → V. 한국 개발자의 글
-- Added sections:
-  - 추가 제약 (문서 위치 · 도구) — [SECTION_2_NAME] 슬롯 사용
-  - 개발 워크플로 — [SECTION_3_NAME] 슬롯 사용
+- Version change: 1.0.0 → 1.0.1 (PATCH, 2026-11-16)
+- Modified sections:
+  - 추가 제약: 규칙 원본을 `AGENTS.md`(공통 개발 지침)와 `.agents/skills/`, `docs/conventions/*.md`로
+    고쳤다. `CLAUDE.md`는 `AGENTS.md`를 불러오고 Claude Code 전용 내용만 더하는 진입점이다.
+  - 원칙 I: 리뷰어 질문의 규칙 문서를 `AGENTS.md`·`docs/`로 고쳤다.
+  - Governance: 런타임 개발 지침을 담는 문서를 `AGENTS.md`로 고쳤다.
 - Removed sections: none
-- Templates: plan-template.md의 Constitution Check 게이트가 이 문서를 런타임에 읽는다.
-  템플릿 파일은 이 명령에서 수정하지 않았다.
+- Templates: 수정 없음. plan-template.md의 Constitution Check 게이트가 이 문서를 런타임에 읽는다.
 - Follow-up TODOs:
-  - AGENTS.md, CLAUDE.md, docs/ 는 현재 `origin/test/project-template` 브랜치에만 있고
-    `main`·`dev`에는 없다. 원칙 I이 실효를 가지려면 해당 파일을 `dev`에 반영해야 한다.
+  - (해결, 2026-11-16) AGENTS.md, CLAUDE.md, docs/가 `dev`에 들어와 원칙 I의 대상 파일이 모두 있다.
   - docs/conventions/jira.md 는 "상태: 초안"이다. 확정되면 원칙 II~IV와 대조해 PATCH 개정한다.
+
+이전 보고(1.0.0, 2026-10-16)
+- Version change: (unfilled template, no version) → 1.0.0
+- Modified principles: I~V 신설(세션 시작 시 컨텍스트 확인, 스펙과 Jira가 먼저다, 브랜치·통합 규칙,
+  이름 규칙과 커밋 단위, 한국 개발자의 글)
+- Added sections: 추가 제약 (문서 위치 · 도구), 개발 워크플로
 -->
 
 # 런런 (Learn Run) Constitution
@@ -34,7 +34,7 @@ Sync Impact Report
   확인한다. 문서를 통째로 읽지 않고 작업에 필요한 섹션만 가져온다.
 - 셋 중 하나라도 없으면 "없다"고 명시하고 진행한다. 없다고 해서 임의로 만들지 않으며, 다른
   브랜치(`origin/test/project-template` 등)에 있으면 그 사실을 사용자에게 알린다.
-- 이 확인을 건너뛰고 한 작업은 규칙 위반으로 본다. 리뷰어는 MR이 `CLAUDE.md`·`docs/` 규칙과
+- 이 확인을 건너뛰고 한 작업은 규칙 위반으로 본다. 리뷰어는 MR이 `AGENTS.md`·`docs/` 규칙과
   어긋나면 "세션 시작 확인을 했는가"부터 묻는다.
 
 근거: 이 레포의 규칙은 코드가 아니라 `AGENTS.md`·`CLAUDE.md`·`docs/`에 있다. 읽지 않고
@@ -104,9 +104,10 @@ Sync Impact Report
 
 ## 추가 제약 (문서 위치 · 도구)
 
-- 규칙의 원본은 `CLAUDE.md`(개발 지침)와 `docs/conventions/*.md`다. 이 헌법은 그중 바뀌지 않아야
-  할 핵심만 적는다. 세부 절차가 헌법과 어긋나면 헌법이 이긴다. 헌법을 바꾸고 싶으면 개정한다.
-- `AGENTS.md`는 에이전트가 쓰는 도구·라이브러리(예: Cushion 라이브러리 slug) 연결 정보를 담는다.
+- 규칙의 원본은 `AGENTS.md`(모든 코딩 에이전트가 따르는 개발 지침)와 `.agents/skills/`,
+  `docs/conventions/*.md`다. `CLAUDE.md`는 `AGENTS.md`를 불러오고 Claude Code 전용 내용만 더하는
+  진입점이다. 이 헌법은 그중 바뀌지 않아야 할 핵심만 적는다. 세부 절차가 헌법과 어긋나면 헌법이 이긴다. 헌법을 바꾸고 싶으면 개정한다.
+- 에이전트가 쓰는 도구·라이브러리(예: Cushion 라이브러리 slug) 연결 정보도 `AGENTS.md`에 둔다.
   `/cushion-use`로 라이브러리를 정하면 `AGENTS.md`에 기록한다.
 - 프로젝트 스펙·ADR·런북·회의록이 Cushion에 있으면 레포에 복사본을 만들지 않는다. `doc_outline`
   → `doc_get(heading)` 순서로 필요한 섹션만 읽고, 고칠 때는 `base_sha`를 반드시 넘긴다.
@@ -133,7 +134,7 @@ Sync Impact Report
 
 ## Governance
 
-- 이 헌법은 `CLAUDE.md`, `docs/conventions/*.md`, spec, plan, 코드보다 우선한다. 위반 MR은
+- 이 헌법은 `AGENTS.md`, `CLAUDE.md`, `docs/conventions/*.md`, spec, plan, 코드보다 우선한다. 위반 MR은
   머지하지 않는다. "임시" 우회는 없다. 필요하면 개정 MR을 올린다.
 - 개정은 `dev`로 올리는 MR로 한다. MR 리뷰에서 팀원 합의를 받고, 본문에 무엇을 왜 바꾸는지
   적는다. 개정 MR은 `docs` label을 쓴다.
@@ -146,7 +147,7 @@ Sync Impact Report
 - `plan.md`의 Complexity Tracking 표는 헌법 위반을 정당화하는 데 쓰지 않는다. 헌법 위반이면
   비어 있어야 하고, 위반이 필요하면 헌법을 먼저 개정한다.
 - 컴플라이언스 확인 시점은 두 곳이다. 세션 시작(원칙 I)과 MR 리뷰 게이트(개발 워크플로 6).
-- 런타임 개발 지침은 `CLAUDE.md`가 담는다. 헌법과 `CLAUDE.md`가 어긋나면 헌법 개정 또는
-  `CLAUDE.md` 수정 중 하나를 같은 MR에서 끝낸다.
+- 런타임 개발 지침은 `AGENTS.md`가 담는다(`CLAUDE.md`는 진입점). 헌법과 `AGENTS.md`가 어긋나면
+  헌법 개정 또는 `AGENTS.md` 수정 중 하나를 같은 MR에서 끝낸다.
 
-**Version**: 1.0.0 | **Ratified**: 2026-10-16 | **Last Amended**: 2026-10-16
+**Version**: 1.0.1 | **Ratified**: 2026-10-16 | **Last Amended**: 2026-11-16

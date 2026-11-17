@@ -46,13 +46,14 @@ object OnboardingFixtures {
      */
     val goalInputCases: List<GoalInputCase> =
         listOf(
-            // DURATION: 10~120분, 5분 단위. 비워 둘 수 있다.
+            // DURATION: 10~240분, 5분 단위. 비워 둘 수 있다.
             case("시간 30분", Axis.DURATION, GoalInput(durationMs = minutes(30))),
             case("시간 비움", Axis.DURATION, GoalInput()),
             case("시간 하한 10분", Axis.DURATION, GoalInput(durationMs = minutes(10))),
-            case("시간 상한 120분", Axis.DURATION, GoalInput(durationMs = minutes(120))),
+            case("시간 120분", Axis.DURATION, GoalInput(durationMs = minutes(120))),
+            case("시간 상한 240분", Axis.DURATION, GoalInput(durationMs = minutes(240))),
             case("시간 5분", Axis.DURATION, GoalInput(durationMs = minutes(5)), "DURATION_OUT_OF_RANGE" to DURATION),
-            case("시간 125분", Axis.DURATION, GoalInput(durationMs = minutes(125)), "DURATION_OUT_OF_RANGE" to DURATION),
+            case("시간 245분", Axis.DURATION, GoalInput(durationMs = minutes(245)), "DURATION_OUT_OF_RANGE" to DURATION),
             case("시간 12분", Axis.DURATION, GoalInput(durationMs = minutes(12)), "DURATION_STEP_MISMATCH" to DURATION),
             case("시간 30분 30초", Axis.DURATION, GoalInput(durationMs = minutes(30) + 30_000), "DURATION_STEP_MISMATCH" to DURATION),
             // DISTANCE: 프리셋 또는 1~42.195km·0.1km 단위. 비워 둘 수 있다.

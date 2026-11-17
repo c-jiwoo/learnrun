@@ -100,6 +100,7 @@ Epic: S15P31E104-96
 - [x] T142 [P] [US1] 측정 중 일시정지 계산 테스트를 먼저 쓴다(FR-006, 2026-11-13): 15분 측정 중 8분에 30초 일시정지하면 `USER`로 끝나고 버틴 시간에서 30초만 빠진다, 10초 멈춤에 이어 15초 일시정지해도 합쳐서 20초 멈춤으로 보지 않는다 (T019 변경) (android/core/fixtures/src/test/kotlin/com/learnrun/core/domain/assessment/MeasurementCalculatorTest.kt) (S15P31E104-565)
 - [x] T143 [P] [US1] 측정 추적 통합 테스트를 더한다(FR-006): 실제 엔진에서 5분에 30초 일시정지하고 다시 달려 12분에 끝낸 기록을 `MeasurementCalculator`에 넣으면 `USER`로 끝나고 버틴 시간이 엔진의 이동 시간과 같다 (T063 변경) (android/feature/tracking/src/test/kotlin/com/learnrun/feature/tracking/engine/AssessmentTrackingIntegrationTest.kt) (S15P31E104-565)
 - [x] T144 [US1] `MeasurementCalculator`가 측정을 자르는 멈춤에 `Pause`를 넣지 않게 한다. 일시정지는 버틴 시간에서 빼기만 한다(019 FR-008과 맞춤) (T026 변경) (android/core/domain/src/main/kotlin/com/learnrun/core/domain/assessment/MeasurementCalculator.kt) (S15P31E104-565)
+- [x] T230 [US1] 실력 측정 안내 카드를 "측정은 이럴 때 끝나요" 제목과 아이콘 줄 네 개로 바꾸고 측정 방식 문구·소제목을 뺀다. 종료 조건 문구는 "20초 이상 멈추면"·"목표 10분을 채우면"(거리는 "목표 2km를 달리면")·"시작하고 90분이 지나면"이다. 안내 카드 UI 테스트 포함 (T138 변경) (android/feature/assessment/src/main/kotlin/com/learnrun/feature/assessment/guide/FirstAssessmentGuideCard.kt) (S15P31E104-659)
 
 **Checkpoint**: 표본 run만으로 측정 계획·종료·측정값·유효성이 재현되고, 목표 없는 측정을 서버가 받으며, 첫 측정 전 진입 화면 요소가 준비됐다
 

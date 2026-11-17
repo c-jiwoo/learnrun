@@ -34,6 +34,7 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Preview
@@ -170,15 +171,59 @@ fun GoalScreen(
 }
 
 /**
+ * 설정 운동 목표 화면의 입력 모양(T199). 칸마다 카드를 나누고 고정값·목표 칸을 모두 필수로 받는다.
+ * [targetDistancePlaceholder]·[recordPlaceholder]는 목표 칸이 비었을 때 흐리게 보일 예상값이다(없으면 "–").
+ * [targetRequired]는 목표 거리·목표 기록이 필수인지다. 유효 측정이 있을 때(첫 측정 뒤)만 필수이고, 그 전에는 온보딩처럼 "선택"이다.
+ */
+internal class SettingsGoalInput(
+    val targetDistancePlaceholder: String,
+    val recordPlaceholder: String,
+    val targetRequired: Boolean,
+)
+
+/** 설정 운동 목표 화면의 칸. 고정 시간·고정 거리는 늘 필수, 목표 거리·목표 기록은 첫 측정 뒤에만 필수다(온보딩은 [requiredFields]). */
+internal enum class SettingsGoalField {
+    DURATION,
+    TARGET_DISTANCE,
+    DISTANCE,
+    RECORD,
+}
+
+internal fun GoalUiState.settingsRequiredFields(targetRequired: Boolean): List<SettingsGoalField> =
+    when (axis?.fixedGoalAxis()) {
+        Axis.DURATION -> listOfNotNull(SettingsGoalField.DURATION, SettingsGoalField.TARGET_DISTANCE.takeIf { targetRequired })
+        Axis.DISTANCE -> listOfNotNull(SettingsGoalField.DISTANCE, SettingsGoalField.RECORD.takeIf { targetRequired })
+        else -> emptyList()
+    }
+
+internal fun GoalUiState.isBlank(field: SettingsGoalField): Boolean =
+    when (field) {
+        SettingsGoalField.DURATION -> durationMinutes.isBlank()
+        SettingsGoalField.TARGET_DISTANCE -> targetDistanceKm.isBlank()
+        SettingsGoalField.DISTANCE -> distanceKm.isBlank()
+        SettingsGoalField.RECORD -> recordMinutes.isBlank() && recordSeconds.isBlank()
+    }
+
+/** 설정에서 비어 있는 필수 칸이 있으면 저장을 잠근다. */
+internal fun GoalUiState.settingsMissingRequired(targetRequired: Boolean): Boolean =
+    settingsRequiredFields(targetRequired).any { isBlank(it) }
+
+/**
  * 고른 축의 목표 입력 카드. 고정값 칸과 선택 최종 목표 칸을 같이 받는다(FR-005). 설정 목표 화면(T182)도 같은 카드를 쓴다.
  * 온보딩은 측정 전이라 추천 기록을 보여 주지 않는다(FR-029).
+ * [settings]를 주면 설정 모양(칸마다 카드, 네 칸 모두 필수, 값 옆 단위)으로 그린다. 온보딩은 넘기지 않아 지금 모양 그대로다.
  */
 @Composable
 internal fun GoalAxisInput(
     axis: Axis?,
     state: GoalUiState,
     actions: GoalActions,
+    settings: SettingsGoalInput? = null,
 ) {
+    if (settings != null) {
+        SettingsGoalAxisInput(axis, state, actions, settings)
+        return
+    }
     val spacing = LearnRunTheme.spacing
     when (axis) {
         Axis.DURATION -> {
@@ -238,6 +283,189 @@ internal fun GoalAxisInput(
         Axis.WEIGHT, null -> {
             GoalError(state)
         }
+    }
+}
+
+/**
+ * 설정 운동 목표 입력(T199). 고정값 카드와 목표 카드를 따로 두고 사이는 `section`이다. 고정값은 늘 "필수", 목표는 첫 측정 뒤에만
+ * "필수"이고([SettingsGoalInput.targetRequired]) 필수 칸이 비면 저장을 잠근다.
+ * 빈 칸 오류(빨간 테두리·주의 문구)는 같은 축에서 사용자가 그 칸을 지운 뒤에만 보인다. 축을 바꾸면 지운 기록을 비워
+ * 바뀐 축의 빈 칸은 오류 없이 시작한다. 범위는 빈 칸 안내 글자가 알려 주므로 칸 아래 도움말은 두지 않는다.
+ */
+@Composable
+private fun SettingsGoalAxisInput(
+    axis: Axis?,
+    state: GoalUiState,
+    actions: GoalActions,
+    settings: SettingsGoalInput,
+) {
+    var cleared by remember(axis) { mutableStateOf(emptySet<SettingsGoalField>()) }
+
+    val required = state.settingsRequiredFields(settings.targetRequired)
+
+    fun showMissing(field: SettingsGoalField) = field in required && field in cleared && state.isBlank(field)
+
+    fun onChange(
+        field: SettingsGoalField,
+        change: (String) -> Unit,
+    ): (String) -> Unit =
+        { text ->
+            if (text.isBlank()) cleared = cleared + field
+            change(text)
+        }
+    val spacing = LearnRunTheme.spacing
+    when (axis) {
+        Axis.DURATION -> {
+            val fixedField: (GoalViolation) -> Boolean = { it.field == DURATION_FIELD }
+            Column(verticalArrangement = Arrangement.spacedBy(spacing.section)) {
+                SettingsFieldCard(
+                    title = R.string.onboarding_goal_duration_title,
+                    value = state.durationMinutes,
+                    onChange = onChange(SettingsGoalField.DURATION, actions.changeDuration),
+                    placeholder = durationRangePlaceholder(),
+                    unit = R.string.onboarding_goal_duration_unit,
+                    tag = GoalTestTags.DURATION_INPUT,
+                    filter = DURATION_FILTER,
+                    missing = showMissing(SettingsGoalField.DURATION),
+                    missingText = R.string.settings_goal_missing_duration,
+                    onFocusLost = actions.snapDuration,
+                ) { GoalError(state, fixedField) }
+                SettingsFieldCard(
+                    title = R.string.onboarding_goal_target_distance_title,
+                    value = state.targetDistanceKm,
+                    onChange = onChange(SettingsGoalField.TARGET_DISTANCE, actions.changeTargetDistance),
+                    placeholder = settings.targetDistancePlaceholder,
+                    placeholderAsValue = true,
+                    unit = R.string.onboarding_goal_target_distance_unit,
+                    tag = GoalTestTags.TARGET_DISTANCE,
+                    filter = TARGET_DISTANCE_FILTER,
+                    decimal = true,
+                    required = SettingsGoalField.TARGET_DISTANCE in required,
+                    missing = showMissing(SettingsGoalField.TARGET_DISTANCE),
+                    missingText = R.string.settings_goal_missing_target_distance,
+                ) { GoalError(state) { !fixedField(it) } }
+            }
+        }
+
+        Axis.DISTANCE, Axis.RECORD -> {
+            val fixedField: (GoalViolation) -> Boolean = { it.field == TARGET_DISTANCE_FIELD || it.field == RECORD_DISTANCE_FIELD }
+            Column(verticalArrangement = Arrangement.spacedBy(spacing.section)) {
+                SettingsFieldCard(
+                    title = R.string.onboarding_goal_distance_label,
+                    value = state.distanceKm,
+                    onChange = onChange(SettingsGoalField.DISTANCE, actions.changeDistance),
+                    placeholder = stringResource(R.string.settings_goal_distance_placeholder),
+                    unit = R.string.onboarding_goal_distance_unit,
+                    tag = GoalTestTags.DISTANCE_INPUT,
+                    filter = DISTANCE_FILTER,
+                    decimal = true,
+                    missing = showMissing(SettingsGoalField.DISTANCE),
+                    missingText = R.string.settings_goal_missing_distance,
+                    onFocusLost = actions.snapDistance,
+                ) {
+                    // 프리셋 칩 네 개는 한 줄에 같은 폭으로 둔다.
+                    Row(
+                        modifier = Modifier.fillMaxWidth().selectableGroup(),
+                        horizontalArrangement = Arrangement.spacedBy(spacing.sm),
+                    ) {
+                        SHOWN_DISTANCE_PRESETS.forEach { meters ->
+                            LearnRunChoiceChip(
+                                text = presetLabel(meters),
+                                selected = state.distanceKm == kmText(meters),
+                                onClick = { actions.choosePreset(meters) },
+                                modifier = Modifier.weight(1f).testTag(GoalTestTags.preset(meters)),
+                            )
+                        }
+                    }
+                    GoalError(state, fixedField)
+                }
+                SettingsFieldCard(
+                    title = R.string.onboarding_goal_record_label,
+                    value = state.recordMinutes,
+                    // 목표 기록은 분 단위로만 받는다. 저장돼 있던 초는 분을 고치면 지운다(FR-008).
+                    onChange =
+                        onChange(SettingsGoalField.RECORD) {
+                            actions.changeRecordMinutes(it)
+                            actions.changeRecordSeconds("")
+                        },
+                    placeholder = settings.recordPlaceholder,
+                    placeholderAsValue = true,
+                    unit = R.string.onboarding_goal_record_unit,
+                    tag = GoalTestTags.RECORD_MINUTES,
+                    filter = RECORD_MINUTES_FILTER,
+                    required = SettingsGoalField.RECORD in required,
+                    missing = showMissing(SettingsGoalField.RECORD),
+                    missingText = R.string.settings_goal_missing_record,
+                ) {
+                    LegacyRecordSeconds(state)
+                    GoalError(state) { !fixedField(it) }
+                }
+            }
+        }
+
+        Axis.WEIGHT, null -> {
+            GoalError(state)
+        }
+    }
+}
+
+/** 고정 시간 빈 칸 안내 글자. 범위·단위는 [OnboardingRules]에서 읽는다. */
+@Composable
+private fun durationRangePlaceholder(): String {
+    val range = OnboardingRules.DURATION_MINUTES
+    return stringResource(R.string.settings_goal_duration_placeholder, range.first, range.last, OnboardingRules.DURATION_STEP_MINUTES)
+}
+
+/**
+ * 설정 운동 목표의 칸 하나짜리 카드. 칸 이름이 곧 카드 제목이라 `title`로 쓰고 오른쪽에 "필수/선택" 알약을 둔다.
+ * 칸은 값 바로 옆에 단위를 붙인 모양이다. [missing]이면 칸 아래에 [missingText]를 빨간 주의 문구로 보인다(칸 테두리는 평소 모양). [below]는 칸 아래(칩·주의 문구)다.
+ */
+@Composable
+private fun SettingsFieldCard(
+    @StringRes title: Int,
+    value: String,
+    onChange: (String) -> Unit,
+    placeholder: String,
+    @StringRes unit: Int,
+    tag: String,
+    filter: TextInputFilter,
+    missing: Boolean,
+    @StringRes missingText: Int,
+    required: Boolean = true,
+    placeholderAsValue: Boolean = false,
+    decimal: Boolean = false,
+    onFocusLost: () -> Unit = {},
+    below: @Composable () -> Unit = {},
+) {
+    val spacing = LearnRunTheme.spacing
+    LearnRunCard(
+        Modifier.fillMaxWidth(),
+        contentPadding = PaddingValues(horizontal = spacing.lg, vertical = spacing.section),
+        verticalArrangement = Arrangement.spacedBy(spacing.sm),
+    ) {
+        FieldHeader(title, required = required, style = LearnRunTheme.typography.title)
+        LearnRunTextField(
+            value = value,
+            onValueChange = onChange,
+            placeholder = placeholder,
+            suffix = stringResource(unit),
+            // 빈 칸은 실수라기보다 아직 안 넣은 상태라 칸은 빨간 테두리 없이 평소(초점이면 보라 테두리·링) 모양을 두고,
+            // 아래 주의 문구만 빨간색으로 보인다(2026-11-16 사용자 결정).
+            isError = false,
+            inputFilter = filter,
+            keyboardOptions = KeyboardOptions(keyboardType = if (decimal) KeyboardType.Decimal else KeyboardType.Number),
+            modifier =
+                Modifier
+                    .fillMaxWidth()
+                    .snapOnFocusLost(onFocusLost)
+                    .fieldName(stringResource(title))
+                    .testTag(tag),
+            minHeight = LearnRunTheme.sizes.touchTarget,
+            inlineSuffix = true,
+            placeholderAsValue = placeholderAsValue,
+        )
+        if (missing) MissingText(missingText)
+        below()
     }
 }
 
@@ -365,11 +593,12 @@ private fun OnboardingOptionalField(
 private fun FieldHeader(
     @StringRes title: Int,
     required: Boolean,
+    style: TextStyle = LearnRunTheme.typography.label,
 ) {
     Row(verticalAlignment = Alignment.CenterVertically) {
         Text(
             text = stringResource(title),
-            style = LearnRunTheme.typography.label,
+            style = style,
             color = LearnRunTheme.colors.textPrimary,
             modifier = Modifier.weight(1f),
         )
@@ -404,9 +633,13 @@ private fun Modifier.snapOnFocusLost(onFocusLost: () -> Unit): Modifier =
         }
     }
 
+/** 첫 위반 문구. [belongs]를 주면 그 위반이 이 자리(카드) 몫일 때만 보인다. 문구는 화면에 하나만 뜬다. */
 @Composable
-internal fun GoalError(state: GoalUiState) {
-    state.violations.firstOrNull()?.let {
+internal fun GoalError(
+    state: GoalUiState,
+    belongs: (GoalViolation) -> Boolean = { true },
+) {
+    state.violations.firstOrNull()?.takeIf(belongs)?.let {
         Text(
             text = stringResource(errorText(it, state)),
             color = LearnRunTheme.colors.cautionText,
@@ -478,16 +711,19 @@ private fun RecordTimeInput(
         filter = RECORD_MINUTES_FILTER,
         modifier = Modifier.fillMaxWidth(),
     )
-    // 예전에 초까지 저장한 목표 기록은 칸에 분만 보이므로 저장된 값을 그대로 한 줄 더 보여 준다.
-    val legacySeconds = state.recordSeconds.toIntOrNull()?.takeIf { it > 0 }
-    if (legacySeconds != null) {
-        Text(
-            text = stringResource(R.string.onboarding_goal_record_legacy, state.recordMinutes.toIntOrNull() ?: 0, legacySeconds),
-            style = LearnRunTheme.typography.caption,
-            color = LearnRunTheme.colors.textSecondary,
-            modifier = Modifier.testTag(GoalTestTags.RECORD_LEGACY),
-        )
-    }
+    LegacyRecordSeconds(state)
+}
+
+/** 예전에 초까지 저장한 목표 기록은 칸에 분만 보이므로 저장된 값을 그대로 한 줄 더 보여 준다. */
+@Composable
+private fun LegacyRecordSeconds(state: GoalUiState) {
+    val legacySeconds = state.recordSeconds.toIntOrNull()?.takeIf { it > 0 } ?: return
+    Text(
+        text = stringResource(R.string.onboarding_goal_record_legacy, state.recordMinutes.toIntOrNull() ?: 0, legacySeconds),
+        style = LearnRunTheme.typography.caption,
+        color = LearnRunTheme.colors.textSecondary,
+        modifier = Modifier.testTag(GoalTestTags.RECORD_LEGACY),
+    )
 }
 
 /**
@@ -633,6 +869,10 @@ private fun errorText(
 
 // 시간 고정에서는 목표 거리, 거리 고정에서는 고정 거리 칸이다. 목표 기록 위반은 goal.targetTimeMs다.
 private const val TARGET_DISTANCE_FIELD = "goal.distanceMeters"
+
+// 고정 시간 칸, 예전 기록 줄이기의 거리 칸 위반 필드.
+private const val DURATION_FIELD = "goal.durationMs"
+private const val RECORD_DISTANCE_FIELD = "targetDistanceMeters"
 
 /** 목표 기록 위반 문구. 1km당 상한보다 느리면 상한 안내, 아니면 세계 기록 안내다(FR-008, AS7). 설정 화면도 같이 쓴다. */
 @StringRes

@@ -10,7 +10,7 @@
 | `continuousRunAnswerMinutes` | 맞춤 질문(2026-11-16 삭제, 쓰지 않음) | 0·5·10·20·30 중 하나. "잘 모르겠어요"는 0이고 NEW에서만 가능(FR-002, research R2) |
 | `axis` | 목표 화면 | 필수. 기본값은 경험별 추천(FR-004). 프로필 목표 종류를 그대로 저장하고, 스테이지 축은 아래 §1.1 규칙으로 바꿔 쓴다(FR-009·027) |
 | `targetDistanceMeters` | 목표 화면(RECORD) | RECORD면 필수, 그 외 null. 프리셋 1000·3000·5000·10000·21097.5·42195 또는 1000~42000의 500 배수(FR-007) |
-| `goal` | 목표 화면 | 축별 표현은 research R4(001 계약 1.1.0의 선택 필드). DURATION `durationMs` 10~120분·5분 배수(FR-006). DISTANCE `distanceMeters`는 위 거리 규칙. RECORD는 `distanceMeters` 필수, `targetTimeMs`는 선택이며 있으면 그 거리의 세계 기록보다 느리고 목표 거리 km × 900초 이하(FR-008, 2026-11-06 변경). WEIGHT `targetWeightKg`(< `currentWeightKg`)와 `periodWeeks`(4~24)는 각각 선택(FR-010·012) |
+| `goal` | 목표 화면 | 축별 표현은 research R4(001 계약 1.1.0의 선택 필드). DURATION `durationMs` 10~240분·5분 배수(FR-006, 2026-11-16 120분에서 올림). DISTANCE `distanceMeters`는 위 거리 규칙. RECORD는 `distanceMeters` 필수, `targetTimeMs`는 선택이며 있으면 그 거리의 세계 기록보다 느리고 목표 거리 km × 900초 이하(FR-008, 2026-11-06 변경). WEIGHT `targetWeightKg`(< `currentWeightKg`)와 `periodWeeks`(4~24)는 각각 선택(FR-010·012) |
 | `currentWeightKg` | 체중 입력 | WEIGHT면 필수. 30.0~200.0, 소수 첫째 자리까지(FR-010). 002가 직접 patch하지 않고 011 `WeightRecordRepository.addManual`이 체중 기록과 함께 쓴다(§4) |
 | `weeklyFrequency` | 주간 빈도 | 1~7 정수(2026-11-03 변경), 기본값 NEW·PAST 2, CURRENT 3(FR-014·015) |
 | `notificationTime`, `notificationDays` | 012 알림 안내 | 002가 쓰지 않는다. 012 `NotificationSettingsRepository.save`가 켤 때 저장한다(FR-025·026, §4) |
@@ -39,11 +39,11 @@
 | 필드 | 타입 | 규칙 |
 | --- | --- | --- |
 | userId | Id | 소유자 |
-| lastSavedStep | `EXPERIENCE/RUN_ANSWER/GOAL/WEEKLY_FREQUENCY/REMINDER/COMPLETED`? | 마지막으로 저장을 마친 단계. 시작 전 null |
+| lastSavedStep | `EXPERIENCE/GOAL/WEEKLY_FREQUENCY/REMINDER/COMPLETED`? | 마지막으로 저장을 마친 단계. 시작 전 null. `RUN_ANSWER`는 2026-11-16 맞춤 질문 삭제로 없앴고, 그 단계까지 저장한 진행 상태는 `EXPERIENCE`로 바꾼다(Room·서버 V57) |
 | startedAt | Instant | 온보딩 첫 화면 진입 시각(SC-001) |
 | lastSavedAt | Instant? | 마지막 단계 저장 시각 |
 | completedAt | Instant? | `COMPLETED`일 때만 값이 있다 |
-| runAnswerChoice | `UNDER_5/FROM_5_TO_10/FROM_10_TO_20/FROM_20_TO_30/OVER_30/UNKNOWN`? | 맞춤 질문 선택지 원문. `UNKNOWN`은 experience=NEW일 때만 |
+| runAnswerChoice | (2026-11-16 삭제) | 맞춤 질문 선택지 원문이었다. Room·서버 열을 지웠고 계약에는 읽기용(deprecated, 항상 null)으로만 남는다 |
 | recommendedAxis, axisKeptDefault | Axis?, Boolean? | 목표 단계 저장 때 기록. 추천과 같은 축으로 저장하면 true(SC-003) |
 | recommendedWeeklyFrequency, weeklyFrequencyKeptDefault | Int?, Boolean? | 주간 빈도 단계 저장 때 기록(SC-003) |
 | reminderOutcome | `ENABLED/SKIPPED`? | 알림 단계 결과. 저장 실패·취소 후 완료는 SKIPPED |
@@ -51,13 +51,12 @@
 ### 상태 전이
 
 ```text
-null → EXPERIENCE → RUN_ANSWER → GOAL → WEEKLY_FREQUENCY → REMINDER → COMPLETED
+null → EXPERIENCE → GOAL → WEEKLY_FREQUENCY → REMINDER → COMPLETED
 ```
 
 - 각 전이는 해당 단계 값의 프로필 반영과 같은 Room 트랜잭션에서 일어나고 outbox를 하나 추가한다.
 - 뒤로 가서 앞 단계를 다시 저장해도 `lastSavedStep`은 줄이지 않는다. 바뀐 값만 프로필에 다시 쓴다.
 - 재진입 화면 = `lastSavedStep`의 다음 단계. `COMPLETED`면 온보딩을 다시 보여 주지 않는다(SC-006).
-- 경험을 다시 저장해 기존 맞춤 질문 답이 새 경험에서 허용되지 않으면(`UNKNOWN`은 NEW만) `runAnswerChoice`와 프로필 `continuousRunAnswerMinutes`를 함께 비운다. `lastSavedStep`은 줄이지 않고, 재진입 화면은 맞춤 질문이다.
 - `COMPLETED`로 가려면 프로필에 `experience`, 축, `weeklyFrequency`가 있고(2026-11-16 맞춤 질문 삭제로 `continuousRunAnswerMinutes` 조건 제외), RECORD면 `targetDistanceMeters`가 있어야 한다(FR-024, SC-002). 서버도 같은 조건을 검사한다. WEIGHT면 앱이 `currentWeightKg`도 확인한다(없으면 `ONBOARDING_INCOMPLETE(currentWeightKg)`, 서버는 검사하지 않음). `GOAL_AXIS_UNAVAILABLE`은 이전 호환용으로만 남긴다(2026-10-29).
 - `COMPLETED`는 되돌리지 않는다. 이후 변경은 설정 화면(§3)으로만 한다.
 

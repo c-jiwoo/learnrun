@@ -2,12 +2,15 @@
     <!-- 결과 화면(009 report_verdict_*)과 같은 판정 문구다(011 FR-034, DEC-011-10). -->
     <string name="record_verdict_passed">통과</string>
     <string name="record_verdict_failed">실패</string>
+    <string name="record_assessment_invalid">무효</string>
     <string name="record_verdict_pending">판정 중</string>
     <string name="record_verdict_line">판정 %1$s</string>
     <!-- 004 승급 반영 결과. 판정과 섞지 않는다. -->
     <string name="record_promotion_applied">승급함</string>
     <string name="record_promotion_not_applied">승급 안 함</string>
     <string name="record_promotion_not_applicable">승급 대상 아님</string>
+    <!-- 서버에 아직 반영되지 않은 기록. 결과 화면(009 report_not_uploaded)과 같은 문구다. -->
+    <string name="record_not_uploaded">업로드 전</string>
     <!-- 018 세 칸 러닝 리포트 칸 이름. 결과 화면(009 report_ai_section_*)과 같은 문구·순서다(018 FR-007). -->
     <string name="record_feedback_section_good">잘한 점</string>
     <string name="record_feedback_section_shortfall">아쉬운 점</string>
@@ -33,11 +36,8 @@
     <string name="album_cell_today">, 오늘</string>
     <string name="album_auto">자동 카드</string>
     <string name="album_day_title">%1$d월 %2$d일 %3$s</string>
-    <string name="album_day_sub">%1$skm</string>
-    <string name="album_day_sub_multi">%1$d번 달렸어요 · 합계 %2$skm</string>
     <string name="album_day_previous">이전 러닝</string>
     <string name="album_day_next">다음 러닝</string>
-    <string name="album_day_position">러닝 %1$d / %2$d</string>
     <string name="album_photo_open">사진 카드 크게 보기</string>
     <string name="album_auto_open">자동 카드 크게 보기</string>
     <string name="album_detail_go">상세</string>

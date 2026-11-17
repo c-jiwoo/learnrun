@@ -6,7 +6,7 @@
 
 ## Summary
 
-달리는 중 휴대폰이 받는 페이스·GAP·케이던스·일시정지·체크인과 워치 심박으로 피로·과강도 신호를 판정하고, 판정 결과에 맞춰 006 `VoiceGuidance`에 안내를 요청한다. 008은 006 `RunSessionReader.samples`(1Hz)를 구독해 5초 프레임으로 묶고, 휴대폰의 `core/domain` 순수 Kotlin 규칙 엔진이 5초마다 판정한다. 같은 엔진에 저장된 기록을 시간순으로 넣으면 달리는 중과 같은 결과가 나온다. 이 성질로 샘플 기록만으로 US1~US3을 검증하고, "워치만" 기록도 휴대폰으로 넘어온 뒤 같은 엔진으로 판정한다.
+달리는 중 휴대폰이 받는 페이스·GAP·케이던스·일시정지·체크인과 워치 심박으로 피로·과강도 신호를 판정하고, 판정 결과에 맞춰 006 `VoiceGuidance`에 안내를 요청한다. 008은 006 `RunSessionReader.samples`(1Hz)를 구독해 5초 프레임으로 묶고, 휴대폰의 `core/domain` 순수 Kotlin 규칙 엔진이 5초마다 판정한다. 같은 엔진에 저장된 기록을 시간순으로 넣으면 달리는 중과 같은 결과가 나온다. 이 성질로 샘플 기록만으로 US1~US3을 검증한다. 예전 "워치만"(`mode=WATCH`) 기록도 같은 엔진으로 재생해 판정한다("워치만" 방식은 2026-11-16 폐기, S15P31E104-622).
 
 신호는 001 `RunRecord.fatigueSignals`에 쓰고, 실제로 재생된 안내는 006이 `voiceLogs`에 남긴다. 신호 이벤트는 `SharedFlow<FatigueSignal>`로 공개해 006 정책이 구독한다. 러닝이 끝나면 009 `FinalizeRunResultUseCase`가 부르는 `FatigueFinalizer.finish(runId)`가 디커플링·드리프트·과강도 누적 시간과 "판정하지 않은 이유"를 계산해 001 1.1.0 `Tracking.fatigueEvaluation`에 쓰고, 009 피로 구간 섹션과 고칠 점에 넘긴다. 초안 값은 버전이 붙은 판정 기준 세트(`shared/rules/fatigue-rules.json`)로 관리하고 기록마다 버전을 남긴다. 서버에 새 API는 없다.
 
@@ -87,7 +87,7 @@ android/feature/fatigue/src/main/kotlin/com/learnrun/feature/fatigue/
 ├── FatigueSession.kt            # 006 RunSessionReader 구독, 5초 tick, VoiceGuidance 요청
 ├── FatigueSignalFeed.kt         # FatigueSignalSource 구현: events SharedFlow + observe StateFlow
 ├── FatigueContextLoader.kt      # 체크인·직전 체감·직전 통과·경험·생년
-├── FatigueFinalizerImpl.kt      # 009가 부르는 finish(runId): 닫기·확정·저장, "워치만" 재생
+├── FatigueFinalizerImpl.kt      # 009가 부르는 finish(runId): 닫기·확정·저장, 예전 `mode=WATCH` 기록 재생
 ├── HeartRateBackfillListener.kt # 013 심박 채움 뒤 심박 항목만 다시 계산
 └── di/FatigueModule.kt
 android/core/data/src/main/kotlin/com/learnrun/core/data/fatigue/

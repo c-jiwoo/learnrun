@@ -78,12 +78,12 @@ Debug UI 측정은 병목 조사에만 쓰고 위 성능 판정과 구분한다.
 | --- | --- | --- |
 | `DISTANCE_LINE` | 거리 축 첫 측정 2.0km, 도전 2.4·2.8·3.0km | `DISTANCE` 계열 하나, 첫 측정이 출발점 |
 | `RECORD_SPLIT` | 기록 줄이기 5km. 3km 측정(예상 5km 32:10), 5km 실측 31:20, 4km 미완주 | `RECORD_ACTUAL` 선은 31:20 한 점, 예상은 "예상"·측정 거리 3km 별도 점, 4km는 미완주(SC-010) |
-| `RECORD_CALCULATING` | 워치만 기록 줄이기 도전, report 없음, judgement PENDING | 값 자리 "계산 중", 판정 "판정 중", 선 연결 없음. report 반영 후 연결 |
+| `RECORD_CALCULATING` | 줄이기 도전, report 없음, judgement PENDING | 값 자리 "계산 중", 판정 "판정 중", 선 연결 없음. report 반영 후 연결 |
 | `DURATION_SPLIT` | 측정 sustained 10분(COMFORTABLE), 도전 10분 이동·5분 휴식·10분 이동 | 측정 지속 시간 10분, 별도 영역 도전 이동 시간 20분. 두 점 연결·"두 배" 표현 없음(SC-012) |
 | `CONFIG_SPLIT` | WALK_RUN 측정 10분, COMFORTABLE 재측정 12분, 사다리 교체 | 구성별 선 2개, 각 구성의 "최근 측정" 표시, 교체 이력(적용 주·시작 번호) 표시, XP·연속 기록 불변 |
 | `SINGLE_POINT` | 유효 첫 측정 1개 | 한 점 + 기록 부족 안내. 재측정 요구·알림 생성 0건 |
 | `MISSING_INFO` | 측정 configuration 또는 sustainedMs 결측 | 목록·상세에는 남고 비교 선에서 제외, 정보 부족 안내 |
-| `INVALID_REASSESS` | 무효 재측정 | 목록에 무효 이유, 비교 기준 불변 |
+| `INVALID_REASSESS` | 무효 재측정 | 목록에 "무효" 배지(이유는 상세), 비교 기준 불변 |
 | `KEEP_LADDER` | 유효 재측정 후 KEEP | 이전 점 유지, 새 측정 "최근 측정" |
 | `LOWER_STAGE_KEEP` | current 6에서 스테이지 5 기록 유지 완료 | 성장 점 없음, 승급·도전 결과로 표시 안 함 |
 | `LATE_OLD_LADDER` | 교체 뒤 이전 사다리 도전 판정 도착 | 이전 기록 판정만 갱신, 새 사다리 스테이지·목표 불변 |
@@ -134,7 +134,7 @@ Debug UI 측정은 병목 조사에만 쓰고 위 성능 판정과 구분한다.
 | `KCAL_MISSING` | 위 + caloriesKcal=null run 1개 | 830kcal + 제외 1개 표시 |
 | `WEIGHT_MIXED` | 직접 입력 3개, HC 2개(다른 날) | 일별 대표 선 하나, 점마다 출처 |
 | `WEIGHT_SAME_DAY` | 10-22 08:00 직접 70.5kg, 10-22 21:00 HC 70.1kg | 대표 70.5kg(직접), 원본 2개 보존. 프로필 현재 체중 70.5kg |
-| `WEIGHT_TOO_FAST` | 지난주 마지막 72.0kg, 이번 주 마지막 70.5kg | 안내 1회. 같은 주 재진입 시 다시 안 뜸 |
+| `WEIGHT_TOO_FAST` | 지난주 마지막 72.0kg, 이번 주 마지막 70.5kg | 감량 속도 안내 없음(FR-026 2026-11-16 삭제, S15P31E104-622). 체중 추이만 보임 |
 | `WEIGHT_INSUFFICIENT` | 지난주 체중 없음 | "비교할 기록이 부족해요", 경고 없음 |
 | `WEIGHT_EMPTY` | 체중 없음 | 입력·워치 연결 안내만 |
 | `WEIGHT_TOGGLE` | 축 DISTANCE·DURATION·RECORD 각각, 체중 기록 있음·없음 | 주간 칼로리 표시, 체중 영역 기본 접힘. 펼치면 축과 무관하게 기록 추이 또는 입력 안내 표시 |
@@ -153,7 +153,7 @@ Debug UI 측정은 병목 조사에만 쓰고 위 성능 판정과 구분한다.
 | `TR_BEFORE_CONSENT` | 동의 전에 시작한 run이 동의 후 도착 | 생성 0건 |
 | `TR_FIELDS` | 생성된 기록 | userId·runId·원본 사다리 식별자·닉네임·좌표·연락처·사진·원본 러닝 날짜/시각 열·키 없음(SC-006). FR-039 관리 시각은 보존. 학습 파이프라인 role로 `training_link` 조회·`training` 쓰기 불가 |
 | `TR_RESEND_SUPPLEMENT` | 같은 run 재전송, 이후 심박·체감 강도·판정 보충 | 기록 1개, `supplementedAt` 영역별 갱신, 없는 값은 null(SC-011) |
-| `TR_NEXT_LINK` | 도전 추천에 "알겠어요", 다음 run은 낮은 스테이지 유지 | 이전 기록 recommendation과 nextRun(kind·selectedStage) 따로 저장 |
+| `TR_NEXT_LINK` | 도전 추천(응답 없음. 2026-11-09 전 기록은 "알겠어요"), 다음 run은 낮은 스테이지 유지 | 이전 기록 recommendation과 nextRun(kind·selectedStage) 따로 저장 |
 | `TR_NEXT_ORDER` | run B(10-20)가 run A(10-21)보다 늦게 도착 | nextRun은 시작 시각순(B→A) |
 | `TR_WITHDRAW` | 기록 3개 후 철회 서버 반영 | 이후 생성·보충 0건, 24시간 안(purge job 실행 후) 기록·링크 0건(SC-007) |
 | `TR_WITHDRAW_LATE` | 철회 뒤 예전 run 재전송·보충 도착 | 생성·복원 0건(SC-011) |
@@ -200,7 +200,7 @@ spec의 "검토용 확인 사례" 표 각 행은 위 시나리오로 검증한�
 | 지난주 워치 기록 7일 이내/경과 | `SUNDAY_WATCH_LATE` 변형: 원래 소속 주 유지, 연속 기록은 012 값 조회 |
 | N=3, 004 완료 4, 알림 켜짐 | `WEEK_4_OF_3`: 011·012 같은 4/3 |
 | 워치 전송 후 휴대폰 스테이지 변경 | `PAST_LOWER_STAGE` 변형: 013이 보존한 시작 조건 그대로 표시 |
-| 추천 "알겠어요" 후 낮은 스테이지 유지 | `TR_NEXT_LINK` |
+| 추천(응답 없음) 후 낮은 스테이지 유지 | `TR_NEXT_LINK` |
 
 ## 사용성 지표
 

@@ -26,7 +26,7 @@
 
 - 데이터 초기화(`AccountResetService.USER_TABLES`)에 넣지 않는다.
 - 사진 주소는 `UserView`(`ProfileView.user`)에 `avatarUrl: string|null`(`/api/v1/me/avatar?v={etag}`)로 붙인다. 본인만 본다.
-- ~~친구 항목에 `avatarUrl`~~: 보류(친구 기능 제거, 팀 결정 2026-11-13).
+- ~~친구 항목에 `avatarUrl`~~: 폐기(친구 기능 제거, 014 폐기 S15P31E104-550, 2026-11-13).
 - 사진을 바꾸거나 지우면 `user_profiles.revision`을 올리고 change log에 PROFILE을 남긴다. 계정 행이 지워지면 cascade로 지운다.
 
 ### V53 체중 진입 지점 (US5)
@@ -45,7 +45,7 @@
 
 ### Room
 
-- 28 → 29: `users`에 `avatar_url text`(nullable) 추가. AutoMigration(27 → 28은 dev의 친구 표 삭제). ~~친구 캐시 표(`friends`, `friend_requests`)에 `avatar_url text` 추가~~: 보류(친구 기능 제거, 2026-11-13).
+- 28 → 29: `users`에 `avatar_url text`(nullable) 추가. AutoMigration(27 → 28은 dev의 친구 표 삭제). ~~친구 캐시 표(`friends`, `friend_requests`)에 `avatar_url text` 추가~~: 폐기(친구 기능 제거, 014 폐기 S15P31E104-550, 2026-11-13).
 - `weather_cache`는 이미 `fetchedAt`이 있어 바꾸지 않는다.
 
 ### 도메인 모델
@@ -58,8 +58,8 @@
 | `RunSessionSnapshot` | `stoppedForMs: Long` (첫 측정 남은 초 표시용). `movingMs`는 멈춤 동안 늘지 않는다 |
 | `ProfileBodyForm` | `weightKg: String` 추가(저장은 011 체중 기록) |
 | `User` | `avatarUrl: String?`(본인 사진 주소) |
-| ~~`Friend`·`FriendRequestItem`~~ | ~~`avatarUrl: String?`~~ 보류(친구 기능 제거, 2026-11-13) |
-| ~~`AddFriendState`~~ | ~~`alreadySent: Boolean`~~ 보류(친구 기능 제거, 2026-11-13) |
+| ~~`Friend`·`FriendRequestItem`~~ | ~~`avatarUrl: String?`~~ 폐기(친구 기능 제거, 014 폐기 S15P31E104-550, 2026-11-13) |
+| ~~`AddFriendState`~~ | ~~`alreadySent: Boolean`~~ 폐기(친구 기능 제거, 014 폐기 S15P31E104-550, 2026-11-13) |
 
 ### 입력 필터 (`core/domain` `InputFilters`)
 

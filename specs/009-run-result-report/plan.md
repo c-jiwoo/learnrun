@@ -8,7 +8,7 @@
 
 러닝이 끝나면 휴대폰이 바로 결과를 계산한다. `core/domain/report`의 순수 Kotlin 판정 엔진이 GAP 반영 1분 페이스로 범위 안 시간 비율, 1km GAP 구간 페이스 변동계수, 통과, 목표 거리 실측 기록, MET 칼로리, 다음에 고칠 점 하나, 다음 러닝 추천을 만들어 001 `report` 영역에 한 번 쓴다. 004는 이 값을 읽어 판정·승급하고, 결과 화면은 004의 판정 상태와 함께 Room을 관찰해 그린다. 서버는 다시 계산하지 않고 값의 일관성만 검사한다.
 
-고도는 GPS 고도 대신 우리 서버가 들고 있는 수치표고모델(DEM)에서 조회한다. 종료 직후 한 번 1.5초 안에 조회해 006 `GapCalculator`로 1km `gapSplits`를 확정하고(이 use case가 유일한 최종 writer), 실패하면 006이 기기 고도로 쓴 값을 그대로 둔다. DEM 조회 API와 앱 연동은 이번에 만들고 로컬 서버·Testcontainers로 검증하며, 실제 DEM 데이터 적재와 배포는 개발 서버(learn-run.run)에서 한다(tasks Phase 9 T089, 2026-11-03에 새 EC2를 기다리지 않기로 정함). 경로 지도는 `RouteMapRenderer` 뒤의 카카오맵 SDK 위에 그리고, 카카오맵 플래그(`learnrun.kakaoMapEnabled`, 기본 off)가 꺼져 있거나 앱 키가 없거나 SDK를 못 쓰는 환경(테스트·에뮬레이터·키 미설정)에서는 지도 배경 없는 `RouteCanvas`로 그린다. 001이 카카오맵 사용을 정하기 전까지 release 빌드는 플래그를 켜지 않는다. 지표 그래프는 011이 만든 `LineChart` 기본형을 확장해 같은 시간축을 공유하는 `SyncedMetricCharts`로 그린다. 기록 카드는 Compose 화면을 Bitmap으로 떠서 Android 공유 시트로 보낸다. 피로(008)·AI 피드백(010) 섹션은 고정 자리에 각 스펙이 넘긴 모델을 그린다. 짧은 기록은 006 종료 처리에서 서버 전송을 보류하고, "보관"·응답 없이 이탈·다음 앱 실행 때 보내며 "버리기"면 로컬에서만 지운다. "워치만" 짧은 기록은 013이 정하기 전까지 보류 없이 저장 여부만 묻고 "버리기"를 골라도 판정 없이 보관한다([research.md](research.md) 15절).
+고도는 GPS 고도 대신 우리 서버가 들고 있는 수치표고모델(DEM)에서 조회한다. 종료 직후 한 번 1.5초 안에 조회해 006 `GapCalculator`로 1km `gapSplits`를 확정하고(이 use case가 유일한 최종 writer), 실패하면 006이 기기 고도로 쓴 값을 그대로 둔다. DEM 조회 API와 앱 연동은 이번에 만들고 로컬 서버·Testcontainers로 검증하며, 실제 DEM 데이터 적재와 배포는 개발 서버(learn-run.run)에서 한다(tasks Phase 9 T089, 2026-11-03에 새 EC2를 기다리지 않기로 정함). 경로 지도는 `RouteMapRenderer` 뒤의 카카오맵 SDK 위에 그리고, 카카오맵 플래그(`learnrun.kakaoMapEnabled`, 기본 off)가 꺼져 있거나 앱 키가 없거나 SDK를 못 쓰는 환경(테스트·에뮬레이터·키 미설정)에서는 지도 배경 없는 `RouteCanvas`로 그린다. 001이 카카오맵 사용을 정하기 전까지 release 빌드는 플래그를 켜지 않는다. 지표 그래프는 011이 만든 `LineChart` 기본형을 확장해 같은 시간축을 공유하는 `SyncedMetricCharts`로 그린다(2026-11-16 별도 지표 그래프 화면과 진입은 폐기했다. 카드 안 그래프는 spec FR-041·FR-049를 따른다). 기록 카드는 Compose 화면을 Bitmap으로 떠서 Android 공유 시트로 보낸다. 피로(008)·AI 피드백(010) 섹션은 고정 자리에 각 스펙이 넘긴 모델을 그린다. 짧은 기록은 006 종료 처리에서 서버 전송을 보류하고, "보관"·응답 없이 이탈·다음 앱 실행 때 보내며 "버리기"면 로컬에서만 지운다. 이동 3분 미만 러닝은 묻지 않고 006 종료 저장 직후 지우고, 저장 여부는 이동 3분 이상·0.5km 미만 기록에만 묻는다(spec FR-006). "워치만" 짧은 기록 예외는 "워치만" 방식과 함께 2026-11-16 없앴다(S15P31E104-622).
 
 ## 2026-11-09 늘리기 거리·실패 이유 변경
 
@@ -26,13 +26,13 @@
 
 **Storage**: 001 `RunRecord`의 report 영역(`inRangeTimeRatio`, `passed`, `perceivedExertion`, `recommendation`과 001 계약 1.1.0의 `splitPaceCv`·`improvement`·`gapSource`·`elevationProfile`), `CalorieEstimate`, `TargetDistanceMeasurement`, tracking의 확정 `gapSplits`. 기기에만 두는 보조값(`ReportDetail`)과 기록 카드, 짧은 기록 전송 보류(`run_upload_holds`)는 Room에 둔다([data-model.md](data-model.md)).
 
-**Testing**: JUnit5 단위 테스트(판정·변동계수·실측 기록·칼로리·고칠 점·추천·종료 GAP 확정), 손계산 표본 10개 golden 테스트(SC-002), Compose UI test(섹션 순서·구간 페이스 고르기·"측정 안 됨"·"판정 중"), Macrobenchmark(종료 직후·"워치만" 수신 직후 결과 표시 3초, 2시간 그래프 드래그 프레임), 서버 OpenAPI 계약 테스트(DEM 조회, Testcontainers PostgreSQL + 샘플 GeoTIFF 타일), 짧은 기록 전송 보류 테스트(001 sync·006 종료 연동). 실서버 DEM 확인은 개발 서버(learn-run.run)에서 한다(tasks Phase 9 T089).
+**Testing**: JUnit5 단위 테스트(판정·변동계수·실측 기록·칼로리·고칠 점·추천·종료 GAP 확정), 손계산 표본 10개 golden 테스트(SC-002), Compose UI test(섹션 순서·구간 페이스 고르기·"측정 안 됨"·"판정 중"), Macrobenchmark(종료 직후 결과 표시 3초. "워치만" 수신 직후 측정과 2시간 그래프 드래그 프레임은 2026-11-16 "워치만" 방식·별도 지표 그래프 폐기로 뺐다), 서버 OpenAPI 계약 테스트(DEM 조회, Testcontainers PostgreSQL + 샘플 GeoTIFF 타일), 짧은 기록 전송 보류 테스트(001 sync·006 종료 연동). 실서버 DEM 확인은 개발 서버(learn-run.run)에서 한다(tasks Phase 9 T089).
 
-**Target Platform**: Android phone(001). "워치만" 기록은 휴대폰으로 넘어온 뒤 같은 엔진으로 계산한다. 서버 Linux/JDK 21.
+**Target Platform**: Android phone(001). 서버 Linux/JDK 21. ("워치만" 기록을 넘어온 뒤 계산하던 경로는 2026-11-16 "워치만" 방식과 함께 없앴다, S15P31E104-622.)
 
 **Project Type**: 001 monorepo의 `core/domain/report` + `feature/report` + 서버 `elevation` 패키지.
 
-**Performance Goals**: 종료 → 통과 여부·비율·요약 표시 3초 이내("워치만"은 휴대폰 수신 완료부터, SC-001, DEM 조회 1.5초 포함). 2시간 기록 그래프에서 커서 드래그 중 프레임 드롭 없이 60fps(SC-006). 카드 공유까지 3번 탭 이하(SC-008). 서버 DEM 조회는 캐시에 없는 블록도 1.5초 안에 끝나도록 타일 전체가 아니라 필요한 내부 블록만 읽는다(블록 1개 첫 읽기 약 0.15초, [research.md](research.md) 6절).
+**Performance Goals**: 종료 → 통과 여부·비율·요약 표시 3초 이내(SC-001, DEM 조회 1.5초 포함). 2시간 기록 그래프 커서 드래그 60fps(SC-006)는 별도 지표 그래프와 함께 2026-11-16 폐기했다. 카드 공유까지 3번 탭 이하(SC-008). 서버 DEM 조회는 캐시에 없는 블록도 1.5초 안에 끝나도록 타일 전체가 아니라 필요한 내부 블록만 읽는다(블록 1개 첫 읽기 약 0.15초, [research.md](research.md) 6절).
 
 **Constraints**: 오프라인에서도 결과 표시(DEM만 생략), 점수·별 없음, 확정 값은 재열람 때 다시 계산하지 않음, 카드에 위치·경로·이름 없음. 경로 좌표와 고도 조회 좌표는 외부 업체에 보내지 않는다(001 research 9절). 카카오맵은 경로 좌표를 SDK 안에서만 그리지만 지도 타일 요청에 화면에 보이는 영역이 실려 카카오로 간다. 이것이 001 원칙에 맞는지는 확인 필요(001 담당 결정)이고, 그 전까지는 기본값이 off인 `learnrun.kakaoMapEnabled`를 직접 켠 로컬 빌드에서만 카카오맵을 쓴다. 키가 있어도 플래그가 꺼져 있으면 `RouteCanvas`를 쓰고, release 빌드는 결정 전까지 플래그를 켜지 않는다([research.md](research.md) 5절). 카카오맵 SDK는 `armeabi-v7a`·`arm64-v8a`만 지원해 x86_64 에뮬레이터·JVM 테스트는 `RouteCanvas`로 돈다. 실제 DEM 데이터 적재와 서버 배포(T089, 개발 서버) 전에는 앱이 DEM 실패 경로(`gapSource=DEVICE`)로 동작한다.
 
@@ -105,7 +105,7 @@ android/feature/report/src/main/kotlin/com/learnrun/feature/report/
 ├── FinalizeRunResultUseCase.kt      # 종료 처리 순서: DEM → gapSplits 확정(006 GapCalculator) → 008 FatigueFinalizer.finish → 판정 → 저장
 ├── ResultScreen.kt / ResultViewModel.kt
 ├── sections/                        # 섹션 자리 렌더러(Fatigue·AiFeedback·Xp)
-├── charts/MetricDetailScreen.kt
+├── charts/MetricDetailScreen.kt     # 별도 지표 그래프 화면(2026-11-16 spec에서 폐기)
 ├── card/RecordCardScreen.kt / CardRenderer.kt / ShareLauncher.kt
 ├── navigation/ReportNavigation.kt   # FR-037
 └── di/ReportModule.kt

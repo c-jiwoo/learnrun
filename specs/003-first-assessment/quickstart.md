@@ -33,8 +33,8 @@ golden fixture는 같은 seed·clock이면 같은 run을 만든다. 같은 run�
 
 | # | 대상 | 입력 | 기대 결과 |
 | --- | --- | --- | --- |
-| 1-1 | AS1, FR-001·002 | NEW·DURATION 목표 없음 / CURRENT·DISTANCE 5km로 005 측정 모드 진입 | 둘 다 안내 카드 "편한 속도로 쉬지 않고 달려요", NEW는 목표 도달 조건 없이 90분, CURRENT는 5km 도달 또는 90분. 둘 다 "첫 측정을 해야 스테이지가 만들어져요" |
-| 1-2 | FR-007 | 기본 러닝 방식이 워치만인 계정 | 워치만 잠김, 휴대폰만·휴대폰+워치로만 시작. 체크인 없음. run `kind=ASSESSMENT`, `checkIn=null` |
+| 1-1 | AS1, FR-001·002 | NEW·DURATION 목표 없음 / CURRENT·DISTANCE 5km로 005 측정 모드 진입 | 둘 다 안내 카드 제목 "측정은 이럴 때 끝나요", NEW는 목표 도달 조건 없이 90분, CURRENT는 5km 도달 또는 90분. 둘 다 "실력 측정을 해야 스테이지가 만들어져요" |
+| 1-2 | FR-007 | 측정 모드 진입(이전에 저장한 기본 러닝 방식이 워치만인 계정 포함) | 러닝 방식은 휴대폰만·휴대폰+워치 둘만 보이고 워치만 선택지·잠금 문구가 없다(2026-11-16 워치만 폐기). 체크인 없음. run `kind=ASSESSMENT`, `checkIn=null` |
 | 1-3 | AS2, FR-003 | 출발 | `assessment.start` cue 한 번 |
 | 1-4 | AS3·AS6, FR-002 | NEW 계획, DISTANCE 1km 목표를 6분에 도달 | `segments` 빈 목록·구간 cue 없음, 목표에 닿아도 이동 10분 전이라 끝나지 않고 이동 10분이 지나면 `GOAL`로 끝남 |
 | 1-5 | AS4, FR-004 | `AssessmentEndPolicy`에 진행 상태 주입 | HUD에 경과·거리·페이스·남은 값(목표까지 남은 거리나 시간, 목표 없으면 안전 상한까지 남은 시간) |
