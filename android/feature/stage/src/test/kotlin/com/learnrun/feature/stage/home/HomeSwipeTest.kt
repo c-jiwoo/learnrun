@@ -30,6 +30,17 @@ class HomeSwipeTest {
     }
 
     @Test
+    fun `하늘 지형은 다음 단계 하늘이 절반 넘게 겹치면 그 단계로 본다`() {
+        // 27단계(하늘)에서 28단계(우주)로 끄는 중: 절반 전까지는 하늘, 절반부터 우주 하늘 글자색을 쓴다.
+        assertEquals(27, browseSkyStage(position = 27.4f, upper = 30))
+        assertEquals(28, browseSkyStage(position = 27.5f, upper = 30))
+        assertEquals(28, browseSkyStage(position = 28f, upper = 30))
+        // 끝 단계 밖으로 넘친 위치는 끝 단계 하늘이다.
+        assertEquals(1, browseSkyStage(position = 0.6f, upper = 30))
+        assertEquals(30, browseSkyStage(position = 30.4f, upper = 30))
+    }
+
+    @Test
     fun `범위를 넘친 만큼은 저항 비율로만 따라온다`() {
         assertEquals(7.5f, rubberStage(raw = 7.5f, upper = 30, resistance = 0.3f))
         assertEquals(0.7f, rubberStage(raw = 0f, upper = 30, resistance = 0.3f), 1e-6f)
