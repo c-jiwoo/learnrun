@@ -38,6 +38,7 @@ import com.learnrun.core.domain.records.GrowthJourneyBest
 import com.learnrun.core.domain.records.GrowthMetric
 import com.learnrun.core.domain.records.GrowthMonthlyBody
 import com.learnrun.core.domain.records.GrowthSeries
+import com.learnrun.core.domain.records.GrowthStartGoal
 import com.learnrun.core.domain.records.GrowthValueState
 import com.learnrun.core.domain.records.GrowthView
 import com.learnrun.core.domain.records.SeriesKey
@@ -417,6 +418,66 @@ class GrowthScreenTest {
         compose.onNodeWithTag("growth_compare").assertExists()
     }
 
+    // ---- 버티기 여정: 다른 여정과 같은 모양 ----
+
+    @Test
+    fun `hold journey on fixed time shows continuous time as time change and draws the curve`() {
+        show(holdView(Axis.DURATION, GrowthMetric.CONTINUOUS_TIME, listOf(580_000.0, 640_000.0, 860_000.0)))
+        textIn("growth_compare", "시간 변화").assertExists()
+        textIn("growth_compare", "거리 변화").assertDoesNotExist()
+        textIn("growth_compare_first", "9:40").assertExists()
+        textIn("growth_compare_latest", "14:20").assertExists()
+        // 이어 달린 시간은 길수록 좋다. 늘어난 만큼 "+"다.
+        textIn("growth_compare", "+4:40").assertExists()
+        compose.onNodeWithTag("growth_chart").assertExists()
+        compose.onNodeWithTag("growth_chart_preview").assertDoesNotExist()
+        compose.onNodeWithText("버티기", substring = true).assertDoesNotExist()
+        compose.onNodeWithText("쉬지 않고", substring = true).assertDoesNotExist()
+    }
+
+    @Test
+    fun `hold journey on fixed distance shows continuous distance as distance change`() {
+        show(holdView(Axis.RECORD, GrowthMetric.CONTINUOUS_DISTANCE, listOf(1_220.0, 1_280.0, 1_600.0)))
+        textIn("growth_compare", "거리 변화").assertExists()
+        textIn("growth_compare", "시간 변화").assertDoesNotExist()
+        textIn("growth_compare_first", "1.22").assertExists()
+        textIn("growth_compare_latest", "1.6").assertExists()
+        textIn("growth_compare", "+0.38km").assertExists()
+        compose.onNodeWithTag("growth_chart").assertExists()
+        compose.onNodeWithText("첫 완주를 기다리고 있어요").assertDoesNotExist()
+    }
+
+    @Test
+    fun `hold journey without values waits for the first challenge with the stage 1 goal`() {
+        val view = holdView(Axis.DURATION, GrowthMetric.CONTINUOUS_TIME, emptyList())
+        show(view.copy(startGoal = GrowthStartGoal(1, Goal(Axis.DURATION, durationMs = 540_000))))
+        textIn("growth_compare", "시간 변화").assertExists()
+        textIn("growth_first_goal", "9:00").assertExists()
+        textIn("growth_chart_preview", "첫 기록 도전을 기다리고 있어요").assertExists()
+    }
+
+    @Test
+    fun `ended hold journey shows its goal and longest continuous value in past goals`() {
+        val hold =
+            GrowthJourney(
+                DURATION_JOURNEY,
+                JourneyKind.HOLD,
+                Axis.DURATION,
+                Goal(Axis.DURATION, durationMs = FIXED_30),
+                instant(8, 23),
+                instant(9, 20),
+            )
+        val current = GrowthSamples.journeys.getValue(GrowthSamples.currentJourney)
+        show(
+            GrowthSamples.duration().copy(
+                journeys = listOf(current, hold).associateBy { it.id },
+                journeyBests = mapOf(DURATION_JOURNEY to GrowthJourneyBest(GrowthMetric.CONTINUOUS_TIME, 1_690_000.0)),
+            ),
+        )
+        textIn("growth_history_row_0", "30분 목표").assertExists()
+        textIn("growth_history_row_0", "28:10").assertExists()
+    }
+
     // ---- 지난 목표 ----
 
     @Test
@@ -535,6 +596,31 @@ class GrowthScreenTest {
     private fun SemanticsNodeInteraction.plotBounds(): Rect = fetchSemanticsNode().config[ChartSemantics.PlotBounds]
 
     /** 시간 고정 30분 기록 10개. 10월 1일부터 하루씩, 3.0km부터 0.1km씩 는다. */
+    /** 지금 여정이 버티기인 성장세. 점은 쉬지 않고 이어 달린 값만 있다. */
+    private fun holdView(
+        axis: Axis,
+        metric: GrowthMetric,
+        values: List<Double>,
+    ): GrowthView {
+        val key = SeriesKey(axis, metric, null, null)
+        val points =
+            values.mapIndexed { index, value ->
+                GrowthSamples.point(key, index, LocalDate.of(2026, 10, 1 + index * 7), value)
+            }
+        val goal = if (axis == Axis.DURATION) Goal(axis, durationMs = FIXED_30) else Goal(Axis.DISTANCE, distanceMeters = 5_000.0)
+        val journeyAxis = if (axis == Axis.DURATION) Axis.DURATION else Axis.DISTANCE
+        val journey = GrowthJourney(GrowthSamples.currentJourney, JourneyKind.HOLD, journeyAxis, goal, instant(9, 20), null)
+        return GrowthView(
+            axis = axis,
+            targetDistanceMeters = if (axis == Axis.RECORD) 5_000.0 else null,
+            availableAxes = listOf(axis),
+            availableTargetDistancesMeters = emptyList(),
+            series = if (points.isEmpty()) emptyList() else listOf(GrowthSeries(key, points, true)),
+            ladderHistory = emptyList(),
+            journeys = mapOf(journey.id to journey),
+        )
+    }
+
     private fun tenPoints(): GrowthView {
         val key = SeriesKey(Axis.DURATION, GrowthMetric.FIXED_TIME_DISTANCE, null, null, FIXED_30)
         val points =

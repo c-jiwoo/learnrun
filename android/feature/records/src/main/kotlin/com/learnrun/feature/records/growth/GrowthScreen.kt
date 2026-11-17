@@ -30,6 +30,7 @@ import com.learnrun.core.designsystem.component.LearnRunTopBarDefaults
 import com.learnrun.core.designsystem.component.LocalNavIslandInset
 import com.learnrun.core.designsystem.theme.LearnRunTheme
 import com.learnrun.core.domain.model.Id
+import com.learnrun.core.domain.model.stage.JourneyKind
 import com.learnrun.core.domain.records.GrowthView
 import com.learnrun.feature.records.R
 import com.learnrun.feature.records.list.RecordsMessage
@@ -184,7 +185,7 @@ private fun GrowthPastContent(
         }
 
         else -> {
-            val track = growthTrack(view, past.axis)
+            val track = growthTrack(view, past.axis, past.journey.kind == JourneyKind.HOLD)
             GrowthCompareCard(track, null)
             if (track.values.isNotEmpty()) GrowthChartCard(track, null)
         }

@@ -24,7 +24,7 @@ import com.learnrun.core.designsystem.component.LearnRunCard
 import com.learnrun.core.designsystem.component.LearnRunStatusPill
 import com.learnrun.core.designsystem.component.LearnRunStatusPillTone
 import com.learnrun.core.designsystem.theme.LearnRunTheme
-import com.learnrun.core.domain.model.Axis
+import com.learnrun.core.domain.records.GrowthMetric
 import com.learnrun.core.domain.records.GrowthPoint
 import com.learnrun.core.domain.records.GrowthStartGoal
 import com.learnrun.feature.records.R
@@ -63,37 +63,37 @@ internal fun GrowthCompareCard(
 ) {
     val values = track.values
     LearnRunCard(Modifier.fillMaxWidth().testTag("growth_compare"), verticalArrangement = growthCardArrangement()) {
-        GrowthCardHeader(stringResource(compareTitle(track.axis)))
+        GrowthCardHeader(stringResource(compareTitle(track.metric)))
         when {
-            values.isNotEmpty() -> CompareValues(track.axis, values.first(), values.last())
-            startGoal != null -> FirstGoal(track.axis, startGoal)
+            values.isNotEmpty() -> CompareValues(track.metric, values.first(), values.last())
+            startGoal != null -> FirstGoal(track.metric, startGoal)
             else -> GrowthNote(stringResource(R.string.growth_past_empty))
         }
     }
 }
 
-private fun compareTitle(axis: Axis): Int =
-    if (axis.isTimeValue()) R.string.growth_compare_title_time else R.string.growth_compare_title_distance
+private fun compareTitle(metric: GrowthMetric): Int =
+    if (metric.isTime) R.string.growth_compare_title_time else R.string.growth_compare_title_distance
 
 @Composable
 private fun CompareValues(
-    axis: Axis,
+    metric: GrowthMetric,
     first: GrowthPoint,
     last: GrowthPoint,
 ) {
     val colors = LearnRunTheme.colors
     val typography = LearnRunTheme.typography
     if (first == last) {
-        PointValue(axis, first.value!!, typography.numberLarge, typography.numberStat, colors.primaryText)
+        PointValue(metric, first.value!!, typography.numberLarge, typography.numberStat, colors.primaryText)
         FirstRecordPill()
         GrowthNote(stringResource(R.string.growth_compare_single))
         return
     }
-    val (text, tone) = deltaText(axis, first.value!!, last.value!!)
+    val (text, tone) = deltaText(metric, first.value!!, last.value!!)
     CompareLayout(
         first = {
             PointValue(
-                axis,
+                metric,
                 first.value!!,
                 typography.numberTitle,
                 typography.numberSmall,
@@ -111,7 +111,7 @@ private fun CompareValues(
         },
         latest = {
             PointValue(
-                axis,
+                metric,
                 last.value!!,
                 typography.numberLarge,
                 typography.numberStat,
@@ -170,7 +170,7 @@ private fun FirstRecordPill() {
 /** 값과 단위. 거리는 "4.48" 뒤에 작은 "km"를, 완주 기록은 "33:12"만 둔다. */
 @Composable
 private fun PointValue(
-    axis: Axis,
+    metric: GrowthMetric,
     value: Double,
     numberStyle: TextStyle,
     unitStyle: TextStyle,
@@ -178,7 +178,7 @@ private fun PointValue(
     modifier: Modifier = Modifier,
 ) {
     Row(modifier) {
-        if (axis.isTimeValue()) {
+        if (metric.isTime) {
             Text(durationText(value.roundToLong()), style = numberStyle, color = color)
         } else {
             Text(kmNumber(value), Modifier.alignByBaseline(), style = numberStyle, color = color)
@@ -187,35 +187,39 @@ private fun PointValue(
     }
 }
 
-/** 차이 알약. 시간 고정 "+0.86km"/"−0.12km", 거리 고정 "−5:28"/"+0:40". 좋아졌으면 초록, 아니면 회색이다. */
+/**
+ * 차이 알약. 거리 "+0.86km"/"−0.12km", 완주 기록 "−5:28"/"+0:40", 이어 달린 시간 "+4:40"/"−0:30".
+ * 부호는 값이 늘었는지 줄었는지, 색은 좋아졌으면 초록, 아니면 회색이다.
+ */
 @Composable
 private fun deltaText(
-    axis: Axis,
+    metric: GrowthMetric,
     first: Double,
     last: Double,
 ): Pair<String, LearnRunStatusPillTone> {
-    val diff = improvement(axis, first, last)
-    if (axis.isTimeValue()) {
-        val seconds = (abs(diff) / MS_PER_SECOND).roundToLong()
+    val tone = if (improvement(metric, first, last) > 0) LearnRunStatusPillTone.GREEN else LearnRunStatusPillTone.GRAY
+    val change = last - first
+    if (metric.isTime) {
+        val seconds = (abs(change) / MS_PER_SECOND).roundToLong()
         val span = minuteSecondText(seconds)
         return when {
             seconds == 0L -> span to LearnRunStatusPillTone.GRAY
-            diff > 0 -> stringResource(R.string.growth_compare_delta_faster, span) to LearnRunStatusPillTone.GREEN
-            else -> stringResource(R.string.growth_compare_delta_slower, span) to LearnRunStatusPillTone.GRAY
+            change < 0 -> stringResource(R.string.growth_compare_delta_faster, span) to tone
+            else -> stringResource(R.string.growth_compare_delta_slower, span) to tone
         }
     }
-    val km = kmNumber(abs(diff))
+    val km = kmNumber(abs(change))
     return when {
         km == "0" -> kmText(0.0) to LearnRunStatusPillTone.GRAY
-        diff > 0 -> stringResource(R.string.growth_compare_delta_more_km, km) to LearnRunStatusPillTone.GREEN
-        else -> stringResource(R.string.growth_compare_delta_less_km, km) to LearnRunStatusPillTone.GRAY
+        change > 0 -> stringResource(R.string.growth_compare_delta_more_km, km) to tone
+        else -> stringResource(R.string.growth_compare_delta_less_km, km) to tone
     }
 }
 
 /** 아직 값이 없을 때 출발점. 첫 측정으로 정한 첫 스테이지 목표를 보인다. */
 @Composable
 private fun FirstGoal(
-    axis: Axis,
+    metric: GrowthMetric,
     start: GrowthStartGoal,
 ) {
     val colors = LearnRunTheme.colors
@@ -236,13 +240,13 @@ private fun FirstGoal(
             tone = LearnRunStatusPillTone.PRIMARY,
             small = true,
         )
-        FirstGoalValue(axis, start)
+        FirstGoalValue(metric, start)
     }
 }
 
 @Composable
 private fun FirstGoalValue(
-    axis: Axis,
+    metric: GrowthMetric,
     start: GrowthStartGoal,
 ) {
     val colors = LearnRunTheme.colors
@@ -250,8 +254,8 @@ private fun FirstGoalValue(
     val goal = start.goal
     Row(horizontalArrangement = Arrangement.spacedBy(LearnRunTheme.spacing.sm)) {
         val label = Modifier.alignByBaseline()
-        when (axis) {
-            Axis.RECORD -> {
+        when (metric) {
+            GrowthMetric.RECORD_ACTUAL -> {
                 Text(
                     stringResource(R.string.growth_first_goal_record, goal.distanceMeters?.let { kmText(it) }.orEmpty()),
                     label,
@@ -262,8 +266,12 @@ private fun FirstGoalValue(
                 Text(stringResource(R.string.growth_first_goal_record_suffix), label, style = typography.label, color = colors.textStrong)
             }
 
+            GrowthMetric.CONTINUOUS_TIME -> {
+                Text(durationText(goal.durationMs), label, style = typography.numberTitle, color = colors.primaryText)
+            }
+
             else -> {
-                if (axis == Axis.DURATION) {
+                if (metric == GrowthMetric.FIXED_TIME_DISTANCE) {
                     Text(
                         stringResource(R.string.growth_first_goal_duration, fixedDurationText(goal.durationMs)),
                         label,

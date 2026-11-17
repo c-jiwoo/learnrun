@@ -220,7 +220,7 @@ Epic: S15P31E104-217
 ### 2026-11-17 버티기 여정 성장 곡선(C3):
 
 - [x] T277 [US3] 버티기 여정 기록 도전을 쉬지 않고 달린 시간·거리로 성장 곡선에 담는다: `GrowthMetric`에 `CONTINUOUS_TIME`·`CONTINUOUS_DISTANCE`를 더하고 `GrowthSeriesBuilder`가 HOLD 기록 도전에 006 저장값 `maxContinuousMovingMs`·`maxContinuousDistanceMeters`로 점을 만든다(목표 거리 실측 점은 만들지 않음, 단계마다 바뀌는 목표 거리로 계열을 나누지 않음). 여정별 최고 기록에 최댓값으로 넣는다. spec 반영과 테스트 포함 (specs/011-my-records/spec.md, android/core/domain/src/main/kotlin/com/learnrun/core/domain/records/GrowthSeriesBuilder.kt, android/core/domain/src/main/kotlin/com/learnrun/core/domain/records/RecordsModels.kt, android/core/domain/src/test/kotlin/com/learnrun/core/domain/records/GrowthSeriesBuilderTest.kt) (T267 변경) (S15P31E104-687)
-- [ ] T278 [US3] T277 뒤 성장세 화면이 지금 여정이 버티기면 그 값을 같은 카드로 그리게 한다: `GrowthTrack`이 계열 지표로 값 글(시간·km)·좋아지는 방향을 정하고, 변화 카드 제목·차이 알약·곡선 세로축·말풍선·빈 상태·스테이지 1 목표·지난 목표 줄("30분 목표 28:10")을 맞춘다. 버티기 표시·새 문구·목표 점선은 없다. 테스트 포함 (android/feature/records/src/main/kotlin/com/learnrun/feature/records/growth/, android/feature/records/src/main/res/values/strings.xml, android/feature/records/src/test/kotlin/com/learnrun/feature/records/GrowthScreenTest.kt) (T270·T271 변경) (S15P31E104-687)
+- [x] T278 [US3] T277 뒤 성장세 화면이 지금 여정이 버티기면 그 값을 같은 카드로 그리게 한다: `GrowthTrack`이 계열 지표로 값 글(시간·km)·좋아지는 방향을 정하고, 변화 카드 제목·차이 알약·곡선 세로축·말풍선·빈 상태·스테이지 1 목표·지난 목표 줄("30분 목표 28:10")을 맞춘다. 버티기 표시·새 문구·목표 점선은 없다. 테스트 포함 (android/feature/records/src/main/kotlin/com/learnrun/feature/records/growth/, android/feature/records/src/main/res/values/strings.xml, android/feature/records/src/test/kotlin/com/learnrun/feature/records/GrowthScreenTest.kt) (T270·T271 변경) (S15P31E104-687)
 
 **Checkpoint**: 성장세가 독립적으로 동작하고 US1·US2에 영향이 없다.
 

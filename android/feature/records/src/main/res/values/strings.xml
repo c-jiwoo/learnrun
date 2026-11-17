@@ -218,6 +218,7 @@
     <string name="growth_history_duration_lead">%1$s 동안</string>
     <string name="growth_history_distance_lead">%1$s를</string>
     <string name="growth_history_distance_tail">에</string>
+    <string name="growth_history_goal_lead">%1$s 목표</string>
     <string name="growth_history_period">%1$s ~ %2$s</string>
     <string name="growth_history_more">더 보기</string>
     <string name="growth_history_less">접기</string>

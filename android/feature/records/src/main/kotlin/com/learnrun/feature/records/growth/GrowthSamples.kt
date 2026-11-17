@@ -91,7 +91,7 @@ internal object GrowthSamples {
             GrowthJourney(currentJourney, JourneyKind.EXTEND, Axis.DURATION, durationGoal(4_150.0), instant(9, 20), null),
             GrowthJourney(
                 distanceJourney,
-                JourneyKind.HOLD,
+                JourneyKind.REDUCE,
                 Axis.DISTANCE,
                 Goal(Axis.DISTANCE, distanceMeters = 5_000.0),
                 instant(8, 23),
@@ -99,7 +99,7 @@ internal object GrowthSamples {
             ),
             GrowthJourney(
                 olderJourney,
-                JourneyKind.HOLD,
+                JourneyKind.REDUCE,
                 Axis.DISTANCE,
                 Goal(Axis.DISTANCE, distanceMeters = 5_000.0),
                 instant(7, 12),
@@ -107,7 +107,7 @@ internal object GrowthSamples {
             ),
             GrowthJourney(
                 oldestJourney,
-                JourneyKind.HOLD,
+                JourneyKind.REDUCE,
                 Axis.DISTANCE,
                 Goal(Axis.DISTANCE, distanceMeters = 10_000.0),
                 instant(6, 1),
@@ -274,7 +274,7 @@ internal object GrowthSamples {
     fun past(): GrowthState {
         val main = duration()
         val journey =
-            GrowthJourney(distanceJourney, JourneyKind.HOLD, Axis.RECORD, recordGoal(2_280_000L), instant(7, 12), instant(9, 20))
+            GrowthJourney(distanceJourney, JourneyKind.REDUCE, Axis.RECORD, recordGoal(2_280_000L), instant(7, 12), instant(9, 20))
         val values =
             listOf(
                 Triple(day(7, 26), 2_170_000.0, JudgementStatus.PASSED),

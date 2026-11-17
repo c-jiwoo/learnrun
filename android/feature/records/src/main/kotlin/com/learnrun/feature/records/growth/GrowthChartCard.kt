@@ -47,7 +47,7 @@ import com.learnrun.core.designsystem.chart.LineChartSeries
 import com.learnrun.core.designsystem.component.LearnRunCard
 import com.learnrun.core.designsystem.component.keycap
 import com.learnrun.core.designsystem.theme.LearnRunTheme
-import com.learnrun.core.domain.model.Axis
+import com.learnrun.core.domain.records.GrowthMetric
 import com.learnrun.core.domain.model.Id
 import com.learnrun.core.domain.model.run.JudgementStatus
 import com.learnrun.core.domain.records.GrowthPoint
@@ -161,14 +161,14 @@ private fun GrowthChartPages(track: GrowthTrack) {
                 ChartAxis(
                     range = valueRange(shown),
                     formatter = {
-                        if (track.axis.isTimeValue()) {
+                        if (track.isTimeValue) {
                             durationText(it.roundToLong())
                         } else {
                             kmLabel
                                 .replace(KM_SLOT, String.format(Locale.US, "%.1f", it / METERS_PER_KM))
                         }
                     },
-                    reversed = track.axis.isTimeValue(),
+                    reversed = track.metric.lowerIsBetter,
                 ),
             showMarkers = false,
             // 점·말풍선은 차트 바깥 층에 그려 차트 가장자리에서 둘레나 말풍선이 잘리지 않게 한다.
@@ -180,7 +180,7 @@ private fun GrowthChartPages(track: GrowthTrack) {
                 selectedId = index?.let { shown[it].sourceRunId }
             }
             selected?.let { point ->
-                GrowthPointTooltip(track.axis, point, centers[shown.indexOf(point)])
+                GrowthPointTooltip(track.metric, point, centers[shown.indexOf(point)])
             }
         }
     }
@@ -307,7 +307,7 @@ private fun valueRuns(shown: List<GrowthPoint>): List<List<Int>> {
 /** 고른 점 위의 말풍선. "10.13  3.95km  [통과]". 카드 가장자리에서는 안쪽으로 밀고 꼬리만 점을 가리킨다. */
 @Composable
 private fun GrowthPointTooltip(
-    axis: Axis,
+    metric: GrowthMetric,
     point: GrowthPoint,
     center: Offset,
 ) {
@@ -318,7 +318,7 @@ private fun GrowthPointTooltip(
     val tailHeight = with(density) { spacing.xs.toPx() }
     val tailTop = center.y - with(density) { LearnRunTheme.sizes.controlIcon.toPx() / 2 } - tailHeight
     val value = point.chartValue
-    val valueText = if (value != null) growthValueText(axis, value) else stringResource(R.string.growth_value_missing_info)
+    val valueText = if (value != null) growthValueText(metric, value) else stringResource(R.string.growth_value_missing_info)
     Row(
         Modifier
             .layout { measurable, constraints ->
@@ -382,17 +382,23 @@ private fun GrowthChartPreview(
     val spacing = LearnRunTheme.spacing
     val sizes = LearnRunTheme.sizes
     val typography = LearnRunTheme.typography
-    val record = track.axis == Axis.RECORD
+    // 완주 전 안내는 완주 기록 계열만 쓴다. 시간 눈금은 완주 기록·이어 달린 시간이다.
+    val record = track.metric == GrowthMetric.RECORD_ACTUAL
+    val time = track.isTimeValue
     val scale =
         startGoal?.goal?.let { goal ->
-            if (record) goal.targetTimeMs?.let(::recordPreviewScale) else goal.distanceMeters?.let(::distancePreviewScale)
+            when (track.metric) {
+                GrowthMetric.RECORD_ACTUAL -> goal.targetTimeMs?.let(::recordPreviewScale)
+                GrowthMetric.CONTINUOUS_TIME -> goal.durationMs?.let(::durationPreviewScale)
+                else -> goal.distanceMeters?.let(::distancePreviewScale)
+            }
         }
-    val goalText = scale?.let { if (record) durationText(it.goal.roundToLong()) else kmText(it.goal) }
+    val goalText = scale?.let { if (time) durationText(it.goal.roundToLong()) else kmText(it.goal) }
     val tickTexts =
         scale
             ?.ticks
             ?.map { value ->
-                if (record) {
+                if (time) {
                     durationText(value.roundToLong())
                 } else {
                     stringResource(R.string.growth_km, String.format(Locale.US, "%.1f", value / METERS_PER_KM))
@@ -517,6 +523,12 @@ private class PreviewScale(
 private fun distancePreviewScale(meters: Double): PreviewScale {
     val top = (floor(meters / PREVIEW_KM_STEP) + 1) * PREVIEW_KM_STEP
     return PreviewScale(listOf(top, top - PREVIEW_KM_STEP, top - PREVIEW_KM_STEP * 2), meters)
+}
+
+/** 2분 간격, 길수록 위. 목표 바로 위 2분 배수를 맨 위로 둔다(9:00 -> 10:00, 8:00, 6:00). */
+private fun durationPreviewScale(ms: Long): PreviewScale {
+    val top = (floor(ms / PREVIEW_TIME_STEP) + 1) * PREVIEW_TIME_STEP
+    return PreviewScale(listOf(top, top - PREVIEW_TIME_STEP, top - PREVIEW_TIME_STEP * 2), ms.toDouble())
 }
 
 /** 2분 간격, 빠를수록 위. 목표 바로 앞 2분 배수를 맨 위로 둔다(43:53 -> 42:00, 44:00, 46:00). */
