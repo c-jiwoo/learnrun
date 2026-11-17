@@ -690,7 +690,10 @@ private fun LogoutSheets(
                 SheetMessage(R.string.account_logout_message)
                 SheetButtons {
                     LearnRunKeycapButton(
-                        text = stringResource(R.string.account_logout_button),
+                        text =
+                            stringResource(
+                                if (state.logoutInProgress == null) R.string.account_logout_button else R.string.account_logout_uploading,
+                            ),
                         onClick = { viewModel.logout(UnsyncedPolicy.UPLOAD_FIRST) },
                         enabled = !state.busy,
                     )
@@ -707,15 +710,18 @@ private fun LogoutSheets(
                     R.string.account_logout_unsynced_title,
                     R.string.account_logout_unsynced_message,
                     R.string.account_logout_upload_first,
+                    state,
                     viewModel,
                 )
             }
 
+            // 다시 시도도 실패하면 같은 시트가 남으므로 이유를 문구로 나눠 보여 준다(S15P31E104-682).
             LogoutDialog.UPLOAD_FAILED -> {
                 LogoutChoice(
                     R.string.account_logout_upload_failed_title,
-                    R.string.account_logout_upload_failed_message,
+                    uploadFailedMessage(state.problem),
                     R.string.signup_retry,
+                    state,
                     viewModel,
                 )
             }
@@ -733,32 +739,46 @@ private fun LogoutKey() {
     )
 }
 
+@StringRes
+private fun uploadFailedMessage(problem: AccountProblem?): Int =
+    when (problem) {
+        AccountProblem.OFFLINE -> R.string.account_logout_upload_failed_message
+        AccountProblem.SERVER_UNAVAILABLE -> R.string.account_logout_upload_failed_server
+        else -> R.string.account_logout_upload_failed_other
+    }
+
+/** 올리고 로그아웃(또는 다시 시도)·기기에 두고 로그아웃·취소. 보내는 동안은 키를 모두 막고 누른 키에 "올리는 중"을 보여 준다. */
 @Composable
 private fun LogoutChoice(
     @StringRes title: Int,
     @StringRes message: Int,
     @StringRes uploadText: Int,
+    state: AccountUiState,
     viewModel: AccountViewModel,
 ) {
+    val uploading = state.logoutInProgress == UnsyncedPolicy.UPLOAD_FIRST
     LogoutKey()
     SheetTitle(title, Modifier.padding(top = LearnRunTheme.spacing.lg))
     SheetMessage(message)
     SheetButtons {
         LearnRunKeycapButton(
-            text = stringResource(uploadText),
+            text = stringResource(if (uploading) R.string.account_logout_uploading else uploadText),
             onClick = { viewModel.logout(UnsyncedPolicy.UPLOAD_FIRST) },
+            enabled = !state.busy,
             modifier = Modifier.testTag(AccountTestTags.UPLOAD_FIRST),
         )
         LearnRunKeycapButton(
             text = stringResource(R.string.account_logout_keep_local),
             onClick = { viewModel.logout(UnsyncedPolicy.KEEP_LOCAL) },
             style = LearnRunKeycapStyle.SECONDARY,
+            enabled = !state.busy,
             modifier = Modifier.testTag(AccountTestTags.KEEP_LOCAL),
         )
         LearnRunKeycapButton(
             text = stringResource(R.string.account_cancel),
             onClick = viewModel::dismissLogout,
             style = LearnRunKeycapStyle.SECONDARY,
+            enabled = !state.busy,
         )
     }
 }

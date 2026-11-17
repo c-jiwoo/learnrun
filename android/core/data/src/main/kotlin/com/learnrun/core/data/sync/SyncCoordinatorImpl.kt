@@ -212,11 +212,46 @@ class SyncCoordinatorImpl(
         }
     }
 
+    /**
+     * "올리고 로그아웃"과 그 재시도(S15P31E104-682). 사용자가 직접 누른 것이라 [SyncReason.MANUAL]로 바로 보낸다.
+     * 자동 트리거처럼 보내면 앞선 실패의 네트워크 backoff에 걸려 아무것도 보내지 않고 끝나, 재시도를 눌러도 결과가 같았다.
+     * 다시 보내면 올라갈 수 있는데 못 올린 경우(네트워크·서버 일시 장애, 세션 만료, 계정 차단, 429·5xx 대기)만 그 오류를 돌려준다.
+     * 거절이 확정된 행(422 등), 병합을 기다리는 409 행, 009 짧은 기록 보류, 선행 데이터 대기처럼 다시 눌러도 올라가지 않는 행만
+     * 남았으면 null이다. 이런 행은 로그아웃해도 계정 DB에 잠가 두므로 기기에 두고 로그아웃할 때와 같다(001 data-model 로그아웃 절).
+     * 시뮬레이터 테스트 공간은 운영 서버로 보내지 않는 기록이라 null이다.
+     */
+    suspend fun uploadForLogout(userId: Id): DomainError? =
+        mutex.withLock {
+            if (space.transmissionBlocked()) return@withLock null
+            var outcome: DomainError? = null
+            repeat(LOGOUT_PASSES) {
+                val opened = databases.current.value
+                if (opened == null || opened.userId != userId) return@withLock null
+                val result = pass(opened.database, userId, SyncReason.MANUAL)
+                outcome = logoutError(result)
+                // 기록 초기화 전 변경을 버리느라 멈췄으면 남은 행을 이어서 보낸다.
+                if (!result.discarded) return@withLock outcome
+            }
+            outcome
+        }
+
+    private fun logoutError(result: PassResult): DomainError? =
+        when {
+            result.blocked -> DomainError.Unauthenticated
+
+            result.transient -> result.error ?: DomainError.Unavailable()
+
+            // 429·5xx Retry-After를 기다리느라 아무것도 보내지 않았다.
+            result.held && result.stopped -> state.value.lastError ?: DomainError.Unavailable()
+
+            else -> null
+        }
+
     private suspend fun pass(
         db: LearnRunDatabase,
         userId: Id,
         reason: SyncReason,
-    ) {
+    ): PassResult {
         state.update { (if (it.userId == userId) it else AccountState(userId)).copy(running = true) }
         val result = PassResult()
         try {
@@ -248,6 +283,7 @@ class SyncCoordinatorImpl(
         } finally {
             finishPass(db, userId, result)
         }
+        return result
     }
 
     /** 한 바퀴 보낸다. 보낸(격리 포함) 행 수를 돌려준다. */
@@ -1217,6 +1253,12 @@ class SyncCoordinatorImpl(
         // backoff·차단 때문에 아무것도 보내지 않고 기다렸다.
         var held = false
 
+        /** 다시 보내면 올라갈 수 있는 실패(네트워크·서버 일시 장애, 세션 만료)로 멈췄다. */
+        val transient: Boolean get() = kind == FailureKind.RETRY || kind == FailureKind.AUTH
+
+        /** 기록 초기화 전 변경을 버리느라 멈췄다. 남은 행은 다음 전송에서 보낸다. */
+        val discarded: Boolean get() = kind == FailureKind.DISCARDED
+
         fun hold(blocked: Boolean) {
             stopped = true
             held = true
@@ -1277,6 +1319,9 @@ class SyncCoordinatorImpl(
     companion object {
         // 전송 중 새 행이 계속 생길 때 한 번에 도는 최대 횟수.
         const val MAX_ROUNDS = 5
+
+        // 로그아웃 전 전송이 버린 행 때문에 멈췄을 때 이어서 도는 최대 횟수.
+        private const val LOGOUT_PASSES = 3
         private val SINGLE_ORDER = listOf(OutboxKind.CONSENT, OutboxKind.PROFILE, OutboxKind.FOUNDATION)
 
         /**
