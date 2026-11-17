@@ -722,7 +722,9 @@ fun LearnRunNavHost(
         remember(tabSwitch, motion) {
             NavFadeTransitions(
                 instant = tabSwitch::isInstant,
-                fadeThrough = { LearnRunRoutes.fadesThrough(initialState.destination.route, targetState.destination.route) },
+                fadeThrough = { scope ->
+                    LearnRunRoutes.fadesThrough(scope.initialState.destination.route, scope.targetState.destination.route)
+                },
                 motion = motion,
             )
         }
