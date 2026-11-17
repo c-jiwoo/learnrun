@@ -14,7 +14,7 @@ sealed interface FeedbackView {
         val sections: ReportSections?,      // SECTIONS_V1일 때만 채움
         val displayOnResult: Boolean,
         val generatedAt: Instant,
-        val helpful: Boolean,
+        val helpful: Boolean,               // 2026-11-17 버튼 삭제로 화면에서 쓰지 않음
         val shownOnResultAt: Instant?,
     ) : FeedbackView
     // Waiting, ConsentOff, Empty는 010 그대로
@@ -26,7 +26,7 @@ data class AiFeedbackSlot(
     val sentences: List<String>,
     val sections: ReportSections?,          // 새 필드. 기본 null
     val feedbackId: Id?,
-    val helpful: Boolean,
+    val helpful: Boolean,                   // 2026-11-17 버튼 삭제로 화면에서 쓰지 않음
 )
 ```
 
