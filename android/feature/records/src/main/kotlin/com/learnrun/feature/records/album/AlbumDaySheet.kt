@@ -114,7 +114,8 @@ fun AlbumDaySheet(
     // 앨범 화면 안에 그리는 시트다. 끌어내리거나 어둠막을 누르면 닫히고, 뒤로 가기는 쓰는 쪽 BackHandler가 닫는다.
     LearnRunSheet(visible = visible, onDismissRequest = onDismiss, animateInitially = animateInitially) {
         val runs = state.runs
-        Row(verticalAlignment = Alignment.Top) {
+        // 날짜 아래 줄을 뺀 뒤로 날짜 한 줄과 닫기 키를 세로 가운데로 맞춘다(2026-11-17).
+        Row(verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(spacing.xxs)) {
                 // 날짜만 둔다. 횟수·합계 거리 줄은 2026-11-16에 뺐다.
                 state.date?.let { Text(dayTitle(it), style = LearnRunTheme.typography.headline, color = LearnRunTheme.colors.textPrimary) }
