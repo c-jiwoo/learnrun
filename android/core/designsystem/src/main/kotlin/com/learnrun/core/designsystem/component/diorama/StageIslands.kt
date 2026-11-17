@@ -34,6 +34,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.GraphicsLayerScope
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.SolidColor
@@ -398,7 +399,7 @@ fun StageIslands(
                             placeable.placeWithLayer(
                                 (x * px).roundToInt(),
                                 (y * px).roundToInt(),
-                            ) { popIn(p, labelOffset, motion.labelEnterScale) }
+                            ) { popIn(p, labelOffset, motion.labelEnterScale, drawsOutside = true) }
                             return@forEach
                         }
                         if (id == MASCOT_ID) {
@@ -457,7 +458,7 @@ fun StageIslands(
                                 placeable.placeWithLayer(
                                     (x.coerceIn(EDGE, max(EDGE, widthDp - w - EDGE)) * px).roundToInt(),
                                     (y * px).roundToInt(),
-                                ) { popIn(p, labelOffset, motion.labelEnterScale) }
+                                ) { popIn(p, labelOffset, motion.labelEnterScale, drawsOutside = true) }
                             }
 
                             Part.FLAG -> {
@@ -475,7 +476,7 @@ fun StageIslands(
                                 // 시트가 열려 이름표를 숨기는 동안에는 깃발을 그대로 둔다.
                                 val p = if (showLabels) revealOf(reveal.value, slot.role, revealMillis, motion) else 1f
                                 placeable.placeWithLayer(((x + sx) * px).roundToInt(), ((y + sy) * px).roundToInt()) {
-                                    popIn(p, labelOffset, motion.labelEnterScale)
+                                    popIn(p, labelOffset, motion.labelEnterScale, drawsOutside = true)
                                     alpha *= fade
                                 }
                             }
@@ -579,17 +580,24 @@ private fun revealOf(
     return motion.enter.easing.transform((elapsed / motion.enter.durationMillis).coerceIn(0f, 1f))
 }
 
-/** 진행률 [p]만큼 아래에서 [offset]px 올라오며 [scale]배에서 원래 크기로 커지고 선명해진다. */
-private fun GraphicsLayerScope.popIn(
+/**
+ * 진행률 [p]만큼 아래에서 [offset]px 올라오며 [scale]배에서 원래 크기로 커지고 선명해진다.
+ * [drawsOutside]는 이름표·추천 알약의 키캡 lip, 깃발 배지 lip처럼 칸 밖으로 그리는 요소에 켠다. 기본 합성은 투명한 동안
+ * 칸 크기 오프스크린 버퍼에 그려 칸 밖 lip이 잘렸다가, 다 떠올라 버퍼를 안 쓰는 순간 lip이 튀어나왔다(S15P31E104-667).
+ * `Modifier.enterUp`처럼 버퍼 없이 그리는 동작마다 투명도를 곱한다. 마스코트처럼 겹친 그림이 비쳐 보이면 안 되는 요소는 끈다.
+ */
+internal fun GraphicsLayerScope.popIn(
     p: Float,
     offset: Float,
     scale: Float,
+    drawsOutside: Boolean = false,
 ) {
     alpha = p
     translationY = (1f - p) * offset
     val k = scale + (1f - scale) * p
     scaleX = k
     scaleY = k
+    compositingStrategy = if (drawsOutside) CompositingStrategy.ModulateAlpha else CompositingStrategy.Auto
 }
 
 /** 옮기는 중 한 단계 섬의 자리: 그림 기준점, 크기, 노드 배율, 투명도. */

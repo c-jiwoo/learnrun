@@ -211,10 +211,15 @@ fun rememberStaggeredEntrance(delayMillis: Int = 0): StaggeredEntrance {
     return entrance
 }
 
-/** [entrance] 시계에 맞춰 [index]번째로 올라온다. 순서가 같은 항목(한 카드를 나눈 조각 등)은 함께 올라온다. */
+/**
+ * [entrance] 시계에 맞춰 [index]번째로 올라온다. 순서가 같은 항목(한 카드를 나눈 조각 등)은 함께 올라온다.
+ * 기본은 칸 밖 그림자가 잘리지 않게 그리는 동작마다 투명도를 곱한다. 홈 섬 그림처럼 겹친 그림이 많아 서로 비쳐 보이면 안 되면
+ * [compositingStrategy]에 [CompositingStrategy.Auto]를 넘겨 한 장으로 흐린다. 이때 칸 밖에 그린 부분은 올라오는 동안 잘린다.
+ */
 fun Modifier.staggeredEnter(
     entrance: StaggeredEntrance,
     index: Int,
+    compositingStrategy: CompositingStrategy = CompositingStrategy.ModulateAlpha,
 ): Modifier =
     composed {
         val motion = LearnRunTheme.motion
@@ -225,8 +230,8 @@ fun Modifier.staggeredEnter(
             val fraction = motion.enter.easing.transform(linear)
             alpha = fraction
             translationY = (1f - fraction) * motion.enterOffset.toPx()
-            // enterUp과 같이 칸 밖 그림자가 잘리지 않게 오프스크린 버퍼 없이 투명도를 곱한다.
-            compositingStrategy = CompositingStrategy.ModulateAlpha
+            // 기본은 enterUp과 같이 칸 밖 그림자가 잘리지 않게 오프스크린 버퍼 없이 투명도를 곱한다.
+            this.compositingStrategy = compositingStrategy
         }
     }
 

@@ -303,7 +303,7 @@ private fun HomeScene(
     var lastSheet by remember { mutableIntStateOf(current) }
     if (sheetStage != null) lastSheet = sheetStage
     val motion = LearnRunTheme.motion
-    // 홈을 열면 기록 탭 카드처럼 요약 카드·오프라인 배너·아래 안내 카드가 위에서부터 차례로 올라온다(S15P31E104-644).
+    // 홈을 열면 기록 탭 카드처럼 요약 카드·오프라인 배너·섬 장면·아래 안내 카드가 위에서부터 차례로 올라온다(S15P31E104-644, 667).
     // 위 XP·연속 줄은 다른 탭 제목처럼 그대로 둔다. 하위 화면에서 돌아오면 끝난 모습이다.
     val entrance = rememberStaggeredEntrance()
     // 안내를 접는 동안에도 카드를 그리도록 마지막 안내를 남긴다.
@@ -435,6 +435,9 @@ private fun HomeScene(
                 modifier =
                     Modifier
                         .fillMaxSize()
+                        // 탭으로 홈을 열면 섬 장면도 요약 카드 다음 순서로 올라온다. 기록·설정 탭 카드와 같은 등장이다(S15P31E104-667).
+                        // 섬 path가 수백 개 겹쳐 있어 그리는 동작마다 투명도를 곱하면 뒤 그림이 비치므로 한 장으로 흐린다.
+                        .staggeredEnter(entrance, ENTER_ISLANDS, CompositingStrategy.Auto)
                         // 1단계 앞·마지막 단계 뒤로 넘친 만큼 장면 전체를 하늘길 방향(다음 단계는 오른쪽 위)으로 조금 민다.
                         .graphicsLayer {
                             val over = browser.position - browser.position.coerceIn(1f, upper.toFloat())
@@ -549,7 +552,9 @@ private fun HomeScene(
                     )
                 }
                 // 012 카드는 없을 때 아무것도 그리지 않는다. 높이가 0인 칸은 GuideStack이 간격 없이 건너뛴다.
-                Box(Modifier.onSizeChanged { extraHeight = it.height }) { bottomCardContent?.invoke() }
+                Box(Modifier.onSizeChanged { extraHeight = it.height }.staggeredEnter(entrance, ENTER_EXTRA)) {
+                    bottomCardContent?.invoke()
+                }
                 // 내 목표 카드는 다른 안내 아래, 하단 메뉴 바로 위에 늘 둔다.
                 Box {
                     goalProgress?.let { progress ->
@@ -581,7 +586,8 @@ private fun HomeScene(
                     icon = DesignR.drawable.ic_lucide_info,
                     contentDescription = stringResource(R.string.stage_home_card_expand),
                     onClick = { onCardMinimizedChange(false) },
-                    modifier = Modifier.testTag("stage_home_card_toggle"),
+                    // 안내를 접어 둔 홈을 열면 카드 대신 이 버튼이 카드 순서로 올라온다.
+                    modifier = Modifier.testTag("stage_home_card_toggle").staggeredEnter(entrance, ENTER_CARD),
                 )
             }
 
@@ -639,11 +645,13 @@ internal fun guideStackHeight(
     return shown.sum() + gap * (shown.size - 1).coerceAtLeast(0)
 }
 
-// 홈을 열 때 올라오는 순서. 위에서부터 요약 카드, 오프라인 배너, 아래 안내 카드, 내 목표 카드 순이다.
+// 홈을 열 때 올라오는 순서. 위에서부터 요약 카드, 오프라인 배너, 섬 장면, 아래 안내 카드(접었으면 펴기 버튼), 012 카드, 내 목표 카드 순이다.
 private const val ENTER_SUMMARY = 0
 private const val ENTER_OFFLINE = 1
-private const val ENTER_CARD = 2
-private const val ENTER_GOAL = 3
+private const val ENTER_ISLANDS = 2
+private const val ENTER_CARD = 3
+private const val ENTER_EXTRA = 4
+private const val ENTER_GOAL = 5
 
 // 하늘길 방향(다음 단계 쪽, 오른쪽 위)의 단위 벡터. 끝에서 넘쳐 끌 때 장면을 이 반대 방향으로 민다.
 private const val PATH_X = 0.8f
