@@ -51,7 +51,7 @@ class StageLowerSelectionNavigationTest {
         // 시트에는 닫기 링크가 없다. 작은 화면에서는 시트가 화면 대부분을 덮으므로 시트의 닫기 동작(바깥 누르기·뒤로 키와 같다)으로 닫는다.
         composeRule.onNodeWithTag("stage_sheet").performSemanticsAction(SemanticsActions.Dismiss)
         composeRule.onNodeWithTag("stage_start_run").assertDoesNotExist()
-        composeRule.onNodeWithTag("stage_current_stage").assertTextContains("현재 스테이지 6")
+        composeRule.onNodeWithTag("stage_current_stage").assertTextContains("스테이지 6")
         openStageStart()
 
         composeRule.onNodeWithTag("stage_selection_stage").assertDoesNotExist()

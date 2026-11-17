@@ -29,7 +29,6 @@ import com.learnrun.core.designsystem.component.LearnRunCard
 import com.learnrun.core.designsystem.component.LearnRunSmallRoundIconButton
 import com.learnrun.core.designsystem.component.diorama.JourneyZoneText
 import com.learnrun.core.designsystem.component.diorama.StageJourneyMap
-import com.learnrun.core.designsystem.component.diorama.StageNodeState
 import com.learnrun.core.designsystem.theme.LearnRunTheme
 import com.learnrun.core.domain.stage.model.TodayRunPlan
 import com.learnrun.feature.stage.R
@@ -94,19 +93,15 @@ internal fun StageJourneyScreen(
                 onNodeClick = onStageTap,
                 nodeModifier = { stage -> Modifier.testTag("stage_journey_node_$stage") },
                 modifier = Modifier.fillMaxWidth(),
-            ) { stage, state ->
+            ) { stage, _ ->
                 val goal = plan.goalText(plan.goalFor(stage))
                 Text(
-                    if (state == StageNodeState.CURRENT) {
-                        stringResource(R.string.stage_current_stage, stage)
-                    } else {
-                        stringResource(R.string.stage_home_stage_number, stage)
-                    },
+                    stringResource(R.string.stage_home_stage_number, stage),
                     style = LearnRunTheme.typography.micro,
                     maxLines = 1,
                 )
                 Text(
-                    if (state == StageNodeState.NEXT) stringResource(R.string.stage_home_island_challenge, goal) else goal,
+                    goal,
                     style = LearnRunTheme.typography.caption,
                     maxLines = 1,
                 )
