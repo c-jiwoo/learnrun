@@ -29,6 +29,7 @@ import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.Dp
 import com.learnrun.core.designsystem.theme.LearnRunTheme
@@ -101,7 +102,7 @@ internal fun withSmallUnit(
     }
 }
 
-/** 큰 숫자(작은 단위)와 아래 설명. 최근 7일·상세 지표 칸에 쓴다. */
+/** 큰 숫자(작은 단위)와 아래 설명. 최근 7일·상세 지표 칸에 쓴다. [horizontalAlignment]로 숫자와 설명을 칸 안에서 가운데 둘 수 있다. */
 @Composable
 internal fun RecordStat(
     value: String,
@@ -109,10 +110,16 @@ internal fun RecordStat(
     modifier: Modifier = Modifier,
     valueStyle: TextStyle = LearnRunTheme.typography.numberCard,
     valueColor: Color = LearnRunTheme.colors.textPrimary,
+    horizontalAlignment: Alignment.Horizontal = Alignment.Start,
 ) {
-    Column(modifier, verticalArrangement = Arrangement.spacedBy(LearnRunTheme.spacing.xxs)) {
-        Text(withSmallUnit(value), style = valueStyle, color = valueColor, maxLines = 1)
-        Text(label, style = LearnRunTheme.typography.caption, color = LearnRunTheme.colors.textSecondary)
+    val textAlign = if (horizontalAlignment == Alignment.CenterHorizontally) TextAlign.Center else TextAlign.Unspecified
+    Column(
+        modifier,
+        verticalArrangement = Arrangement.spacedBy(LearnRunTheme.spacing.xxs),
+        horizontalAlignment = horizontalAlignment,
+    ) {
+        Text(withSmallUnit(value), style = valueStyle, color = valueColor, maxLines = 1, textAlign = textAlign)
+        Text(label, style = LearnRunTheme.typography.caption, color = LearnRunTheme.colors.textSecondary, textAlign = textAlign)
     }
 }
 
