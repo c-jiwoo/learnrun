@@ -31,11 +31,14 @@ class PageTopSpacingTest {
     fun settingsTabTitleStartsAtTheSameTopAsSubPageBackKey() {
         var pageTop = Dp.Unspecified
         var headingGap = Dp.Unspecified
+        var keyInset = Dp.Unspecified
         composeRule.setContent {
             LearnRunTheme(darkTheme = false) {
                 pageTop = LearnRunTopBarDefaults.pageTopPadding
                 // 탭 머리말(LearnRunPageHeading)은 제목 위에 xxs를 두고 그린다.
                 headingGap = LearnRunTheme.spacing.xxs
+                // 뒤로 키는 보이는 크기(roundButton)보다 큰 터치 영역(touchTarget) 가운데에 그려진다.
+                keyInset = (LearnRunTheme.sizes.touchTarget - LearnRunTheme.sizes.roundButton) / 2
                 Row(Modifier.fillMaxSize()) {
                     Box(Modifier.weight(1f)) { SettingsScreen(onItemClick = {}) }
                     Box(Modifier.weight(1f)) {
@@ -48,7 +51,7 @@ class PageTopSpacingTest {
         val backKey = composeRule.onNodeWithContentDescription("설정으로").getUnclippedBoundsInRoot()
         val title = composeRule.onNodeWithText("설정").getUnclippedBoundsInRoot()
         // 테스트 창에는 상태 표시줄 인셋이 없으므로 위 여백만 남는다.
-        assertEquals(pageTop, backKey.top)
+        assertEquals(pageTop + keyInset, backKey.top)
         assertEquals(pageTop + headingGap, title.top)
     }
 }
