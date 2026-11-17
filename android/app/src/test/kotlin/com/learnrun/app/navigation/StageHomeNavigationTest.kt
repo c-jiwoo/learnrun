@@ -112,6 +112,9 @@ class StageHomeNavigationTest {
         composeRule.runOnIdle { reader.publish(readyStagePlan(completedRuns = 2, current = 6)) }
 
         composeRule.onNodeWithTag("stage_current_stage").assertTextContains("6", substring = true)
+        // 요약 카드 첫 칸은 "현재"가 아니라 "적정 스테이지"다(S15P31E104-662).
+        composeRule.onNodeWithText("적정 스테이지", useUnmergedTree = true).assertIsDisplayed()
+        composeRule.onNodeWithContentDescription("적정 스테이지 6,", substring = true).assertIsDisplayed()
         // 오늘 추천 회차(기록 도전) 섬을 눌러 단계 시트를 연다.
         openSheet("stage_node_next")
         composeRule.onNodeWithTag("stage_next_kind").assertTextContains("기록 도전", substring = true)
