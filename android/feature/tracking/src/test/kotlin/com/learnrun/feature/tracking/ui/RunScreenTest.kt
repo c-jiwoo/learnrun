@@ -475,19 +475,37 @@ class RunScreenTest {
     }
 
     @Test
-    fun `늘리기는 남은 시간과 남은 거리를 함께 보여 준다`() {
+    fun `늘리기는 남은 시간만 보이고 남은 거리와 이어 달린 시간 막대는 없다`() {
+        // 2026-11-17 S15P31E104-685: 남은 거리와 이어 달린 시간 막대를 빼고 남은 시간만 크게 보인다.
         show(
             RunUiState(
                 timeAxis.copy(
                     journeyKind = com.learnrun.core.domain.model.stage.JourneyKind.EXTEND,
                     goalDistanceMeters = 3970.0,
                     remainingDistanceMeters = 2736.0,
+                    currentContinuousMs = 8 * 60_000L,
                 ),
             ),
         )
-        compose.onNodeWithTag(RunScreenTags.REMAINING).assertExists()
-        compose.onNodeWithTag("run_remaining_distance").assertExists()
-        compose.onNodeWithText("남은 거리").assertExists()
+        compose.onNodeWithText("남은 시간").assertIsDisplayed()
+        compose.onNodeWithTag(RunScreenTags.REMAINING).assertTextEquals("10:00")
+        compose.onNodeWithTag("run_remaining_distance").assertDoesNotExist()
+        compose.onNodeWithText("남은 거리").assertDoesNotExist()
+        compose.onNodeWithText("이어 달린 시간", substring = true).assertDoesNotExist()
+    }
+
+    @Test
+    fun `버티기 시간 고정은 이어 달린 시간 막대를 그대로 보인다`() {
+        show(
+            RunUiState(
+                timeAxis.copy(
+                    journeyKind = com.learnrun.core.domain.model.stage.JourneyKind.HOLD,
+                    currentContinuousMs = 8 * 60_000L,
+                ),
+            ),
+        )
+        compose.onNodeWithText("이어 달린 시간 08:00").assertExists()
+        compose.onNodeWithText("18:00").assertExists()
     }
 
     @Test

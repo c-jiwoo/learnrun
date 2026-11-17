@@ -81,7 +81,8 @@ internal fun RunSessionSnapshot.toWatchDisplay(
 ): WatchRunDisplaySnapshot {
     val time = (remaining as? Remaining.Time)?.ms
     val distanceRemaining = (remaining as? Remaining.Distance)?.meters
-    val meters = remainingDistanceMeters ?: distanceRemaining
+    // 시간 축(늘리기)은 워치에서도 남은 시간만 보이므로 남은 거리를 넘기지 않는다(2026-11-17, S15P31E104-685).
+    val meters = if (time != null) null else remainingDistanceMeters ?: distanceRemaining
     val continuousDistance = currentContinuousDistanceMeters ?: distanceMeters
     val progress =
         when {
