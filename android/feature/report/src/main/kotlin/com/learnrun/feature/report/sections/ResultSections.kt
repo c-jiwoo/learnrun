@@ -26,7 +26,6 @@ import com.learnrun.core.designsystem.component.LearnRunAiReportSections
 import com.learnrun.core.designsystem.component.LearnRunAiSection
 import com.learnrun.core.designsystem.component.LearnRunAiSectionTone
 import com.learnrun.core.designsystem.component.LearnRunCard
-import com.learnrun.core.designsystem.component.LearnRunTextButton
 import com.learnrun.core.designsystem.component.keycap
 import com.learnrun.core.designsystem.theme.LearnRunTheme
 import com.learnrun.core.domain.port.ReportSections
@@ -89,7 +88,6 @@ fun FatigueSlotSection(
 fun AiFeedbackSlotSection(
     slot: AiFeedbackSlot?,
     modifier: Modifier = Modifier,
-    onHelpful: (() -> Unit)? = null,
 ) {
     when (slot?.state) {
         null, AiFeedbackState.HIDDEN, AiFeedbackState.EXPIRED, AiFeedbackState.CONSENT_OFF -> {
@@ -135,12 +133,6 @@ fun AiFeedbackSlotSection(
                         } else {
                             LearnRunAiReportSections(slot.sentences.map { LearnRunAiSection(label = null, text = it) })
                         }
-                        LearnRunTextButton(
-                            text = stringResource(R.string.report_ai_helpful),
-                            onClick = { onHelpful?.invoke() },
-                            modifier = Modifier.align(Alignment.End),
-                            enabled = !slot.helpful && slot.feedbackId != null && onHelpful != null,
-                        )
                     }
                 }
             }
@@ -166,7 +158,7 @@ private fun AiReportSections(sections: ReportSections) {
 }
 
 /**
- * 018 세 칸(칸 이름 3개 + 칸당 90자 본문 3개)과 반응 버튼을 먼저 측정해 최대 높이를 정한다(018 research R3). 예약용 내용은 배치하지 않는다.
+ * 018 세 칸(칸 이름 3개 + 칸당 90자 본문 3개)을 먼저 측정해 최대 높이를 정한다(018 research R3). 예약용 내용은 배치하지 않는다.
  * 대기와 완료 모두 이 높이로 고정해 문장이 들어와도 카드 크기가 바뀌지 않는다(2026-11-16 사용자 후속 의견, 018 T116의 줄이기를 바꿈).
  * 기준 본문은 공백 없는 90자다. 한국어는 음절 사이에서도 줄을 바꾸므로 띄어 쓴 90자는 이보다 줄이 늘지 않는다
  * (`ResultSectionsTest`가 좁은 화면·큰 글씨에서 띄어 쓴 세 칸이 카드 안에 다 들어가는지 확인한다). 010 문장형(최대 2문장·각 60자)도 이 높이 안에 들어간다.
@@ -181,12 +173,6 @@ private fun FixedAiFeedbackContent(content: @Composable () -> Unit) {
             subcompose("reservation") {
                 Column(Modifier.fillMaxWidth().clearAndSetSemantics {}, verticalArrangement = Arrangement.spacedBy(spacing.sm)) {
                     AiReportSections(AI_REFERENCE_SECTIONS)
-                    LearnRunTextButton(
-                        text = stringResource(R.string.report_ai_helpful),
-                        onClick = {},
-                        modifier = Modifier.align(Alignment.End),
-                        enabled = false,
-                    )
                 }
             }.single().measure(constraints.copy(minHeight = 0, maxHeight = Constraints.Infinity))
         val height = constraints.constrainHeight(reserved.height)

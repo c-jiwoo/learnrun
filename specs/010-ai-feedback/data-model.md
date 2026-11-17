@@ -88,7 +88,7 @@
 | runId | Id | 동의 상태 run의 AI 자리가 결과 화면에 처음 들어올 때 만든다. `ConsentOff`·무효 측정(`NOT_APPLICABLE`)이면 만들지 않는다. 측정 run은 결과 화면에 AI 자리가 없어 만들지 않는다(spec Clarifications 2026-10-30). |
 | resultOpenedAt | Instant? | AI 자리가 결과 화면에 처음 들어온 시각. SC-001 측정 시작점. 한 번 쓰면 바꾸지 않는다. |
 | shownOnResultAt | Instant? | 결과 화면에서 문장이 처음 보인 시각. `GENERATED`일 때만. 한 번 쓰면 바꾸지 않는다. |
-| helpfulAt | Instant? | "도움이 됐어요"를 누른 시각. null → 값 한 번만. |
+| helpfulAt | Instant? | "도움이 됐어요"를 누른 시각. null → 값 한 번만. 2026-11-17 버튼을 없애 열은 남지만 앱이 채우지 않는다(research R13 변경). |
 | mutationId | Id | 001 outbox 멱등 키. |
 
 서버 병합: 필드별로 처음 들어온 non-null 값을 유지한다. 서버에 요청 행이 아직 없으면 409 `FEEDBACK_NOT_READY`로 거절한다. 앱 outbox는 그 행만 늦춰 다시 보내고 다른 행 전송은 막지 않으며, 8번 넘게 거절되면 그 행을 버린다(2026-10-30, research R13). `shownOnResultAt`·`helpfulAt`은 결과가 `GENERATED`일 때만 받는다(아니면 422 `NOT_GENERATED`). `helpfulAt`이 있는데 `shownOnResultAt`이 없으면 버튼은 009 자리에만 있으므로 422 `NOT_SHOWN_ON_RESULT`로 거절한다.
