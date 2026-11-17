@@ -19,9 +19,6 @@ internal object HomeDemo {
     /** 단계별 이번 주 달린 횟수(깃발). 비어 있으면 깃발을 달지 않는다. */
     val weekFlags: Map<Int, Int> = emptyMap()
 
-    /** 첫 측정을 마치면 받는 XP. */
-    const val FIRST_MEASUREMENT_XP = 10
-
     /** 기록 도전 통과 기준: 페이스 범위 안에서 달린 시간 비율(%). */
     const val PASS_PERCENT = 70
 
