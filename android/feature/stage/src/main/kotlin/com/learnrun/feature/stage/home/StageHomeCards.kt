@@ -36,7 +36,10 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.learnrun.core.designsystem.component.LearnRunCard
+import com.learnrun.core.designsystem.component.LearnRunIconTile
+import com.learnrun.core.designsystem.component.LearnRunInsetTile
 import com.learnrun.core.designsystem.component.LearnRunNoticeBanner
+import com.learnrun.core.designsystem.component.LearnRunProgressBar
 import com.learnrun.core.designsystem.component.LearnRunSmallRoundIconButton
 import com.learnrun.core.designsystem.component.LearnRunStatusPill
 import com.learnrun.core.designsystem.component.LearnRunStatusPillTone
@@ -45,12 +48,16 @@ import com.learnrun.core.designsystem.component.diorama.WeekFlags
 import com.learnrun.core.designsystem.component.diorama.ZoneEmblem
 import com.learnrun.core.designsystem.format.copulaEnding
 import com.learnrun.core.designsystem.format.subjectParticle
+import com.learnrun.core.designsystem.theme.IconTileColors
 import com.learnrun.core.designsystem.theme.LearnRunTheme
 import com.learnrun.core.domain.stage.model.TodayRunPlan
 import com.learnrun.feature.stage.R
+import com.learnrun.feature.stage.distanceText
+import com.learnrun.feature.stage.durationText
 import com.learnrun.feature.stage.stageGoalText
 import kotlin.math.min
 import kotlin.math.roundToInt
+import kotlin.math.roundToLong
 import com.learnrun.core.designsystem.R as DesignR
 
 /** 홈 아래 안내 카드 종류. 한 번에 하나만, 이 순서로 앞선 것을 띄운다. */
@@ -402,4 +409,93 @@ internal fun ColumnScope.LockedStageBody(
         style = LearnRunTheme.typography.body,
         modifier = Modifier.padding(top = spacing.md),
     )
+}
+
+/**
+ * 홈 아래 안내 자리의 내 목표 카드(FR-004, 2026-11-17). 여정 목표, 단계 수로 채운 진행 막대,
+ * 지금 단계 목표·목표까지 남은 양·남은 단계를 보인다. 늘 보이는 카드라 접기 키는 두지 않는다.
+ */
+@Composable
+internal fun JourneyGoalCard(
+    progress: JourneyGoalProgress,
+    modifier: Modifier = Modifier,
+) {
+    val spacing = LearnRunTheme.spacing
+    val colors = LearnRunTheme.colors
+    val goalText = stageGoalText(progress.goal, progress.kind)
+    val description = stringResource(R.string.stage_home_goal_description, goalText, progress.stageCount, progress.current)
+    LearnRunCard(
+        modifier = modifier.fillMaxWidth().semantics { contentDescription = description },
+        contentPadding = PaddingValues(start = spacing.lg, end = spacing.lg, top = spacing.md, bottom = spacing.section),
+    ) {
+        Row(horizontalArrangement = Arrangement.spacedBy(spacing.md), verticalAlignment = Alignment.CenterVertically) {
+            LearnRunIconTile(
+                icon = DesignR.drawable.ic_lucide_flag,
+                colors = IconTileColors(colors.primary, colors.primaryLip),
+                size = LearnRunTheme.sizes.iconKey,
+                shape = LearnRunTheme.shapes.iconKey,
+            )
+            Column(verticalArrangement = Arrangement.spacedBy(spacing.xxs)) {
+                Text(
+                    stringResource(R.string.stage_home_goal_cap),
+                    color = colors.textSecondary,
+                    style = LearnRunTheme.typography.labelSmall,
+                )
+                Text(
+                    goalText,
+                    color = colors.textPrimary,
+                    style = LearnRunTheme.typography.title,
+                    modifier = Modifier.testTag("stage_home_goal_text"),
+                )
+            }
+        }
+        LearnRunProgressBar(progress = progress.fraction, modifier = Modifier.fillMaxWidth().padding(top = spacing.md))
+        Row(modifier = Modifier.fillMaxWidth().padding(top = spacing.md), horizontalArrangement = Arrangement.spacedBy(spacing.sm)) {
+            val now = progress.now
+            val remaining = progress.remaining
+            val metric = progress.metric
+            if (now != null && remaining != null && metric != null) {
+                GoalTile(stringResource(R.string.stage_home_goal_now), goalAmount(metric, now), Modifier.weight(1f))
+                GoalTile(
+                    stringResource(
+                        when (metric) {
+                            GoalMetric.DISTANCE -> R.string.stage_home_goal_left_distance
+                            GoalMetric.RECORD -> R.string.stage_home_goal_left_record
+                            GoalMetric.DURATION -> R.string.stage_home_goal_left_duration
+                        },
+                    ),
+                    goalAmount(metric, remaining),
+                    Modifier.weight(1f).testTag("stage_home_goal_remaining"),
+                )
+            }
+            GoalTile(
+                stringResource(R.string.stage_home_goal_left_stages),
+                stringResource(R.string.stage_home_goal_stages, progress.remainingStages),
+                Modifier.weight(1f).testTag("stage_home_goal_stages"),
+            )
+        }
+    }
+}
+
+@Composable
+private fun goalAmount(
+    metric: GoalMetric,
+    value: Double,
+): String =
+    when (metric) {
+        GoalMetric.DISTANCE -> distanceText(value)
+        GoalMetric.RECORD, GoalMetric.DURATION -> durationText(value.roundToLong())
+    }
+
+@Composable
+private fun GoalTile(
+    label: String,
+    value: String,
+    modifier: Modifier = Modifier,
+) {
+    val spacing = LearnRunTheme.spacing
+    LearnRunInsetTile(modifier = modifier, contentPadding = PaddingValues(horizontal = spacing.md, vertical = spacing.sm)) {
+        Text(label, color = LearnRunTheme.colors.textSecondary, style = LearnRunTheme.typography.labelSmall, maxLines = 1)
+        Text(value, color = LearnRunTheme.colors.textPrimary, style = LearnRunTheme.typography.numberSmall, maxLines = 1)
+    }
 }

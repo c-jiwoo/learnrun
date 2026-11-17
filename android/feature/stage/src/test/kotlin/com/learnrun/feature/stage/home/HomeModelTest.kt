@@ -5,7 +5,9 @@ import com.learnrun.core.domain.model.Axis
 import com.learnrun.core.domain.model.Goal
 import com.learnrun.core.domain.model.Id
 import com.learnrun.core.domain.model.PaceRange
+import com.learnrun.core.domain.model.stage.JourneyKind
 import com.learnrun.core.domain.stage.model.ChallengeAvailability
+import com.learnrun.core.domain.stage.model.JourneySummary
 import com.learnrun.core.domain.stage.model.ResolvedRunTarget
 import com.learnrun.core.domain.stage.model.RunSelection
 import com.learnrun.core.domain.stage.model.RunSlotKind
@@ -98,6 +100,104 @@ class HomeModelTest {
         assertEquals(minutes(30), plan.goalFor(30))
     }
 
+    // FR-004(2026-11-17): 홈 아래 내 목표 카드 값.
+    @Test
+    fun `늘리기 여정은 지금 단계 거리와 목표 거리 차이와 남은 단계를 낸다`() {
+        val progress =
+            journeyPlan(
+                JourneyKind.EXTEND,
+                journeyGoal = Goal(axis = Axis.DURATION, durationMs = THIRTY_MINUTES, distanceMeters = 5_000.0),
+                currentGoal = Goal(axis = Axis.DURATION, durationMs = THIRTY_MINUTES, distanceMeters = 3_200.0),
+            ).journeyGoalProgress()!!
+
+        assertEquals(GoalMetric.DISTANCE, progress.metric)
+        assertEquals(3_200.0, progress.now)
+        assertEquals(1_800.0, progress.remaining!!, 0.001)
+        assertEquals(12, progress.remainingStages)
+        assertEquals(5f / 17, progress.fraction, 0.0001f)
+    }
+
+    @Test
+    fun `줄이기 여정은 지금 기록에서 목표 기록까지 줄일 시간을 낸다`() {
+        val fixed = Goal(axis = Axis.DISTANCE, distanceMeters = 10_000.0)
+        val progress =
+            journeyPlan(
+                JourneyKind.REDUCE,
+                journeyGoal = fixed.copy(targetTimeMs = Duration.ofMinutes(60).toMillis()),
+                currentGoal = fixed.copy(targetTimeMs = Duration.ofMinutes(66).toMillis()),
+            ).journeyGoalProgress()!!
+
+        assertEquals(GoalMetric.RECORD, progress.metric)
+        assertEquals(Duration.ofMinutes(6).toMillis().toDouble(), progress.remaining)
+    }
+
+    @Test
+    fun `시간 버티기 여정은 이어 달릴 시간 차이를 낸다`() {
+        val progress =
+            journeyPlan(
+                JourneyKind.HOLD,
+                journeyGoal = Goal(axis = Axis.DURATION, durationMs = THIRTY_MINUTES),
+                currentGoal = Goal(axis = Axis.DURATION, durationMs = Duration.ofMinutes(12).toMillis()),
+            ).journeyGoalProgress()!!
+
+        assertEquals(GoalMetric.DURATION, progress.metric)
+        assertEquals(Duration.ofMinutes(18).toMillis().toDouble(), progress.remaining)
+    }
+
+    @Test
+    fun `비교할 값이 없으면 남은 단계만 남기고 목표를 넘은 값은 0으로 둔다`() {
+        val missing =
+            journeyPlan(
+                JourneyKind.EXTEND,
+                journeyGoal = Goal(axis = Axis.DURATION, durationMs = THIRTY_MINUTES, distanceMeters = 5_000.0),
+                currentGoal = Goal(axis = Axis.DURATION, durationMs = THIRTY_MINUTES),
+            ).journeyGoalProgress()!!
+        assertNull(missing.metric)
+        assertNull(missing.now)
+        assertNull(missing.remaining)
+
+        val over =
+            journeyPlan(
+                JourneyKind.EXTEND,
+                journeyGoal = Goal(axis = Axis.DURATION, durationMs = THIRTY_MINUTES, distanceMeters = 5_000.0),
+                currentGoal = Goal(axis = Axis.DURATION, durationMs = THIRTY_MINUTES, distanceMeters = 5_100.0),
+            ).journeyGoalProgress()!!
+        assertEquals(0.0, over.remaining)
+    }
+
+    @Test
+    fun `여정이 없거나 다음 목표를 기다리면 내 목표 카드를 두지 않는다`() {
+        assertNull(plan().journeyGoalProgress())
+        val waiting =
+            journeyPlan(
+                JourneyKind.EXTEND,
+                journeyGoal = Goal(axis = Axis.DURATION, durationMs = THIRTY_MINUTES, distanceMeters = 5_000.0),
+                currentGoal = Goal(axis = Axis.DURATION, durationMs = THIRTY_MINUTES, distanceMeters = 5_000.0),
+            ).copy(challenge = ChallengeAvailability.AwaitingNextGoal(longBreak = false))
+        assertNull(waiting.journeyGoalProgress())
+    }
+
+    private fun journeyPlan(
+        kind: JourneyKind,
+        journeyGoal: Goal,
+        currentGoal: Goal,
+    ): TodayRunPlan {
+        val plan = plan()
+        return plan.copy(
+            journey =
+                JourneySummary(
+                    journeyId = Id(UUID(0, 9)),
+                    journeyIndex = 1,
+                    kind = kind,
+                    fixedGoal = journeyGoal,
+                    journeyGoal = journeyGoal,
+                    intermediateGoal = false,
+                    stageCount = 17,
+                ),
+            maintenance = requireNotNull(plan.maintenance).copy(goal = currentGoal),
+        )
+    }
+
     private fun plan(): TodayRunPlan {
         val maintenance = target(5, RunSlotKind.MAINTENANCE, minutes(20), pace)
         return TodayRunPlan(
@@ -143,4 +243,8 @@ class HomeModelTest {
     )
 
     private fun minutes(value: Int) = Goal(axis = Axis.DURATION, durationMs = Duration.ofMinutes(value.toLong()).toMillis())
+
+    private companion object {
+        val THIRTY_MINUTES = Duration.ofMinutes(30).toMillis()
+    }
 }

@@ -293,6 +293,9 @@ private fun HomeScene(
     var lowerHeight by remember { mutableIntStateOf(0) }
     var cardHeight by remember { mutableIntStateOf(0) }
     var extraHeight by remember { mutableIntStateOf(0) }
+    var goalHeight by remember { mutableIntStateOf(0) }
+    // 내 목표 카드(FR-004, 2026-11-17). 여정이 없거나 다음 목표를 기다리면 null이다.
+    val goalProgress = remember(plan) { plan.journeyGoalProgress() }
     var headerHeight by remember { mutableIntStateOf(0) }
     // 시트가 닫히는 동안에도 내용을 그리도록 마지막 단계를 남긴다.
     var lastSheet by remember { mutableIntStateOf(current) }
@@ -363,7 +366,10 @@ private fun HomeScene(
             // 안내 칸이 다 펼쳐지거나 접힌 뒤의 높이. 접기·펴기를 누른 순간 도착 높이로 섬 띠를 정해 섬이 카드와 함께 움직인다.
             val guideHeight =
                 with(density) {
-                    guideStackHeight(listOf(lowerHeight, if (cardShown) cardHeight else 0, extraHeight), spacing.md.roundToPx()).toDp()
+                    guideStackHeight(
+                        listOf(lowerHeight, if (cardShown) cardHeight else 0, extraHeight, goalHeight),
+                        spacing.md.roundToPx(),
+                    ).toDp()
                 }
             val bottomBlock =
                 when {
@@ -533,6 +539,15 @@ private fun HomeScene(
                 }
                 // 012 카드는 없을 때 아무것도 그리지 않는다. 높이가 0인 칸은 GuideStack이 간격 없이 건너뛴다.
                 Box(Modifier.onSizeChanged { extraHeight = it.height }) { bottomCardContent?.invoke() }
+                // 내 목표 카드는 다른 안내 아래, 하단 메뉴 바로 위에 늘 둔다.
+                Box(Modifier.onSizeChanged { goalHeight = it.height }) {
+                    goalProgress?.let { progress ->
+                        JourneyGoalCard(
+                            progress = progress,
+                            modifier = Modifier.testTag("stage_home_goal_card").staggeredEnter(entrance, ENTER_GOAL),
+                        )
+                    }
+                }
             }
 
             AnimatedVisibility(
@@ -607,10 +622,11 @@ internal fun guideStackHeight(
     return shown.sum() + gap * (shown.size - 1).coerceAtLeast(0)
 }
 
-// 홈을 열 때 올라오는 순서. 위에서부터 요약 카드, 오프라인 배너, 아래 안내 카드 순이다.
+// 홈을 열 때 올라오는 순서. 위에서부터 요약 카드, 오프라인 배너, 아래 안내 카드, 내 목표 카드 순이다.
 private const val ENTER_SUMMARY = 0
 private const val ENTER_OFFLINE = 1
 private const val ENTER_CARD = 2
+private const val ENTER_GOAL = 3
 
 // 하늘길 방향(다음 단계 쪽, 오른쪽 위)의 단위 벡터. 끝에서 넘쳐 끌 때 장면을 이 반대 방향으로 민다.
 private const val PATH_X = 0.8f
