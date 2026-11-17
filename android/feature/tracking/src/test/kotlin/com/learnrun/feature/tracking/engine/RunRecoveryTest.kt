@@ -8,9 +8,12 @@ import com.learnrun.core.domain.model.run.TrackSegmentKind
 import com.learnrun.core.domain.model.run.TrackingEndReason
 import com.learnrun.core.domain.port.StartRequest
 import com.learnrun.core.domain.tracking.FinishReason
+import com.learnrun.core.domain.tracking.NoPolicyInput
+import com.learnrun.core.domain.tracking.PolicyInput
 import com.learnrun.core.domain.tracking.RunPolicy
 import com.learnrun.core.domain.tracking.RunPolicyKey
 import com.learnrun.core.domain.tracking.RunSessionState
+import com.learnrun.core.domain.tracking.StagePolicyInput
 import com.learnrun.core.domain.tracking.StageRunPolicy
 import com.learnrun.core.domain.tracking.TrackingRuleConfig
 import com.learnrun.core.fixtures.fake.FakePermissionStateProvider
@@ -45,6 +48,8 @@ class RunRecoveryTest {
         assessmentPolicy: RunPolicy = RecordingPolicy(),
         // 달리는 동안 쓸 스테이지 정책. 복구(RunRecovery)는 늘 실제 [StageRunPolicy]를 쓴다.
         private val stagePolicy: RunPolicy = StageRunPolicy,
+        // 시작 때 넣은 정책 입력. 자동 종료를 끈 러닝은 StagePolicyInput(false)다(2026-11-17).
+        private val policyInput: PolicyInput = NoPolicyInput,
     ) {
         val clock = ReplayClock()
         val runs = InMemoryRunRepository(Id(UUID.fromString("11111111-1111-4111-8111-000000000006")), clock, SeededIdGenerator(6))
@@ -75,6 +80,7 @@ class RunRecoveryTest {
                         },
                     clock = clock,
                     store = store,
+                    policyInput = policyInput,
                 )
             harness.engine.begin()
             harness.replay(track, toSecond = seconds)
@@ -88,7 +94,8 @@ class RunRecoveryTest {
         scope: CoroutineScope,
         seconds: Long = 25,
         stagePolicy: RunPolicy = StageRunPolicy,
-    ): Crashed = Crashed(request, stagePolicy = stagePolicy).also { it.crash(scope, seconds, track) }
+        policyInput: PolicyInput = NoPolicyInput,
+    ): Crashed = Crashed(request, stagePolicy = stagePolicy, policyInput = policyInput).also { it.crash(scope, seconds, track) }
 
     @Test fun `실제 측정 정책도 20초 초과 공백을 마지막 저장 지점에서 닫는다`() =
         runTest(UnconfinedTestDispatcher()) {
@@ -202,6 +209,17 @@ class RunRecoveryTest {
             assertEquals(true, tracking.completed)
             assertEquals(TrackingEndReason.GOAL, tracking.trackingEndReason)
             assertEquals(session.goalCompletedAt, tracking.goalCompletedAt)
+        }
+
+    @Test
+    fun `자동 종료를 끈 러닝은 목표를 채운 뒤 끊겨도 GOAL로 닫지 않고 이어 달리기를 묻는다`() =
+        runTest(UnconfinedTestDispatcher()) {
+            val c = crashed(holdDistance80(), backgroundScope, seconds = 40, policyInput = StagePolicyInput(autoFinish = false))
+            assertNotNull(c.store.active()!!.goalCompletedAt)
+
+            val plan = c.recovery().assess()
+
+            assertTrue(plan is RunRecovery.Plan.Ask, plan.toString())
         }
 
     @Test

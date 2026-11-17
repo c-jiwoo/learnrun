@@ -10,6 +10,7 @@ import com.learnrun.core.domain.port.StartRequest
 import com.learnrun.core.domain.tracking.FinishReason
 import com.learnrun.core.domain.tracking.RunEvent
 import com.learnrun.core.domain.tracking.RunSessionState
+import com.learnrun.core.domain.tracking.StagePolicyInput
 import com.learnrun.core.domain.tracking.TrackingPhrases
 import com.learnrun.core.domain.tracking.TrackingRuleConfig
 import com.learnrun.core.fixtures.tracking.ReplayStream
@@ -69,6 +70,34 @@ class GoalAutoFinishTest {
         }
 
     @Test
+    fun `자동 종료를 끈 러닝은 목표 뒤에도 기록을 이어 가고 사용자가 끝내면 USER로 저장한다`() =
+        runTest(UnconfinedTestDispatcher()) {
+            val h = EngineHarness(oneMinute(RunKind.CHALLENGE), backgroundScope, policyInput = StagePolicyInput(autoFinish = false))
+            h.engine.begin()
+
+            h.replay(track, toSecond = 120)
+
+            assertFalse(h.engine.finished)
+            assertEquals(RunSessionState.RUNNING, h.engine.currentState)
+            assertTrue(
+                h.holder.snapshot.value!!
+                    .goalCompleted,
+            )
+            assertEquals(0, h.voice.requests.count { it.phraseKey == TrackingPhrases.GOAL_COMPLETED })
+            assertEquals(1, h.voice.requests.count { it.phraseKey == TrackingPhrases.GOAL_COMPLETED_CONTINUE })
+            assertTrue(h.events.none { it is RunEvent.Finishing })
+
+            assertEquals(DomainResult.Success(Unit), h.engine.finish(FinishReason.USER))
+
+            val tracking = h.store.finished.single()
+            assertEquals(TrackingEndReason.USER, tracking.trackingEndReason)
+            assertEquals(true, tracking.completed)
+            val goalAt = tracking.goalCompletedAt!!
+            // 목표 뒤 1분 가까이 더 기록했다. 판정은 009가 goalCompletedAt에서 자른다.
+            assertTrue(Duration.between(goalAt, tracking.endedAt) >= Duration.ofSeconds(50), "목표 $goalAt, 종료 ${tracking.endedAt}")
+        }
+
+    @Test
     fun `목표를 채운 채 복구한 세션은 첫 tick에 GOAL로 끝낸다`() =
         runTest(UnconfinedTestDispatcher()) {
             val req = oneMinute(RunKind.MAINTENANCE)
@@ -88,6 +117,26 @@ class GoalAutoFinishTest {
             val tracking = restored.store.finished.single()
             assertEquals(TrackingEndReason.GOAL, tracking.trackingEndReason)
             assertEquals(session.goalCompletedAt, tracking.goalCompletedAt)
+        }
+
+    @Test
+    fun `자동 종료를 끈 채 목표 뒤에 복구한 세션은 이어 달려도 끝내지 않는다`() =
+        runTest(UnconfinedTestDispatcher()) {
+            val req = oneMinute(RunKind.MAINTENANCE)
+            val config = TrackingRuleConfig.DEFAULT.copy(checkpointIntervalMs = 1_000)
+            val h = EngineHarness(req, backgroundScope, config = config, policyInput = StagePolicyInput(autoFinish = false))
+            h.engine.begin()
+            h.replay(track, toSecond = 65)
+            val session = h.store.row!!
+            assertNotNull(session.goalCompletedAt)
+
+            // 복구는 정책 입력 없이 저장된 정책 상태만으로 엔진을 다시 만든다.
+            val restored = EngineHarness(req, backgroundScope, session = session, clock = h.clock, config = config)
+            restored.engine.resumeAfterGap(1_000)
+            restored.engine.tick()
+
+            assertFalse(restored.engine.finished)
+            assertEquals(RunSessionState.RUNNING, restored.engine.currentState)
         }
 
     @Test
