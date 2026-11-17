@@ -1,6 +1,7 @@
 package com.learnrun.core.designsystem.component
 
 import androidx.annotation.DrawableRes
+import androidx.compose.foundation.LocalIndication
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
@@ -107,8 +108,8 @@ enum class LearnRunSettingsRowTone {
 /**
  * 설정 카드 안 한 줄. 제목 아래 [description]을, 오른쪽에 [value]와 [trailing](스위치 등)을 둔다.
  * [onClick]이 있으면 줄 전체를 누를 수 있고, [showChevron]이면 오른쪽 끝에 꺾쇠를 보인다. [leading]은 제목 앞 아이콘 키 자리다.
- * 누르는 동안에는 물결 대신 [pressedTone] 색의 둥근 면을 행 뒤에 깔고 위 구분선을 숨긴다.
- * 색은 애니메이션 없이 바로 바뀌고, 손을 올려 두기만 해서는(hover) 바뀌지 않는다.
+ * 기본은 누르면 물결이 퍼진다. [pressedFill]이면 물결 대신 누르는 동안만 [pressedTone] 색의 둥근 면을 행 뒤에 깔고 위 구분선을 숨긴다(프로필 목록).
+ * 이 면은 애니메이션 없이 바로 바뀌고, 손을 올려 두기만 해서는(hover) 바뀌지 않는다.
  */
 @Composable
 fun LearnRunSettingsRow(
@@ -123,6 +124,7 @@ fun LearnRunSettingsRow(
     divider: Boolean = false,
     enabled: Boolean = true,
     onClick: (() -> Unit)? = null,
+    pressedFill: Boolean = false,
     pressedTone: LearnRunSettingsRowTone = LearnRunSettingsRowTone.DEFAULT,
     showChevron: Boolean = onClick != null,
     leading: (@Composable () -> Unit)? = null,
@@ -144,7 +146,8 @@ fun LearnRunSettingsRow(
         onClick = onClick,
         pressedTone = pressedTone,
         showChevron = showChevron,
-        pressed = pressed && onClick != null,
+        pressed = pressed && onClick != null && pressedFill,
+        pressedFill = pressedFill,
         interaction = interaction,
         leading = leading,
         trailing = trailing,
@@ -168,6 +171,7 @@ private fun SettingsRowLayout(
     pressedTone: LearnRunSettingsRowTone,
     showChevron: Boolean,
     pressed: Boolean,
+    pressedFill: Boolean,
     interaction: MutableInteractionSource,
     leading: (@Composable () -> Unit)?,
     trailing: (@Composable () -> Unit)?,
@@ -207,7 +211,8 @@ private fun SettingsRowLayout(
                         if (onClick != null) {
                             Modifier.clickable(
                                 interactionSource = interaction,
-                                indication = null,
+                                // 눌림 면을 쓰는 행만 물결을 끈다. 다른 설정 화면은 예전처럼 물결이 퍼진다.
+                                indication = if (pressedFill) null else LocalIndication.current,
                                 enabled = enabled,
                                 role = Role.Button,
                                 onClick = onClick,
@@ -308,6 +313,7 @@ private fun PreviewPressedRow(
         pressedTone = tone,
         showChevron = !caution,
         pressed = true,
+        pressedFill = true,
         interaction = remember { MutableInteractionSource() },
         leading = null,
         trailing = null,

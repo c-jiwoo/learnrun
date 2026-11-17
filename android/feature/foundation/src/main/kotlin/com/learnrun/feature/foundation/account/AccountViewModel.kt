@@ -362,7 +362,13 @@ class AccountViewModel(
                 is DomainResult.Success -> {
                     nicknameEdited = false
                     mutableState.update {
-                        it.copy(nickname = normalized, nicknameCheck = null, profileSheet = null, notice = ProfileNotice.NICKNAME_SAVED)
+                        it.copy(
+                            nickname = normalized,
+                            nicknameCheck = null,
+                            // 저장하는 동안 다른 시트를 열었으면 그 시트는 그대로 둔다.
+                            profileSheet = it.profileSheet.takeUnless { open -> open == ProfileSheet.NICKNAME },
+                            notice = ProfileNotice.NICKNAME_SAVED,
+                        )
                     }
                 }
 
@@ -398,7 +404,13 @@ class AccountViewModel(
      */
     fun saveBody() {
         val current = state.value
-        val errors = current.body.errors()
+        // 열린 시트의 칸만 범위를 본다. 다른 칸 값이 범위 밖이어도(예: 예전에 들어온 체중) 이 시트의 저장은 막지 않는다.
+        val sheet = current.profileSheet
+        val errors =
+            current.body
+                .errors()
+                .filter { sheet == null || it == sheet.bodyError() }
+                .toSet()
         if (errors.isNotEmpty()) {
             mutableState.update { it.copy(bodyErrors = errors) }
             return
@@ -412,7 +424,10 @@ class AccountViewModel(
             when (val result = bodyWriter.save(change)) {
                 is DomainResult.Success -> {
                     bodyEdited = false
-                    mutableState.update { it.copy(profileSheet = null, notice = change.notice()) }
+                    // 저장하는 동안 다른 시트를 열었으면 그 시트는 그대로 둔다.
+                    mutableState.update {
+                        it.copy(profileSheet = it.profileSheet.takeUnless { open -> open == sheet }, notice = change.notice())
+                    }
                 }
 
                 is DomainResult.Failure -> {

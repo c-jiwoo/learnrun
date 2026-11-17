@@ -88,3 +88,11 @@ internal fun ProfileBodyChange.notice(): ProfileNotice? {
         else -> null
     }
 }
+
+/** 이 시트에서 고치는 칸의 범위 오류. 닉네임·성별 시트는 범위가 없다. */
+internal fun ProfileSheet.bodyError(): BodyError? =
+    when (this) {
+        ProfileSheet.WEIGHT -> BodyError.WEIGHT
+        ProfileSheet.HEIGHT -> BodyError.HEIGHT
+        ProfileSheet.SEX, ProfileSheet.NICKNAME -> null
+    }

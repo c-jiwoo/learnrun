@@ -322,6 +322,7 @@ private fun InfoRow(
         valueColor = if (value != null) colors.textStrong else colors.textDisabled,
         divider = divider,
         onClick = onClick,
+        pressedFill = true,
         modifier = Modifier.testTag(tag),
     )
 }
@@ -387,6 +388,7 @@ private fun ActionRow(
         divider = divider,
         enabled = enabled,
         onClick = onClick,
+        pressedFill = true,
         pressedTone = pressedTone,
         showChevron = false,
         modifier = Modifier.testTag(tag),

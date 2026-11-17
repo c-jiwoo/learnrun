@@ -27,6 +27,7 @@ import com.learnrun.core.domain.port.UnsyncedPolicy
 import com.learnrun.feature.foundation.signup.BodyError
 import com.learnrun.feature.foundation.signup.NicknameCheck
 import com.learnrun.feature.foundation.signup.NicknameError
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
@@ -221,9 +222,13 @@ class AccountViewModelTest {
     private val bodySaves = mutableListOf<ProfileBodyChange>()
     private var bodyResult: DomainResult<Unit> = DomainResult.Success(Unit)
 
+    // 채워 두면 저장이 이 값을 받을 때까지 멈춘다. 저장 중에 다른 시트를 여는 경우를 본다.
+    private var bodyGate: CompletableDeferred<Unit>? = null
+
     private fun bodyViewModel() =
         AccountViewModel(auth, profiles, sync, account) { change ->
             bodySaves += change
+            bodyGate?.await()
             bodyResult
         }
 
@@ -298,6 +303,40 @@ class AccountViewModelTest {
         vm.saveHeight("")
         assertEquals(ProfileBodyChange(heightCm = Patch.Set(null)), bodySaves.last())
         assertEquals(ProfileNotice.HEIGHT_CLEARED, vm.state.value.notice)
+    }
+
+    @Test
+    fun `다른 칸이 범위 밖이어도 열린 시트의 칸은 저장한다`() {
+        // 예전에 들어온 체중이 범위(30~200kg) 밖이어도 키 저장을 막지 않는다.
+        account.value = savedBody.copy(weightKg = 210.0)
+        val vm = bodyViewModel()
+
+        vm.openProfileSheet(ProfileSheet.HEIGHT)
+        vm.saveHeight("175.0")
+
+        assertEquals(listOf(ProfileBodyChange(heightCm = Patch.Set(175.0))), bodySaves)
+        assertEquals(ProfileNotice.HEIGHT_SAVED, vm.state.value.notice)
+        assertTrue(
+            vm.state.value.bodyErrors
+                .isEmpty(),
+        )
+    }
+
+    @Test
+    fun `저장하는 동안 다른 시트를 열면 저장이 끝나도 새 시트는 닫지 않는다`() {
+        account.value = savedBody.copy(weightKg = 70.0)
+        val gate = CompletableDeferred<Unit>()
+        bodyGate = gate
+        val vm = bodyViewModel()
+
+        vm.openProfileSheet(ProfileSheet.WEIGHT)
+        vm.saveWeight("72.0")
+        vm.openProfileSheet(ProfileSheet.NICKNAME)
+        gate.complete(Unit)
+
+        assertEquals(listOf(ProfileBodyChange(weightKg = 72.0)), bodySaves)
+        assertEquals(ProfileNotice.WEIGHT_SAVED, vm.state.value.notice)
+        assertEquals(ProfileSheet.NICKNAME, vm.state.value.profileSheet)
     }
 
     @Test
