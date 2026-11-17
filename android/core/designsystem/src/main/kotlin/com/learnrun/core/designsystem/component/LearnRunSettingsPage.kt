@@ -109,7 +109,7 @@ fun LearnRunSettingsPage(
                     Modifier
                         .fillMaxWidth()
                         .heightIn(min = viewportHeight)
-                        .padding(top = spacing.xxl + spacing.xl, bottom = spacing.xxl),
+                        .padding(top = LearnRunTopBarDefaults.pageTopPadding, bottom = spacing.xxl),
             ) {
                 LearnRunSettingsTitle(
                     title = title,

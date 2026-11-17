@@ -58,6 +58,13 @@ fun LearnRunRoundIconButton(
     }
 }
 
+/** 하위 화면 맨 위 뒤로 키·제목 줄의 공용 자리. 화면마다 위 여백을 따로 두면 제목 줄 높이가 어긋나서 한곳에 모은다. */
+object LearnRunTopBarDefaults {
+    /** 화면 맨 위(시스템 인셋 아래)에서 뒤로 키·제목 줄까지의 여백. [LearnRunSettingsPage]·성장·러닝 준비 화면이 같이 쓴다(S15P31E104-675). */
+    val pageTopPadding: Dp
+        @Composable get() = LearnRunTheme.spacing.xxl + LearnRunTheme.spacing.xl
+}
+
 /**
  * 뒤로 키와 제목. [eyebrow]는 제목 위 한 줄 설명이고 [trailing]은 오른쪽 끝 요약 값(목표 페이스 등)이다.
  * 좌우 여백은 [horizontalPadding](기본 `xl`)으로 이 컴포넌트가 둔다. 이미 여백이 있는 열 안에서는 0을 넘긴다. 위쪽 시스템 인셋은 부르는 화면이 처리한다. [backButtonModifier]는 뒤로 키에 붙는다(test tag 등).
