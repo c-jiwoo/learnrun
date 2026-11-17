@@ -155,21 +155,16 @@ class ResultScreenTest {
     }
 
     @Test
-    fun `서버에 반영되지 않은 기록은 기록 종류 카드 안에 업로드 전 배지를 보인다`() {
+    fun `서버에 반영되지 않은 기록에도 업로드 전 배지를 보이지 않는다`() {
         show(ready(record().copy(syncState = SyncState.RETRY), xp = XpBadge(20)), mode = ResultScreenMode.DETAIL)
 
-        composeRule.onNodeWithTag(ResultTestTags.NOT_UPLOADED).assertExists()
-        composeRule.onNodeWithText("업로드 전", useUnmergedTree = true).assertExists()
-        val kind = composeRule.onNodeWithTag(ResultTestTags.block(ResultBlock.HEADER)).getUnclippedBoundsInRoot()
-        val badge = composeRule.onNodeWithTag(ResultTestTags.NOT_UPLOADED, useUnmergedTree = true).getUnclippedBoundsInRoot()
-        assertTrue(badge.top >= kind.top && badge.bottom <= kind.bottom)
+        composeRule.onNodeWithText("업로드 전", useUnmergedTree = true).assertDoesNotExist()
     }
 
     @Test
     fun `서버에 반영된 기록은 업로드 전 배지가 없다`() {
         show(ready(), mode = ResultScreenMode.DETAIL)
 
-        composeRule.onNodeWithTag(ResultTestTags.NOT_UPLOADED).assertDoesNotExist()
         composeRule.onNodeWithText("업로드 전", useUnmergedTree = true).assertDoesNotExist()
     }
 

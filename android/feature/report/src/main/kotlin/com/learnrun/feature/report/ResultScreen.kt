@@ -55,8 +55,6 @@ import com.learnrun.core.designsystem.component.LearnRunKeycapButton
 import com.learnrun.core.designsystem.component.LearnRunKeycapStyle
 import com.learnrun.core.designsystem.component.LearnRunPrimaryButton
 import com.learnrun.core.designsystem.component.LearnRunRoundIconButton
-import com.learnrun.core.designsystem.component.LearnRunStatusPill
-import com.learnrun.core.designsystem.component.LearnRunStatusPillTone
 import com.learnrun.core.designsystem.component.LearnRunTag
 import com.learnrun.core.designsystem.component.LearnRunTagTone
 import com.learnrun.core.designsystem.component.LocalNavIslandInset
@@ -123,7 +121,6 @@ object ResultTestTags {
     const val SHARE_CARD = "report_share_card"
     const val FAIL_REASON = "report_fail_reason"
     const val KIND = "report_kind"
-    const val NOT_UPLOADED = "report_not_uploaded"
     const val COACH = "report_coach"
 
     fun block(block: ResultBlock): String = "report_block_${block.name}"
@@ -432,7 +429,7 @@ private fun TopBar(
 
 /**
  * 기록 종류 카드. "기록 도전 +20 XP"와 날짜·시각. 받은 XP가 없으면 배지를 두지 않는다.
- * 서버에 아직 반영되지 않은 기록이면 "업로드 전" 배지를 붙인다. 011 기록 상세와 같은 주황 배지다.
+ * "업로드 전" 배지는 2026-11-17에 뺐다(S15P31E104-661). 서버 반영 여부는 화면에 보이지 않는다.
  */
 @Composable
 private fun KindCard(state: ResultUiState.Ready) {
@@ -458,14 +455,6 @@ private fun KindCard(state: ResultUiState.Ready) {
                 )
             }
             XpBadgeLabel(state.xp)
-            if (state.notUploaded) {
-                LearnRunStatusPill(
-                    stringResource(R.string.report_not_uploaded),
-                    modifier = Modifier.testTag(ResultTestTags.NOT_UPLOADED),
-                    tone = LearnRunStatusPillTone.ORANGE,
-                    small = true,
-                )
-            }
         }
         val startedAt = state.startedAt
         val zone = state.zoneId

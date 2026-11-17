@@ -66,8 +66,6 @@
     <string name="report_ai_section_next">다음엔</string>
     <string name="report_ai_reaction_save_failed">반응을 저장하지 못했어요. 다시 눌러 주세요.</string>
     <string name="report_xp">+%1$d XP</string>
-    <!-- 서버에 아직 반영되지 않은 기록의 기록 종류 카드 배지. 011 기록 상세(record_not_uploaded)와 같은 문구다. -->
-    <string name="report_not_uploaded">업로드 전</string>
 
     <!-- 다음에 고칠 점·다음 달리기 추천(FR-017·FR-020·FR-021). 문구(report.fix.*·report.recommend.*)는 checkCoachPhrases가 검사하는 core:domain ReportPhrases에 있다. -->
     <string name="report_improvement_title">다음에 고칠 점</string>
