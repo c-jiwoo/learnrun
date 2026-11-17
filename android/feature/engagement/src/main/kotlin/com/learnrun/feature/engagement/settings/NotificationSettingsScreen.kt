@@ -1,5 +1,6 @@
 package com.learnrun.feature.engagement.settings
 
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -131,6 +132,8 @@ fun NotificationSettingsScreen(
                 LearnRunSettingsNote(
                     text = AnnotatedString(stringResource(R.string.engagement_reminder_info)),
                     icon = DesignR.drawable.ic_lucide_info,
+                    // 아이콘을 안내 글자의 세로 가운데에 맞춘다(2026-11-16 UI 검수).
+                    centerIcon = true,
                 )
             }
         }
@@ -374,27 +377,25 @@ private fun PreviewCard(preview: ReminderPreview) {
         )
         LearnRunCard(Modifier.fillMaxWidth().padding(top = spacing.md), contentPadding = PaddingValues(spacing.md)) {
             Row(horizontalArrangement = Arrangement.spacedBy(spacing.md)) {
-                Box(
-                    Modifier
-                        .size(LearnRunTheme.sizes.touchTarget - spacing.md)
-                        .clip(LearnRunTheme.shapes.checkbox)
-                        .background(colors.primary.brush()),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Icon(
-                        painter = painterResource(DesignR.drawable.ic_lucide_person_running),
-                        contentDescription = null,
-                        tint = colors.onAccent,
-                        modifier = Modifier.size(LearnRunTheme.sizes.icon),
-                    )
-                }
+                // 실제 알림처럼 앱 아이콘을 쓴다.
+                Image(
+                    painter = painterResource(DesignR.drawable.learnrun_logo),
+                    contentDescription = null,
+                    modifier =
+                        Modifier
+                            .size(LearnRunTheme.sizes.touchTarget - spacing.md)
+                            .clip(LearnRunTheme.shapes.checkbox),
+                )
                 Column(Modifier.weight(1f)) {
-                    Row {
+                    // 실제 알림의 위 줄처럼 앱 이름 바로 옆에 시각을 둔다.
+                    Row(
+                        horizontalArrangement = Arrangement.spacedBy(spacing.sm),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
                         Text(
                             text = stringResource(R.string.engagement_reminder_app_name),
                             style = LearnRunTheme.typography.micro,
                             color = colors.textStrong,
-                            modifier = Modifier.weight(1f),
                         )
                         Text(
                             text = formatReminderTime(preview.fireTime),

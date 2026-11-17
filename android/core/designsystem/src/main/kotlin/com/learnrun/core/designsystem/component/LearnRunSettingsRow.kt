@@ -78,7 +78,8 @@ fun LearnRunSettingsGroupHeader(
         SettingsKey(icon = icon, tone = tone)
         Text(
             text = title,
-            style = LearnRunTheme.typography.label,
+            // 묶음 제목이 아래 행 이름(body 15sp)보다 작지 않게 title(16sp)을 쓴다.
+            style = LearnRunTheme.typography.title,
             color = LearnRunTheme.colors.textStrong,
             modifier = textModifier.weight(1f).semantics { heading() },
         )

@@ -45,6 +45,7 @@
 | `LearnRunNewBadge` | 아직 열지 않은 항목의 "새" 표시(주간 리포트 목록 "새 리포트"). `LearnRunStatusPill` 주요색 작은 알약, 기존 토큰만 쓴다 | 있음 |
 | `LearnRunSheet` | 하단 시트 | 있음 |
 | `LearnRunTopBar` / `LearnRunRoundIconButton` | 뒤로·제목, 원형 아이콘 키 | 있음 |
+| `LearnRunStepButton` | 면·lip 없이 아이콘만 있는 넘김 키(앨범 이전 달·다음 달). 아이콘 `sizes.icon`·`textSecondary`, 막히면 `textDisabled`, 터치 영역 `touchTarget`. 뒤로 키(흰 원형 키)와 구분하려고 따로 둔다 | 있음 |
 | `LearnRunNavIsland` | 하단 메뉴 아일랜드: 홈·기록·설정 | 있음 |
 | `SettingsKey` | 설정 그룹 머리·권한 행의 색 아이콘 키 | 있음 |
 | `LearnRunSettingsCard` / `LearnRunSettingsRow` / `LearnRunSettingsGroupHeader` | 설정 행 묶음 카드, 행, 그룹 머리 | 있음 |

@@ -90,7 +90,7 @@ import com.learnrun.core.designsystem.R as DesignR
  * - [routeMap]: 009 경로 지도. "달린 경로" 카드 안에 그린다. 경로가 없을 때의 안내는 지도가 맡는다.
  *   상세가 이미 만든 판정 그래프([RecordDetail.paceChart])를 넘겨 지도가 같은 판정 기준으로 선 색을 칠한다.
  * - [fatigue]: 008 피로도 카드. 저장된 판정이 없는 기록이면 아무것도 그리지 않는다.
- * - [recordCard]: 009 오늘의 한 장 자동 카드 미리보기. [onShareCard]는 아래 "인증하기" 키로 카메라를 연다(009 T141).
+ * - [recordCard]: 009 오늘의 한 장 자동 카드 미리보기. [onShareCard]는 아래 "공유하기" 키로 카드 편집 화면을 연다.
  */
 class RecordDetailSlots(
     val routeMap: (@Composable (runId: Id, paceChart: PaceJudgementChart?, modifier: Modifier) -> Unit)? = null,
@@ -190,10 +190,10 @@ fun RecordDetailScreen(
             RecordsMessage(it)
             if (it.startsWith("열람 표시")) LearnRunTextButton("열람 표시 다시 시도", onRetry)
         }
-        // 결과 화면의 "인증하기" 키와 같다. 오늘의 한 장 카메라를 연다(009 T141).
+        // 사진 촬영과 공유를 구분한다. 사진 없이도 자동 카드를 공유할 수 있다.
         if (detail != null && slots.onShareCard != null) {
             LearnRunKeycapButton(
-                "인증하기",
+                "공유하기",
                 slots.onShareCard,
                 Modifier.padding(top = spacing.sm).testTag(RecordDetailTestTags.SHARE_CARD),
                 leadingIcon = DesignR.drawable.ic_lucide_send,
@@ -257,10 +257,10 @@ private fun DetailContent(
         )
         MetricRow("평균 페이스" to paceText(detail.averagePaceSecPerKm), "이동 시간" to durationText(detail.movingMs), accentFirst = true)
         MetricRow(
-            "케이던스" to (detail.cadence?.avgSpm?.let { "${it.roundToInt()} SPM" } ?: "측정 안 됨"),
-            "걸음 수" to (detail.stepCount?.let { "${it}걸음" } ?: "측정 안 됨"),
+            "케이던스" to (detail.cadence?.avgSpm?.let { "${it.roundToInt()} SPM" } ?: "-"),
+            "걸음 수" to (detail.stepCount?.let { "${it}걸음" } ?: "-"),
         )
-        MetricRow("칼로리 추정" to (detail.calories.kcal?.let { String.format(Locale.KOREA, "%.1f kcal", it) } ?: "측정 안 됨"), null)
+        MetricRow("칼로리 추정" to (detail.calories.kcal?.let { String.format(Locale.KOREA, "%.1f kcal", it) } ?: "-"), null)
         LearnRunTimeSummary(
             null,
             detail.resultSummary
@@ -285,7 +285,7 @@ private fun DetailContent(
     }
     LearnRunCard(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(spacing.md)) {
         RecordsCardTitle("1km 구간별 페이스", trailing = start.targetPace?.let { "초록 띠가 목표 범위" })
-        if (detail.splits.isEmpty()) RecordsMessage("측정 안 됨")
+        if (detail.splits.isEmpty()) RecordsMessage("-")
         SplitRows(detail.splits, start.targetPace?.fastSecPerKm, start.targetPace?.slowSecPerKm)
         LearnRunKeycapButton(
             "그래프 보기",
@@ -298,7 +298,7 @@ private fun DetailContent(
     LearnRunCard(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(spacing.xs)) {
         RecordsCardTitle("판정", Modifier.padding(bottom = spacing.xs))
         RecordsMessage(
-            "목표 페이스를 지킨 시간 ${report?.inRangeTimeRatio?.let { "${InRangeRatioCalculator.displayPercent(it)}%" } ?: "측정 안 됨"}",
+            "목표 페이스를 지킨 시간 ${report?.inRangeTimeRatio?.let { "${InRangeRatioCalculator.displayPercent(it)}%" } ?: "-"}",
         )
         detail.verdict?.let { RecordsMessage(stringResource(R.string.record_verdict_line, stringResource(verdictTextRes(it)))) }
         // 결과 화면의 "후반 페이스" 줄과 같다. 비율은 기준을 넘었는데 깊이 가드로 실패한 기록이다(009 FR-003).
@@ -385,7 +385,7 @@ private fun HeaderCard(detail: RecordDetail) {
         Row(Modifier.padding(vertical = spacing.xs), horizontalArrangement = Arrangement.spacedBy(spacing.xs)) {
             detail.verdict?.let { RecordBadge(stringResource(verdictTextRes(it)), verdictTone(it)) }
             if (detail.judgement.promotionApplied) RecordBadge("승급", LearnRunStatusPillTone.VIOLET)
-            if (detail.notUploaded) RecordBadge("업로드 전", LearnRunStatusPillTone.ORANGE)
+            if (detail.notUploaded) RecordBadge(stringResource(R.string.record_not_uploaded), LearnRunStatusPillTone.ORANGE)
         }
         // 한 run의 현재·선택·도전 대상은 같은 여정 안 번호라 여정 종류는 줄 앞에 한 번만 붙인다.
         // 측정은 스테이지 번호가 둘 다 없으면 "정보 없음"만 두 번 나오므로 줄을 숨긴다. 다른 기록은 여정 종류라도 보이게 그대로 둔다.
@@ -401,7 +401,7 @@ private fun HeaderCard(detail: RecordDetail) {
         DetailLine("시작 목표 ${goalText(detail.goalSnapshot.goal)}")
         start.challengeGoal?.let { DetailLine("도전 목표 ${goalText(it)}") }
         start.targetPace?.let { DetailLine("목표 페이스 ${paceText(it.fastSecPerKm)} ~ ${paceText(it.slowSecPerKm)}") }
-        detail.assessment?.let { DetailLine(assessmentText(it)) }
+        detail.assessment?.let(::assessmentText)?.let { DetailLine(it) }
     }
 }
 
@@ -485,7 +485,7 @@ private fun FeedbackContent(feedback: FeedbackView) {
 
 /**
  * 018 세 칸은 칸 이름 알약과 함께(잘한 점 초록·아쉬운 점 노랑·다음엔 파랑, "다음엔" 본문은 굵게), 018 전에 만든 문장형은 이름 없이 문장만 그린다
- * (018 FR-007·FR-008). 첫 측정 배치 요약이면 같은 세 칸을 "측정 결과 / 이렇게 정했어요 / 스테이지 1은"으로 읽고 이름 알약은 회색이다(018 FR-047).
+ * (018 FR-007·FR-008). 첫 측정 배치 요약이면 같은 세 칸을 "측정 결과 / 이렇게 정했어요 / 이렇게 달려요"로 읽고 이름 알약은 회색이다(018 FR-047).
  */
 @Composable
 private fun feedbackSections(feedback: FeedbackView.Ready): List<LearnRunAiSection> {

@@ -53,6 +53,8 @@ import com.learnrun.core.designsystem.component.LearnRunKeycapButton
 import com.learnrun.core.designsystem.component.LearnRunKeycapStyle
 import com.learnrun.core.designsystem.component.LearnRunPrimaryButton
 import com.learnrun.core.designsystem.component.LearnRunRoundIconButton
+import com.learnrun.core.designsystem.component.LearnRunStatusPill
+import com.learnrun.core.designsystem.component.LearnRunStatusPillTone
 import com.learnrun.core.designsystem.component.LearnRunTag
 import com.learnrun.core.designsystem.component.LearnRunTagTone
 import com.learnrun.core.designsystem.component.LocalNavIslandInset
@@ -119,6 +121,8 @@ object ResultTestTags {
     const val SHARE_CARD = "report_share_card"
     const val FAIL_REASON = "report_fail_reason"
     const val KIND = "report_kind"
+    const val NOT_UPLOADED = "report_not_uploaded"
+    const val COACH = "report_coach"
 
     fun block(block: ResultBlock): String = "report_block_${block.name}"
 
@@ -134,7 +138,7 @@ enum class ResultInfo { VERDICT, PACE_FLOW, FATIGUE, ASSESSMENT }
  * 다른 스펙·다른 스토리가 채우는 화면 자리. 비어 있으면 그 블록은 빠지고 나머지 순서는 그대로다(FR-013).
  * - [recordCard]: US5 오늘의 한 장. [ResultRoute]가 `RecordCardViewModel`을 받으면 자동 카드와 "오늘의 한 장" 버튼으로 채운다.
  * - [routeMap]: 경로 블록. 기본은 [RouteMap](카카오맵 또는 RouteCanvas).
- * - [onShareCard]: 아래 "공유하기" 키. 오늘의 한 장 카메라를 연다(T141). 없으면 키를 두지 않는다.
+ * - [onShareCard]: 아래 "공유하기" 키. 사진 촬영 없이 카드 편집 화면을 연다. 없으면 키를 두지 않는다.
  * 체감 강도(T052)는 상태([ResultUiState.Ready.asksPerceivedExertion])로 정해 [PerceivedExertionPicker]로 그린다.
  */
 class ResultScreenSlots(
@@ -211,7 +215,7 @@ fun ResultRoute(
                     )
                 },
                 routeMap = slots.routeMap,
-                onShareCard = card.pick,
+                onShareCard = card.openEditor,
                 aiFeedbackConsentNotice = slots.aiFeedbackConsentNotice,
             )
         }
@@ -424,7 +428,10 @@ private fun TopBar(
     }
 }
 
-/** 기록 종류 카드. "기록 도전 +20 XP"와 날짜·시각. 받은 XP가 없으면 배지를 두지 않는다. */
+/**
+ * 기록 종류 카드. "기록 도전 +20 XP"와 날짜·시각. 받은 XP가 없으면 배지를 두지 않는다.
+ * 서버에 아직 반영되지 않은 기록이면 "업로드 전" 배지를 붙인다. 011 기록 상세와 같은 주황 배지다.
+ */
 @Composable
 private fun KindCard(state: ResultUiState.Ready) {
     val colors = LearnRunTheme.colors
@@ -449,6 +456,14 @@ private fun KindCard(state: ResultUiState.Ready) {
                 )
             }
             XpBadgeLabel(state.xp)
+            if (state.notUploaded) {
+                LearnRunStatusPill(
+                    stringResource(R.string.report_not_uploaded),
+                    modifier = Modifier.testTag(ResultTestTags.NOT_UPLOADED),
+                    tone = LearnRunStatusPillTone.ORANGE,
+                    small = true,
+                )
+            }
         }
         val startedAt = state.startedAt
         val zone = state.zoneId
@@ -867,15 +882,20 @@ private fun CoachCard(
     aiFeedbackConsentNotice: (@Composable () -> Unit)?,
     modifier: Modifier,
 ) {
-    LearnRunCard(modifier = modifier, verticalArrangement = Arrangement.spacedBy(LearnRunTheme.spacing.xl)) {
-        // 실력 측정은 고칠 점·다음 러닝 제안 없이 AI 피드백만 둔다(009 US7).
-        if (state.hero?.kind != RunKind.ASSESSMENT) Block(ResultBlock.IMPROVEMENT) { ImprovementBlock(state.improvement) }
+    // 실력 측정은 고칠 점·다음 러닝 제안 없이 AI 피드백만 둔다(009 US7).
+    val improvement = state.hero?.kind != RunKind.ASSESSMENT
+    val aiState = state.aiFeedback?.state
+    val consentNotice = aiFeedbackConsentNotice.takeIf { aiState == AiFeedbackState.CONSENT_OFF }
+    val aiFeedback = aiState == AiFeedbackState.WAITING || aiState == AiFeedbackState.READY
+    // 그릴 블록이 하나도 없으면 빈 카드를 두지 않는다(T157).
+    if (!improvement && state.recommendation == null && consentNotice == null && !aiFeedback) return
+    LearnRunCard(modifier = modifier.testTag(ResultTestTags.COACH), verticalArrangement = Arrangement.spacedBy(LearnRunTheme.spacing.xl)) {
+        if (improvement) Block(ResultBlock.IMPROVEMENT) { ImprovementBlock(state.improvement) }
         state.recommendation?.let { line ->
             Block(ResultBlock.RECOMMENDATION) { RecommendationBlock(line) }
         }
-        if (state.aiFeedback?.state == AiFeedbackState.CONSENT_OFF) {
-            aiFeedbackConsentNotice?.let { notice -> Block(ResultBlock.AI_FEEDBACK) { notice() } }
-        } else if (state.aiFeedback?.state == AiFeedbackState.WAITING || state.aiFeedback?.state == AiFeedbackState.READY) {
+        consentNotice?.let { notice -> Block(ResultBlock.AI_FEEDBACK) { notice() } }
+        if (aiFeedback) {
             Block(ResultBlock.AI_FEEDBACK) { AiFeedbackSlotSection(state.aiFeedback, onHelpful = onAiFeedbackHelpful) }
         }
     }

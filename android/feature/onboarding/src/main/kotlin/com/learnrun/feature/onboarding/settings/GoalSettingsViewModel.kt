@@ -31,6 +31,8 @@ import com.learnrun.feature.onboarding.goal.GoalUiState
 import com.learnrun.feature.onboarding.goal.fixedGoalAxis
 import com.learnrun.feature.onboarding.goal.fixedGoalViolations
 import com.learnrun.feature.onboarding.goal.kmText
+import com.learnrun.feature.onboarding.goal.missingRequired
+import com.learnrun.feature.onboarding.goal.settingsMissingRequired
 import com.learnrun.feature.onboarding.goal.toFixedGoalInput
 import com.learnrun.feature.onboarding.goal.withAxis
 import com.learnrun.feature.onboarding.goal.withDistance
@@ -151,6 +153,8 @@ data class GoalSettingsUiState(
     // 마지막으로 불러오거나 저장한 입력. 지금 입력과 같으면 "저장"을 잠근다.
     val savedGoal: GoalUiState? = null,
     val savedWeeklyFrequency: Int? = null,
+    // 목표 칸을 고칠 수 있는 화면인지. 주간 빈도만 보는 화면은 false다(화면이 [GoalSettingsViewModel.setGoalEditable]로 알린다).
+    val goalEditable: Boolean = true,
 ) {
     val loaded: Boolean get() = snapshot != null
 
@@ -163,6 +167,17 @@ data class GoalSettingsUiState(
     val canDecrease: Boolean get() = loaded && weeklyFrequency > OnboardingRules.WEEKLY_FREQUENCY.first
     val canIncrease: Boolean get() = loaded && weeklyFrequency < OnboardingRules.WEEKLY_FREQUENCY.last
 
+    /** 목표 거리·목표 기록이 필수인지. 유효 측정이 있을 때(첫 측정 뒤)만 필수이고, 그 전에는 온보딩처럼 비워도 된다(T199). */
+    val targetRequired: Boolean get() = snapshot?.lastValidMeasurement != null
+
+    /**
+     * 저장을 막을 필수 칸이 비었는지. 저장 키와 [GoalSettingsViewModel.submit]이 같이 쓴다.
+     * 목표 화면은 고정값(첫 측정 뒤에는 목표도)이 비면 막고(T199), 주간 빈도만 보는 화면은 목표 칸을 고칠 수 없어
+     * 온보딩 규칙(최종 목표를 넣었을 때의 고정값)만 본다(019 FR-005).
+     */
+    val missingRequired: Boolean
+        get() = if (goalEditable) goal.settingsMissingRequired(targetRequired) else goal.missingRequired() != null
+
     /**
      * 거리 고정 목표 기록을 비웠을 때만 마지막 유효 측정의 예상 기록을 참고값으로 보여 준다(T080, FR-029).
      * 고정 거리를 비웠으면 5km로 본다(FR-028).
@@ -174,6 +189,24 @@ data class GoalSettingsUiState(
             }
             val distance = goal.toFixedGoalInput().distanceMeters ?: OnboardingRules.DEFAULT_FIXED_DISTANCE_METERS
             return RecordGoalSuggestion.suggest(snapshot?.lastValidMeasurement, distance)
+        }
+
+    /** 목표 기록 칸이 비었을 때 흐리게 보일 예상 기록(분). 지금 고정 거리로 환산한다([GoalPrediction]). */
+    val recordPredictionMinutes: Long?
+        get() {
+            val meters =
+                goal.distanceKm
+                    .toBigDecimalOrNull()
+                    ?.movePointRight(3)
+                    ?.toDouble()
+            return GoalPrediction.recordMinutes(snapshot?.lastValidMeasurement, meters)
+        }
+
+    /** 목표 거리 칸이 비었을 때 흐리게 보일 예상 거리(m). 지금 고정 시간으로 환산한다([GoalPrediction]). */
+    val targetDistancePredictionMeters: Double?
+        get() {
+            val ms = goal.durationMinutes.toLongOrNull()?.let { it * 60_000L }
+            return GoalPrediction.targetDistanceMeters(snapshot?.lastValidMeasurement, ms)
         }
 }
 
@@ -207,8 +240,8 @@ class GoalSettingsViewModel
                             current.copy(snapshot = snapshot)
                         } else {
                             val planned = snapshot.profile.withPending(snapshot.pending)
-                            // 비어 있는 고정값은 설정 목록 행과 같이 기본값(30분·5km)으로 채워 보인다.
-                            val goal = GoalUiState(loaded = true).withFixedGoalProfile(planned).withDefaultFixedValue()
+                            // 비어 있는 고정값은 채우지 않는다. 빈 칸에는 범위 안내 글자만 보인다(T199, 2026-11-16 사용자 결정).
+                            val goal = GoalUiState(loaded = true).withFixedGoalProfile(planned)
                             val frequency = planned.weeklyFrequency ?: OnboardingRules.WEEKLY_FREQUENCY.first
                             current.copy(
                                 snapshot = snapshot,
@@ -226,7 +259,7 @@ class GoalSettingsViewModel
         /** 적용 시점 안내의 기준 날짜. 예약 날짜와 같은 [clock]으로 계산해 안내 문구와 실제 예약 날짜가 어긋나지 않게 한다. */
         fun today(): LocalDate = clock.now().atZone(clock.zoneId()).toLocalDate()
 
-        fun selectAxis(axis: Axis) = editGoal { it.withAxis(axis).withDefaultFixedValue() }
+        fun selectAxis(axis: Axis) = editGoal { it.withAxis(axis) }
 
         fun changeDuration(text: String) = editGoal { it.withDuration(text) }
 
@@ -265,11 +298,16 @@ class GoalSettingsViewModel
             if (_state.value.loaded && count in OnboardingRules.WEEKLY_FREQUENCY) edit { it.copy(weeklyFrequency = count) }
         }
 
+        /** 화면이 목표 칸을 보이는지 알린다. 주간 빈도만 보는 화면이면 false로 부른다. */
+        fun setGoalEditable(editable: Boolean) {
+            _state.update { it.copy(goalEditable = editable) }
+        }
+
         fun submit() {
             val current = _state.value
             if (current.saving || current.goalPick != null || current.confirmJourneyEnd) return
-            // 고정값 칸을 비우고 저장하면 칸 안내대로 기본값(30분·5km)으로 저장한다(2026-11-16).
-            _state.update { it.copy(goal = it.goal.withDefaultFixedValue()) }
+            // 저장 키가 잠겨 있어도 다른 경로(접근성 동작 등)로 불릴 수 있어 여기서도 필수 칸을 본다.
+            if (current.missingRequired) return
             val prepared = prepareSave() ?: return
             // 첫 유효 측정 전이면 범위·세계 기록 검사만 한다(FR-029).
             if (!prepared.journeyChanged || prepared.snapshot.lastValidMeasurement == null) {
@@ -420,7 +458,7 @@ class GoalSettingsViewModel
                 _state.update { it.copy(goal = it.goal.copy(violations = violations)) }
                 return null
             }
-            val input = current.goal.withoutShownDefault(snapshot.profile).toFixedGoalInput()
+            val input = current.goal.toFixedGoalInput()
             val edit = GoalEdit(axis, input, current.weeklyFrequency)
             val plan = GoalChangePlanner.plan(snapshot.profile, snapshot.stage, snapshot.pending, edit, clock)
             when {
@@ -505,53 +543,6 @@ class GoalSettingsViewModel
 
 /** 004가 여정을 견주는 프로필 값(고정값을 비우면 30분·5km). 만들 수 없는 값이면 null이다. */
 private fun journeyGoalOf(target: ProfileStageTarget): Goal? = runCatching { AppliedProfileGoal.forJourney(target).goal }.getOrNull()
-
-/** 비어 있는 고정값 칸을 기본값(시간 고정 30분, 거리 고정 5km)으로 채운다. 설정 목록 행과 칸 안내가 말하는 값이다. */
-internal fun GoalUiState.withDefaultFixedValue(): GoalUiState =
-    when (axis?.fixedGoalAxis()) {
-        Axis.DURATION -> {
-            if (durationMinutes.isBlank()) {
-                copy(durationMinutes = (OnboardingRules.DEFAULT_FIXED_DURATION_MS / MINUTE_MILLIS).toString())
-            } else {
-                this
-            }
-        }
-
-        Axis.DISTANCE -> {
-            if (distanceKm.isBlank()) copy(distanceKm = kmText(OnboardingRules.DEFAULT_FIXED_DISTANCE_METERS)) else this
-        }
-
-        else -> {
-            this
-        }
-    }
-
-/**
- * 프로필에 고정값이 비어 있어(기본값으로 쓰는 중) 칸에 기본값만 채워 보인 것이면 저장할 때도 비운 채로 둔다.
- * 주간 빈도만 바꿨는데 목표까지 바뀐 것으로 저장되지 않게 한다. 최종 목표를 넣었으면 고정값이 필수라 그대로 둔다.
- */
-private fun GoalUiState.withoutShownDefault(profile: UserProfile): GoalUiState {
-    if (profile.axis?.fixedGoalAxis() != axis?.fixedGoalAxis()) return this
-    val default = copy(durationMinutes = "", distanceKm = "").withDefaultFixedValue()
-    return when (axis?.fixedGoalAxis()) {
-        Axis.DURATION -> {
-            val unsaved = profile.goal?.durationMs == null && targetDistanceKm.isBlank()
-            if (unsaved && durationMinutes == default.durationMinutes) copy(durationMinutes = "") else this
-        }
-
-        Axis.DISTANCE -> {
-            val stored = profile.goal?.distanceMeters ?: profile.targetDistanceMeters
-            val unsaved = stored == null && recordMinutes.isBlank() && recordSeconds.isBlank()
-            if (unsaved && distanceKm == default.distanceKm) copy(distanceKm = "") else this
-        }
-
-        else -> {
-            this
-        }
-    }
-}
-
-private const val MINUTE_MILLIS = 60_000L
 
 /** 고른 여정 목표를 최종 목표 칸에 넣는다. 늘리기는 목표 거리, 줄이기는 목표 기록이다. */
 private fun GoalUiState.withJourneyGoal(

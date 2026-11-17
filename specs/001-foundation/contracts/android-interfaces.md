@@ -64,7 +64,7 @@ Health Connect·watch 연결 권한은 013 adapter가 확장 제공한다. 001�
 | `FIRST_VALID`, `INVALID_ASSESSMENT` | 002·003 첫 stage 생성/미생성, 측정 체감 null |
 | `MAINTENANCE`, `CHALLENGE_PASS`, `CHALLENGE_FAIL` | 004·005·009·012 동일 지표·인정·승급 한 번 |
 | `FATIGUE`, `HIGH_HEART_RATE` | 008·009·010 구간·신호·안전 문구 |
-| `WATCH_ONLY`, `NO_CADENCE`, `PERMISSION_REVOKED` | 006·013 id 유지·결측·중단 사유 |
+| `WATCH_ONLY`, `NO_CADENCE`, `PERMISSION_REVOKED` | 006·013 id 유지·결측·중단 사유. `WATCH_ONLY`는 2026-11-16 워치만 폐기(S15P31E104-622) 뒤 이전 `WATCH` 기록 읽기 확인용이다 |
 | `NO_WEIGHT`, `TARGET_DISTANCE_REACHED`, `TARGET_DISTANCE_INCOMPLETE` | 009·011 기본 체중 출처·실측/예상 구분 |
 | `WEEK_BOUNDARY`, `TIMEZONE_CHANGED`, `LADDER_REPLACED` | 004·011·012 시작 당시 주·사다리·확정 결과 보존 |
 | `OFFLINE_PENDING`, `DUPLICATE_MUTATION`, `SAME_TIME_DIFFERENT_IDS` | 001·011 멱등·충돌·유실 0 |

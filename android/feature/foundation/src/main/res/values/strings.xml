@@ -251,7 +251,7 @@
     <string name="permission_settings_battery_check">확인 필요</string>
 
     <!-- 배터리 안내 (US3, FR-011). 직접 제외 요청은 쓰지 않고 설정 화면으로만 안내한다(research 9절). -->
-    <string name="battery_guide_title">배터리 최적화를\n꺼 주세요</string>
+    <string name="battery_guide_title">배터리 최적화를 꺼 주세요</string>
     <!-- '설정으로 가기'가 앱 정보를 바로 연다(S15P31E104-601). 설정 목록에서 직접 찾는 곳은 시스템에 보이는 이름 LearnRun으로 적는다(S15P31E104-613). -->
     <string name="battery_guide_step_1">앱 정보를 열어요</string>
     <string name="battery_guide_step_2">배터리를 눌러요</string>
@@ -266,7 +266,7 @@
     <!-- 설정에서 다시 열었을 때 아래 버튼. 첫 실행 흐름은 "나중에"다 -->
     <string name="battery_guide_close">닫기</string>
     <!-- 배터리 최적화가 이미 꺼져 있을 때 제목 -->
-    <string name="battery_guide_title_done">배터리 최적화가\n꺼져 있어요</string>
+    <string name="battery_guide_title_done">배터리 최적화가 꺼져 있어요</string>
     <string name="battery_guide_settings_unavailable">설정 화면을 열지 못했어요. 설정 앱 &gt; 앱에서 LearnRun을 찾아 주세요.</string>
     <!-- 013 설정 · 워치·Health Connect(Figma 187:2) -->
     <string name="watch_settings_title">갤럭시 워치</string>

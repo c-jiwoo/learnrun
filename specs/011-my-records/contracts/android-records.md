@@ -12,11 +12,11 @@
 | `RecordsReadRepository` | `pagedList(): Flow<PagingData<RecordListItem>>`, `observeDetail(runId): Flow<RecordDetail?>`, `observeWeeklySummary(): Flow<WeeklySummary>`, `observeGrowth(axis: Axis?, targetDistanceMeters: Double?, fixedDurationMs: Long? = null): Flow<GrowthView>`(1.6.0 `fixedDurationMs`는 시간 고정 늘리기 계열 선택), `observeAlbumMonths(): Flow<List<YearMonth>>`, `observeAlbumPage(month: YearMonth, page: Int): Flow<AlbumPage>`, `observeWeightTrend(): Flow<WeightTrend>` | 011 화면 전용. 다른 feature는 쓰지 않는다. |
 | `MilestoneDetector` (pure) | `detect(before: Double, after: Double, catalog: ComparisonTargetCatalog, existing: Set<String>): List<String>` | 011 data가 `RunCompleted`(`LOCAL_FINISH`·`WATCH_TRANSFER`)를 받은 뒤 호출. 009 테스트도 같은 함수로 기대값을 만든다. |
 | `ComparisonPhraseFormatter` (pure) | `format(totalMeters: Double, target: ComparisonTarget): ComparisonPhrase` | 009 기록 카드 문구와 011 상단 카드가 같은 결과를 낸다. |
-| `WeightPaceNoticeRepository` | `prepareNotice(): DomainResult<WeightPaceNoticeCandidate?>`, `markShown(candidate): DomainResult<Unit>` | 011 체중 안내. 준비는 이력을 쓰지 않으며 실제 표시 뒤 계정·주에 한 번 기록한다. |
+| ~~`WeightPaceNoticeRepository`~~ | ~~`prepareNotice(): DomainResult<WeightPaceNoticeCandidate?>`, `markShown(candidate): DomainResult<Unit>`~~ | (2026-11-16 삭제, S15P31E104-622: 주간 감량 속도 안내를 없앴다.) 011 체중 안내. 준비는 이력을 쓰지 않으며 실제 표시 뒤 계정·주에 한 번 기록한다. |
 
 `observeWeightTrend()`는 체중 기록과 비교 결과만 돌려준다. 체중 추이 영역의 기본 접힘과 사용자의 펼침은 011 화면 상태에서 관리하며 러닝 스테이지 축으로 결정하지 않는다. 주간 칼로리는 체중 입력 여부와 관계없이 저장된 추정값을 표시한다.
 
-`WeightPaceNoticeCandidate`는 준비 당시 사용자·주 시작일·비교 결과를 담는다. 화면이 RESUMED 상태에서 안내를 실제로 배치한 첫 프레임 뒤 `markShown`을 호출한다. 표시 전에 이탈하거나 앱이 종료되면 이력을 쓰지 않아 재진입 시 다시 준비할 수 있다. 저장소는 현재 계정과 주를 다시 확인하고 기존 `weight_pace_notices`에 멱등 기록한다. 비교 기준과 Room 스키마는 바꾸지 않는다.
+(2026-11-16 삭제, 위 `WeightPaceNoticeRepository`와 함께 없앴다.) `WeightPaceNoticeCandidate`는 준비 당시 사용자·주 시작일·비교 결과를 담는다. 화면이 RESUMED 상태에서 안내를 실제로 배치한 첫 프레임 뒤 `markShown`을 호출한다. 표시 전에 이탈하거나 앱이 종료되면 이력을 쓰지 않아 재진입 시 다시 준비할 수 있다. 저장소는 현재 계정과 주를 다시 확인하고 기존 `weight_pace_notices`에 멱등 기록한다. 비교 기준과 Room 스키마는 바꾸지 않는다.
 
 체중 동기화의 전체 재수신은 계정별 `sync_cursors`의 로컬 `weights_rescan` 표시로 진행을 보존한다. 첫 승인 때 표시 생성과 `weights` 커서 초기화를 한 트랜잭션으로 처리하고, 표시가 남아 있으면 페이지 한도·네트워크 중단·프로세스 재시작 뒤에도 저장한 커서에서 이어 받는다. 표시 행은 서버로 보내지 않으며 마지막 페이지 반영·커서 갱신과 같은 트랜잭션에서 지운다. canonical 원본 반영과 해당 outbox 삭제도 같은 트랜잭션으로 유지한다. 기존 표를 사용하며 Room 스키마와 서버 API는 바꾸지 않는다.
 
@@ -50,7 +50,7 @@
 | --- | --- | --- |
 | 주별 완료 수와 그 주의 주간 빈도 N 관찰 (`observeWeeklyGuide(week: LocalDate)`) | 004 | 이번 주 N/M. 012와 같은 값. 011이 다시 세지 않는다. |
 | run별 기록 카드 종류·원본 열기 (`observeCards(runIds): Flow<Map<Id, CardKind>>`) | 009 | 앨범 칸 종류, 카드 원본 화면 이동. |
-| 지표 그래프 화면 destination (`ReportRoutes.metrics(runId)`) | 009 | 상세 "그래프 보기". app `LearnRunNavHost`가 009 `reportGraph`의 지표 화면을 열고 뒤로 가면 같은 상세로 돌아온다. |
+| ~~지표 그래프 화면 destination (`ReportRoutes.metrics(runId)`)~~ | 009 | (2026-11-16 폐기: 상세는 009 상세 모드이고 별도 지표 그래프 진입이 없다, spec FR-003·의존 표) ~~상세 "그래프 보기". app `LearnRunNavHost`가 009 `reportGraph`의 지표 화면을 열고 뒤로 가면 같은 상세로 돌아온다.~~ |
 | 체감 강도 후속 수정 (`updatePerceivedExertion(runId, value)`) | 009 | 상세 입력. report 영역 보충만 하고 판정·승급·사다리 선택을 바꾸지 않는다. 측정이면 003 흐름 이어 가기 신호를 돌려준다. |
 | 측정 결과의 미완료 사다리 선택 이어 가기 destination | 003 | 기록 상세의 "측정 결과에서 이어 하기". 기록 탭의 빈 화면에서는 안내하지 않는다(DEC-011-11). |
 | 기록 줄이기 예상 기록 (`MeasurementResult.estimatedTargetTimeMs`, 001 계약 1.1.0) | 003이 측정 때 저장 | 예상 점 표시. 011은 다시 계산하지 않는다(research §8). |

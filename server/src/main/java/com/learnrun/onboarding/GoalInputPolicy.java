@@ -33,7 +33,7 @@ public class GoalInputPolicy {
 
   private static final long MINUTE_MS = 60_000L;
   private static final int DURATION_MIN_MINUTES = 10;
-  private static final int DURATION_MAX_MINUTES = 120;
+  private static final int DURATION_MAX_MINUTES = 240;
   private static final int DURATION_STEP_MINUTES = 5;
   private static final Set<Double> DISTANCE_PRESETS_METERS =
       Set.of(1_000.0, 3_000.0, 5_000.0, 10_000.0, 21_097.5, 42_195.0);

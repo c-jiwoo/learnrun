@@ -10,11 +10,11 @@
 | --- | --- | --- |
 | runId | Id | 001 `RunRepository.start`가 발급한 값. 이어 달리기·재전송에서도 같은 값(FR-037). |
 | policy | `STAGE` / `ASSESSMENT` | `runs.kind`에서 정한다. ASSESSMENT는 003 `RunPolicy`를 붙인다. |
-| mode | RunMode | `PHONE` 또는 `PHONE_WATCH`. `WATCH`는 워치 앱(013)이 자기 세션을 둔다. |
+| mode | RunMode | `PHONE` 또는 `PHONE_WATCH`. `WATCH`(워치만)는 2026-11-16 폐기돼(S15P31E104-622) 이전 기록 읽기용으로만 남는다. |
 | state, pauseKind | 아래 상태, `MANUAL`? | PAUSED일 때만 pauseKind 필수(2026-11-06 자동 일시정지 제거로 `AUTO`는 없다). 종료 저장이 실패하면 FINISHING으로 남아 다음 실행 때 다시 확정한다. |
 | startedAt, startElapsedNanos, bootCount | Instant, Long, Int | 시각 변환 기준(research 3절). |
 | lastCheckpointAt, lastCheckpointElapsedNanos | Instant, Long | 10초마다 갱신. 복구 공백 계산에 쓴다. |
-| elapsedMs, movingMs | DurationMs | 0 ≤ moving ≤ elapsed. 일시정지와 `APP_GAP`은 moving에서 뺀다. `STOPPED_EXCLUDED`는 elapsed·moving 모두에 남고 판정에서만 빠진다. |
+| elapsedMs, movingMs | DurationMs | 0 ≤ moving ≤ elapsed. 일시정지와 `APP_GAP`은 moving에서 뺀다. `STOPPED_EXCLUDED`는 elapsed에만 남고 moving에서는 뺀다(FR-031, `RunEngine`의 `movingMs`는 멈춘 동안 늘지 않음). 판정에서도 빠진다. |
 | distanceMeters | Meters | 채택 점 거리 합. 신호 불량 구간은 메우지 않는다. |
 | currentContinuousMs, maxContinuousMovingMs | DurationMs, DurationMs? | 시간 축 스테이지 러닝만 값이 있다(FR-038). |
 | currentContinuousDistanceMeters, maxContinuousDistanceMeters | Meters? | 거리 버티기 여정의 현재·최장 연속 거리. 이동이 확인된 거리만 저장하며 멈춤·재개 판정 대기 중 거리는 저장하지 않는다. 일시정지·멈춤·일반 러닝 앱 공백에서 현재 구간을 끝내며 최장은 보존한다. 001이 만든 Room 24 컬럼을 사용한다. |
@@ -34,7 +34,6 @@
 PREPARING ──첫 위치 수신·FGS 시작──▶ RUNNING
 PREPARING ──FGS 시작 실패──────────▶ FINISHING(START_FAILED)
 RUNNING ──수동 일시정지──▶ PAUSED(MANUAL) ──재개──▶ RUNNING
-RUNNING ──멈춤 5초(자동 켜짐)──▶ PAUSED(AUTO) ──이동 3초──▶ RUNNING
 RUNNING|PAUSED ──종료 길게 누르기──▶ FINISHING(USER)
 PAUSED ──알림 뒤 30분 더 무반응(일시정지 총 60분)──▶ FINISHING(PAUSE_TIMEOUT, endedAt=일시정지 시작)
 RUNNING ──003 목표·안전 상한·멈춤 20초──▶ FINISHING(GOAL|SAFETY_LIMIT|STOP)
@@ -57,10 +56,10 @@ FINISHING ──tracking 확정·outbox 추가──▶ (행 삭제) ──▶ 0
 | seq | Int | 0부터, 시작 시각 순. |
 | kind | `SIGNAL_LOST` / `STOPPED_EXCLUDED` / `HEADWIND` / `APP_GAP` | 신호 불량(FR-007), 멈춤(FR-031), 맞바람(FR-035, 2026-11-16부터 새로 쓰지 않음. 이전 기록 읽기용), 앱 종료 공백(FR-005). `APP_GAP`은 이동 시간·거리에 넣지 않는다. 일반 러닝에서는 연속 구간을 끊고, 측정에서 20초 이하면 연속을 끊지 않되 공백 시간은 연속 시간에 더하지 않는다. |
 | startedAt, endedAt | Instant, Instant? | 시작 ≤ 끝. 종료 확정 때 열린 구간은 `endedAt`으로 닫는다. |
-| headingDegrees, headwindMps | Double?, Double? | HEADWIND만. 방위 [0,360), 맞바람 성분 ≥ 0. |
-| announced | Boolean | 이 구간에서 안내를 말했는지. HEADWIND는 3분 반복 금지로 false일 수 있다. |
+| headingDegrees, headwindMps | Double?, Double? | HEADWIND만(이전 기록 읽기용, 2026-11-16부터 새로 쓰지 않음). 방위 [0,360), 맞바람 성분 ≥ 0. |
+| announced | Boolean | 이 구간에서 안내를 말했는지. 이전 기록의 HEADWIND는 3분 반복 금지로 false일 수 있다. |
 
-같은 kind끼리는 겹치지 않는다. 다른 kind는 겹칠 수 있다(예: 맞바람 중 신호 불량). 일시정지는 001 `pauses`에만 두고 여기에 중복 기록하지 않는다.
+같은 kind끼리는 겹치지 않는다. 다른 kind는 겹칠 수 있다(예: 이전 기록의 맞바람 중 신호 불량). 일시정지는 001 `pauses`에만 두고 여기에 중복 기록하지 않는다.
 
 ## 3. 안내 문구 종류 — VoiceCue
 
@@ -102,7 +101,7 @@ FINISHING ──tracking 확정·outbox 추가──▶ (행 삭제) ──▶ 0
 | `routePoints` | 수신한 모든 점(정확도 나쁜 점 포함). 거리 계산에서 뺀 점도 `accuracyMeters`로 알 수 있다. 버린 점(시간 역전·속도 초과)은 저장하지 않는다. |
 | `splits`, `gapSplits` | 1km + 마지막 잔여. `gapSplits`는 기기 고도로 계산한 잠정값이고 009가 DEM 고도로 같은 `GapCalculator`를 불러 덮어쓸 수 있다. GAP 계산 불가(고도 없음)면 `gapSplits=[]`. |
 | `cadenceSamples`, `stepCount` | 5초 간격. 권한·센서 없음은 `[]`·null. 워치 끊김 구간과 무효 판정에서 빼는 구간(일시정지·멈춤·신호 불량)은 비운다. 이어 달리기 때 남은 표본만으로 무효 판정을 다시 세운다. |
-| `pauses` | AUTO·MANUAL. 열린 pause는 종료 때 닫는다. |
+| `pauses` | `MANUAL`만 쓴다(2026-11-06 자동 일시정지 제거, 저장돼 있던 `AUTO`는 001에서 `MANUAL`로 옮겼다). 열린 pause는 종료 때 닫는다. |
 | `weather` | 005가 시작 때 넣은 값. 006은 읽기만 한다. |
 | `heartRateSamples` | 휴대폰+워치에서 013 실시간 값(`WATCH_LIVE`). 휴대폰만은 null. |
 | `voiceLogs` | 실제 재생한 발화만. 008 발화도 같은 큐를 거쳐 여기 남는다. |
@@ -117,7 +116,7 @@ FINISHING ──tracking 확정·outbox 추가──▶ (행 삭제) ──▶ 0
 
 | 필드 | 타입 | 이유 |
 | --- | --- | --- |
-| `segments` | List<TrackSegment> | 신호 불량·멈춤(판정 제외)·맞바람·앱 공백을 008·009·003이 같은 구간으로 읽어야 한다(FR-007·FR-031·FR-035, 009 FR-024). |
+| `segments` | List<TrackSegment> | 신호 불량·멈춤(판정 제외)·앱 공백(맞바람은 2026-11-16부터 저장하지 않음)을 008·009·003이 같은 구간으로 읽어야 한다(FR-007·FR-031·FR-035, 009 FR-024). |
 | `cadenceValid` | Boolean? | FR-013 "케이던스 무효" 표시. 케이던스를 못 쟀으면 null. |
 | `completed` | Boolean? | FR-039 완료 여부. 측정은 null(003 유효 기준 사용). |
 | `goalCompletedAt` | Instant? | 목표를 채운 뒤 계속 달린 경우 판정 구간 끝(spec FR-025). |

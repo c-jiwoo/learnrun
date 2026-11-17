@@ -35,6 +35,8 @@ import com.learnrun.core.designsystem.route.RoutePaceTone
 import com.learnrun.core.designsystem.route.routeToneColors
 import com.learnrun.core.designsystem.theme.LearnRunTheme
 import com.learnrun.core.map.MapViewLifecycleEffect
+import com.learnrun.core.map.mapPauseCover
+import com.learnrun.core.map.rememberMapPauseCover
 import com.learnrun.feature.report.R
 
 object KakaoRouteMapTestTags {
@@ -91,13 +93,15 @@ fun KakaoRouteMap(
             )
         }
     val mapView = remember { MapView(context) }
-    MapViewLifecycleEffect(mapView)
+    val cover = rememberMapPauseCover()
+    MapViewLifecycleEffect(mapView, cover)
     AndroidView(
         modifier =
             modifier
                 .fillMaxWidth()
                 .height(sizes.routeMapHeight)
                 .clip(LearnRunTheme.shapes.inset)
+                .mapPauseCover(cover, colors.surfaceSunken)
                 .testTag(KakaoRouteMapTestTags.MAP),
         factory = {
             mapView.apply {

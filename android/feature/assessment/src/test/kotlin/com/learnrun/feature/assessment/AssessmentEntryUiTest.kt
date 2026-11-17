@@ -13,6 +13,7 @@ import com.learnrun.core.designsystem.theme.LearnRunTheme
 import com.learnrun.core.domain.assessment.AssessmentPlanFactory
 import com.learnrun.core.domain.assessment.model.AssessmentHudState
 import com.learnrun.core.domain.assessment.model.AssessmentPlan
+import com.learnrun.core.domain.assessment.model.EndTarget
 import com.learnrun.core.domain.assessment.model.Remaining
 import com.learnrun.core.domain.common.DomainResult
 import com.learnrun.core.domain.model.Axis
@@ -20,6 +21,7 @@ import com.learnrun.core.domain.model.Experience
 import com.learnrun.core.domain.model.Goal
 import com.learnrun.core.domain.model.Id
 import com.learnrun.core.domain.model.UserProfile
+import com.learnrun.core.domain.model.stage.MeasurementType
 import com.learnrun.feature.assessment.guide.FirstAssessmentGuideCard
 import com.learnrun.feature.assessment.hud.AssessmentHud
 import com.learnrun.feature.assessment.hud.AssessmentHudTestTags
@@ -89,15 +91,17 @@ class AssessmentEntryUiTest {
         val plan = plan(Experience.NEW, Axis.DURATION, goal = null)
         composeRule.setContent { LearnRunTheme(darkTheme = false) { FirstAssessmentGuideCard(plan = plan) } }
 
-        // 처음 달려요도 다른 경험과 같은 측정이다(2026-11-09).
-        composeRule.onNodeWithText("편한 속도로 쉬지 않고 달려요").assertIsDisplayed()
+        // S15P31E104-659: 제목은 종료 조건을 말하고, 편한 속도 안내 문구는 빠졌다.
+        composeRule.onNodeWithText("측정은 이럴 때 끝나요").assertIsDisplayed()
+        composeRule.onNodeWithText("편한 속도로", substring = true).assertDoesNotExist()
         composeRule.onNodeWithText("걷기는 멈춤이 아니에요", substring = true).assertDoesNotExist()
-        // 목표가 없으면 목표 도달 조건 줄만 빠지고 따로 안내하지 않는다(2026-11-16).
-        composeRule.onNodeWithText("에 닿으면", substring = true).assertDoesNotExist()
+        // 목표가 없으면 목표 줄만 빠지고 따로 안내하지 않는다(2026-11-16).
+        composeRule.onNodeWithText("채우면", substring = true).assertDoesNotExist()
+        composeRule.onNodeWithText("달리면", substring = true).assertDoesNotExist()
         composeRule.onNodeWithText("90분", substring = true).assertIsDisplayed()
-        composeRule.onNodeWithText("\"더 이상 못 뛰겠어요\"를 누르면", substring = true).assertIsDisplayed()
-        composeRule.onNodeWithText("20초 넘게 멈추면", substring = true).assertIsDisplayed()
-        composeRule.onNodeWithText("스테이지가 만들어져요", substring = true).assertDoesNotExist()
+        composeRule.onNodeWithText("\"더 이상 못 뛰겠어요\"를 누르면").assertIsDisplayed()
+        composeRule.onNodeWithText("20초 이상 멈추면").assertIsDisplayed()
+        composeRule.onNodeWithText("실력 측정을 해야 스테이지가 만들어져요").assertIsDisplayed()
     }
 
     @Test
@@ -105,10 +109,44 @@ class AssessmentEntryUiTest {
         val plan = plan(Experience.CURRENT, Axis.DISTANCE, Goal(Axis.DISTANCE, distanceMeters = 5_000.0))
         composeRule.setContent { LearnRunTheme(darkTheme = false) { FirstAssessmentGuideCard(plan = plan) } }
 
-        composeRule.onNodeWithText("편한 속도로 쉬지 않고 달려요").assertIsDisplayed()
-        // 거리 목표는 10분보다 먼저 닿을 수 있어 괄호를 붙인다(2026-11-16).
-        composeRule.onNodeWithText("· 목표 5km에 닿으면(10분은 달린 뒤)").assertIsDisplayed()
+        composeRule.onNodeWithText("편한 속도로", substring = true).assertDoesNotExist()
+        composeRule.onNodeWithText("목표 5km를 달리면").assertIsDisplayed()
         composeRule.onNodeWithText("90분", substring = true).assertIsDisplayed()
+    }
+
+    // S15P31E104-659 리뷰: 시간 목표 줄과 을/를(받침 있음 "분"·없음 "초"·"m"), 재측정 띠 없음.
+    @Test
+    fun guideCardForDurationGoalUsesEulAfterMinutes() {
+        val plan = plan(Experience.CURRENT, Axis.DURATION, goal = null).copy(endTarget = EndTarget.Duration(600_000))
+        composeRule.setContent { LearnRunTheme(darkTheme = false) { FirstAssessmentGuideCard(plan = plan) } }
+
+        composeRule.onNodeWithText("목표 10분을 채우면").assertIsDisplayed()
+        composeRule.onNodeWithText("10분를", substring = true).assertDoesNotExist()
+    }
+
+    @Test
+    fun guideCardForSecondsGoalUsesReul() {
+        val plan = plan(Experience.CURRENT, Axis.DURATION, goal = null).copy(endTarget = EndTarget.Duration(30_000))
+        composeRule.setContent { LearnRunTheme(darkTheme = false) { FirstAssessmentGuideCard(plan = plan) } }
+
+        composeRule.onNodeWithText("목표 30초를 채우면").assertIsDisplayed()
+    }
+
+    @Test
+    fun guideCardForMetersGoalUsesReul() {
+        val plan = plan(Experience.CURRENT, Axis.DISTANCE, goal = null).copy(endTarget = EndTarget.Distance(500.0))
+        composeRule.setContent { LearnRunTheme(darkTheme = false) { FirstAssessmentGuideCard(plan = plan) } }
+
+        composeRule.onNodeWithText("목표 500m를 달리면").assertIsDisplayed()
+    }
+
+    @Test
+    fun guideCardForReassessmentHasTitleButNoFirstNotice() {
+        val plan = plan(Experience.CURRENT, Axis.DURATION, goal = null).copy(type = MeasurementType.REASSESSMENT)
+        composeRule.setContent { LearnRunTheme(darkTheme = false) { FirstAssessmentGuideCard(plan = plan) } }
+
+        composeRule.onNodeWithText("측정은 이럴 때 끝나요").assertIsDisplayed()
+        composeRule.onNodeWithText("실력 측정을 해야 스테이지가 만들어져요").assertDoesNotExist()
     }
 
     @Test
@@ -116,8 +154,8 @@ class AssessmentEntryUiTest {
         val plan = plan(Experience.CURRENT, Axis.DURATION, Goal(Axis.DURATION, durationMs = 30 * 60_000L))
         composeRule.setContent { LearnRunTheme(darkTheme = false) { FirstAssessmentGuideCard(plan = plan) } }
 
-        // 30분 목표는 10분을 넘겨야 닿으므로 괄호가 없다.
-        composeRule.onNodeWithText("· 목표 30분에 닿으면").assertIsDisplayed()
+        // 이동 10분 조건 괄호는 S15P31E104-659에서 뺐다.
+        composeRule.onNodeWithText("목표 30분을 채우면").assertIsDisplayed()
         composeRule.onNodeWithText("분은 달린 뒤", substring = true).assertDoesNotExist()
     }
 

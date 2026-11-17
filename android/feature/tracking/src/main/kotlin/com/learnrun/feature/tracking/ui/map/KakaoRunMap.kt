@@ -47,6 +47,8 @@ import com.learnrun.core.designsystem.route.LiveRouteSpan
 import com.learnrun.core.designsystem.route.RouteCoordinate
 import com.learnrun.core.designsystem.theme.LearnRunTheme
 import com.learnrun.core.map.MapViewLifecycleEffect
+import com.learnrun.core.map.mapPauseCover
+import com.learnrun.core.map.rememberMapPauseCover
 import kotlin.math.PI
 
 /**
@@ -69,6 +71,8 @@ internal fun KakaoRunMap(
     val currentOnUserMove by rememberUpdatedState(onUserMove)
     val style = rememberKakaoRouteStyle()
     val mapView = remember { MapView(context) }
+    val cover = rememberMapPauseCover()
+    val coverColor = LearnRunTheme.colors.surfaceSunken
     var map by remember { mutableStateOf<KakaoMap?>(null) }
     // 카메라가 움직일 때마다 올려 지도 좌표 → 화면 좌표를 다시 구한다.
     var cameraMoves by remember { mutableIntStateOf(0) }
@@ -82,7 +86,7 @@ internal fun KakaoRunMap(
         val padPx = with(density) { KakaoPadding(args.padSide.roundToPx(), args.padTop.roundToPx(), args.padBottom.roundToPx()) }
         AndroidView(
             modifier =
-                Modifier.fillMaxSize().semantics {
+                Modifier.fillMaxSize().mapPauseCover(cover, coverColor).semantics {
                     contentDescription = description
                     role = Role.Image
                 },
@@ -120,7 +124,7 @@ internal fun KakaoRunMap(
 
         // 지도를 start한 뒤에 생명주기를 붙인다. 이 AndroidView는 BoxWithConstraints 안이라 바깥에서 붙이면
         // 화면이 이미 RESUMED일 때 start 전에 resume을 불러 SDK가 NullPointerException을 낸다(017 T063).
-        MapViewLifecycleEffect(mapView)
+        MapViewLifecycleEffect(mapView, cover)
         val ready = map
         LaunchedEffect(ready, args.gesturesEnabled, padPx) {
             ready ?: return@LaunchedEffect

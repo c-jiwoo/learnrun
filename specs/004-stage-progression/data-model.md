@@ -27,7 +27,7 @@
 | journeyIndex | Int? | ≥1. 사용자별 1부터 1씩 증가. 홈 요약 카드와 전체 여정 지도 부제에는 표시하지 않는다(2026-11-10 변경). `stage-1.x` 사다리는 null. 001 `Journey`에 같은 필드를 두는 것은 001 개정 후보 |
 | axis | StageAxis | DURATION(시간 고정)·DISTANCE(거리 고정)만 허용. RECORD는 `stage-1.x` 사다리 읽기 전용 |
 | kind | `EXTEND` / `REDUCE` / `HOLD` | 늘리기(DURATION 기본) / 줄이기(DISTANCE 기본) / 버티기(spec FR-036) |
-| fixedDurationMs | Long? | DURATION이면 필수, 1분~120분. DISTANCE면 null |
+| fixedDurationMs | Long? | DURATION이면 필수, 1분~240분(2026-11-16 120분에서 올림, 서버 V60이 CHECK 제약을 넓힘). DISTANCE면 null |
 | targetDistanceMeters | Meters? | DISTANCE의 고정 거리. 필수, 100m~42,195m. DURATION이면 null. `stage-1.x` RECORD 사다리의 목표 거리와 같은 자리다 |
 | finalTargetDistanceMeters | Meters? | DURATION 최종 목표 거리. 비울 수 있다 |
 | finalTargetRecordMs | Long? | DISTANCE 최종 목표 기록. 비울 수 있다 |
@@ -171,7 +171,7 @@
 | --- | --- |
 | 단계 번호는 여정마다 1부터, 여정 번호는 사용자별 1부터 1씩 증가 | FR-005, FR-034, FR-035 |
 | 여정 단계 수 1~30, 칸 상한·하한, 감쇠 비 q | FR-007, FR-010 |
-| 고정 시간 ≤ 120분, 고정 거리 ≤ 42.195km, 목표 기록·목표 거리는 세계 기록 기준 안 | FR-010 |
+| 고정 시간 ≤ 240분(2026-11-16 변경), 고정 거리 ≤ 42.195km, 목표 기록·목표 거리는 세계 기록 기준 안 | FR-010 |
 | 낮은 스테이지 = 현재 여정 1단계 이상 current 이하 | FR-028, FR-014 |
 | 도전 대상 ∈ (current, maxStageNumber], 주간 기본 배치는 current + 1, 마지막 단계면 없음 | FR-019, FR-020, FR-044 |
 | 측정 run은 guide·승급에서 제외 | FR-017 |

@@ -2,6 +2,8 @@
 
 기준일: 2026-10-21. 기존 001~007 코드와 013 명세를 기준으로 한 설계 결정이다. SDK 세부 버전과 초안 임계값은 구현·실기기 검증 때 다시 확인한다.
 
+> (2026-11-16, S15P31E104-622) "워치만"(`RunMode.WATCH`) 러닝 방식과 US6(FR-021~FR-026·FR-036), 심박 구간·최대 심박 추정(FR-031), 프로필 워치 연결 여부(FR-004)를 없앴다. 러닝 방식은 휴대폰만·휴대폰+워치 두 가지이고, 휴대폰+워치에서는 휴대폰이 페이스 안내를 낼 때 워치가 빠름·느림·범위 안을 진동으로 함께 알린다(FR-037, 메시지 protocol 1.4 `WatchPaceCue`). 아래의 WATCH 준비 전달·워치 단독 기록·전송·워치 배터리 경고 설명은 이전 설계다. `RunMode.WATCH`는 이전 기록 읽기용으로만 남는다.
+
 ## 1. phone과 watch의 역할
 
 - **Decision**: `PHONE_WATCH`는 phone의 006 엔진이 기록을 소유하고 watch는 심박·케이던스만 보낸다. `WATCH`는 watch가 독립 기록한 뒤 phone으로 완성 기록을 전송한다.
@@ -28,7 +30,7 @@
 
 ## 5. 연결 상태
 
-- **Decision**: 런타임 상태는 `NOT_PAIRED`, `NO_PERMISSION`, `DISCONNECTED`, `CONNECTED`로 관리한다. `UserProfile.watchConnected`는 저장된 연결 이력일 뿐 현재 상태로 사용하지 않는다.
+- **Decision**: 런타임 상태는 `NOT_PAIRED`, `NO_PERMISSION`, `DISCONNECTED`, `CONNECTED`로 관리한다. `UserProfile.watchConnected`는 저장된 연결 이력일 뿐 현재 상태로 사용하지 않는다(이 프로필 값은 2026-11-16 없앴다, FR-004).
 - **Rationale**: 앱 미설치, 권한 회수, 일시적 통신 단절을 Boolean 하나로 구분할 수 없다.
 - **Alternatives considered**: 세부 플랫폼 객체를 domain에 노출하지 않는다.
 
@@ -58,11 +60,15 @@
 
 ## 10. WATCH 기록 저장과 전송
 
+(2026-11-16 폐기, S15P31E104-622)
+
 - **Decision**: watch는 준비 snapshot, 경로, 심박·케이던스, pause·split·segment, 체크포인트, 전송 상태를 로컬에 저장한다. 완료 기록은 시작 순서대로 phone에 보내고 phone의 001 저장 성공 확인 뒤에만 삭제한다.
 - **Rationale**: 연결이 없는 동안과 프로세스 종료 뒤에도 기록 유실 0건을 목표로 한다.
 - **Alternatives considered**: 메모리 저장은 종료·배터리 방전 시 복구할 수 없다.
 
 ## 11. 워치 단독 규칙 재사용
+
+(2026-11-16 폐기, S15P31E104-622)
 
 - **Decision**: 거리·split·멈춤(판정 제외)·신호 불량·목표 달성 계산은 006의 순수 domain 규칙을 재사용하고, watch 화면과 저장 orchestration만 `wear`에서 구현한다. 측정·음성·메트로놈·맞바람·달리는 중 피로 안내는 WATCH에서 막는다.
 - **Rationale**: phone과 watch 결과 기준이 달라지는 것을 막고 기능 범위를 지킨다.

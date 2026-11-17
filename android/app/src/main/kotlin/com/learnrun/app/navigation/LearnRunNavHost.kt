@@ -10,7 +10,6 @@ import androidx.annotation.DrawableRes
 import androidx.annotation.StringRes
 import androidx.compose.animation.AnimatedContentTransitionScope
 import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.ExitTransition
 import androidx.compose.animation.core.MutableTransitionState
 import androidx.compose.animation.fadeIn
@@ -79,7 +78,6 @@ import androidx.navigation.NavDestination
 import androidx.navigation.NavDestination.Companion.hierarchy
 import androidx.navigation.NavHostController
 import androidx.navigation.NavType
-import androidx.navigation.compose.DefaultNavTransitions
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
@@ -674,10 +672,12 @@ fun LearnRunNavHost(
     // 아일랜드가 가리는 높이(내비게이션 바 포함). 홈 시트가 덮어 아일랜드가 내려가도 마지막 값을 둬서 홈이 다시 배치되지 않는다.
     var islandInset by remember { mutableStateOf(0.dp) }
     val underIsland = !hideBottomBar && LearnRunRoutes.drawsUnderNavIsland(currentRoute)
-    // 탭에서 하위 화면으로 넘어가는 동안 나가는 탭 화면은 아일랜드 위에서 끝나므로 피할 높이가 없다.
-    val tabInset = if (underIsland) islandInset else 0.dp
+    // 하위 화면으로 넘어가는 동안에도 탭 화면의 아래 여백을 그대로 둔다. 여기서 0으로 바꾸면 맨 아래까지 내린 스크롤이
+    // 여백만큼 잘린 채 저장돼, 뒤로 돌아왔을 때 맨 아래보다 위에서 멈춘다.
+    val tabInset = islandInset
     val layoutDirection = LocalLayoutDirection.current
     val tabSwitch = remember { TabSwitch() }
+    val navTransitions = remember(tabSwitch) { NavFadeTransitions(instant = tabSwitch::isInstant) }
     // 지금 탭을 다시 눌렀을 때 탭 첫 화면을 맨 위로 올리는 신호.
     val tabReselect = remember { MutableSharedFlow<Unit>(extraBufferCapacity = 1) }
     // 하단 탭으로 탭 첫 화면을 새로 연 횟수. 탭 화면의 등장 애니메이션을 다시 재생하는 key다(S15P31E104-644).
@@ -743,12 +743,14 @@ fun LearnRunNavHost(
                     .blockTouchesWhileNavigating(navController)
                     .startupCover(coverStartup, coverColor),
             // 하단 탭으로 탭 첫 화면끼리 바꿀 때만 겹쳐 보이지 않게 바로 바꾼다. 나머지는 NavHost 기본 crossfade 그대로다.
-            // 홈 탭으로 갈 때는 popUpTo로 홈까지 되돌아가는 pop이라 pop 전환에도 같은 조건을 건다.
-            // 뒤로 가기는 navigate를 거치지 않아 tabSwitch가 비어 있으므로 예전처럼 crossfade한다.
-            enterTransition = { if (tabSwitch.isInstant(this)) EnterTransition.None else DefaultNavTransitions.enterTransition(this) },
-            exitTransition = { if (tabSwitch.isInstant(this)) ExitTransition.None else DefaultNavTransitions.exitTransition(this) },
-            popEnterTransition = { if (tabSwitch.isInstant(this)) EnterTransition.None else DefaultNavTransitions.enterTransition(this) },
-            popExitTransition = { if (tabSwitch.isInstant(this)) ExitTransition.None else DefaultNavTransitions.exitTransition(this) },
+            // 뒤로 가기는 navigate를 거치지 않아 tabSwitch가 비어 있으므로 crossfade한다. 뒤로 키·시스템 뒤로·뒤로 제스처 모두
+            // 같은 페이드다(S15P31E104-650).
+            enterTransition = navTransitions.enter,
+            exitTransition = navTransitions.exit,
+            popEnterTransition = navTransitions.popEnter,
+            popExitTransition = navTransitions.popExit,
+            predictivePopEnterTransition = navTransitions.predictivePopEnter,
+            predictivePopExitTransition = navTransitions.predictivePopExit,
         ) {
             composable(LearnRunRoutes.SIGNUP) {
                 signupScreen { newAccount ->

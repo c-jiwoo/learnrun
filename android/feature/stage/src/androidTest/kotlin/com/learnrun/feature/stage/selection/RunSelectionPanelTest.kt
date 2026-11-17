@@ -124,10 +124,10 @@ class RunSelectionPanelTest {
 
     @Test
     fun numericMaximumKeepsLowerMaintenanceAvailable() {
-        val plan = lowerPlan(current = 2, firstDurationMs = 7_140_000L)
+        val plan = lowerPlan(current = 2, firstDurationMs = 14_340_000L)
         show(RunSelection(RunSlotKind.MAINTENANCE, StageSelection.Lower(1)), plan)
 
-        composeRule.onNodeWithTag("stage_selection_goal").assertTextContains("119분")
+        composeRule.onNodeWithTag("stage_selection_goal").assertTextContains("239분")
         composeRule.onNodeWithTag("stage_selection_stage").assertTextContains("스테이지 1 · 현재 2")
         composeRule.onNodeWithTag("stage_selection_challenge").assertDoesNotExist()
         composeRule.onNodeWithTag("stage_selection_next_goal").assertIsDisplayed()
@@ -367,10 +367,10 @@ class RunSelectionPanelTest {
 
     @Test
     fun maximumStageStillDisplaysSelectedMaintenanceGoal() {
-        show(RunSelection(RunSlotKind.MAINTENANCE), maximumPlan(firstStage = 1, firstDurationMs = 7_140_000))
+        show(RunSelection(RunSlotKind.MAINTENANCE), maximumPlan(firstStage = 1, firstDurationMs = 14_340_000))
 
         composeRule.onNodeWithTag("stage_selection_stage").assertDoesNotExist()
-        composeRule.onNodeWithTag("stage_selection_goal").assertTextContains("120분")
+        composeRule.onNodeWithTag("stage_selection_goal").assertTextContains("240분")
         composeRule.onNodeWithTag("stage_selection_challenge").assertDoesNotExist()
         composeRule.onNodeWithTag("stage_selection_locked").assertDoesNotExist()
         composeRule.onNodeWithTag("stage_selection_next_goal").assertIsDisplayed()

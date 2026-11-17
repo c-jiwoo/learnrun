@@ -311,7 +311,7 @@ private fun GoalInputs(
             suffix = stringResource(if (duration) R.string.next_goal_unit_minutes else R.string.next_goal_unit_km),
             errorText =
                 stringResource(R.string.next_goal_fixed_invalid).takeIf { state.inputError == NextGoalInputError.FIXED_INVALID },
-            // 입력 순간 범위를 막는다(019 FR-001). 시간 120분, 거리 42.195km(소수 넷째 자리, 하프 21.0975)까지다.
+            // 입력 순간 범위를 막는다(019 FR-001). 시간 240분, 거리 42.195km(소수 넷째 자리, 하프 21.0975)까지다.
             inputFilter = if (duration) FIXED_MINUTES_FILTER else FIXED_KM_FILTER,
             keyboardOptions = KeyboardOptions(keyboardType = if (duration) KeyboardType.Number else KeyboardType.Decimal),
             modifier = Modifier.testTag("next_goal_fixed"),

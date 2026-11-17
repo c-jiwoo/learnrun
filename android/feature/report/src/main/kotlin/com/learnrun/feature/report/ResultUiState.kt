@@ -15,6 +15,7 @@ import com.learnrun.core.domain.model.run.JudgementStatus
 import com.learnrun.core.domain.model.run.RecommendationKind
 import com.learnrun.core.domain.model.run.RunKind
 import com.learnrun.core.domain.model.run.RunRecord
+import com.learnrun.core.domain.model.run.SyncState
 import com.learnrun.core.domain.model.run.TrackSegmentKind
 import com.learnrun.core.domain.model.run.Tracking
 import com.learnrun.core.domain.model.run.TrackingEndReason
@@ -103,6 +104,8 @@ sealed interface ResultUiState {
         val vitals: ResultVitals? = null,
         // 실력 측정 기록이면 판정 카드 대신 그리는 측정 결과(009 US7). 측정 결과가 아직 저장되지 않았으면 null이다.
         val assessment: AssessmentResult? = null,
+        // 서버에 아직 반영되지 않은 기록이다. 기록 종류 카드에 "업로드 전" 배지를 보인다. 011 기록 상세와 같은 기준(syncState가 SYNCED가 아님)이다.
+        val notUploaded: Boolean = false,
     ) : ResultUiState {
         val fatigue: FatigueSectionModel? get() = slots[ResultSlot.FATIGUE] as? FatigueSectionModel
         val aiFeedback: AiFeedbackSlot? get() = slots[ResultSlot.AI_FEEDBACK] as? AiFeedbackSlot
@@ -353,7 +356,7 @@ data class ResultHeader(
     val paceRange: PaceRange? = null,
 )
 
-/** 기록 카드 수치. null이면 "측정 안 됨"(FR-009). 총 시간·멈춤·체중 출처는 보이지 않는다(2026-11-16). */
+/** 기록 카드 수치. null이면 "-"(FR-009). 총 시간·멈춤·체중 출처는 보이지 않는다(2026-11-16). */
 data class ResultSummary(
     val distanceMeters: Double,
     val movingMs: Long,
@@ -438,8 +441,12 @@ object ResultUiStateFactory {
             startedAt = record.startedAt,
             zoneId = record.start.zoneId,
             vitals = vitals(record),
+            notUploaded = notUploaded(record),
         )
     }
+
+    /** 서버에 아직 반영되지 않은 기록인지. 업로드가 끝나 Room의 syncState가 SYNCED로 바뀌면 배지가 사라진다. */
+    fun notUploaded(record: RunRecord): Boolean = record.syncState != SyncState.SYNCED
 
     /**
      * 실력 측정 기록 상세(009 US7). 다른 기록 상세와 같은 카드를 쓰되 판정·목표 범위·고칠 점·추천·오늘의 한 장은 없다.
@@ -494,6 +501,7 @@ object ResultUiStateFactory {
             zoneId = record.start.zoneId,
             vitals = vitals(record),
             assessment = stored?.let { assessmentResult(it, summary) },
+            notUploaded = notUploaded(record),
         )
     }
 

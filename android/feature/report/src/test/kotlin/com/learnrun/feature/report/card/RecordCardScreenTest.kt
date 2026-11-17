@@ -7,11 +7,14 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsOff
 import androidx.compose.ui.test.assertIsOn
+import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
@@ -104,12 +107,31 @@ class RecordCardScreenTest {
     private val content = CardContent(stageNumber = 3, elapsedMs = 1_800_000, inRangeRatioPercent = 88, comparisonText = null)
     private val photo = Bitmap.createBitmap(40, 50, Bitmap.Config.ARGB_8888).apply { eraseColor(android.graphics.Color.GREEN) }
 
-    private fun viewModel() =
+    private fun viewModel(handle: SavedStateHandle = SavedStateHandle(mapOf(ReportRoutes.RUN_ID to ResultFixtures.RUN_ID.toString()))) =
         RecordCardViewModel(
-            SavedStateHandle(mapOf(ReportRoutes.RUN_ID to ResultFixtures.RUN_ID.toString())),
+            handle,
             RecordCardMaker(runRepository, cards, images, SeededIdGenerator(5), clock),
             milestones,
         )
+
+    /** 공유하기로 연 카드 시트만 그린다. 사진은 없다. */
+    private fun shareSheet(vm: RecordCardViewModel) {
+        composeRule.setContent {
+            LearnRunTheme(darkTheme = false) {
+                val state by vm.uiState.collectAsState()
+                if (state.editing) {
+                    RecordCardScreen(
+                        state = state,
+                        photo = null,
+                        onToggleComparison = vm::toggleComparison,
+                        onShare = { vm.share(it) },
+                        onBack = vm::closeEditor,
+                        onShareFailed = vm::onShareFailed,
+                    )
+                }
+            }
+        }
+    }
 
     /** 결과 화면 맨 아래 블록과 카드 화면을 ResultRoute처럼 바꿔 그린다. 선택기는 [pickAnswer]로 대신한다. */
     private fun host(
@@ -156,6 +178,108 @@ class RecordCardScreenTest {
     /** Robolectric은 화면을 그리지 않으니 한 번 그려 GraphicsLayer에 미리보기를 기록하게 한다. 기기에서는 매 프레임 그린다. */
     private fun drawFrame() {
         composeRule.onRoot().captureToImage()
+    }
+
+    @Test
+    fun `share opens a card without a photo and requests sharing an automatic card`() {
+        val vm = viewModel()
+        composeRule.setContent {
+            LearnRunTheme {
+                val state by vm.uiState.collectAsState()
+                if (state.editing) {
+                    RecordCardScreen(
+                        state = state,
+                        photo = null,
+                        onToggleComparison = vm::toggleComparison,
+                        onShare = { vm.share(it) },
+                        onBack = vm::closeEditor,
+                        onShareFailed = vm::onShareFailed,
+                    )
+                }
+            }
+        }
+        composeRule.runOnIdle { vm.openEditor() }
+        composeRule.waitUntil { vm.uiState.value.content != null }
+        assertEquals(null, vm.uiState.value.photoUri)
+        drawFrame()
+        composeRule.onNodeWithTag(RecordCardTestTags.SHARE).performScrollTo().performClick()
+        composeRule.waitUntil { cards.cards.value.isNotEmpty() }
+        val request = runBlocking { vm.shareRequests.first() }
+        assertEquals(
+            CardKind.AUTO,
+            cards.cards.value
+                .single()
+                .kind,
+        )
+        assertEquals(
+            cards.cards.value
+                .single()
+                .id,
+            request.cardId,
+        )
+        composeRule.runOnIdle { vm.closeEditor() }
+        assertTrue(!vm.uiState.value.editing)
+    }
+
+    // MR !637 리뷰: 비교 문구를 켜고 사진 없이 공유하면 문구가 든 자동 카드로 저장하고 그 카드를 공유한다.
+    @Test
+    fun `비교 문구를 켜고 사진 없이 공유하면 문구가 든 자동 카드로 저장한다`() {
+        val vm = viewModel()
+        shareSheet(vm)
+        composeRule.runOnIdle { vm.openEditor() }
+        composeRule.waitUntil { vm.uiState.value.content != null }
+
+        composeRule.onNodeWithTag(RecordCardTestTags.COMPARISON).performScrollTo().performClick()
+        composeRule.onNodeWithText(phrase.displayValue).assertExists()
+        drawFrame()
+        composeRule.onNodeWithTag(RecordCardTestTags.SHARE).performScrollTo().performClick()
+        composeRule.waitUntil(timeoutMillis = 5_000) { cards.cards.value.isNotEmpty() }
+
+        val card = cards.cards.value.single()
+        assertEquals(CardKind.AUTO, card.kind)
+        assertEquals(phrase.displayValue, card.content.comparisonText)
+        assertEquals(card.id, runBlocking { vm.shareRequests.first() }.cardId)
+    }
+
+    // MR !637 리뷰: 공유하기로 연 시트는 프로세스가 다시 만들어져도 열린 채로 돌아오고, 닫으면 저장된 열림 상태도 지운다.
+    @Test
+    fun `공유하기로 연 카드 시트는 저장 상태에서 다시 열리고 닫으면 열림 상태를 지운다`() {
+        val handle = SavedStateHandle(mapOf(ReportRoutes.RUN_ID to ResultFixtures.RUN_ID.toString()))
+        val vm = viewModel(handle)
+
+        vm.openEditor()
+        assertTrue(vm.uiState.value.editing)
+        assertEquals(true, handle.get<Boolean>("report_card_editor"))
+        // 같은 SavedStateHandle로 ViewModel을 다시 만들면(프로세스 복원) 시트가 열린 채다.
+        assertTrue(viewModel(handle).uiState.value.editing)
+
+        vm.closeEditor()
+        assertTrue(!vm.uiState.value.editing)
+        assertEquals(false, handle.get<Boolean>("report_card_editor"))
+        assertTrue(!viewModel(handle).uiState.value.editing)
+    }
+
+    @Test
+    fun `사진 없이 연 카드 시트는 사진 촬영하기로, 사진을 고른 뒤에는 다시 찍기로 보인다`() {
+        var state by mutableStateOf(RecordCardUiState(content = content, editorOpen = true))
+        composeRule.setContent {
+            LearnRunTheme(darkTheme = false) {
+                RecordCardScreen(
+                    state = state,
+                    photo = null,
+                    onToggleComparison = {},
+                    onShare = {},
+                    onBack = {},
+                    onShareFailed = {},
+                    onRetake = {},
+                    onPickFromAlbum = {},
+                )
+            }
+        }
+
+        composeRule.onNodeWithTag(RecordCardTestTags.RETAKE).assertTextEquals("사진 촬영하기")
+        composeRule.runOnIdle { state = state.copy(photoUri = "content://cards/photo.jpg") }
+        composeRule.onNodeWithTag(RecordCardTestTags.RETAKE).assertTextEquals("다시 찍기")
     }
 
     @Test

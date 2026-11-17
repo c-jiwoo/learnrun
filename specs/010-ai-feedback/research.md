@@ -37,7 +37,7 @@ offline 철회는 001 SyncCoordinator가 동의 outbox를 run보다 먼저 보�
 | 결과 | `inRangeTimeRatio?`, `passed?`, `perceivedExertion?` | 009 report |
 | 체크인 | `pain`, `painAreas[]`(005 고정 코드), `fatigue` | 001 계약 1.1.0 `CheckIn.painAreas`(deprecated `painArea`는 읽지 않는다) |
 | 피로 | `fatigueSignals[]{kind, startOffsetSec, causes[]}` | 008 |
-| 심박(워치만) | `heartRateDriftPercent?`, `overloadMs?` | 001 계약 1.1.0 `Tracking.fatigueEvaluation`(008이 씀) |
+| 심박(워치를 찬 기록만) | `heartRateDriftPercent?`, `overloadMs?` | 001 계약 1.1.0 `Tracking.fatigueEvaluation`(008이 씀) |
 | 코칭 기준 | `improvementKind`, `improvementEvidence{}`, `recommendationKind` | 001 계약 1.1.0 `Report.improvement`(009가 씀), report 추천 |
 | 사용자 | `experience` | 001 profile |
 
@@ -50,7 +50,7 @@ offline 철회는 001 SyncCoordinator가 동의 outbox를 run보다 먼저 보�
 - 케이던스 초반·후반: 이동 시간 앞 1/3, 뒤 1/3 구간의 평균 spm. 케이던스 표본이 없으면 셋 다 null.
 - `gapSplitPacesSecPerKm`: 1km 완주 구간만. GAP 미계산이면 빈 목록.
 - 측정(ASSESSMENT): `inRangeTimeRatio`·`passed`는 null, `stageNumber`·`stageRunOrdinal`·`recommendationKind`도 null(spec Edge Cases).
-- 심박 두 값은 run `mode`가 PHONE_WATCH·WATCH이고 `Tracking.fatigueEvaluation`의 디커플링·과강도 누적 값이 있을 때만 넣는다. `fatigueEvaluation`이 null이거나(008 판정 제외·워치 없음) 값이 비어 있으면 null로 보낸다.
+- 심박 두 값은 run `mode`가 PHONE_WATCH·WATCH(2026-11-16 없앤 "워치만"의 이전 기록)이고 `Tracking.fatigueEvaluation`의 디커플링·과강도 누적 값이 있을 때만 넣는다. `fatigueEvaluation`이 null이거나(008 판정 제외·워치 없음) 값이 비어 있으면 null로 보낸다.
 - `Report.improvement`가 null이면(측정 등 009가 고칠 점을 만들지 않은 run) `improvementKind`는 null, `improvementEvidence`는 빈 객체다. 문구 키는 보내지 않고 종류와 근거 숫자만 보낸다.
 
 검증: 계약 테스트가 `FeedbackInput` JSON의 key 집합을 `feedback/input-items-v1.json`과 비교하고, 금지 패턴(위도·경도 범위의 소수 쌍, `@`, 전화번호, UUID, ISO 날짜)이 직렬화 결과에 없는지 전수 검사한다(SC-002). 로그에는 requestId·상태·지연만 남기고 입력·응답 본문은 남기지 않는다.

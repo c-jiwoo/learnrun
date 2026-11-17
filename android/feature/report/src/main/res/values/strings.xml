@@ -52,7 +52,7 @@
     <string name="report_summary_cadence">케이던스</string>
     <string name="report_summary_steps">걸음 수</string>
     <string name="report_summary_calories">예상 칼로리</string>
-    <string name="report_summary_not_measured">측정 안 됨</string>
+    <string name="report_summary_not_measured">-</string>
     <string name="report_summary_distance_value">%1$s km</string>
     <string name="report_summary_cadence_value">%1$d spm</string>
     <string name="report_summary_steps_value">%1$,d걸음</string>
@@ -70,6 +70,8 @@
     <string name="report_ai_section_next">다음엔</string>
     <string name="report_ai_reaction_save_failed">반응을 저장하지 못했어요. 다시 눌러 주세요.</string>
     <string name="report_xp">+%1$d XP</string>
+    <!-- 서버에 아직 반영되지 않은 기록의 기록 종류 카드 배지. 011 기록 상세(record_not_uploaded)와 같은 문구다. -->
+    <string name="report_not_uploaded">업로드 전</string>
 
     <!-- 다음에 고칠 점·다음 달리기 추천(FR-017·FR-020·FR-021). 문구(report.fix.*·report.recommend.*)는 checkCoachPhrases가 검사하는 core:domain ReportPhrases에 있다. -->
     <string name="report_improvement_title">다음에 고칠 점</string>
@@ -87,10 +89,12 @@
     <!-- 비교 대상 축하(FR-011). 대상 이름은 011 이정표의 targetName -->
 
     <!-- 오늘의 한 장·기록 카드(FR-029~FR-032). 카드에는 위치·경로·이름을 넣지 않는다. -->
-    <string name="report_card_title">기록 카드</string>
+    <!-- 결과 화면 "공유하기" 키로 여는 창이라 제목도 같게 쓴다(2026-11-16 UI 검수, 전에는 "인증하기"). -->
+    <string name="report_card_title">공유하기</string>
     <string name="report_card_auto_title">기록 카드</string>
-    <!-- 누르면 카메라가 열린다(T141). 탭 수는 오늘의 한 장 → 촬영 → 공유 3번(SC-008) -->
+    <!-- 누르면 카메라가 열린다(T141). 탭 수는 사진 찍기 → 촬영 → 공유 3번(SC-008) -->
     <string name="report_card_pick">사진 찍기</string>
+    <string name="report_card_take_photo">사진 촬영하기</string>
     <!-- 카메라 대신 앨범에서 고른다. 자동 카드 미리보기 아래와 카드 시트에 둔다(T141). -->
     <string name="report_card_pick_album">앨범에서 고르기</string>
     <string name="report_card_retake">다시 찍기</string>

@@ -16,7 +16,8 @@ info:
     서버는 contractVersion 1.0.0·1.1.0 payload를 모두 받고, 1.0.0 payload에 없는 새 필드는
     null·빈 목록으로 읽는다.
     ProfileFields.watchConnected(2026-10-23, 013)는 PATCH에서만 받는 선택 필드라 run contractVersion은
-    바꾸지 않는다.
+    바꾸지 않는다. 2026-11-16(S15P31E104-622)부터 쓰지 않는다(deprecated). 서버는 구버전 앱이 보낸 값을
+    받아서 버리고, 응답 Profile.watchConnected에는 항상 false를 넣는다.
     2026-11-13(S15P31E104-550)에 친구 기능을 제거했다. 아래 1.2.0은 변경 이력이며,
     현재 친구 요청 키 세 개는 무시하고 응답에는 friendNotificationPublic=false만 남긴다.
     1.2.0(2026-10-26, 014)은 UserProfile에 선택 필드 friendNotificationReceive·friendSharePromptedAt을
@@ -577,7 +578,7 @@ components:
         heightCm: {type: [number, 'null'], minimum: 100, maximum: 250, multipleOf: 0.1, description: '(1.3.0) 신장(cm). 0.1 단위 선택값이다. null은 아직 받지 않은 값이고 PATCH의 명시적 null은 삭제다.'}
         sex: {type: [string, 'null'], enum: [MALE, FEMALE, UNSPECIFIED, null], description: '(1.3.0) 성별 선택값. null은 아직 받지 않은 값, UNSPECIFIED는 "선택 안 함"을 고른 값이다.'}
         weeklyReportNotificationReceive: {type: boolean, description: '(1.5.0, 018) "주간 리포트 알림". 기본 true이고 기록 초기화 뒤에도 true로 돌아간다. 012 알림 설정과 따로 둔다. 응답에는 항상 넣고 PATCH의 null은 받지 않는다.'}
-        watchConnected: {type: boolean, deprecated: true, description: '쓰지 않음(deprecated, 2026-11-16, 013 FR-004 삭제). 이전 설명: PATCH에서만 받는다. 013이 워치 연결·해제 때 보내고, 응답은 fields가 아니라 Profile.watchConnected에 담는다. null은 받지 않는다.'}
+        watchConnected: {type: boolean, deprecated: true, description: '쓰지 않음(deprecated, 2026-11-16, 013 FR-004 삭제). 구버전 앱이 보내면 받아서 버린다. 이전 설명: PATCH에서만 받는다. 013이 워치 연결·해제 때 보내고, 응답은 fields가 아니라 Profile.watchConnected에 담는다. null은 받지 않는다.'}
     Profile:
       type: object
       required: [userId, fields, watchConnected, revision, updatedAt]
@@ -589,7 +590,7 @@ components:
             - properties:
                 friendNotificationPublic: {const: false}
             - required: [nickname, experience, continuousRunAnswerMinutes, axis, targetDistanceMeters, goal, weeklyFrequency, currentWeightKg, birthYear, defaultRunMode, defaultPhonePosition, notificationTime, notificationDays, friendNotificationPublic]
-        watchConnected: {type: boolean}
+        watchConnected: {type: boolean, deprecated: true, description: '쓰지 않음(deprecated, 2026-11-16, S15P31E104-622). 이전 응답 호환용으로 항상 false다. 워치 연결 상태는 기기에만 둔다.'}
         revision: {type: integer, minimum: 0}
         updatedAt: {$ref: '#/components/schemas/Instant'}
     ProfilePatch:
