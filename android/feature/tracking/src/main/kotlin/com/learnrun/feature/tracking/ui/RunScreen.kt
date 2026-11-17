@@ -32,6 +32,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
@@ -59,6 +60,7 @@ import com.learnrun.core.designsystem.component.LearnRunTagTone
 import com.learnrun.core.designsystem.component.LearnRunTextLink
 import com.learnrun.core.designsystem.component.LearnRunVoiceBubble
 import com.learnrun.core.designsystem.component.RunMap
+import com.learnrun.core.designsystem.component.RunMapDefaults
 import com.learnrun.core.designsystem.component.RunMapDot
 import com.learnrun.core.designsystem.component.RunMapRoute
 import com.learnrun.core.designsystem.theme.LearnRunTheme
@@ -554,21 +556,33 @@ private fun RunMapHeader(
                 stringResource(R.string.run_map_now, moving)
             }
         }
-    // 실제로 달린 길과 지금 위치(017). 거리만으로 가상 경로를 만들지 않는다.
-    LiveRouteMap(
-        args =
-            LiveRouteMapArgs(
-                route = state.route,
-                dot = dot,
-                tag = tag,
-                contentDescription = stringResource(R.string.run_map_description, km(snapshot.distanceMeters)),
-                showHeading = runMapShowsHeading(dot, current),
-            ),
-        kakao = kakaoMap,
-        mapFailed = state.mapFailed,
-        onMapError = onMapError,
-        modifier = Modifier.fillMaxWidth().height(LearnRunTheme.sizes.runMap),
-    )
+    val screen = LearnRunTheme.colors.screen
+    Box(Modifier.fillMaxWidth().height(LearnRunTheme.sizes.runMap)) {
+        // 실제로 달린 길과 지금 위치(017). 거리만으로 가상 경로를 만들지 않는다.
+        LiveRouteMap(
+            args =
+                LiveRouteMapArgs(
+                    route = state.route,
+                    dot = dot,
+                    tag = tag,
+                    contentDescription = stringResource(R.string.run_map_description, km(snapshot.distanceMeters)),
+                    showHeading = runMapShowsHeading(dot, current),
+                ),
+            kakao = kakaoMap,
+            mapFailed = state.mapFailed,
+            onMapError = onMapError,
+            modifier = Modifier.fillMaxSize(),
+        )
+        // 첫 카드가 걸치는 아래쪽을 화면 배경색으로 흐리게 덮는다. 카카오 지도·대체 화면 모두 띠가 없어
+        // 카드가 선명한 지도를 덮는 것처럼 보였다(S15P31E104-679). 지도가 가려진다고 비워 둔 아래 여백만 덮어 로고와 지금 위치는 그대로 보인다.
+        Box(
+            Modifier
+                .align(Alignment.BottomCenter)
+                .fillMaxWidth()
+                .height(RunMapDefaults.PadBottom)
+                .background(Brush.verticalGradient(listOf(screen.copy(alpha = 0f), screen))),
+        )
+    }
 }
 
 /** 연속 구간 진행. 시간 축 달리기에서만 구한다. */
