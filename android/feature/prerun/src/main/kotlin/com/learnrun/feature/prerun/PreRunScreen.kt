@@ -81,6 +81,7 @@ fun PreRunScreen(
     onWatchSettings: () -> Unit = {},
     onRequestWatchPermission: () -> Unit = onWatchSettings,
     mapLocation: LocationFix? = null,
+    onStrongWind: () -> Unit = {},
 ) {
     val spacing = LearnRunTheme.spacing
     val runMode = remember { BringIntoViewRequester() }
@@ -110,7 +111,7 @@ fun PreRunScreen(
         }
         state.error?.let { error ->
             Text(
-                preRunErrorMessage(error, showCode = debuggable),
+                preRunErrorMessage(error, showCode = debuggable, text = context.resources::getString),
                 content.padding(top = spacing.md).testTag("prerun_error"),
                 color = LearnRunTheme.colors.cautionText,
                 style = LearnRunTheme.typography.labelSmall,
@@ -142,6 +143,7 @@ fun PreRunScreen(
                     onPhonePosition,
                     onWatchSettings,
                     onRequestWatchPermission,
+                    onStrongWind,
                 )
                 GpsStartBar(
                     state.gps,
@@ -151,6 +153,7 @@ fun PreRunScreen(
                     onPermission,
                     waitingForWatchStart = state.waitingForWatchStart,
                     contentPadding = PaddingValues(vertical = spacing.lg),
+                    checkInMissing = state.screenMode == PreRunScreenMode.STAGE && !state.checkIn.complete,
                 )
             }
             val screen = LearnRunTheme.colors.screen
@@ -165,7 +168,7 @@ fun PreRunScreen(
     }
 }
 
-/** 지도·스테이지 정보·몸 상태·러닝 방식 카드. 스크롤되는 본문이고 GPS 상태·시작 키는 호출자가 뒤에 붙인다. */
+/** 지도·오늘 목표·몸 상태·러닝 방식 카드. 스크롤되는 본문이고 GPS 상태·시작 키는 호출자가 뒤에 붙인다. */
 @Composable
 private fun ScrollContent(
     state: PreRunState,
@@ -181,6 +184,7 @@ private fun ScrollContent(
     onPhonePosition: (PhonePosition) -> Unit,
     onWatchSettings: () -> Unit,
     onRequestWatchPermission: () -> Unit,
+    onStrongWind: () -> Unit,
 ) {
     val spacing = LearnRunTheme.spacing
     val stage = state.screenMode == PreRunScreenMode.STAGE
@@ -194,6 +198,7 @@ private fun ScrollContent(
         Modifier.padding(bottom = spacing.lg - spacing.section).testTag(PreRunTestTags.MAP),
         location = mapLocation,
         map = slots.map,
+        onStrongWind = onStrongWind,
     )
     if (stage) {
         TodayRunCard(state, Modifier.testTag(PreRunTestTags.TODAY_RUN)) {
@@ -228,43 +233,47 @@ private fun ScrollContent(
     }
 }
 
-/** [showCode]면(debug 빌드) 매핑하지 않은 오류의 기본 문구 뒤에 오류 종류와 코드를 붙여 원인을 바로 볼 수 있게 한다(S15P31E104-342). */
+/**
+ * 오류 문구. 문구는 리소스에 두고 [text]로 읽는다(화면은 `stringResource`, 테스트는 리소스 id를 그대로 돌려주는 함수).
+ * [showCode]면(debug 빌드) 매핑하지 않은 오류의 기본 문구 뒤에 오류 종류와 코드를 붙여 원인을 바로 볼 수 있게 한다(S15P31E104-342).
+ */
 internal fun preRunErrorMessage(
     error: DomainError,
     showCode: Boolean,
+    text: (Int) -> String,
 ): String {
     val validation = error as? DomainError.Validation
     return when {
         validation?.code == PreRunValidator.CHECK_IN_EXPIRED -> {
-            "체크인 시간이 지났어요. 다시 확인해 주세요"
+            text(R.string.prerun_error_check_in_expired)
         }
 
         validation?.field == "pain" -> {
-            "통증 여부를 골라 주세요"
+            text(R.string.prerun_error_pain)
         }
 
         validation?.field == "fatigue" -> {
-            "피로도를 골라 주세요"
+            text(R.string.prerun_error_fatigue)
         }
 
         validation?.code in setOf("SELECTION_STALE", "CHALLENGE_UNAVAILABLE", "STAGE_NOT_READY") -> {
-            "러닝 계획이 바뀌었어요. 최신 목표를 확인한 뒤 다시 시작해 주세요"
+            text(R.string.prerun_error_plan_changed)
         }
 
         validation?.code in setOf("FOREGROUND_START_FAILED", "LOCATION_REGISTRATION_FAILED") -> {
-            "러닝을 시작하지 못했어요. 다시 시도해 주세요"
+            text(R.string.prerun_error_start_failed)
         }
 
         validation?.code == "NOT_ALLOWED" && validation.field == "policy" -> {
-            "이 러닝의 시작 기능이 아직 준비되지 않았어요"
+            text(R.string.prerun_error_not_allowed)
         }
 
         error == DomainError.Offline -> {
-            "연결을 확인한 뒤 다시 시도해 주세요"
+            text(R.string.prerun_error_offline)
         }
 
         else -> {
-            "준비 정보를 확인하지 못했어요. 잠시 후 다시 시도해 주세요" + if (showCode) " (${error.debugCode()})" else ""
+            text(R.string.prerun_error_fallback) + if (showCode) " (${error.debugCode()})" else ""
         }
     }
 }

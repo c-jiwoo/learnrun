@@ -6,7 +6,6 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.assertTextContains
-import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
@@ -56,8 +55,9 @@ class StageSuggestionNavigationTest {
         // 출발은 현재 스테이지 섬을 눌러 연 스테이지 시트 안에 있다.
         composeRule.onNodeWithTag("stage_node_current").performClick()
         composeRule.onNodeWithTag("stage_start_run").performClick()
-        composeRule.onNodeWithTag("stage_selection_stage_label").assertTextEquals("스테이지")
-        composeRule.onNodeWithTag("stage_selection_stage").assertTextContains("5", substring = true)
+        // 지금 스테이지로 달리면 스테이지 줄이 없다(2026-11-16). 목표 줄로 준비 화면이 열린 것을 본다.
+        composeRule.onNodeWithTag("stage_selection_stage").assertDoesNotExist()
+        composeRule.onNodeWithTag("stage_selection_goal").assertExists()
         composeRule.onNodeWithTag("stage_lower_suggestion").assertDoesNotExist()
     }
 
@@ -71,7 +71,8 @@ class StageSuggestionNavigationTest {
         composeRule.runOnIdle { assertEquals(0, marker.calls.size) }
         tab(TopLevelDestination.SETTINGS)
         composeRule.runOnUiThread { navController.navigate(LearnRunRoutes.STAGE_RUN_START) }
-        composeRule.onNodeWithTag("stage_selection_stage_label").assertTextEquals("스테이지")
+        composeRule.onNodeWithTag("stage_selection_goal").assertExists()
+        composeRule.onNodeWithTag("stage_selection_stage").assertDoesNotExist()
         composeRule.runOnIdle { assertEquals(0, marker.calls.size) }
 
         // 출발 준비 화면에는 하단 탭이 없어 뒤로 가서 홈 탭을 누른다.

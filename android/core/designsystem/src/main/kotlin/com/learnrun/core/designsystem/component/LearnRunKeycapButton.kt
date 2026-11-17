@@ -29,6 +29,8 @@ import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.disabled
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
@@ -48,6 +50,7 @@ enum class LearnRunKeycapStyle {
 /**
  * 디오라마 3D 키캡 버튼. 누르면 lip이 `pressedLip`으로 줄고 면이 그만큼 내려가며, 키 전체가 `motion.pressScale`로 살짝 줄어든다.
  * 주요·위험은 `primaryButtonHeight`, 보조는 `secondaryButtonHeight`를 쓴다. [compact]면 보조 키와 나란히 둘 수 있게 어느 스타일이든 `secondaryButtonHeight`를 쓴다.
+ * [onDisabledClick]이 있으면 잠긴 키를 눌렀을 때 그것을 부른다. 왜 잠겼는지 잠깐 알려 줄 때 쓴다. 키는 비활성으로 읽힌다.
  */
 @Composable
 fun LearnRunKeycapButton(
@@ -58,6 +61,7 @@ fun LearnRunKeycapButton(
     enabled: Boolean = true,
     @DrawableRes leadingIcon: Int? = null,
     compact: Boolean = false,
+    onDisabledClick: (() -> Unit)? = null,
 ) {
     val colors = LearnRunTheme.colors
     val elevation = LearnRunTheme.elevation
@@ -126,7 +130,13 @@ fun LearnRunKeycapButton(
                     scaleX = scale
                     scaleY = scale
                 }.keycap(shape, lipColor, keycap)
-                .clickable(interactionSource = interaction, indication = null, enabled = enabled, role = Role.Button, onClick = onClick),
+                .clickable(
+                    interactionSource = interaction,
+                    indication = null,
+                    enabled = enabled || onDisabledClick != null,
+                    role = Role.Button,
+                    onClick = if (enabled) onClick else onDisabledClick ?: {},
+                ).then(if (enabled) Modifier else Modifier.semantics { disabled() }),
     ) {
         Row(
             modifier =

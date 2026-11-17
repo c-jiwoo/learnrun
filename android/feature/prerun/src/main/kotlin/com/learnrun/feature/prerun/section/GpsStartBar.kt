@@ -7,6 +7,11 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
@@ -21,7 +26,14 @@ import com.learnrun.core.domain.prerun.model.PermissionCardKind
 import com.learnrun.core.domain.prerun.model.PreRunPrimaryAction
 import com.learnrun.feature.prerun.PreRunTestTags
 import com.learnrun.feature.prerun.R
+import kotlinx.coroutines.delay
 import com.learnrun.core.designsystem.R as DesignR
+
+object GpsStartBarTags {
+    const val CHECK_IN_FIRST = "prerun_check_in_first"
+}
+
+private const val CHECK_IN_HINT_MS = 2_500L
 
 /** 시안 218:2·219:2의 GPS 상태와 시작 조작. 2026-11-06부터 화면 아래에 고정하지 않고 내용 끝에서 함께 스크롤한다. 준비 판정과 안내 노출 이력은 ViewModel이 맡는다. */
 @Composable
@@ -34,7 +46,16 @@ fun GpsStartBar(
     modifier: Modifier = Modifier,
     waitingForWatchStart: Boolean = false,
     contentPadding: PaddingValues = PaddingValues(horizontal = LearnRunTheme.spacing.xl, vertical = LearnRunTheme.spacing.lg),
+    checkInMissing: Boolean = false,
 ) {
+    // 몸 상태를 고르기 전 잠긴 시작 키를 누르면 이유를 잠깐 보인다(FR-005, 2026-11-16). 평소에는 글을 늘리지 않는다.
+    var checkInHint by remember { mutableIntStateOf(0) }
+    if (checkInHint > 0) {
+        LaunchedEffect(checkInHint) {
+            delay(CHECK_IN_HINT_MS)
+            checkInHint = 0
+        }
+    }
     Column(
         modifier.fillMaxWidth().padding(contentPadding),
         verticalArrangement = Arrangement.spacedBy(LearnRunTheme.spacing.md),
@@ -75,7 +96,17 @@ fun GpsStartBar(
                 textAlign = TextAlign.Center,
             )
         }
+        if (checkInHint > 0 && checkInMissing) {
+            Text(
+                stringResource(R.string.start_check_in_first),
+                Modifier.testTag(GpsStartBarTags.CHECK_IN_FIRST),
+                color = LearnRunTheme.colors.cautionText,
+                style = LearnRunTheme.typography.labelSmall,
+                textAlign = TextAlign.Center,
+            )
+        }
         val button = Modifier.testTag(PreRunTestTags.PRIMARY_ACTION)
+        val onLocked: (() -> Unit)? = if (checkInMissing) ({ checkInHint += 1 }) else null
         when (action) {
             is PreRunPrimaryAction.Start -> {
                 LearnRunKeycapButton(
@@ -84,6 +115,7 @@ fun GpsStartBar(
                     button,
                     enabled = action.enabled && !waitingForWatchStart,
                     leadingIcon = DesignR.drawable.ic_lucide_play,
+                    onDisabledClick = onLocked,
                 )
             }
 

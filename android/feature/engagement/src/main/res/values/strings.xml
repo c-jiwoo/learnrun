@@ -17,7 +17,7 @@
     <string name="engagement_goal_card_dismiss">닫기</string>
     <!-- 홈 첫 측정 배치 요약 카드(018 US8, FR-047). -->
     <string name="engagement_placement_card_cap">AI 요약</string>
-    <string name="engagement_placement_card_title">왜 이 1단계에서 시작하나요?</string>
+    <string name="engagement_placement_card_title">왜 스테이지 1에서 시작하나요?</string>
     <string name="engagement_placement_card_dismiss">배치 요약 닫기</string>
     <string name="engagement_placement_section_measured">측정 결과</string>
     <string name="engagement_placement_section_placement">이렇게 정했어요</string>

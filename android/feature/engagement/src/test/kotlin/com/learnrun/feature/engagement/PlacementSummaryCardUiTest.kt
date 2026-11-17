@@ -17,7 +17,7 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 
-// 018 T127·T137: 1단계 시트 배치 요약은 제목과 "측정 결과 / 이렇게 정했어요 / 이렇게 달려요" 세 칸을 보인다(FR-047).
+// 018 T127·T137: 스테이지 1 시트 배치 요약은 제목과 "측정 결과 / 이렇게 정했어요 / 이렇게 달려요" 세 칸을 보인다(FR-047).
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [36], application = android.app.Application::class)
 class PlacementSummaryCardUiTest {
@@ -36,7 +36,7 @@ class PlacementSummaryCardUiTest {
             LearnRunTheme(darkTheme = false) { PlacementSummaryCard(sections) }
         }
 
-        composeRule.onNodeWithText("왜 이 1단계에서 시작하나요?").assertIsDisplayed()
+        composeRule.onNodeWithText("왜 스테이지 1에서 시작하나요?").assertIsDisplayed()
         listOf("측정 결과", sections.good, "이렇게 정했어요", sections.shortfall, "이렇게 달려요", sections.next).forEach {
             composeRule.onNodeWithText(it).assertIsDisplayed()
         }

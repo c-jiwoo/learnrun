@@ -645,7 +645,10 @@ private fun islandSpec(
     flags: Map<Int, Int>,
 ) = StageIslandSpec(stage, plan.nodeState(stage), flags[stage] ?: 0)
 
-/** 섬 이름표 글. 지금 단계는 "현재 N단계", 지형이 다른 이웃은 지형 이름을, 설산 꼭대기는 "정상"을 붙인다. */
+/**
+ * 섬 이름표 글. 지금 단계는 "현재 스테이지 N", 지형이 다른 이웃은 지형 이름을, 설산 꼭대기는 "정상"을 붙인다.
+ * 지금 단계 목표는 위 요약 카드와 같아 둘째 줄을 두지 않고, 다른 단계를 둘러볼 때만 그 단계 목표를 둔다(2026-11-16).
+ */
 @Composable
 private fun IslandLabelText(
     plan: TodayRunPlan,
@@ -670,15 +673,15 @@ private fun IslandLabelText(
         maxLines = 1,
         modifier = if (stage == current) Modifier.testTag("stage_current_stage").semantics { heading() } else Modifier,
     )
-    Text(text = detail, style = LearnRunTheme.typography.micro, maxLines = 1)
+    if (stage != current) Text(text = detail, style = LearnRunTheme.typography.micro, maxLines = 1)
 }
 
 /** 오늘 남은 회차가 기록 도전이고 도전할 수 있는지. 그러면 오늘 추천은 한 단계 위다. */
 private fun challengeNext(plan: TodayRunPlan) =
     nextRunKind(plan) == RunSlotKind.CHALLENGE && plan.challenge is ChallengeAvailability.Available
 
-/** 오늘 추천 스테이지. 추천 알약의 "오늘 추천"이 가리키는 스테이지와 같다. 마스코트 동작을 고를 때 기준이다. */
-private fun recommendedStage(plan: TodayRunPlan) = plan.current() + if (challengeNext(plan)) 1 else 0
+/** 오늘 추천 스테이지. 추천 알약의 "오늘 추천"이 가리키는 스테이지와 같다. 마스코트 동작과 전체 여정 지도의 추천 알약이 이 값을 쓴다. */
+internal fun recommendedStage(plan: TodayRunPlan) = plan.current() + if (challengeNext(plan)) 1 else 0
 
 /** 추천 알약. 안내 카드가 있으면 카드 상황에 맞는 글을 지금 섬 위에, 없으면 오늘 추천 회차 섬에 "오늘 추천"을 단다. */
 @Composable
@@ -701,13 +704,6 @@ private fun pickFor(
             StageIslandPick(StageIslandRole.CURRENT, stringResource(R.string.stage_home_pick_top))
         }
 
-        HomeCardKind.NEW_ZONE -> {
-            StageIslandPick(
-                StageIslandRole.CURRENT,
-                stringResource(R.string.stage_home_pick_new_zone, LearnRunTheme.zones.forStage(current).name),
-            )
-        }
-
         HomeCardKind.SUMMIT -> {
             // 다음 단계가 정상이면 오늘 회차와 상관없이 정상 도전을 가리킨다.
             if (plan.challenge is ChallengeAvailability.Available && isSummit(current + 1)) {
@@ -720,7 +716,8 @@ private fun pickFor(
             }
         }
 
-        null -> {
+        // 새 지형에 들어온 날도 다른 날처럼 오늘 추천을 단다. 지형 이름은 아래 카드가 알린다(2026-11-16).
+        HomeCardKind.NEW_ZONE, null -> {
             StageIslandPick(
                 if (challengeNext) StageIslandRole.NEXT else StageIslandRole.CURRENT,
                 stringResource(R.string.stage_home_pick_today),

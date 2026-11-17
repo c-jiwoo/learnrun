@@ -37,7 +37,7 @@ class NextGoalScreenTest {
         composeRule.onNodeWithTag("next_goal_preview_kind").performScrollTo().assertTextContains("늘리기 30분")
         composeRule.onNodeWithTag("next_goal_preview_first").assertTextContains("30분 동안 4.03km")
         composeRule.onNodeWithTag("next_goal_preview_goal").assertTextContains("30분 동안 5.5km")
-        composeRule.onNodeWithTag("next_goal_preview_stages").assertTextContains("17단계")
+        composeRule.onNodeWithTag("next_goal_preview_stages").assertTextContains("17개")
         composeRule.onNodeWithTag("next_goal_intermediate").assertDoesNotExist()
         composeRule.onNodeWithTag("next_goal_long_break").assertDoesNotExist()
         composeRule

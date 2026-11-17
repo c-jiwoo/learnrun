@@ -6,7 +6,7 @@ import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.assertTextContains
-import androidx.compose.ui.test.assertTextEquals
+import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onNodeWithContentDescription
@@ -14,6 +14,7 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.unit.dp
 import androidx.navigation.NavDestination.Companion.hierarchy
 import androidx.navigation.NavHostController
 import androidx.navigation.compose.rememberNavController
@@ -130,12 +131,12 @@ class StageHomeNavigationTest {
             assertEquals(LearnRunRoutes.STAGE_RUN_START, navController.currentDestination?.route)
             assertEquals(null, navController.currentBackStackEntry?.arguments?.getString(LearnRunRoutes.STAGE_RUN_CHALLENGE))
         }
-        composeRule.onNodeWithTag("stage_selection_stage_label").assertTextEquals("스테이지")
+        // 지금 스테이지로 달리면 스테이지 줄이 없다(2026-11-16).
+        composeRule.onNodeWithTag("stage_selection_stage").assertDoesNotExist()
         composeRule.onNodeWithTag("stage_selection_challenge").assertDoesNotExist()
-        composeRule.onNodeWithTag("stage_selection_challenge_hint").assertDoesNotExist()
 
         composeRule.runOnIdle { reader.publish(readyStagePlan(current = 6)) }
-        composeRule.onNodeWithTag("stage_selection_stage").assertTextContains("6", substring = true)
+        composeRule.onNodeWithTag("stage_selection_stage").assertDoesNotExist()
         composeRule.onNodeWithTag("stage_selection_goal").assertTextContains("22", substring = true)
     }
 
@@ -170,12 +171,11 @@ class StageHomeNavigationTest {
             assertEquals(LearnRunRoutes.STAGE_RUN_START, navController.currentDestination?.route)
             assertEquals("8", navController.currentBackStackEntry?.arguments?.getString(LearnRunRoutes.STAGE_RUN_CHALLENGE))
         }
-        composeRule.onNodeWithTag("stage_selection_stage_label").assertTextContains("도전 스테이지")
-        composeRule.onNodeWithTag("stage_selection_stage").assertTextContains("스테이지 8")
+        composeRule.onNodeWithTag("stage_selection_stage").assertTextContains("도전 스테이지", substring = true)
+        composeRule.onNodeWithTag("stage_selection_stage").assertTextContains("도전 스테이지 8 · 현재 5")
         composeRule.onNodeWithTag("stage_selection_goal").assertTextContains("26", substring = true)
         composeRule.onNodeWithTag("stage_selection_to_maintenance").performScrollTo().performClick()
-        composeRule.onNodeWithTag("stage_selection_stage_label").assertTextEquals("스테이지")
-        composeRule.onNodeWithTag("stage_selection_stage").assertTextContains("5", substring = true)
+        composeRule.onNodeWithTag("stage_selection_stage").assertDoesNotExist()
         composeRule.onNodeWithTag("stage_selection_challenge").assertDoesNotExist()
     }
 
@@ -188,19 +188,18 @@ class StageHomeNavigationTest {
         composeRule.runOnUiThread { navController.navigate("run-start/stage?challenge=abc") }
 
         composeRule.runOnIdle { assertEquals(LearnRunRoutes.STAGE_RUN_START, navController.currentDestination?.route) }
-        composeRule.onNodeWithTag("stage_selection_stage_label").assertTextEquals("스테이지")
+        composeRule.onNodeWithTag("stage_selection_stage").assertDoesNotExist()
     }
 
     @Test
     fun `새 출발 준비 진입은 이전 선택을 이어 쓰지 않는다`() {
         show(FakeTodayRunPlanReader(readyStagePlan()))
         openChallengeStart(6)
-        composeRule.onNodeWithTag("stage_selection_stage_label").assertTextContains("도전 스테이지")
+        composeRule.onNodeWithTag("stage_selection_stage").assertTextContains("도전 스테이지", substring = true)
         composeRule.runOnUiThread { navController.popBackStack() }
         composeRule.runOnUiThread { navController.navigate(LearnRunRoutes.stageRunStart()) }
 
-        composeRule.onNodeWithTag("stage_selection_stage_label").assertTextEquals("스테이지")
-        composeRule.onNodeWithTag("stage_selection_stage").assertTextContains("5", substring = true)
+        composeRule.onNodeWithTag("stage_selection_stage").assertDoesNotExist()
     }
 
     @Test
@@ -214,12 +213,12 @@ class StageHomeNavigationTest {
             assertEquals("4", navController.currentBackStackEntry?.arguments?.getString(LearnRunRoutes.STAGE_RUN_LOWER))
         }
         composeRule.onNodeWithTag("stage_selection_picker").assertDoesNotExist()
-        composeRule.onNodeWithTag("stage_selection_stage").assertTextContains("스테이지 4")
+        composeRule.onNodeWithTag("stage_selection_stage").assertTextContains("스테이지 4 · 현재 5")
         composeRule.onNodeWithTag("checkin_pain_no").performScrollTo().performClick()
         composeRule.onNodeWithTag("checkin_fatigue_2").performScrollTo().performClick()
         composeRule.onNodeWithContentDescription("뒤로").performClick()
         composeRule.onNodeWithTag("stage_start_run").performClick()
-        composeRule.onNodeWithTag("stage_selection_stage").assertTextContains("스테이지 4")
+        composeRule.onNodeWithTag("stage_selection_stage").assertTextContains("스테이지 4 · 현재 5")
         composeRule.onNodeWithTag("checkin_pain_no").performScrollTo().assertIsSelected()
         composeRule.onNodeWithTag("checkin_fatigue_2").performScrollTo().assertIsSelected()
     }
@@ -252,8 +251,7 @@ class StageHomeNavigationTest {
         composeRule.runOnIdle {
             assertEquals("true", navController.currentBackStackEntry?.arguments?.getString(LearnRunRoutes.STAGE_RUN_MAINTENANCE))
         }
-        composeRule.onNodeWithTag("stage_selection_stage_label").assertTextEquals("스테이지")
-        composeRule.onNodeWithTag("stage_selection_stage").assertTextContains("5", substring = true)
+        composeRule.onNodeWithTag("stage_selection_stage").assertDoesNotExist()
         composeRule.onNodeWithTag("stage_selection_goal").assertTextContains("20", substring = true)
     }
 
@@ -262,7 +260,7 @@ class StageHomeNavigationTest {
         show(FakeTodayRunPlanReader(readyStagePlan(completedRuns = 2)))
         composeRule.runOnUiThread { navController.navigate(LearnRunRoutes.stageRunStart()) }
 
-        composeRule.onNodeWithTag("stage_selection_stage_label").assertTextContains("도전 스테이지")
+        composeRule.onNodeWithTag("stage_selection_stage").assertTextContains("도전 스테이지", substring = true)
         composeRule.onNodeWithTag("stage_selection_stage").assertTextContains("6", substring = true)
     }
 
@@ -271,12 +269,11 @@ class StageHomeNavigationTest {
         show(FakeTodayRunPlanReader(readyStagePlan(completedRuns = 2)))
         // 오늘 추천(도전)으로 여는 진입이다. 현재 스테이지 시트는 이제 기록 유지로 연다(S15P31E104-594).
         openRecommendedStart()
-        composeRule.onNodeWithTag("stage_selection_stage_label").assertTextContains("도전 스테이지")
+        composeRule.onNodeWithTag("stage_selection_stage").assertTextContains("도전 스테이지", substring = true)
         composeRule.onNodeWithTag("stage_selection_stage").assertTextContains("6", substring = true)
 
         composeRule.onNodeWithTag("stage_selection_to_maintenance").performScrollTo().performClick()
-        composeRule.onNodeWithTag("stage_selection_stage_label").assertTextEquals("스테이지")
-        composeRule.onNodeWithTag("stage_selection_stage").assertTextContains("5", substring = true)
+        composeRule.onNodeWithTag("stage_selection_stage").assertDoesNotExist()
         composeRule.onNodeWithTag("stage_selection_goal").assertTextContains("20", substring = true)
     }
 
@@ -285,13 +282,12 @@ class StageHomeNavigationTest {
         val reader = FakeTodayRunPlanReader(maximumStagePlan(atMaximum = false))
         show(reader)
         openRecommendedStart()
-        composeRule.onNodeWithTag("stage_selection_stage_label").assertTextContains("도전 스테이지")
+        composeRule.onNodeWithTag("stage_selection_stage").assertTextContains("도전 스테이지", substring = true)
         composeRule.runOnIdle {
             reader.publish(maximumStagePlan())
         }
 
-        composeRule.onNodeWithTag("stage_selection_stage_label").assertTextEquals("스테이지")
-        composeRule.onNodeWithTag("stage_selection_stage").assertTextContains("60", substring = true)
+        composeRule.onNodeWithTag("stage_selection_stage").assertDoesNotExist()
         composeRule.onNodeWithTag("stage_selection_goal").assertTextContains("70", substring = true)
         composeRule.onNodeWithTag("stage_selection_challenge").assertDoesNotExist()
         composeRule.onNodeWithTag("stage_selection_invalid").assertDoesNotExist()
@@ -306,6 +302,18 @@ class StageHomeNavigationTest {
         composeRule.onNodeWithTag("run_start_assessment_first").assertIsDisplayed()
         composeRule.onNodeWithTag("stage_selection_maintenance").assertDoesNotExist()
         composeRule.runOnIdle { assertEquals(LearnRunRoutes.FIRST_ASSESSMENT_START, navController.currentDestination?.route) }
+    }
+
+    @Test
+    fun `첫 측정 잠금은 제목과 문구·버튼을 한 묶음으로 화면 가운데에 둔다`() {
+        show(FakeTodayRunPlanReader(TodayRunPlan(1L, StageReadiness.NEEDS_FIRST_ASSESSMENT)))
+        val title = composeRule.onNodeWithText("스테이지가 아직 잠겨 있어요").getUnclippedBoundsInRoot()
+        val message = composeRule.onNodeWithText("실력 측정을 마치면 스테이지가 열려요").getUnclippedBoundsInRoot()
+        val screen = composeRule.onNodeWithTag(NavigationTestTags.STAGE_LOCKED).getUnclippedBoundsInRoot()
+
+        // 제목 바로 아래(8dp 안쪽)에 문구가 오고, 제목은 화면 맨 위가 아니라 묶음째 가운데로 내려와 있다(2026-11-16).
+        assertTrue(message.top - title.bottom <= 8.dp + 1.dp)
+        assertTrue(title.top - screen.top > 48.dp)
     }
 
     @Test
@@ -330,7 +338,7 @@ class StageHomeNavigationTest {
         openSheet("stage_node_current")
         composeRule.onNodeWithTag("stage_start_run").assertIsEnabled()
         openStageStart()
-        composeRule.onNodeWithTag("stage_selection_stage_label").assertTextEquals("스테이지")
+        composeRule.onNodeWithTag("stage_selection_stage").assertDoesNotExist()
         composeRule.onNodeWithTag("stage_selection_goal").assertTextContains("70", substring = true)
         composeRule.onNodeWithTag("stage_selection_challenge").assertDoesNotExist()
         composeRule.onNodeWithTag("stage_selection_next_goal").performScrollTo().performClick()
@@ -358,7 +366,7 @@ class StageHomeNavigationTest {
         openSheet("stage_node_current")
         composeRule.onNodeWithTag("stage_start_run").assertIsEnabled()
         openStageStart()
-        composeRule.onNodeWithTag("stage_selection_stage_label").assertTextEquals("스테이지")
+        composeRule.onNodeWithTag("stage_selection_stage").assertDoesNotExist()
         composeRule.onNodeWithTag("stage_selection_goal").assertTextContains("240", substring = true)
         composeRule.onNodeWithTag("stage_selection_challenge").assertDoesNotExist()
         composeRule.onNodeWithTag("stage_selection_next_goal").performScrollTo().assertIsDisplayed()
