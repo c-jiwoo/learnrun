@@ -5,6 +5,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -509,10 +510,13 @@ private fun RatioSection(state: ResultUiState.Ready) {
     // 화면 읽기는 지금처럼 한 문장으로 읽는다. 실패 이유 태그도 그 문장에 붙여 읽는다.
     val sentenceRes = if (header.ratioFailReason) R.string.report_ratio_line_failed else R.string.report_ratio_line
     val sentence = percent?.let { stringResource(sentenceRes, it, header.thresholdPercent) }
-    Row(
+    // 큰 글씨·좁은 화면에서 큰 숫자 옆에 실패 이유 태그가 다 안 들어가면 태그를 다음 줄로 내린다. 한 줄에 들어가면 모양은 Row와 같다.
+    // 판정 중(percent == null)에는 제목 줄 "판정 중" 태그가 상태를 읽어 주므로 여기서는 따로 읽지 않는다.
+    FlowRow(
         modifier = if (sentence != null) Modifier.clearAndSetSemantics { text = AnnotatedString(sentence) } else Modifier,
-        verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(spacing.sm),
+        verticalArrangement = Arrangement.spacedBy(spacing.xs),
+        itemVerticalAlignment = Alignment.CenterVertically,
     ) {
         if (percent != null) {
             Text(

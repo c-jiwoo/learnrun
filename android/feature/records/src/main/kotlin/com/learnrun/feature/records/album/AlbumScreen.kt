@@ -33,6 +33,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
@@ -119,8 +120,13 @@ fun AlbumRoute(
     val dayOpen = day.date != null
     // 이 날짜의 시트를 한 번 띄웠으면, 상세에서 돌아와 다시 그릴 때 아래에서 올라오지 않고 열린 채로 보인다.
     var daySheetShown by rememberSaveable(day.date) { mutableStateOf(false) }
+    // LearnRunSheet는 이 값을 처음 그릴 때만 읽는다. 그 뒤 닫았다 다시 열거나 다른 날짜를 열면 늘 아래에서 올라오므로 키를 두지 않는다.
     val animateDaySheet = remember { !daySheetShown }
     LaunchedEffect(dayOpen) { if (dayOpen) daySheetShown = true }
+    // 닫으면 뷰모델이 바로 날짜를 비운다. 시트가 내려가는 동안에는 마지막으로 열려 있던 날을 그대로 그려 "불러오는 중"으로 바뀌지 않게 한다.
+    var lastOpenDay by remember { mutableStateOf(day) }
+    SideEffect { if (dayOpen) lastOpenDay = day }
+    val sheetDay = if (dayOpen) day else lastOpenDay
     BackHandler(enabled = dayOpen, onBack = viewModel::closeDay)
     // 시트가 떠 있는 동안 하단 메뉴를 숨겨 시트가 화면 아래까지 덮게 한다.
     DisposableEffect(dayOpen) {
@@ -131,7 +137,7 @@ fun AlbumRoute(
         AlbumScreen(state, onBack, viewModel::moveMonth, viewModel::openDay, viewModel::openLatest, onSelectMonth = viewModel::selectMonth)
         AlbumDaySheet(
             visible = dayOpen,
-            state = day,
+            state = sheetDay,
             onDismiss = viewModel::closeDay,
             onDetail = onOpenDetail,
             onOriginal = { originalId = it.id },
