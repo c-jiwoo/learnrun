@@ -35,7 +35,8 @@ sealed interface ChallengeAvailability {
 }
 
 /**
- * 여정 요약(stage-interfaces §2). 홈에는 표시하지 않고(FR-004, 2026-11-10) 단계 수·여정 종류별 목표 문구 계산에 쓴다.
+ * 여정 요약(stage-interfaces §2). 홈 요약 카드에는 표시하지 않고(FR-004, 2026-11-10) 단계 수·여정 종류별 목표 문구와
+ * 홈 아래 내 목표 카드(FR-004, 2026-11-17) 계산에 쓴다.
  * [journeyId]·[kind]·[fixedGoal]·[stageCount]는 001 `Journey`, [journeyIndex]·[journeyGoal]·[intermediateGoal]은 같은 여정의 사다리 값이다.
  * [journeyGoal]은 마지막 단계 목표이고 [intermediateGoal]이면 사용자가 고른 중간 목표다.
  */

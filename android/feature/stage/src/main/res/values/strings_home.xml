@@ -27,6 +27,17 @@
     <!-- 아래 안내 카드 -->
     <string name="stage_home_card_close">안내 닫기</string>
     <string name="stage_home_card_minimize">안내 접기</string>
+    <!-- 내 목표 카드(FR-004, 2026-11-17) -->
+    <string name="stage_home_goal_cap">내 목표까지</string>
+    <string name="stage_home_goal_collapse">내 목표 접기</string>
+    <string name="stage_home_goal_expand">내 목표 펼치기</string>
+    <string name="stage_home_goal_now">지금</string>
+    <string name="stage_home_goal_left_distance">남은 거리</string>
+    <string name="stage_home_goal_left_record">줄일 기록</string>
+    <string name="stage_home_goal_left_duration">남은 시간</string>
+    <string name="stage_home_goal_left_stages">남은 단계</string>
+    <string name="stage_home_goal_stages">%1$d단계</string>
+    <string name="stage_home_goal_description">내 목표 %1$s, %2$d단계 중 %3$d단계</string>
     <string name="stage_home_card_expand">안내 펼치기</string>
     <string name="stage_home_card_week">%1$d / %2$d</string>
     <string name="stage_home_card_week_done_cap">이번 주 %1$d / %2$d</string>
