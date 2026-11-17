@@ -1,11 +1,15 @@
 package com.learnrun.feature.stage.home
 
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.EnterExitState
+import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.scaleIn
 import androidx.compose.animation.scaleOut
+import androidx.compose.animation.shrinkVertically
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.layout.Arrangement
@@ -41,9 +45,11 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.withTransform
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
@@ -57,6 +63,8 @@ import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.constrainHeight
+import androidx.compose.ui.unit.constrainWidth
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.max
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -74,7 +82,6 @@ import com.learnrun.core.designsystem.component.diorama.StageIslandsShift
 import com.learnrun.core.designsystem.component.diorama.StageMascotMotion
 import com.learnrun.core.designsystem.component.diorama.StageNodeState
 import com.learnrun.core.designsystem.component.diorama.ZoneSky
-import com.learnrun.core.designsystem.component.enterUp
 import com.learnrun.core.designsystem.component.rememberStaggeredEntrance
 import com.learnrun.core.designsystem.component.staggeredEnter
 import com.learnrun.core.designsystem.format.LocalTimeFormatter
@@ -282,7 +289,10 @@ private fun HomeScene(
     // 이번 주 목표 달성은 012 카드가 있으면 그쪽이 그린다.
     val statusCard = card?.takeUnless { it == HomeCardKind.WEEK_DONE && bottomCardContent != null }
     var topHeight by remember { mutableIntStateOf(0) }
-    var bottomHeight by remember { mutableIntStateOf(0) }
+    // 아래 안내 칸을 하나씩 잰 높이. 섬 띠는 접기·펴기 애니메이션 중인 높이가 아니라 끝났을 때 높이로 정한다(S15P31E104-663).
+    var lowerHeight by remember { mutableIntStateOf(0) }
+    var cardHeight by remember { mutableIntStateOf(0) }
+    var extraHeight by remember { mutableIntStateOf(0) }
     var headerHeight by remember { mutableIntStateOf(0) }
     // 시트가 닫히는 동안에도 내용을 그리도록 마지막 단계를 남긴다.
     var lastSheet by remember { mutableIntStateOf(current) }
@@ -291,8 +301,10 @@ private fun HomeScene(
     // 홈을 열면 기록 탭 카드처럼 요약 카드·오프라인 배너·아래 안내 카드가 위에서부터 차례로 올라온다(S15P31E104-644).
     // 위 XP·연속 줄은 다른 탭 제목처럼 그대로 둔다. 하위 화면에서 돌아오면 끝난 모습이다.
     val entrance = rememberStaggeredEntrance()
-    // 접었던 안내를 다시 펼치면 그 카드만 올라온다. 처음 열 때는 위 순서를 따른다.
-    var cardReopened by remember { mutableStateOf(false) }
+    // 안내를 접는 동안에도 카드를 그리도록 마지막 안내를 남긴다.
+    var shownCard by remember { mutableStateOf(statusCard) }
+    if (statusCard != null) shownCard = statusCard
+    val cardShown = statusCard != null && !cardMinimized
     val bannerAlpha by animateFloatAsState(
         targetValue = if (sheetStage != null) 0f else 1f,
         animationSpec = if (sheetStage != null) motion.exit.tween() else motion.enter.tween(),
@@ -344,10 +356,19 @@ private fun HomeScene(
             val fullHeight = maxHeight
             // 오프라인 배너가 있으면 시안처럼 섬 띠를 배너 바로 아래에 붙인다.
             val bandTop = with(density) { topHeight.toDp() } + if (offlinePendingUploads != null) -spacing.xxs else spacing.xl
+            // 섬 띠 최소 높이를 남긴 나머지를 안내에 준다. 아주 작은 화면에서도 안내가 읽히게 화면의 일정 비율은 남긴다.
+            val bottomMax =
+                (fullHeight - navInset - bandTop - StageIslandsDefaults.MinHeight - spacing.section)
+                    .coerceIn((fullHeight - navInset) * BOTTOM_MIN_FRACTION, (fullHeight - navInset) * BOTTOM_MAX_FRACTION)
+            // 안내 칸이 다 펼쳐지거나 접힌 뒤의 높이. 접기·펴기를 누른 순간 도착 높이로 섬 띠를 정해 섬이 카드와 함께 움직인다.
+            val guideHeight =
+                with(density) {
+                    guideStackHeight(listOf(lowerHeight, if (cardShown) cardHeight else 0, extraHeight), spacing.md.roundToPx()).toDp()
+                }
             val bottomBlock =
                 when {
                     // 아래 여백만 있고 안내가 없으면 섬을 띠 전체에 펼친다.
-                    bottomHasContent -> with(density) { bottomHeight.toDp() }
+                    guideHeight > 0.dp -> minOf(guideHeight + spacing.sm + navInset, bottomMax + navInset)
 
                     else -> 0.dp
                 }
@@ -365,10 +386,6 @@ private fun HomeScene(
                         else -> null
                     }
                 }
-            // 섬 띠 최소 높이를 남긴 나머지를 안내에 준다. 아주 작은 화면에서도 안내가 읽히게 화면의 일정 비율은 남긴다.
-            val bottomMax =
-                (fullHeight - navInset - bandTop - StageIslandsDefaults.MinHeight - spacing.section)
-                    .coerceIn((fullHeight - navInset) * BOTTOM_MIN_FRACTION, (fullHeight - navInset) * BOTTOM_MAX_FRACTION)
             // 추천 알약은 지금 단계를 보고 있고 멈춰 있을 때만 단다.
             val pick = if (base == current && !moving) pickFor(plan, card.takeUnless { statusCard != null && cardMinimized }) else null
             val stepPx = with(density) { motion.stageSwipeDistance.toPx() }
@@ -393,6 +410,8 @@ private fun HomeScene(
                 // 고른 섬은 XP·연속 헤더 바로 아래로 올린다. 헤더를 아직 못 쟀으면 제자리에 둔다.
                 selectedTop = if (headerHeight > 0) topPadding + with(density) { headerHeight.toDp() } + spacing.md else Dp.Unspecified,
                 shift = shift,
+                // 안내를 접으면 섬이 아래로 내려가며 커지고, 펴면 작아지며 올라간다(S15P31E104-663).
+                morphKey = cardMinimized,
                 contentDescription = stringResource(R.string.stage_home_islands_description, zones.forStage(center).name, center),
                 onNodeClick = { role -> onStageTap(center + roleOffset(role)) },
                 nodeModifier = { role -> Modifier.testTag(nodeTag(center + roleOffset(role), current)) },
@@ -463,13 +482,13 @@ private fun HomeScene(
                 }
             }
 
-            Column(
+            GuideStack(
+                gap = spacing.md,
                 modifier =
                     Modifier
                         .align(Alignment.BottomCenter)
                         .fillMaxWidth()
                         .onSizeChanged {
-                            bottomHeight = it.height
                             // 여백보다 크면 안내가 있다. 안내가 없을 때 여백이 줄어도 다시 여백과 같아져 값이 오가지 않는다.
                             bottomHasContent = it.height > with(density) { bottomPadding.roundToPx() }
                         }
@@ -478,12 +497,23 @@ private fun HomeScene(
                         .verticalScroll(rememberScrollState())
                         .padding(horizontal = spacing.screenHorizontal)
                         .padding(bottom = bottomPadding),
-                verticalArrangement = Arrangement.spacedBy(spacing.md),
             ) {
-                if (isHomeVisible) LowerStageSuggestion(plan, onLowerStageSuggestionShown)
-                if (statusCard != null && !cardMinimized) {
+                Box(Modifier.onSizeChanged { lowerHeight = it.height }) {
+                    if (isHomeVisible) LowerStageSuggestion(plan, onLowerStageSuggestionShown)
+                }
+                // 접으면 카드가 내려가며 흐려지고 칸이 줄어든다. 펴면 반대로 칸이 늘며 올라온다.
+                AnimatedVisibility(
+                    visible = cardShown,
+                    enter = expandVertically(motion.enter.tween(), expandFrom = Alignment.Top, clip = false),
+                    exit = shrinkVertically(motion.exit.tween(), shrinkTowards = Alignment.Top, clip = false),
+                ) {
+                    val shown =
+                        transition.animateFloat(
+                            transitionSpec = { if (targetState == EnterExitState.Visible) motion.enter.tween() else motion.exit.tween() },
+                            label = "homeCardFold",
+                        ) { if (it == EnterExitState.Visible) 1f else 0f }
                     HomeStatusCard(
-                        kind = statusCard,
+                        kind = requireNotNull(shownCard),
                         plan = plan,
                         progress = progress,
                         onMinimize = { onCardMinimizedChange(true) },
@@ -492,11 +522,17 @@ private fun HomeScene(
                         modifier =
                             Modifier
                                 .testTag("stage_home_card")
-                                .then(if (cardReopened) Modifier.enterUp() else Modifier.staggeredEnter(entrance, ENTER_CARD)),
+                                .onSizeChanged { cardHeight = it.height }
+                                .graphicsLayer {
+                                    alpha = shown.value
+                                    translationY = (1f - shown.value) * motion.enterOffset.toPx()
+                                    // 카드 그림자가 투명해지는 동안 잘리지 않게 그리기마다 투명도를 곱한다(Modifier.enterUp과 같다).
+                                    compositingStrategy = CompositingStrategy.ModulateAlpha
+                                }.staggeredEnter(entrance, ENTER_CARD),
                     )
                 }
-                // 012 카드는 없을 때 아무것도 그리지 않는다. 감싸면 빈 칸에도 간격이 생겨 그대로 둔다.
-                bottomCardContent?.invoke()
+                // 012 카드는 없을 때 아무것도 그리지 않는다. 높이가 0인 칸은 GuideStack이 간격 없이 건너뛴다.
+                Box(Modifier.onSizeChanged { extraHeight = it.height }) { bottomCardContent?.invoke() }
             }
 
             AnimatedVisibility(
@@ -512,10 +548,7 @@ private fun HomeScene(
                 LearnRunRoundIconButton(
                     icon = DesignR.drawable.ic_lucide_info,
                     contentDescription = stringResource(R.string.stage_home_card_expand),
-                    onClick = {
-                        cardReopened = true
-                        onCardMinimizedChange(false)
-                    },
+                    onClick = { onCardMinimizedChange(false) },
                     modifier = Modifier.testTag("stage_home_card_toggle"),
                 )
             }
@@ -535,6 +568,43 @@ private fun HomeScene(
             )
         }
     }
+}
+
+/** 안내 칸을 위에서부터 [gap] 간격으로 쌓는다. 높이가 0인 칸(그릴 것이 없는 안내)은 간격 없이 건너뛴다. */
+@Composable
+private fun GuideStack(
+    gap: Dp,
+    modifier: Modifier = Modifier,
+    content: @Composable () -> Unit,
+) {
+    Layout(content, modifier) { measurables, constraints ->
+        val placeables = measurables.map { it.measure(constraints.copy(minWidth = 0, minHeight = 0)) }
+        val gapPx = gap.roundToPx()
+        val tops = IntArray(placeables.size)
+        var y = 0
+        var stacked = false
+        placeables.forEachIndexed { index, placeable ->
+            if (placeable.height > 0 && stacked) y += gapPx
+            tops[index] = y
+            if (placeable.height > 0) {
+                y += placeable.height
+                stacked = true
+            }
+        }
+        val width = constraints.constrainWidth(placeables.maxOfOrNull { it.width } ?: 0)
+        layout(width, constraints.constrainHeight(y)) {
+            placeables.forEachIndexed { index, placeable -> placeable.place(0, tops[index]) }
+        }
+    }
+}
+
+/** [GuideStack]에 [heights] 칸을 쌓았을 때 높이. 0인 칸은 간격 없이 건너뛴다. */
+internal fun guideStackHeight(
+    heights: List<Int>,
+    gap: Int,
+): Int {
+    val shown = heights.filter { it > 0 }
+    return shown.sum() + gap * (shown.size - 1).coerceAtLeast(0)
 }
 
 // 홈을 열 때 올라오는 순서. 위에서부터 요약 카드, 오프라인 배너, 아래 안내 카드 순이다.

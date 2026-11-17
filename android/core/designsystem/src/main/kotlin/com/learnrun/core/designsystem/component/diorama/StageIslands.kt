@@ -46,6 +46,7 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.layout.layoutId
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalInspectionMode
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.tooling.preview.Preview
@@ -54,6 +55,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.DpOffset
 import androidx.compose.ui.unit.dp
 import com.learnrun.core.designsystem.component.PreviewScreen
+import com.learnrun.core.designsystem.component.animatorDurationScale
 import com.learnrun.core.designsystem.component.floating
 import com.learnrun.core.designsystem.component.keycap
 import com.learnrun.core.designsystem.theme.Keycap
@@ -139,6 +141,8 @@ object StageIslandsDefaults {
  * 다른 섬·하늘길·구름과 이름표·추천 알약은 흐리게 지운다. 섬 전체는 위아래로 천천히 떠 있다.
  * [shift]가 있으면 섬마다 지금 자리에서 도착 장면의 자리로 진행률만큼 옮기고 키운다. 화면 밖으로 나가는 섬과 새로 들어오는 섬은
  * 하늘길 바깥쪽에서 작아지며 흐려진다. 옮기는 동안에는 이름표·깃발·추천 알약을 그리지 않고 노드도 누를 수 없다.
+ * [morphKey]가 바뀐 뒤 처음 바뀐 장면(띠·배치가 바뀌고 섬은 그대로)은 [shift]처럼 섬마다 이전 자리에서 새 자리로 `enter` 동안 옮기고 키운다.
+ * 홈 아래 안내를 접고 펼 때 섬이 한 번에 튀지 않게 쓴다. 시스템 애니메이션을 끈 기기와 미리보기에서는 바로 바꾼다.
  * [mascot]이 있으면 모든 섬의 노드를 받침대 위 바닥 타일([StageTile])로 바꾸고, 가운데 섬 타일 위에 [StageMascot]을 세운다.
  * 마스코트는 섬을 옮기는 동안에는 빼고, 시트가 열리면 고른 섬과 함께 올라간다.
  * 원본은 홈 4안 화면 소스의 `L`(첫 화면)과 `lay`·`extent`(안내 카드가 있는 화면) 배치다.
@@ -159,6 +163,7 @@ fun StageIslands(
     selectedTop: Dp = Dp.Unspecified,
     ring: StageIslandRole? = null,
     shift: StageIslandsShift? = null,
+    morphKey: Any? = null,
     contentDescription: String? = null,
     onNodeClick: ((StageIslandRole) -> Unit)? = null,
     nodeModifier: (StageIslandRole) -> Modifier = { Modifier },
@@ -177,6 +182,7 @@ fun StageIslands(
     val models = remember(islands) { islands.associate { (_, spec) -> spec.stage to islandModel(spec.stage) } }
     val pickRole = pick?.role?.takeIf { role -> islands.any { it.first == role } }
     val motion = LearnRunTheme.motion
+    val animated = !LocalInspectionMode.current && animatorDurationScale() > 0f
     BoxWithConstraints(modifier.semantics { if (contentDescription != null) this.contentDescription = contentDescription }) {
         val width = maxWidth.value.toDouble()
         val height = (if (constraints.hasBoundedHeight) maxHeight else StageIslandsDefaults.MinHeight).value.toDouble()
@@ -191,6 +197,18 @@ fun StageIslands(
                     layoutIslands(islands, models, width, top, bandBottom, layout, pickRole, currentStage)
                 }
             }
+        // morphKey가 바뀐 뒤 처음 바뀐 장면은 이전 장면에서 옮겨 간다. 장면이 또 바뀌면(끌기 등) 옮기기를 멈추고 새 장면을 그린다.
+        val tracker = remember { SceneMorphTracker(morphKey) }
+        var morph by remember { mutableStateOf<SceneMorph?>(null) }
+        val morphFrom = tracker.next(morphKey, scene)
+        if (morphFrom != null && animated) morph = SceneMorph(morphFrom, scene)
+        val activeMorph = morph?.takeIf { it.to === scene }
+        LaunchedEffect(activeMorph) {
+            if (activeMorph != null) {
+                activeMorph.progress.animateTo(1f, motion.enter.tween())
+                morph = null
+            }
+        }
         // 이름표 등이 떠오르는 진행. 옮기는 장면으로 갈아끼워져도 남도록 분기 앞에서 기억해 두고,
         // 섬을 실제로 옮겼거나 가운데 단계가 바뀌었을 때만 다시 재생한다.
         val reveal = remember { Animatable(0f) }
@@ -219,6 +237,12 @@ fun StageIslands(
                     }
                 }
             ShiftedIslands(scene, target, shift.progress, tiled = mascot != null)
+            return@BoxWithConstraints
+        }
+        if (activeMorph != null) {
+            // 옮기는 동안은 이름표를 빼고, 다 옮기면 정지 화면처럼 다시 떠오른다.
+            SideEffect { revealed.stage = null }
+            ShiftedIslands(activeMorph.from, activeMorph.to, { activeMorph.progress.value }, tiled = mascot != null)
             return@BoxWithConstraints
         }
         // 시트가 닫혀 제자리로 돌아가는 동안에도 고른 섬을 따로 그리도록 마지막으로 고른 섬을 남긴다.
@@ -496,6 +520,41 @@ private const val SCENE_CACHE_SIZE = 8
 
 // 떠오르는 순서: 지금 섬, 오른쪽 위 섬, 왼쪽 아래 섬. 가장 늦은 순서 번호.
 private const val REVEAL_ORDER_MAX = 2
+
+/** 이전 장면에서 [to]로 옮겨 가는 중. [progress]는 0(이전 장면)~1(새 장면)이다. */
+private class SceneMorph(
+    val from: IslandScene,
+    val to: IslandScene,
+) {
+    val progress = Animatable(0f)
+}
+
+/**
+ * 마지막으로 그린 장면과 morphKey. 키가 바뀐 뒤 처음 장면이 바뀌면 그 이전 장면을 돌려준다.
+ * 섬 구성(단계)이 달라졌으면 옮길 수 없으니 돌려주지 않는다. 처음 그리는 장면도 옮기지 않는다.
+ */
+internal class SceneMorphTracker(
+    private var key: Any?,
+) {
+    private var scene: IslandScene? = null
+    private var pending = false
+
+    fun next(
+        key: Any?,
+        scene: IslandScene,
+    ): IslandScene? {
+        if (key != this.key) {
+            this.key = key
+            pending = this.scene != null
+        }
+        val last = this.scene
+        this.scene = scene
+        if (last == null || last === scene) return null
+        val from = last.takeIf { pending && it.slots.map(IslandSlot::stage) == scene.slots.map(IslandSlot::stage) }
+        pending = false
+        return from
+    }
+}
 
 /** 이름표를 마지막으로 띄운 가운데 단계. 같은 장면에 머무는 동안에는 다시 띄우지 않는다. */
 private class RevealedScene {
