@@ -156,7 +156,7 @@ Epic: S15P31E104-134
 
 - [x] T245 [P] [US1] 목표 시점 자르기 테스트를 쓴다: 꺼진 러닝이 목표 뒤 30초 넘게 더 달리면 009 구간 페이스 변동·다음에 고칠 점·추천 입력이 목표 시점까지의 split·피로 신호만 쓰고, 켜진 러닝(`GOAL` 종료)과 목표 직후 끝난 러닝은 지금 결과와 같다 (009 FR-003 변경) (android/core/domain/src/test/kotlin/com/learnrun/core/domain/report/judge/) (S15P31E104-690)
 - [x] T246 [US1] `GoalCut`을 core/domain에 두고 `ReportJudgementEngine`의 구간 페이스 변동·고칠 점·힌트·추천과 체감 강도 뒤 추천 갱신이 목표 시점까지 자른 기록을 쓰게 한다 (009 FR-003 변경) (android/core/domain/src/main/kotlin/com/learnrun/core/domain/report/) (S15P31E104-690)
-- [ ] T247 [US1] 서버 AI 입력 요약(`FeedbackInputAssembler`)이 같은 규칙으로 구간 GAP 페이스·케이던스·피로 신호를 목표 시점까지로 자르고 앱과 같은 예제로 테스트한다 (010 FR-005 변경) (server/src/main/java/com/learnrun/feedback/input/, server/src/test/java/com/learnrun/feedback/input/) (S15P31E104-690)
+- [x] T247 [US1] 서버 AI 입력 요약(`FeedbackInputAssembler`)이 같은 규칙으로 구간 GAP 페이스·케이던스·피로 신호를 목표 시점까지로 자르고 앱과 같은 예제로 테스트한다 (010 FR-005 변경) (server/src/main/java/com/learnrun/feedback/input/, server/src/test/java/com/learnrun/feedback/input/) (S15P31E104-690)
 
 **Checkpoint**: 기록·멈춤 감지·종료·복구가 동작하고 001 tracking 영역이 채워진다. 이 상태로 MVP 데모 가능.
 
