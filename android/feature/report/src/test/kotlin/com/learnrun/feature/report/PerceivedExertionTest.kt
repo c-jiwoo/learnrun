@@ -6,7 +6,9 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.test.assertCountEquals
+import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertIsNotSelected
+import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
@@ -63,7 +65,7 @@ class PerceivedExertionTest {
     private fun option(level: Int) = composeRule.onNodeWithTag(PerceivedExertionTestTags.option(level))
 
     @Test
-    fun `힘들어요를 누르면 4를 저장하고 키 대신 고른 값만 보인다`() {
+    fun `힘들어요를 누르면 4를 저장하고 고른 키만 눌린 채 나머지 키는 누를 수 없다`() {
         show(ready())
 
         composeRule.onNodeWithText("얼마나 힘들었나요?").assertExists()
@@ -73,17 +75,21 @@ class PerceivedExertionTest {
         composeRule.onNodeWithText("힘들어요").performScrollTo().performClick()
 
         assertEquals(listOf(4), saved)
-        composeRule.onNodeWithTag(PerceivedExertionTestTags.CHOSEN).assertTextEquals("4 · 힘들어요")
-        (1..5).forEach { option(it).assertDoesNotExist() }
+        composeRule.onNodeWithTag(PerceivedExertionTestTags.CHOSEN).assertIsSelected().assertTextEquals("4", "힘들어요")
+        listOf(1, 2, 3, 5).forEach { option(it).assertIsNotSelected().assertIsNotEnabled() }
     }
 
     @Test
-    fun `이미 고른 기록은 고른 값만 보이고 다시 고를 키가 없다`() {
+    fun `이미 고른 기록은 고른 키만 눌린 채 보이고 다시 고를 수 없다`() {
         show(ready(record(report = report(perceivedExertion = 3))))
 
-        composeRule.onNodeWithTag(PerceivedExertionTestTags.CHOSEN).performScrollTo().assertTextEquals("3 · 적당해요")
+        composeRule
+            .onNodeWithTag(PerceivedExertionTestTags.CHOSEN)
+            .performScrollTo()
+            .assertIsSelected()
+            .assertTextEquals("3", "적당해요")
         composeRule.onAllNodesWithText("얼마나 힘들었나요?").assertCountEquals(0)
-        (1..5).forEach { option(it).assertDoesNotExist() }
+        listOf(1, 2, 4, 5).forEach { option(it).assertIsNotSelected().assertIsNotEnabled() }
         assertTrue(saved.isEmpty())
     }
 

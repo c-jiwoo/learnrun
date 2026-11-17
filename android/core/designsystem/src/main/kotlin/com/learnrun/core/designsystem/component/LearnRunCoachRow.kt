@@ -52,7 +52,11 @@ fun LearnRunCoachRow(
             LearnRunCoachTone.BLUE -> Triple(colors.surfaceTint, colors.cardLip, colors.primaryText)
             LearnRunCoachTone.VIOLET -> Triple(colors.surfaceTint, colors.cardLip, colors.accentText)
         }
-    Row(modifier = modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(LearnRunTheme.spacing.md)) {
+    Row(
+        modifier = modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.spacedBy(LearnRunTheme.spacing.md),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
         LearnRunSoftIconTile(icon = icon, background = background, lip = lip, tint = tint)
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(LearnRunTheme.spacing.xxs)) {
             Text(text = label, style = LearnRunTheme.typography.labelSmall, color = tint)

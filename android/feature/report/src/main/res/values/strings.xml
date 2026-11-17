@@ -28,7 +28,7 @@
     <string name="report_summary_moving_time">이동 시간</string>
     <string name="report_coach_fix">고칠 점</string>
     <string name="report_coach_recommendation">다음 러닝 제안</string>
-    <string name="report_coach_ai">코치 한마디</string>
+    <string name="report_coach_ai">AI 코치 한마디</string>
     <string name="report_share_card">공유하기</string>
 
     <!-- 짧은 기록(FR-006) -->
@@ -63,7 +63,6 @@
     <string name="report_fatigue_pending">피로 신호를 확인하고 있어요.</string>
     <string name="report_ai_waiting">코치 리포트를 기다리고 있어요.</string>
     <string name="report_ai_helpful">도움이 됐어요</string>
-    <string name="report_ai_caption">AI가 기록을 읽고 썼어요</string>
     <!-- 018 세 칸 러닝 리포트 칸 이름. 이 순서로만 그린다(018 FR-006). -->
     <string name="report_ai_section_good">잘한 점</string>
     <string name="report_ai_section_shortfall">아쉬운 점</string>
@@ -156,7 +155,7 @@
     <string name="report_flow_distance_short">페이스는 지켰지만 목표 거리가 모자라요</string>
     <string name="report_flow_time_over">페이스는 지켰지만 목표 기록보다 느려요</string>
     <string name="report_summary_title">기록</string>
-    <string name="report_summary_pace_value">%1$s /km</string>
+    <string name="report_summary_pace_value">%1$s</string>
     <string name="report_fatigue_watch_needed">워치를 차고 달리면 피로도를 볼 수 있어요</string>
     <string name="report_vital_heart_rate">심박수</string>
     <string name="report_vital_heart_rate_value">평균 %1$d · 최고 %2$d bpm</string>
@@ -166,7 +165,6 @@
     <string name="report_vital_spm">spm</string>
     <string name="report_vital_minute">%d분</string>
     <string name="report_exertion_card_title">체감 강도</string>
-    <string name="report_exertion_chosen">%1$d · %2$s</string>
     <string name="report_info_verdict_title">이렇게 통과 여부를 정해요</string>
     <string name="report_info_verdict_1">목표 거리·목표 시간·목표 페이스 유지·후반 페이스를 모두 지켜야 통과해요. 기록 유지와 기록 도전에도 같은 기준을 적용해요.</string>
     <string name="report_info_verdict_2">줄이기 여정은 목표 거리를 제한 시간 안에 다 달려야 해요. 늘리기 여정은 목표 시간 동안 끝까지 달리면서 목표 거리 이상을 채워야 해요.</string>
@@ -215,7 +213,6 @@
     <string name="report_assessment_minutes">%1$d분</string>
     <string name="report_assessment_minutes_seconds">%1$d분 %2$d초</string>
     <string name="report_assessment_pace">목표 페이스 %1$s~%2$s /km</string>
-    <string name="report_assessment_reason_short_time">이동 시간이 10분이 안 됐어요</string>
     <string name="report_assessment_reason_short_distance">달린 거리가 300m가 안 됐어요</string>
     <string name="report_assessment_reason_poor_gps">GPS 신호가 약해 기록이 고르지 않았어요</string>
     <string name="report_assessment_reason_permission">달리는 중 위치 권한이 꺼졌어요</string>

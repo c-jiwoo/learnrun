@@ -105,7 +105,6 @@ fun AiFeedbackSlotSection(
                 modifier = modifier.testTag(ResultSectionTestTags.AI_FEEDBACK),
                 title = stringResource(R.string.report_coach_ai),
                 icon = DesignR.drawable.ic_lucide_clock,
-                caption = stringResource(R.string.report_ai_caption),
             ) {
                 LaunchedEffect(Unit) { waited.value = true }
                 FixedAiFeedbackContent {
@@ -132,7 +131,6 @@ fun AiFeedbackSlotSection(
                 modifier = modifier.testTag(ResultSectionTestTags.AI_FEEDBACK),
                 title = stringResource(R.string.report_coach_ai),
                 icon = DesignR.drawable.ic_lucide_activity,
-                caption = stringResource(R.string.report_ai_caption),
             ) {
                 FixedAiFeedbackContent(fitContent = true, shrinkFromReserved = waited.value) {
                     Column(
@@ -247,6 +245,12 @@ fun XpBadgeLabel(
         style = LearnRunTheme.typography.numberSmall,
         color = colors.onAccent,
     )
+}
+
+/** 결과 화면·기록 상세 카드 제목. i 버튼 있는 카드 제목([com.learnrun.core.designsystem.component.LearnRunInfoCardTitle])과 같은 크기다. */
+@Composable
+internal fun CardTitle(text: String) {
+    Text(text = text, style = LearnRunTheme.typography.headlineSmall, color = LearnRunTheme.colors.textPrimary)
 }
 
 @Composable

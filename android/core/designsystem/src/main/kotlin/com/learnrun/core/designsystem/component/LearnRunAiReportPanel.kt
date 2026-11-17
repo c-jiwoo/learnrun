@@ -108,9 +108,11 @@ fun LearnRunAiReportSections(
                 verticalArrangement = Arrangement.spacedBy(spacing.xs),
             ) {
                 section.label?.let { LearnRunStatusPill(text = it, tone = section.tone.pillTone(), small = true) }
+                // 강조 칸도 줄바꿈은 본문과 같게 한다. 제목 글자의 줄 고르게 나누기(LineBreak.Heading)를 쓰면 문장이 반쯤에서 끊겨 두 문단처럼 보인다.
+                val typography = LearnRunTheme.typography
                 Text(
                     text = section.text,
-                    style = if (section.emphasized) LearnRunTheme.typography.title else LearnRunTheme.typography.body,
+                    style = if (section.emphasized) typography.title.copy(lineBreak = typography.body.lineBreak) else typography.body,
                     color = if (section.emphasized) colors.textPrimary else colors.textStrong,
                 )
             }

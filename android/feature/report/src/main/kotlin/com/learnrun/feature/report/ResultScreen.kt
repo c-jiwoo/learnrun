@@ -47,6 +47,7 @@ import com.learnrun.core.designsystem.chart.LineChartSeries
 import com.learnrun.core.designsystem.chart.PaceFlowChart
 import com.learnrun.core.designsystem.chart.PaceFlowLegend
 import com.learnrun.core.designsystem.component.LearnRunCard
+import com.learnrun.core.designsystem.component.LearnRunInfoButton
 import com.learnrun.core.designsystem.component.LearnRunInfoCardTitle
 import com.learnrun.core.designsystem.component.LearnRunInfoSheet
 import com.learnrun.core.designsystem.component.LearnRunKeycapButton
@@ -72,8 +73,8 @@ import com.learnrun.feature.report.card.RecordCardViewModel
 import com.learnrun.feature.report.card.rememberRecordCardController
 import com.learnrun.feature.report.route.RouteMap
 import com.learnrun.feature.report.sections.AiFeedbackSlotSection
+import com.learnrun.feature.report.sections.CardTitle
 import com.learnrun.feature.report.sections.SectionBody
-import com.learnrun.feature.report.sections.SectionTitle
 import com.learnrun.feature.report.sections.XpBadgeLabel
 import java.time.format.DateTimeFormatter
 import java.util.Locale
@@ -486,10 +487,13 @@ private fun VerdictCard(
     val spacing = LearnRunTheme.spacing
     LearnRunCard(modifier = Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(spacing.md)) {
         val short = header.shortRun
-        LearnRunInfoCardTitle(
-            title = stringResource(R.string.report_verdict_title),
-            onInfo = if (short == null) onInfo else null,
-        )
+        // 통과·실패 알약은 판정 전체 결과라 "목표 페이스 유지" 줄이 아니라 제목 줄에 둔다(2026-11-17).
+        val title = stringResource(R.string.report_verdict_title)
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(spacing.sm)) {
+            LearnRunInfoCardTitle(title = title, modifier = Modifier.weight(1f))
+            VerdictTag(header.verdict)
+            if (short == null) LearnRunInfoButton(subject = title, onClick = onInfo)
+        }
         when {
             short == ShortRunNotice.ASK && mode == ResultScreenMode.RESULT -> {
                 ShortRunQuestion(onKeep, onDiscard)
@@ -566,7 +570,6 @@ private fun RatioSection(state: ResultUiState.Ready) {
                 )
             }
         }
-        VerdictTag(header.verdict)
     }
     val threshold = header.thresholdPercent / PERCENT
     RatioBar(ratio = percent?.let { it / PERCENT }, threshold = threshold, passed = percent != null && percent >= header.thresholdPercent)
@@ -696,7 +699,7 @@ private fun ShortRunQuestion(
     onKeep: () -> Unit,
     onDiscard: () -> Unit,
 ) {
-    SectionTitle(stringResource(R.string.report_short_question))
+    CardTitle(stringResource(R.string.report_short_question))
     SectionBody(stringResource(R.string.report_short_question_detail))
     Row(horizontalArrangement = Arrangement.spacedBy(LearnRunTheme.spacing.sm)) {
         LearnRunKeycapButton(
@@ -841,7 +844,7 @@ private fun SummaryBlock(summary: ResultSummary) {
     val time = LocalTimeFormatter.current
     val notMeasured = stringResource(R.string.report_summary_not_measured)
     LearnRunCard(modifier = Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(LearnRunTheme.spacing.lg)) {
-        SectionTitle(stringResource(R.string.report_summary_title))
+        CardTitle(stringResource(R.string.report_summary_title))
         Row {
             StatCell(
                 numberWithUnit(stringResource(R.string.report_summary_distance_value, kilometers(summary.distanceMeters))),

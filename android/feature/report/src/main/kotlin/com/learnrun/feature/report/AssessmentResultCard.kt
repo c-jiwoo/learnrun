@@ -144,7 +144,8 @@ private fun OutcomeBox(outcome: AssessmentOutcomeLine) {
                 Triple(
                     stringResource(R.string.report_assessment_next_try),
                     stringResource(invalidTip(outcome.reason)),
-                    stringResource(invalidReason(outcome.reason)),
+                    // 이동 시간이 모자란 이유는 위 기준 줄(이동 시간 10분)에 이미 보이므로 상자에는 다음에 해 볼 것만 둔다.
+                    invalidReason(outcome.reason)?.let { stringResource(it) },
                 )
             }
         }
@@ -244,9 +245,9 @@ private fun paceLine(pace: PaceRange?): String? {
     return stringResource(R.string.report_assessment_pace, time.pace(range.fastSecPerKm), time.pace(range.slowSecPerKm))
 }
 
-private fun invalidReason(reason: InvalidReason?): Int =
+private fun invalidReason(reason: InvalidReason?): Int? =
     when (reason) {
-        InvalidReason.SHORT_MOVING_TIME -> R.string.report_assessment_reason_short_time
+        InvalidReason.SHORT_MOVING_TIME -> null
         InvalidReason.SHORT_DISTANCE -> R.string.report_assessment_reason_short_distance
         InvalidReason.POOR_GPS -> R.string.report_assessment_reason_poor_gps
         InvalidReason.PERMISSION_REVOKED -> R.string.report_assessment_reason_permission
