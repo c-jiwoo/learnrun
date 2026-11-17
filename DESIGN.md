@@ -598,7 +598,7 @@ tailnet 전용 어드민 웹(`web/app/(console)/admin`)은 Figma 시안 없이 �
 
 카드 제목 오른쪽 i 버튼(`LearnRunInfoButton`)은 `LearnRunSmallRoundIconButton`(`ic_lucide_info`, `surfaceTint`, lip 없음)이고, 누르면 `LearnRunInfoSheet`(`LearnRunModalSheet`)가 올라와 제목(`typography.headline`), 선택 머리(범례 등), 항목(`typography.body`·`textStrong`, 앞 점은 `textSecondary`) 사이를 `spacing.md`로 쌓고 맨 아래에 `spacing.xl` 띄워 보조 키캡 "닫기"를 둔다.
 
-(2026-11-17 변경, S15P31E104-661) 결과 화면·기록 상세의 카드 제목(`LearnRunInfoCardTitle`, 기록 카드 제목, 짧은 러닝 저장 질문 제목)은 `typography.headlineSmall`·`textPrimary`다(이전 `typography.title`). AI 패널(`LearnRunAiReportPanel`) 머리 제목은 "AI 코치 한마디"이고 아래 안내 줄(`typography.micro`)은 두지 않는다. 위 009 AI 피드백 문단의 "코치 한마디"·안내 줄 설명은 이 변경 전 기준이다. 체감 강도 키는 고른 뒤에도 다섯 개를 그대로 두고, 고른 키는 눌린 주요 색 키(`primary` 바탕·`onAccent` 글자), 나머지 키는 lip 없는 흐린 평면(`surfaceSunken` 바탕·`textSecondary` 글자)으로 그리며 모두 누를 수 없다.
+(2026-11-17 변경, S15P31E104-661) 결과 화면·기록 상세의 카드 제목(`LearnRunInfoCardTitle`, 기록 카드 제목, 짧은 러닝 저장 질문 제목)은 `typography.headlineSmall`·`textPrimary`다(이전 `typography.title`). AI 패널(`LearnRunAiReportPanel`) 머리 제목은 "AI 코치 한마디"이고 아래 안내 줄(`typography.micro`)은 두지 않는다. 대기 카드도 제목 아래 줄 없이 완료 카드와 같은 크기로 그리고, 대기 문구 "코치 한마디를 쓰고 있어요"는 흰 본문 칸 안 왼쪽 가운데에 `typography.bodySmall`·`textSecondary`로 둔다. 위 009 AI 피드백 문단의 "코치 한마디"·안내 줄 설명은 이 변경 전 기준이다. 체감 강도 키는 고른 뒤에도 다섯 개를 그대로 두고, 고른 키는 눌린 주요 색 키(`primary` 바탕·`onAccent` 글자), 나머지 키는 lip 없는 흐린 평면(`surfaceSunken` 바탕·`textSecondary` 글자)으로 그리며 모두 누를 수 없다.
 
 결과 화면·기록 상세의 피로도 카드는 워치를 찬 러닝이면 심박수(`ChartColor.CAUTION`)와 케이던스(`ChartColor.PRIMARY`) 선 차트를 `sizes.chartCompactHeight` 높이로 위아래에 둔다. 차트 위 머리 줄은 이름(`typography.label`·`textPrimary`)과 평균·최고 값(`typography.caption`·`textSecondary`)이다.
 
