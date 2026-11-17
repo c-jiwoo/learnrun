@@ -407,13 +407,12 @@ private fun RunBody(
     val spacing = LearnRunTheme.spacing
     val sizes = LearnRunTheme.sizes
     val streak = streakOf(snapshot, values)
-    // 스크롤 영역을 아래 조작 독·버튼 위에서 끝낸다. 내용 끝에 빈칸만 두면 처음 화면에서 아래 지표 카드 둘째 줄이 독 뒤에 가려졌다(2026-11-16).
+    // 조작 독은 내용 위에 떠 있다. 스크롤 영역은 화면 끝까지 두고, 독 자리는 내용 끝 빈칸으로 비워 마지막 카드를 독 위로 올려 볼 수 있게 한다.
+    // 처음 화면에서 아래 카드 일부가 독 뒤에 걸치는 건 스크롤로 보면 된다. 영역을 독 위에서 자르면 독 뒤에 네모난 띠가 생겼다(635 → 678).
     Column(
         modifier =
             Modifier
                 .fillMaxSize()
-                .navigationBarsPadding()
-                .padding(bottom = sizes.playButton + spacing.xxl * 2)
                 .verticalScroll(rememberScrollState()),
     ) {
         Box {
@@ -475,8 +474,8 @@ private fun RunBody(
                 }
             }
         }
-        // 마지막 카드 그림자가 스크롤 영역 끝에 잘리지 않게 조금 비워 둔다.
-        Spacer(Modifier.height(spacing.lg))
+        // 아래 조작 독·버튼 높이와 아래 여백, 내비게이션 바만큼 비워 둔다.
+        Spacer(Modifier.navigationBarsPadding().height(sizes.playButton + spacing.xxl * 2))
     }
 }
 
