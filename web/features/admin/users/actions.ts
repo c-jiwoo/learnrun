@@ -2,7 +2,13 @@
 
 import { refresh } from "next/cache";
 import { AdminApiError, adminFetch } from "../api/admin-fetch";
-import { type InjectRunsResult, injectRunsMessage, parseInjectRuns } from "./inject-runs";
+import {
+  type FirstAssessment,
+  type InjectRunsResult,
+  firstAssessmentMessage,
+  injectRunsMessage,
+  parseInjectRuns,
+} from "./inject-runs";
 
 // 유저 조치 Server Action(spec US4, 019 US8). Next가 Origin을 확인하고(ADMIN_ALLOWED_ORIGIN), 서버가 감사 로그를 남긴다.
 // notice는 요청은 성공했지만 알림이 나가지 않은 경우(기기 없음·수신 꺼짐 등)다.
@@ -135,6 +141,33 @@ export async function injectRunsAction(_prev: ActionState, form: FormData): Prom
     );
     refresh();
     return { status: "done", message: injectRunsMessage(result) };
+  } catch (error) {
+    return failure(error);
+  }
+}
+
+// QA용 첫 실력 측정 완료(S15P31E104-684). 기록 없이 첫 측정·첫 여정만 만든다. 이미 마친 계정은 서버가 409로 막는다.
+export async function completeFirstAssessmentAction(
+  _prev: ActionState,
+  form: FormData,
+): Promise<ActionState> {
+  const userId = String(form.get("userId") ?? "");
+  const minutes = Number(form.get("paceMinutes") ?? 7);
+  const seconds = Number(form.get("paceSeconds") ?? 0);
+  const paceSecPerKm = minutes * 60 + seconds;
+  if (!Number.isInteger(paceSecPerKm) || paceSecPerKm < 150 || paceSecPerKm > 1200) {
+    return { status: "error", message: "페이스는 1km 2분 30초~20분으로 골라 주세요." };
+  }
+  try {
+    const result = await adminFetch<FirstAssessment>(
+      `/users/${encodeURIComponent(userId)}:complete-first-assessment`,
+      {
+        method: "POST",
+        body: JSON.stringify({ paceSecPerKm, reason: String(form.get("reason") ?? "") }),
+      },
+    );
+    refresh();
+    return { status: "done", message: firstAssessmentMessage(result) };
   } catch (error) {
     return failure(error);
   }

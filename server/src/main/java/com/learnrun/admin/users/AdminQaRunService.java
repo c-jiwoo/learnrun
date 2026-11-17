@@ -160,6 +160,7 @@ public class AdminQaRunService {
     String reason = AdminUserActionService.reason(request.reason());
     return audited(
         operator,
+        AuditKind.INJECT_RUNS,
         userId,
         reason,
         () -> {
@@ -181,7 +182,7 @@ public class AdminQaRunService {
                     operator,
                     userId,
                     reason,
-                    starts.getFirst(),
+                    starts.getFirst().minus(ASSESSMENT_GAP),
                     movingMs / distanceMeters,
                     aiConsent,
                     traceId);
@@ -213,6 +214,69 @@ public class AdminQaRunService {
               status -> audit.record(operator, AuditKind.INJECT_RUNS, userId, reason));
           return new ActionRequests.InjectRunsResult(runIds, keys, assessed);
         });
+  }
+
+  /**
+   * QA용 첫 실력 측정 완료(S15P31E104-684). 기록 넣기 없이 첫 측정과 첫 여정만 만든다. 측정 run은 지금 1분 전에 "시작"을 누른 것으로 끝난다. 이미
+   * 스테이지가 있으면(첫 측정을 마친 계정) 409 FIRST_ASSESSMENT_DONE이다.
+   */
+  public ActionRequests.FirstAssessmentResult completeFirstAssessment(
+      AuthenticatedOperator operator,
+      UUID userId,
+      ActionRequests.CompleteFirstAssessment request,
+      String traceId) {
+    if (!properties.qaRunsEnabled()) {
+      throw new ApiException(
+          HttpStatus.FORBIDDEN, AdminErrorCodes.QA_RUNS_DISABLED, "이 서버에서는 QA용 조치를 쓸 수 없어요.");
+    }
+    String reason = AdminUserActionService.reason(request.reason());
+    return audited(
+        operator,
+        AuditKind.COMPLETE_FIRST_ASSESSMENT,
+        userId,
+        reason,
+        () -> {
+          int pace = request.pace();
+          if (pace < MIN_PACE_SEC_PER_KM || pace > MAX_PACE_SEC_PER_KM) {
+            throw invalid("paceSecPerKm", "페이스는 1km 2분 30초~20분으로 골라 주세요.");
+          }
+          active(userId);
+          if (foundation.load(userId).stage() != null) {
+            throw new ApiException(
+                HttpStatus.CONFLICT,
+                AdminErrorCodes.FIRST_ASSESSMENT_DONE,
+                "이미 첫 실력 측정을 마친 계정이에요.");
+          }
+          UUID aiConsent = aiConsent(userId);
+          Instant appliedBy = clock.instant().minus(Duration.ofMinutes(1));
+          checkRecentReset(userId, appliedBy, pace);
+          return completeFirstAssessment(
+              operator, userId, reason, appliedBy, pace, aiConsent, traceId);
+        });
+  }
+
+  /**
+   * 기록 초기화 직후에는 지금 끝나는 측정 run도 초기화 전에 시작한 것이 된다(DataResetRunStartVerifier). 측정 run을 미래에 두지 않고 다시 할
+   * 수 있는 시각을 알린다.
+   */
+  private void checkRecentReset(UUID userId, Instant appliedBy, double paceSecPerKm) {
+    Instant resetAt = accounts.dataResetAt(userId);
+    if (resetAt == null) return;
+    long measuringMs = QaAssessmentFactory.movingMs(profileInput(userId), paceSecPerKm);
+    // completeFirstAssessment와 같은 측정 run 시작 시각(초 내림 여유 1초).
+    Duration lead = QaAssessmentFactory.SELECTION_DELAY.plusMillis(measuringMs).plusSeconds(1);
+    Instant startedAt = appliedBy.minus(lead);
+    if (!startedAt.plus(DataResetRunStartVerifier.CLOCK_TOLERANCE).isBefore(resetAt)) return;
+    Instant retryAt =
+        resetAt
+            .plus(lead)
+            .minus(DataResetRunStartVerifier.CLOCK_TOLERANCE)
+            .plus(Duration.ofMinutes(2));
+    throw new BusinessRuleException(
+        ErrorCodes.DATA_RESET_STALE,
+        "기록을 초기화한 지 얼마 안 돼 측정 기록을 넣을 수 없어요. "
+            + KST_FORMAT.format(retryAt.atZone(ZoneId.of(QaRunFactory.ZONE)))
+            + " 이후에 다시 해 주세요.");
   }
 
   /** 범위를 확인하고 시작 시각을 이른 것부터 돌려준다. 같은 시각에 하루 이상 간격이라 run끼리 겹치지 않는다. */
@@ -285,22 +349,23 @@ public class AdminQaRunService {
   }
 
   /**
-   * 첫 측정과 첫 여정을 앱이 올리는 순서대로 만든다. 측정 run은 가장 이른 기록보다 1시간 먼저 끝난다. 이미 고르기 전 제안이 남아 있으면(앞서 중간에 실패한 경우)
-   * 새 제안과 함께 취소한다.
+   * 첫 측정과 첫 여정을 앱이 올리는 순서대로 만든다. 측정 결과 화면에서 appliedBy에 "시작"을 누른 것으로 두고 측정 run 시각을 거꾸로 정한다. 이미 고르기 전
+   * 제안이 남아 있으면(앞서 중간에 실패한 경우) 새 제안과 함께 취소한다.
+   *
+   * @param appliedBy 러닝 기록 넣기는 가장 이른 기록보다 1시간 앞, 첫 측정 완료만 할 때는 지금 1분 전
    */
   private ActionRequests.FirstAssessmentResult completeFirstAssessment(
       AuthenticatedOperator operator,
       UUID userId,
       String reason,
-      Instant earliestStart,
+      Instant appliedBy,
       double paceSecPerKm,
       @Nullable UUID aiConsent,
       String traceId) {
     QaAssessmentFactory.ProfileInput profile = profileInput(userId);
     long measuringMs = QaAssessmentFactory.movingMs(profile, paceSecPerKm);
     Instant startedAt =
-        earliestStart
-            .minus(ASSESSMENT_GAP)
+        appliedBy
             .minus(QaAssessmentFactory.SELECTION_DELAY)
             .minusMillis(measuringMs)
             .truncatedTo(ChronoUnit.SECONDS);
@@ -519,15 +584,18 @@ public class AdminQaRunService {
   }
 
   private <T> T audited(
-      AuthenticatedOperator operator, UUID userId, String reason, Supplier<T> action) {
+      AuthenticatedOperator operator,
+      AuditKind kind,
+      UUID userId,
+      String reason,
+      Supplier<T> action) {
     try {
       return action.get();
     } catch (ApiException e) {
-      audit.recordFailure(operator, AuditKind.INJECT_RUNS, userId, reason, e.getCode());
+      audit.recordFailure(operator, kind, userId, reason, e.getCode());
       throw e;
     } catch (RuntimeException e) {
-      audit.recordFailure(
-          operator, AuditKind.INJECT_RUNS, userId, reason, ErrorCodes.INTERNAL_ERROR);
+      audit.recordFailure(operator, kind, userId, reason, ErrorCodes.INTERNAL_ERROR);
       throw e;
     }
   }
