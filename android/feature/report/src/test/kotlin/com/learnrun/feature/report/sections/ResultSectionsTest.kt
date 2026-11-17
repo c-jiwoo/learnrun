@@ -15,12 +15,10 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.test.assertIsDisplayed
-import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
-import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
@@ -123,23 +121,6 @@ class ResultSectionsTest {
         composeRule.onNodeWithText("후반에도 페이스를 잘 지켰어요.").assertExists()
     }
 
-    @Test
-    fun `AI 도움 버튼을 누르면 반응을 전달하고 저장 후 비활성화한다`() {
-        var calls = 0
-        val helpful = mutableStateOf(false)
-        show {
-            AiFeedbackSlotSection(
-                AiFeedbackSlot(AiFeedbackState.READY, listOf("잘 달렸어요."), ResultFixtures.RUN_ID, helpful.value),
-                onHelpful = {
-                    calls++
-                    helpful.value = true
-                },
-            )
-        }
-        composeRule.onNodeWithText("도움이 됐어요").performClick().assertIsNotEnabled()
-        assertEquals(1, calls)
-    }
-
     // 2026-11-16 사용자 후속 의견: 문장이 들어올 때 화면이 출렁이지 않게 대기 카드와 완료 카드를 같은 모양·같은 크기로 그린다.
     // 두 카드 모두 출처 캡션 없이 그리고(2026-11-17, S15P31E104-661), 대기 문구는 빈 본문 칸 안에 둔다.
     @Test
@@ -172,7 +153,7 @@ class ResultSectionsTest {
             listOf("잘한 점", SECTIONS.good, "아쉬운 점", SECTIONS.shortfall, "다음엔", SECTIONS.next)
                 .map { composeRule.onNodeWithText(it).getUnclippedBoundsInRoot().top }
         assertTrue(tops.zipWithNext().all { (a, b) -> a < b })
-        composeRule.onNodeWithText("도움이 됐어요").assertExists()
+        composeRule.onNodeWithText("도움이 됐어요").assertDoesNotExist()
     }
 
     @Test
@@ -195,7 +176,6 @@ class ResultSectionsTest {
 
         val card = composeRule.onNodeWithTag(ResultSectionTestTags.AI_FEEDBACK).getUnclippedBoundsInRoot()
         assertTrue(composeRule.onNodeWithText(sections.next).getUnclippedBoundsInRoot().bottom <= card.bottom)
-        assertTrue(composeRule.onNodeWithText("도움이 됐어요").getUnclippedBoundsInRoot().bottom <= card.bottom)
     }
 
     @Test

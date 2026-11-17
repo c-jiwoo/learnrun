@@ -270,19 +270,6 @@ class ResultViewModelTest {
     private fun ResultHeader.check(kind: JudgeCheckKind): JudgeCheckValue = checks.first { it.kind == kind }.value
 
     @Test
-    fun `AI 도움 반응은 표시된 문장에만 전달하고 이미 저장되면 보내지 않는다`() =
-        runTest(dispatcher) {
-            val vm = viewModel()
-            vm.markAiFeedbackHelpful()
-            assertEquals(0, helpfulCalls)
-            ai.value = AiFeedbackSlot(AiFeedbackState.READY, listOf("잘 달렸어요."), ResultFixtures.RUN_ID)
-            vm.markAiFeedbackHelpful()
-            vm.markAiFeedbackHelpful()
-            assertEquals(1, helpfulCalls)
-            assertTrue(vm.ready().aiFeedback!!.helpful)
-        }
-
-    @Test
     fun `업로드 전 기록은 기록 종류 카드에 업로드 전을 보이고 서버에 반영되면 배지를 거둔다`() =
         runTest(dispatcher) {
             runs.value = record().copy(syncState = SyncState.PENDING)
