@@ -348,7 +348,7 @@ enum class GrowthMetric {
 
 /**
  * 같은 key끼리만 선을 잇는다. [axis]는 성장세 축이라 거리 고정은 `RECORD`, 이전 달리는 거리는 `DISTANCE`다.
- * [fixedDurationMs]는 `FIXED_TIME_DISTANCE`의 고정 시간이다(1.6.0).
+ * [fixedDurationMs]는 `FIXED_TIME_DISTANCE`·`CONTINUOUS_TIME`의 고정 시간이다(1.6.0). `CONTINUOUS_DISTANCE`의 [targetDistanceMeters]는 버티기 여정의 고정 거리다.
  */
 data class SeriesKey(
     val axis: Axis,

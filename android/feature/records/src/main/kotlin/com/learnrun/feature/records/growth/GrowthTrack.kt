@@ -51,8 +51,8 @@ internal fun mainMetric(
         else -> if (hold) GrowthMetric.CONTINUOUS_TIME else GrowthMetric.FIXED_TIME_DISTANCE
     }
 
-/** 지금 여정(끝나지 않은 여정)이 버티기인가. */
-internal val GrowthView.holdNow: Boolean get() = journeys.values.firstOrNull { it.endedAt == null }?.kind == JourneyKind.HOLD
+/** 지금 여정이 버티기인가. 빌더(`GrowthSeriesBuilder.current`)처럼 끝나지 않은 여정 중 마지막을 지금 여정으로 본다. */
+internal val GrowthView.holdNow: Boolean get() = journeys.values.lastOrNull { it.endedAt == null }?.kind == JourneyKind.HOLD
 
 internal fun growthTrack(
     view: GrowthView,

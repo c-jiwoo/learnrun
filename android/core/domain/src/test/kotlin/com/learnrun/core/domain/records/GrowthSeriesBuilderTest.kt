@@ -581,21 +581,72 @@ class GrowthSeriesBuilderTest {
                 holdRun(41, Axis.DISTANCE, target = 1_200.0, maxDistance = 1_280.0),
                 holdRun(42, Axis.DISTANCE, target = 1_300.0, maxDistance = 1_600.0),
             )
-        val hold =
-            journey(JOURNEY_D, JourneyKind.HOLD).copy(
-                axis = Axis.DISTANCE,
-                fixedGoal = Goal(Axis.DISTANCE, distanceMeters = 5_000.0),
-                finalGoal = Goal(Axis.DISTANCE, distanceMeters = 5_000.0),
-            )
+        val hold = holdDistanceJourney(JOURNEY_D, 5_000.0)
         val result = builder.build(runs, emptyList(), null, emptyList(), journeys = listOf(hold))
 
         assertEquals(Axis.RECORD, result.axis)
         assertTrue(result.series.none { it.key.metric == GrowthMetric.RECORD_ACTUAL })
         val line = result.series.single { it.key.metric == GrowthMetric.CONTINUOUS_DISTANCE }
-        assertNull(line.key.targetDistanceMeters)
+        assertEquals(5_000.0, line.key.targetDistanceMeters)
         assertEquals(listOf(1_220.0, 1_280.0, 1_600.0), line.points.map { it.value })
         assertEquals(GrowthJourneyBest(GrowthMetric.CONTINUOUS_DISTANCE, 1_600.0), result.journeyBests[JOURNEY_D])
     }
+
+    @Test fun `hold journeys with different fixed values stay on separate lines and the current one is drawn`() {
+        val tenKm = holdDistanceJourney(JOURNEY_C, 10_000.0, ended = true)
+        val fiveKm = holdDistanceJourney(JOURNEY_D, 5_000.0)
+        val runs =
+            listOf(
+                holdRun(40, Axis.DISTANCE, target = 2_000.0, maxDistance = 2_400.0, journeyId = JOURNEY_C),
+                holdRun(41, Axis.DISTANCE, target = 1_100.0, maxDistance = 1_220.0, journeyId = JOURNEY_D),
+                holdRun(42, Axis.DISTANCE, target = 1_200.0, maxDistance = 1_300.0, journeyId = JOURNEY_D),
+            )
+        val result = builder.build(runs, emptyList(), null, emptyList(), journeys = listOf(tenKm, fiveKm))
+
+        val line = result.series.single()
+        assertEquals(GrowthMetric.CONTINUOUS_DISTANCE, line.key.metric)
+        assertEquals(5_000.0, line.key.targetDistanceMeters)
+        assertEquals(listOf(1_220.0, 1_300.0), line.points.map { it.value })
+        // 끝난 10km 여정은 그 고정값으로 따로 고르면 보인다.
+        val past =
+            builder.build(
+                runs,
+                emptyList(),
+                null,
+                emptyList(),
+                axis = Axis.RECORD,
+                targetDistanceMeters = 10_000.0,
+                journeys = listOf(tenKm, fiveKm),
+            )
+        assertEquals(listOf(2_400.0), past.series.single().points.map { it.value })
+    }
+
+    @Test fun `hold journeys on different fixed times stay on separate lines`() {
+        val thirty = journey(JOURNEY_C, JourneyKind.HOLD, ended = true)
+        val twenty = journey(JOURNEY_D, JourneyKind.HOLD).copy(fixedGoal = Goal(Axis.DURATION, durationMs = FIXED_20))
+        val runs =
+            listOf(
+                holdRun(40, Axis.DURATION, maxMovingMs = 1_500_000, journeyId = JOURNEY_C),
+                holdRun(41, Axis.DURATION, maxMovingMs = 600_000, journeyId = JOURNEY_D),
+            )
+        val result = builder.build(runs, emptyList(), null, emptyList(), journeys = listOf(thirty, twenty))
+
+        assertEquals(FIXED_20, result.fixedDurationMs)
+        val line = result.series.single { it.key.metric == GrowthMetric.CONTINUOUS_TIME }
+        assertEquals(FIXED_20, line.key.fixedDurationMs)
+        assertEquals(listOf(600_000.0), line.points.map { it.value })
+    }
+
+    private fun holdDistanceJourney(
+        journeyId: Id,
+        meters: Double,
+        ended: Boolean = false,
+    ): Journey =
+        journey(journeyId, JourneyKind.HOLD, ended).copy(
+            axis = Axis.DISTANCE,
+            fixedGoal = Goal(Axis.DISTANCE, distanceMeters = meters),
+            finalGoal = Goal(Axis.DISTANCE, distanceMeters = meters),
+        )
 
     /** 버티기 여정 기록 도전. 009는 버티기에 목표 거리 실측·고정 시간 안 거리를 만들지 않는다. */
     private fun holdRun(
@@ -604,6 +655,7 @@ class GrowthSeriesBuilderTest {
         target: Double? = null,
         maxMovingMs: Long? = null,
         maxDistance: Double? = null,
+        journeyId: Id = JOURNEY_D,
     ): RunRecord {
         val base = reduceRun(day, NEW_RULE, movingMs = 1_000_000)
         val goal = if (axis == Axis.DURATION) Goal(axis, durationMs = 540_000) else Goal(axis, distanceMeters = target)
@@ -613,6 +665,7 @@ class GrowthSeriesBuilderTest {
                     axis = axis,
                     targetDistanceMeters = target,
                     journeyKind = JourneyKind.HOLD,
+                    journeyId = journeyId,
                     challengeGoal = goal,
                 ),
             goalSnapshot = base.goalSnapshot.copy(goal = goal),

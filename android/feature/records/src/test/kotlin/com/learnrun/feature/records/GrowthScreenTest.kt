@@ -436,6 +436,37 @@ class GrowthScreenTest {
     }
 
     @Test
+    fun `shorter continuous time shows a minus delta`() {
+        show(holdView(Axis.DURATION, GrowthMetric.CONTINUOUS_TIME, listOf(640_000.0, 610_000.0)))
+        textIn("growth_compare_first", "10:40").assertExists()
+        textIn("growth_compare_latest", "10:10").assertExists()
+        textIn("growth_compare", "−0:30").assertExists()
+        textIn("growth_compare", "+0:30").assertDoesNotExist()
+    }
+
+    @Test
+    fun `ended hold journey opens its own continuous values in the past goal screen`() {
+        val hold =
+            GrowthJourney(
+                DURATION_JOURNEY,
+                JourneyKind.HOLD,
+                Axis.DURATION,
+                Goal(Axis.DURATION, durationMs = FIXED_30),
+                instant(8, 23),
+                instant(9, 20),
+            )
+        val view = holdView(Axis.DURATION, GrowthMetric.CONTINUOUS_TIME, listOf(580_000.0, 1_690_000.0))
+        show(GrowthState(view = GrowthSamples.duration(), past = GrowthPastState(hold, Axis.DURATION, 30, instant(9, 20), view)))
+        compose.onNodeWithText("이전 목표 기록").assertExists()
+        textIn("growth_past_head", "30분").assertExists()
+        textIn("growth_compare", "시간 변화").assertExists()
+        textIn("growth_compare_first", "9:40").assertExists()
+        textIn("growth_compare_latest", "28:10").assertExists()
+        compose.onNodeWithTag("growth_chart_card").assertExists()
+        compose.onNodeWithText("이 목표로 남긴 기록이 없어요").assertDoesNotExist()
+    }
+
+    @Test
     fun `hold journey on fixed distance shows continuous distance as distance change`() {
         show(holdView(Axis.RECORD, GrowthMetric.CONTINUOUS_DISTANCE, listOf(1_220.0, 1_280.0, 1_600.0)))
         textIn("growth_compare", "거리 변화").assertExists()
@@ -476,6 +507,28 @@ class GrowthScreenTest {
         )
         textIn("growth_history_row_0", "30분 목표").assertExists()
         textIn("growth_history_row_0", "28:10").assertExists()
+    }
+
+    @Test
+    fun `ended hold journey on fixed distance shows its goal and longest continuous distance in past goals`() {
+        val hold =
+            GrowthJourney(
+                DURATION_JOURNEY,
+                JourneyKind.HOLD,
+                Axis.DISTANCE,
+                Goal(Axis.DISTANCE, distanceMeters = 5_000.0),
+                instant(8, 23),
+                instant(9, 20),
+            )
+        val current = GrowthSamples.journeys.getValue(GrowthSamples.currentJourney)
+        show(
+            GrowthSamples.duration().copy(
+                journeys = listOf(current, hold).associateBy { it.id },
+                journeyBests = mapOf(DURATION_JOURNEY to GrowthJourneyBest(GrowthMetric.CONTINUOUS_DISTANCE, 4_820.0)),
+            ),
+        )
+        textIn("growth_history_row_0", "5km 목표").assertExists()
+        textIn("growth_history_row_0", "4.82km").assertExists()
     }
 
     // ---- 지난 목표 ----
@@ -595,7 +648,6 @@ class GrowthScreenTest {
 
     private fun SemanticsNodeInteraction.plotBounds(): Rect = fetchSemanticsNode().config[ChartSemantics.PlotBounds]
 
-    /** 시간 고정 30분 기록 10개. 10월 1일부터 하루씩, 3.0km부터 0.1km씩 는다. */
     /** 지금 여정이 버티기인 성장세. 점은 쉬지 않고 이어 달린 값만 있다. */
     private fun holdView(
         axis: Axis,
@@ -621,6 +673,7 @@ class GrowthScreenTest {
         )
     }
 
+    /** 시간 고정 30분 기록 10개. 10월 1일부터 하루씩, 3.0km부터 0.1km씩 는다. */
     private fun tenPoints(): GrowthView {
         val key = SeriesKey(Axis.DURATION, GrowthMetric.FIXED_TIME_DISTANCE, null, null, FIXED_30)
         val points =
