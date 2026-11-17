@@ -352,15 +352,17 @@ class SyncCoordinatorImpl(
                     } ?: continue
                     val prerequisites = stageSync.beforeFoundation(db, userId, current)
                     if (!sendPrerequisiteRuns(db, userId, prerequisites.runIds, result)) return sent.also { result.awaitPrerequisite() }
-                    prerequisites.preparation?.let { prep ->
+                    // 거절이 확정된 선행 행은 다시 보내지 않으므로 기다리지 않는다. 기다리면 이 바퀴가 매번 여기서 끝나
+                    // 뒤의 run·등록 종류 행이 영영 안 올라간다. 기반 상태 행은 그대로 보내 서버 판단에 맡긴다(T238).
+                    prerequisites.preparation?.takeUnless { it.isFinallyRejected() }?.let { prep ->
                         if (!prep.isSendable()) return sent.also { result.awaitPrerequisite() }
                         sendSingle(db, userId, prep, result)
-                        if (result.stopped || db.outboxDao().get(prep.mutationId) != null) return sent.also { result.awaitPrerequisite() }
+                        if (result.stopped || isAwaited(db, prep.mutationId)) return sent.also { result.awaitPrerequisite() }
                     }
-                    prerequisites.ladder?.let { ladder ->
+                    prerequisites.ladder?.takeUnless { it.isFinallyRejected() }?.let { ladder ->
                         if (!ladder.isSendable()) return sent.also { result.awaitPrerequisite() }
                         sendStage(db, userId, ladder, result)
-                        if (result.stopped || db.outboxDao().get(ladder.mutationId) != null) return sent.also { result.awaitPrerequisite() }
+                        if (result.stopped || isAwaited(db, ladder.mutationId)) return sent.also { result.awaitPrerequisite() }
                     }
                     if (!sendPrerequisiteRuns(
                             db,
@@ -1209,6 +1211,12 @@ class SyncCoordinatorImpl(
 
     // backoff(nextAttemptAt)는 행마다 보지 않고 sendRound 앞에서 전송 전체를 멈춘다.
     private fun OutboxRow.isSendable(): Boolean = state == SyncState.PENDING || state == SyncState.RETRY
+
+    /** 보낸 선행 행이 아직 남아 기다려야 하는지. 방금 거절이 확정됐으면 기다리지 않는다. */
+    private suspend fun isAwaited(
+        db: LearnRunDatabase,
+        mutationId: String,
+    ): Boolean = db.outboxDao().get(mutationId)?.isFinallyRejected() == false
 
     /** 4xx(422 등)·로컬 격리로 거절이 확정된 행. 409 CONFLICT와 달리 병합이나 재시도로 다시 보내지 않는다. */
     private fun OutboxRow.isFinallyRejected(): Boolean = state == SyncState.CONFLICT && lastError?.startsWith(REJECTED_PREFIX) == true

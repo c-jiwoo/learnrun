@@ -11,7 +11,9 @@ import com.learnrun.core.data.network.dto.ErrorBodyDto
 import com.learnrun.core.data.network.dto.ErrorDto
 import com.learnrun.core.data.network.dto.FoundationMutationDto
 import com.learnrun.core.data.network.dto.FoundationStateDto
+import com.learnrun.core.data.network.dto.GoalChangeDto
 import com.learnrun.core.data.network.dto.GoalDto
+import com.learnrun.core.data.network.dto.LadderHistoryDto
 import com.learnrun.core.data.network.dto.LadderReservationDto
 import com.learnrun.core.data.network.dto.MeasurementResultDto
 import com.learnrun.core.data.network.dto.PaceRangeDto
@@ -25,8 +27,15 @@ import com.learnrun.core.data.repository.RunRepositoryImpl
 import com.learnrun.core.data.repository.TestAccount
 import com.learnrun.core.data.stage.remote.StageApi
 import com.learnrun.core.data.stage.remote.StageSyncHandler
+import com.learnrun.core.data.stage.room.toEntity
+import com.learnrun.core.domain.model.Axis
+import com.learnrun.core.domain.model.Goal
 import com.learnrun.core.domain.model.Id
+import com.learnrun.core.domain.model.PaceRange
 import com.learnrun.core.domain.model.run.SyncState
+import com.learnrun.core.domain.stage.LadderCalculator
+import com.learnrun.core.domain.stage.model.LadderBasis
+import com.learnrun.core.domain.stage.model.LadderSource
 import com.learnrun.core.fixtures.fake.FixedClock
 import com.learnrun.core.fixtures.fake.SeededIdGenerator
 import kotlinx.coroutines.CoroutineScope
@@ -50,6 +59,7 @@ import retrofit2.Response
 import java.lang.reflect.Proxy
 import java.time.Duration
 import java.time.Instant
+import java.time.LocalDate
 import java.util.UUID
 import kotlin.random.Random
 
@@ -288,6 +298,29 @@ class LegacyStageOutboxRejectionTest {
             assertTrue(server.createdRuns.isEmpty())
         }
 
+    @Test
+    fun `stageSync에서 준비 행이 거절 확정돼도 기반 상태 행과 뒤의 run은 보낸다`() =
+        runTest {
+            // 기기에서 본 상태: 목표 변경 사다리(revision 0)를 가리키는 기반 상태 행 두 개, 첫 행의 준비 행은 422로 거절 확정.
+            val ladder = insertPendingLadder()
+            val first = insertFoundation(goalChange = true, ladderId = ladder)
+            val second = insertFoundation(goalChange = true, ladderId = ladder)
+            insertRejectedPreparation(first)
+            val stageApi = RejectingLadderApi()
+            coordinator = coordinator(StageSyncHandler(stageApi.proxy, account.databases))
+            runs.start(RepositoryFixtures.maintenanceStart(runId = validRunId))
+
+            coordinator.syncNow()
+            coordinator.syncNow()
+
+            // 거절된 준비 행을 기다리지 않고 사다리·기반 상태 행을 보내 서버 판단에 맡기고, run도 올라간다.
+            assertTrue(stageApi.ladderCalls > 0)
+            assertTrue(first in server.foundationMutations)
+            assertTrue(second in server.foundationMutations)
+            assertEquals(setOf(validRunId.value), server.createdRuns)
+            assertTrue(account.outbox().none { it.kind == OutboxKind.RUN })
+        }
+
     /** 두 run을 시작하고 첫 run의 start 행을 1.6.0 전 앱이 남긴 RECORD 축 본문으로 바꾼다. start 행 mutationId를 순서대로 준다. */
     private suspend fun queueLegacyAndValidStarts(): Pair<String, String> {
         runs.start(RepositoryFixtures.maintenanceStart(runId = legacyRunId))
@@ -316,6 +349,8 @@ class LegacyStageOutboxRejectionTest {
         measurementRunId: UUID? = null,
         state: SyncState = SyncState.PENDING,
         lastError: String? = null,
+        goalChange: Boolean = false,
+        ladderId: UUID? = null,
     ): String {
         val mutationId = ids.newId()
         val body =
@@ -323,10 +358,10 @@ class LegacyStageOutboxRejectionTest {
                 mutationId = mutationId.value,
                 baseRevision = 0,
                 stage = null,
-                goalChanges = emptyList(),
+                goalChanges = if (goalChange) listOf(goalChange()) else emptyList(),
                 measurements = listOfNotNull(measurementRunId?.let(::measurement)),
                 ladderReservations = listOfNotNull(reservation),
-                ladderHistory = emptyList(),
+                ladderHistory = listOfNotNull(ladderId?.let(::ladderHistory)),
             )
         account.db.outboxDao().insert(
             OutboxEntity(
@@ -346,6 +381,69 @@ class LegacyStageOutboxRejectionTest {
         )
         return mutationId.toString()
     }
+
+    /** 아직 서버에 없는(revision 0) 목표 변경 사다리를 넣는다. 기준 run은 outbox에 없는 run이다. */
+    private suspend fun insertPendingLadder(): UUID {
+        val ladder =
+            LadderCalculator().create(
+                LadderSource.GOAL_CHANGE,
+                Axis.DURATION,
+                null,
+                Goal(Axis.DURATION, durationMs = 1_200_000),
+                PaceRange(345.0, 375.0),
+                1,
+                LadderBasis(account.userId, basisRunId = Id(UUID.randomUUID()), profileChangeId = Id(UUID.randomUUID())),
+                clock,
+            )
+        account.db.stageLadderDao().insert(ladder.toEntity())
+        return ladder.id.value
+    }
+
+    /** [foundationId] 기반 상태 행의 준비 행을 422로 거절이 확정된 상태로 넣는다. StageSyncHandler와 같은 id를 쓴다. */
+    private suspend fun insertRejectedPreparation(foundationId: String) {
+        val id = UUID.nameUUIDFromBytes("stage-preparation:$foundationId".toByteArray(Charsets.UTF_8))
+        val source = account.db.outboxDao().get(foundationId)!!
+        account.db.outboxDao().insert(
+            source.copy(
+                mutationId = id.toString(),
+                section = StageSyncHandler.PREPARATION,
+                state = SyncState.CONFLICT,
+                attempts = 1,
+                lastError = "REJECTED:INVALID_TRANSITION",
+            ),
+        )
+    }
+
+    private fun goalChange() =
+        GoalChangeDto(
+            id = ids.newId().value,
+            field = "GOAL",
+            previousValue = JsonPrimitive("A"),
+            newValue = JsonPrimitive("B"),
+            changedAt = clock.now(),
+            effectiveOn = LocalDate.of(2026, 11, 16),
+            zoneId = "Asia/Seoul",
+            status = "APPLIED",
+            appliedAt = clock.now(),
+            cancelledAt = null,
+        )
+
+    private fun ladderHistory(ladderId: UUID) =
+        LadderHistoryDto(
+            id = ids.newId().value,
+            previousLadderId = ids.newId().value,
+            newLadderId = ladderId,
+            reason = "GOAL_CHANGE",
+            referenceRunId = null,
+            goalChangeReservationId = null,
+            selectedAt = clock.now(),
+            appliedAt = clock.now(),
+            appliedWeek = LocalDate.of(2026, 11, 16),
+            previousLastStageNumber = 1,
+            newStartStageNumber = 1,
+            newAxis = "DURATION",
+            newGoal = GoalDto("DURATION", durationMs = 1_200_000),
+        )
 
     private fun measurement(runId: UUID) =
         MeasurementResultDto(
@@ -490,6 +588,24 @@ private fun unsupportedApi(): FoundationApi =
     Proxy.newProxyInstance(FoundationApi::class.java.classLoader, arrayOf(FoundationApi::class.java)) { _, method, _ ->
         throw UnsupportedOperationException(method.name)
     } as FoundationApi
+
+/** 사다리 전송을 422 INVALID_TRANSITION으로 거절하는 StageApi. 나머지 호출은 지원하지 않는다. */
+private class RejectingLadderApi {
+    var ladderCalls = 0
+        private set
+
+    val proxy: StageApi =
+        Proxy.newProxyInstance(StageApi::class.java.classLoader, arrayOf(StageApi::class.java)) { _, method, _ ->
+            if (method.name != "syncLadders") throw UnsupportedOperationException(method.name)
+            ladderCalls++
+            val body =
+                NetworkJson.json.encodeToString(
+                    ErrorDto.serializer(),
+                    ErrorDto(ErrorBodyDto("INVALID_TRANSITION", "INVALID_TRANSITION", "stub", JsonObject(emptyMap()))),
+                )
+            Response.error<BatchResultDto>(422, body.toResponseBody("application/json".toMediaType()))
+        } as StageApi
+}
 
 private fun unsupportedStageApi(): StageApi =
     Proxy.newProxyInstance(StageApi::class.java.classLoader, arrayOf(StageApi::class.java)) { _, method, _ ->
