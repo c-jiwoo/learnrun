@@ -4,11 +4,11 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.res.stringResource
 import com.learnrun.core.domain.model.Axis
 import com.learnrun.core.domain.model.Goal
+import com.learnrun.core.domain.model.stage.JourneyKind
 import com.learnrun.core.domain.records.GrowthMetric
 import com.learnrun.core.domain.records.GrowthPoint
 import com.learnrun.core.domain.records.GrowthValueState
 import com.learnrun.core.domain.records.GrowthView
-import com.learnrun.core.domain.model.stage.JourneyKind
 import com.learnrun.feature.records.R
 import com.learnrun.feature.records.durationText
 import com.learnrun.feature.records.fixedDurationText

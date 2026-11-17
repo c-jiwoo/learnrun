@@ -47,9 +47,9 @@ import com.learnrun.core.designsystem.chart.LineChartSeries
 import com.learnrun.core.designsystem.component.LearnRunCard
 import com.learnrun.core.designsystem.component.keycap
 import com.learnrun.core.designsystem.theme.LearnRunTheme
-import com.learnrun.core.domain.records.GrowthMetric
 import com.learnrun.core.domain.model.Id
 import com.learnrun.core.domain.model.run.JudgementStatus
+import com.learnrun.core.domain.records.GrowthMetric
 import com.learnrun.core.domain.records.GrowthPoint
 import com.learnrun.core.domain.records.GrowthStartGoal
 import com.learnrun.core.domain.records.GrowthValueState

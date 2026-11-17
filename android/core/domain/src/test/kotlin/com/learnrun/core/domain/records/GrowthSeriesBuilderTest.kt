@@ -618,7 +618,46 @@ class GrowthSeriesBuilderTest {
                 targetDistanceMeters = 10_000.0,
                 journeys = listOf(tenKm, fiveKm),
             )
-        assertEquals(listOf(2_400.0), past.series.single().points.map { it.value })
+        assertEquals(
+            listOf(2_400.0),
+            past.series
+                .single()
+                .points
+                .map { it.value },
+        )
+    }
+
+    @Test fun `hold challenges whose journey is missing from the list still join the current line`() {
+        val current = journey(JOURNEY_D, JourneyKind.HOLD)
+        val runs =
+            listOf(
+                holdRun(40, Axis.DURATION, maxMovingMs = 580_000),
+                // 동기화가 늦어 여정 목록에 없는 여정의 기록이다.
+                holdRun(41, Axis.DURATION, maxMovingMs = 640_000, journeyId = JOURNEY_C),
+            )
+        val result = builder.build(runs, emptyList(), null, emptyList(), journeys = listOf(current))
+
+        val line = result.series.single { it.key.metric == GrowthMetric.CONTINUOUS_TIME }
+        assertEquals(FIXED_30, line.key.fixedDurationMs)
+        assertEquals(listOf(580_000.0, 640_000.0), line.points.map { it.value })
+    }
+
+    @Test fun `distance hold challenges whose journey is missing from the list still join the current line`() {
+        val current = holdDistanceJourney(JOURNEY_D, 5_000.0)
+        val runs =
+            listOf(
+                holdRun(40, Axis.DISTANCE, target = 1_100.0, maxDistance = 1_220.0),
+                holdRun(41, Axis.DISTANCE, target = 1_200.0, maxDistance = 1_300.0, journeyId = JOURNEY_C),
+            )
+        val result = builder.build(runs, emptyList(), null, emptyList(), journeys = listOf(current))
+
+        assertEquals(
+            listOf(1_220.0, 1_300.0),
+            result.series
+                .single()
+                .points
+                .map { it.value },
+        )
     }
 
     @Test fun `hold journeys on different fixed times stay on separate lines`() {

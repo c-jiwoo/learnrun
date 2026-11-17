@@ -129,6 +129,7 @@ class GrowthSeriesBuilder {
             }
         val series =
             points
+                .map { withSelectedFixed(it, selectedFixed, selectedDistance) }
                 .filter {
                     it.seriesKey.axis == selectedAxis &&
                         (selectedAxis != Axis.RECORD || it.seriesKey.targetDistanceMeters == selectedDistance) &&
@@ -159,11 +160,37 @@ class GrowthSeriesBuilder {
             journeyKinds = journeys.associate { it.id to it.kind },
             journeys = journeys.associate { it.id to GrowthJourney(it.id, it.kind, it.axis, it.fixedGoal, it.startedAt, it.endedAt) },
             startGoal =
-                stage?.let {
-                    GrowthStartGoal(it.firstStageNumber, it.firstStageGoal, it.targetPace.takeIf { _ -> it.journeyKind == JourneyKind.HOLD })
+                stage?.let { state ->
+                    val holdPace = state.targetPace.takeIf { state.journeyKind == JourneyKind.HOLD }
+                    GrowthStartGoal(state.firstStageNumber, state.firstStageGoal, holdPace)
                 },
             journeyBests = journeyBests(points),
         )
+    }
+
+    /**
+     * 여정 목록에서 그 여정을 못 찾은 버티기 점(동기화 지연, journeyId 없음)은 고정값이 비어 있다.
+     * 값이 있는데 곡선에서 조용히 빠지지 않도록 지금 고른 고정값의 계열에 둔다.
+     */
+    private fun withSelectedFixed(
+        point: GrowthPoint,
+        selectedFixed: Long?,
+        selectedDistance: Double?,
+    ): GrowthPoint {
+        val key = point.seriesKey
+        return when {
+            point.metric == GrowthMetric.CONTINUOUS_TIME && key.fixedDurationMs == null -> {
+                point.copy(seriesKey = key.copy(fixedDurationMs = selectedFixed))
+            }
+
+            point.metric == GrowthMetric.CONTINUOUS_DISTANCE && key.targetDistanceMeters == null -> {
+                point.copy(seriesKey = key.copy(targetDistanceMeters = selectedDistance))
+            }
+
+            else -> {
+                point
+            }
+        }
     }
 
     /** 기록 도전의 저장값만으로 여정별 최고 기록을 고른다. 측정 점과 값이 없는 점은 쓰지 않는다. */
@@ -266,7 +293,6 @@ class GrowthSeriesBuilder {
                     },
                 )
             }
-
 
             Axis.DISTANCE -> {
                 listOf(point(run, null, axis, GrowthMetric.DISTANCE, run.tracking.distanceMeters))

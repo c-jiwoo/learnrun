@@ -344,7 +344,11 @@ enum class GrowthMetric {
 
     /** 값이 시간(ms)인가. 아니면 거리(m)다. */
     val isTime: Boolean
-        get() = this == RECORD_ACTUAL || this == RECORD_ESTIMATE || this == CONTINUOUS_TIME || this == ASSESSMENT_SUSTAINED || this == CHALLENGE_MOVING
+        get() = this in TIME_METRICS
+
+    private companion object {
+        val TIME_METRICS = setOf(RECORD_ACTUAL, RECORD_ESTIMATE, CONTINUOUS_TIME, ASSESSMENT_SUSTAINED, CHALLENGE_MOVING)
+    }
 }
 
 /**
