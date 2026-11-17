@@ -44,6 +44,7 @@
 | `LearnRunTag` | 상태 태그 | 있음 |
 | `LearnRunNewBadge` | 아직 열지 않은 항목의 "새" 표시(주간 리포트 목록 "새 리포트"). `LearnRunStatusPill` 주요색 작은 알약, 기존 토큰만 쓴다 | 있음 |
 | `LearnRunSheet` | 하단 시트 | 있음 |
+| `LearnRunToastHost` / `LearnRunToastState` | 화면 아래 가운데에 잠깐 떴다 사라지는 어두운 안내(프로필 저장 결과 등). 상태는 `rememberLearnRunToastState()`로 만든다 | 있음 |
 | `LearnRunTopBar` / `LearnRunRoundIconButton` | 뒤로·제목, 원형 아이콘 키 | 있음 |
 | `LearnRunStepButton` | 면·lip 없이 아이콘만 있는 넘김 키(앨범 이전 달·다음 달). 아이콘 `sizes.icon`·`textSecondary`, 막히면 `textDisabled`, 터치 영역 `touchTarget`. 뒤로 키(흰 원형 키)와 구분하려고 따로 둔다 | 있음 |
 | `LearnRunNavIsland` | 하단 메뉴 아일랜드: 홈·기록·설정 | 있음 |
@@ -439,11 +440,14 @@ LearnRunTheme {
 | `squareKey` | 60 |
 | `selectionBorder` | 2 |
 | `fieldBorder` | 1.5 |
+| `tagBorder` | 1 |
 | `focusRing` | 6 |
 | `iconKey` | 32 |
 | `settingsRow` | 58 |
 | `avatar` | 64 |
 | `avatarSmall` | 44 |
+| `avatarLarge` | 84 |
+| `avatarBadge` | 32 |
 | `settingsHeader` | 176 |
 | `settingsObject` | 160 |
 | `settingsObjectLarge` | 168 |
@@ -485,7 +489,13 @@ LearnRunTheme {
 | `CAUTION` | `warningBackground` | 맞바람 안내 구간 |
 | `FATIGUE` | `paceFast.background` | 피로 시작 이후 |
 
-`avatar`는 설정 프로필 카드·프로필 화면의 이니셜 아바타다. 프로필 사진이 있으면(019) 같은 원 키캡 안을 사진으로 가운데 맞춰 채우고(Crop) 첫 글자는 그리지 않는다. 사진은 본인 화면(설정 프로필 카드·프로필)에만 보인다. `avatarSmall`은 친구 목록·요청 행처럼 목록 행 앞에 두는 작은 이니셜 아바타다. 설정 하위 화면 머리 소품은 권한 소품까지 모두 높이 `settingsHeader` 칸 가운데에 `settingsObject` 크기로 세우고, 탈퇴 시트의 휴지통은 `settingsObjectLarge`로 그리고 그 칸 높이는 `settingsObjectSmall`에 `spacing.xxs`를 더한다.
+`avatar`는 설정 프로필 카드·프로필 화면의 이니셜 아바타다. 프로필 사진이 있으면(019) 같은 원 키캡 안을 사진으로 가운데 맞춰 채우고(Crop) 첫 글자는 그리지 않는다. 사진은 본인 화면(설정 프로필 카드·프로필)에만 보인다. `avatarSmall`은 친구 목록·요청 행처럼 목록 행 앞에 두는 작은 이니셜 아바타다. `avatarLarge`는 프로필 화면 머리의 큰 아바타(`LearnRunAvatar(large = true)`, 첫 글자 `typography.numberLarge`)이고, 그 오른쪽 아래에 사진을 바꿀 수 있다는 카메라 배지(`LearnRunAvatarCameraBadge`)를 `avatarBadge` 크기 흰(`surface`) 원 키캡으로 겹친다. 배지는 lip `keyLip`·`elevation.option`, 가운데 카메라 아이콘은 `iconSmall`·`primaryText`이고 장식이라 읽어 주지 않는다. 설정 하위 화면 머리 소품은 권한 소품까지 모두 높이 `settingsHeader` 칸 가운데에 `settingsObject` 크기로 세우고, 탈퇴 시트의 휴지통은 `settingsObjectLarge`로 그리고 그 칸 높이는 `settingsObjectSmall`에 `spacing.xxs`를 더한다.
+
+설정 행(`LearnRunSettingsRow`)을 누르는 동안에는 물결 대신 행 뒤에 `shapes.iconTile` 둥근 면을 깔고 위 구분선을 숨긴다. 면은 글자 들여쓰기보다 `spacing.lg - spacing.xxs`만큼 양옆으로 넓혀 카드 안쪽 끝 가까이까지 닿게 한다. 색은 보통 행 `surfaceTint`, 로그아웃·기록 초기화처럼 조심해서 누를 행(`pressedTone = CAUTION`) `cautionSurface`이고, 애니메이션·축소 없이 바로 바뀌며 손을 올려 두기만 해서는 바뀌지 않는다. 꺾쇠는 `showChevron`으로 끌 수 있다.
+
+작은 알약(`LearnRunPill`)의 흰 면 톤 `SURFACE`·`SURFACE_CAUTION`은 `surface` 바탕에 `tagBorder` 두께 테두리(`cardLip`, 주의는 `cautionLip`)를 두르고 글자는 `typography.bodySmall`·`textStrong`, 위아래 여백 `spacing.xs`다. 기록 초기화 시트에서 지울 항목을 늘어놓을 때 쓴다.
+
+토스트(`LearnRunToastHost`)는 화면 아래 가운데에 `inverseSurface` 둥근 면(`shapes.iconTile`, 안쪽 `spacing.lg`×`spacing.md`, 화면 양옆 여백 `spacing.lg`, 그림자 `elevation.option`)으로 `typography.label`·`onAccent` 글자를 가운데 맞춰 띄운다. `motion.short`로 나타나 `toastMillis` 뒤 `motion.exit`로 사라지고, 떠 있는 중에 새 문구를 띄우면 시간을 다시 잰다. 접근성 서비스에는 polite 라이브 영역으로 알린다.
 
 휠 피커(`LearnRunWheelPicker`)는 한 줄 높이 `wheelRow`에 보이는 줄 5개(가운데가 선택 줄)라 열 높이가 `wheelRow`의 다섯 배다. 선택 줄은 `surfaceSunken` 바탕·`shapes.inset`으로 열 뒤에 깔고, 위아래 두 줄은 `surface`에서 투명으로 가는 세로 그라데이션으로 흐리게 덮는다. 선택 줄 글자는 `typography.title`·`textPrimary`, 나머지 줄은 `typography.body`·`textSecondary`다. 열 사이 간격은 `spacing.sm`, 단위 글자는 `typography.label`·`textSecondary`로 열 오른쪽에 둔다. 손을 떼면 가장 가까운 줄에 맞춰 멈춘다(snap). 접근성 서비스에는 지금 값과 늘리기·줄이기 동작을 준다.
 
@@ -580,6 +590,7 @@ tailnet 전용 어드민 웹(`web/app/(console)/admin`)은 Figma 시안 없이 �
 | `stageEdgeDamping` | 1 | 스테이지 1·마지막 스테이지에 멈출 때 감쇠비(넘치지 않음) |
 | `labelEnterOffset` / `labelEnterScale` | 8dp / 0.9 | 섬 이름표·깃발·추천 알약이 떠오를 때 올라오는 거리와 시작 배율 |
 | `mascotFps` | 24 | 홈 섬 위 마스코트 스프라이트를 넘기는 속도(초당 프레임) |
+| `toastMillis` | 2400ms | 토스트가 떠 있다가 저절로 사라지기까지의 시간 |
 
 - 화면 진입은 0.35초(`enter`) 동안 `enterOffset`만큼 아래에서 위로 올라오며 페이드한다. `Modifier.enterUp()`, 여러 요소는 `StaggeredColumn`을 쓴다. 지연 목록이나 여러 조각을 한 순서로 묶어 올리는 스크롤 칸(기록 탭 카드)과 홈(요약 카드·오프라인 배너·섬 장면·아래 안내 카드, 잠긴 홈은 제목·측정 안내)은 화면에서 `rememberStaggeredEntrance()`로 시계 하나를 만들고 항목마다 `Modifier.staggeredEnter(entrance, 순서)`를 붙인다. 화면을 열 때 한 번만 재생하고, 스크롤로 다시 보인 항목이나 하위 화면에서 돌아온 화면은 끝난 모습으로 보인다. 하단 탭으로 탭 첫 화면을 다시 열거나 앱 시작 덮개가 걷히면 `LocalTabEntranceKey`가 바뀌어 처음부터 다시 재생한다(홈은 탭을 오가도 같은 화면 기록이 남기 때문). 투명도는 칸 밖 그림자·키캡 lip이 잘리지 않게 그리는 동작마다 곱한다(`CompositingStrategy.ModulateAlpha`). 홈 섬 장면처럼 겹친 그림이 서로 비치면 안 되는 요소만 한 장으로 흐린다.
 - 키캡은 lip 변화와 면 이동으로 눌림을 표현하고, 주요·보조 버튼(`LearnRunKeycapButton`)은 `pressScale`(0.97배) 축소를 함께 쓴다.

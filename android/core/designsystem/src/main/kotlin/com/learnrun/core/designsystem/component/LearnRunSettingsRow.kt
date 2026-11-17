@@ -2,6 +2,8 @@ package com.learnrun.core.designsystem.component
 
 import androidx.annotation.DrawableRes
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
@@ -15,9 +17,15 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.drawOutline
+import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
@@ -87,9 +95,20 @@ fun LearnRunSettingsGroupHeader(
     }
 }
 
+/** 설정 행을 누르고 있는 동안 행 뒤에 까는 면의 색. */
+enum class LearnRunSettingsRowTone {
+    // 옅은 파랑(`surfaceTint`). 보통 이동 행.
+    DEFAULT,
+
+    // 옅은 주의 색(`cautionSurface`). 로그아웃·기록 초기화처럼 조심해서 누를 행.
+    CAUTION,
+}
+
 /**
  * 설정 카드 안 한 줄. 제목 아래 [description]을, 오른쪽에 [value]와 [trailing](스위치 등)을 둔다.
- * [onClick]이 있으면 줄 전체를 누를 수 있고 오른쪽 끝에 꺾쇠를 보인다. [leading]은 제목 앞 아이콘 키 자리다.
+ * [onClick]이 있으면 줄 전체를 누를 수 있고, [showChevron]이면 오른쪽 끝에 꺾쇠를 보인다. [leading]은 제목 앞 아이콘 키 자리다.
+ * 누르는 동안에는 물결 대신 [pressedTone] 색의 둥근 면을 행 뒤에 깔고 위 구분선을 숨긴다.
+ * 색은 애니메이션 없이 바로 바뀌고, 손을 올려 두기만 해서는(hover) 바뀌지 않는다.
  */
 @Composable
 fun LearnRunSettingsRow(
@@ -104,19 +123,99 @@ fun LearnRunSettingsRow(
     divider: Boolean = false,
     enabled: Boolean = true,
     onClick: (() -> Unit)? = null,
+    pressedTone: LearnRunSettingsRowTone = LearnRunSettingsRowTone.DEFAULT,
+    showChevron: Boolean = onClick != null,
     leading: (@Composable () -> Unit)? = null,
     trailing: (@Composable () -> Unit)? = null,
 ) {
+    val interaction = remember { MutableInteractionSource() }
+    val pressed by interaction.collectIsPressedAsState()
+    SettingsRowLayout(
+        title = title,
+        modifier = modifier,
+        description = description,
+        value = value,
+        valueColor = valueColor,
+        titleColor = titleColor,
+        titleBold = titleBold,
+        descriptionColor = descriptionColor,
+        divider = divider,
+        enabled = enabled,
+        onClick = onClick,
+        pressedTone = pressedTone,
+        showChevron = showChevron,
+        pressed = pressed && onClick != null,
+        interaction = interaction,
+        leading = leading,
+        trailing = trailing,
+    )
+}
+
+// 눌림 상태를 밖에서 받는 행 본체. 미리보기는 [pressed]를 직접 넘겨 눌린 모습을 그린다.
+@Composable
+private fun SettingsRowLayout(
+    title: String,
+    modifier: Modifier,
+    description: String?,
+    value: String?,
+    valueColor: Color,
+    titleColor: Color,
+    titleBold: Boolean,
+    descriptionColor: Color,
+    divider: Boolean,
+    enabled: Boolean,
+    onClick: (() -> Unit)?,
+    pressedTone: LearnRunSettingsRowTone,
+    showChevron: Boolean,
+    pressed: Boolean,
+    interaction: MutableInteractionSource,
+    leading: (@Composable () -> Unit)?,
+    trailing: (@Composable () -> Unit)?,
+) {
     val colors = LearnRunTheme.colors
     val spacing = LearnRunTheme.spacing
-    Column(modifier.fillMaxWidth()) {
-        if (divider) HorizontalDivider(color = colors.line)
+    val pressedColor =
+        when (pressedTone) {
+            LearnRunSettingsRowTone.DEFAULT -> colors.surfaceTint
+            LearnRunSettingsRowTone.CAUTION -> colors.cautionSurface
+        }
+    val pressedShape = LearnRunTheme.shapes.iconTile
+    // 눌린 면은 글자 들여쓰기보다 넓게 펼쳐 카드 안쪽 끝 가까이까지 닿게 한다. 카드 안쪽 여백(lg)보다 xxs만큼 덜 나간다.
+    val pressedOutset = spacing.lg - spacing.xxs
+    Column(
+        modifier
+            .fillMaxWidth()
+            .then(
+                if (pressed) {
+                    Modifier.drawBehind {
+                        val outset = pressedOutset.toPx()
+                        val outline = pressedShape.createOutline(Size(size.width + outset * 2, size.height), layoutDirection, this)
+                        translate(left = -outset) { drawOutline(outline, pressedColor) }
+                    }
+                } else {
+                    Modifier
+                },
+            ),
+    ) {
+        // 누르는 동안에는 위 구분선을 숨긴다. 자리는 그대로 둬 행 높이가 흔들리지 않게 한다.
+        if (divider) HorizontalDivider(color = if (pressed) Color.Transparent else colors.line)
         Row(
             modifier =
                 Modifier
                     .fillMaxWidth()
-                    .then(if (onClick != null) Modifier.clickable(enabled = enabled, role = Role.Button, onClick = onClick) else Modifier)
-                    .heightIn(min = LearnRunTheme.sizes.settingsRow)
+                    .then(
+                        if (onClick != null) {
+                            Modifier.clickable(
+                                interactionSource = interaction,
+                                indication = null,
+                                enabled = enabled,
+                                role = Role.Button,
+                                onClick = onClick,
+                            )
+                        } else {
+                            Modifier
+                        },
+                    ).heightIn(min = LearnRunTheme.sizes.settingsRow)
                     .padding(horizontal = spacing.xxs),
             horizontalArrangement = Arrangement.spacedBy(spacing.md),
             verticalAlignment = Alignment.CenterVertically,
@@ -138,7 +237,7 @@ fun LearnRunSettingsRow(
                 Text(text = value, style = LearnRunTheme.typography.labelSmall, color = valueColor)
             }
             trailing?.invoke()
-            if (onClick != null) {
+            if (showChevron) {
                 Icon(
                     painter = painterResource(R.drawable.ic_lucide_chevron_right),
                     contentDescription = null,
@@ -168,6 +267,51 @@ private fun LearnRunSettingsGroupPreview() {
             }
         }
     }
+}
+
+@Preview(name = "누르는 중 · 기본/주의 · 꺾쇠 없음")
+@Composable
+private fun LearnRunSettingsRowPressedPreview() {
+    PreviewScreen {
+        LearnRunSettingsCard {
+            LearnRunSettingsRow("닉네임", value = "지윤", onClick = {})
+            PreviewPressedRow("키·몸무게", value = "165cm · 55kg", tone = LearnRunSettingsRowTone.DEFAULT)
+            LearnRunSettingsRow("생년월일", value = "2000년 1월 1일", divider = true, onClick = {})
+        }
+        LearnRunSettingsCard {
+            LearnRunSettingsRow("로그아웃", onClick = {}, showChevron = false)
+            PreviewPressedRow("기록 초기화", value = null, tone = LearnRunSettingsRowTone.CAUTION)
+        }
+    }
+}
+
+// 미리보기에서 손가락을 올린 모습을 그리려고 눌림 상태를 고정한 행.
+@Composable
+private fun PreviewPressedRow(
+    title: String,
+    value: String?,
+    tone: LearnRunSettingsRowTone,
+) {
+    val caution = tone == LearnRunSettingsRowTone.CAUTION
+    SettingsRowLayout(
+        title = title,
+        modifier = Modifier,
+        description = null,
+        value = value,
+        valueColor = LearnRunTheme.colors.textSecondary,
+        titleColor = if (caution) LearnRunTheme.colors.cautionText else LearnRunTheme.colors.textPrimary,
+        titleBold = false,
+        descriptionColor = LearnRunTheme.colors.textSecondary,
+        divider = true,
+        enabled = true,
+        onClick = {},
+        pressedTone = tone,
+        showChevron = !caution,
+        pressed = true,
+        interaction = remember { MutableInteractionSource() },
+        leading = null,
+        trailing = null,
+    )
 }
 
 @Preview(name = "앞 아이콘 키 · 상태 값")

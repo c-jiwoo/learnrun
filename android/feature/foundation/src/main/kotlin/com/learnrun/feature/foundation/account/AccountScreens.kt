@@ -8,20 +8,18 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.annotation.DrawableRes
 import androidx.annotation.StringRes
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.wrapContentSize
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.selection.toggleable
@@ -36,7 +34,6 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
-import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -49,7 +46,6 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.error
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
@@ -59,35 +55,33 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.learnrun.core.designsystem.component.LearnRunAlertDialog
 import com.learnrun.core.designsystem.component.LearnRunAvatar
-import com.learnrun.core.designsystem.component.LearnRunCard
+import com.learnrun.core.designsystem.component.LearnRunAvatarCameraBadge
 import com.learnrun.core.designsystem.component.LearnRunCautionButton
 import com.learnrun.core.designsystem.component.LearnRunCheckBox
 import com.learnrun.core.designsystem.component.LearnRunChoiceChip
 import com.learnrun.core.designsystem.component.LearnRunKeycapButton
 import com.learnrun.core.designsystem.component.LearnRunKeycapStyle
 import com.learnrun.core.designsystem.component.LearnRunNumberWheelModalSheet
-import com.learnrun.core.designsystem.component.LearnRunPill
-import com.learnrun.core.designsystem.component.LearnRunPillTone
 import com.learnrun.core.designsystem.component.LearnRunSettingsCard
 import com.learnrun.core.designsystem.component.LearnRunSettingsPage
 import com.learnrun.core.designsystem.component.LearnRunSettingsRow
+import com.learnrun.core.designsystem.component.LearnRunSettingsRowTone
 import com.learnrun.core.designsystem.component.LearnRunSheet
 import com.learnrun.core.designsystem.component.LearnRunTextLink
+import com.learnrun.core.designsystem.component.LearnRunToastHost
 import com.learnrun.core.designsystem.component.diorama.SettingsKey
 import com.learnrun.core.designsystem.component.diorama.SettingsKeyTone
 import com.learnrun.core.designsystem.component.diorama.SettingsObject
 import com.learnrun.core.designsystem.component.diorama.SettingsObjectKind
-import com.learnrun.core.designsystem.component.floating
+import com.learnrun.core.designsystem.component.rememberLearnRunToastState
 import com.learnrun.core.designsystem.theme.LearnRunTheme
 import com.learnrun.core.domain.input.TextInputFilter
 import com.learnrun.core.domain.model.Sex
 import com.learnrun.core.domain.model.User
 import com.learnrun.core.domain.port.UnsyncedPolicy
 import com.learnrun.feature.foundation.R
-import com.learnrun.feature.foundation.signup.BodyError
 import com.learnrun.feature.foundation.signup.BodyWheel
 import com.learnrun.feature.foundation.signup.NicknameCheck
-import com.learnrun.feature.foundation.signup.NicknameLine
 import com.learnrun.feature.foundation.signup.NicknameLineText
 import com.learnrun.feature.foundation.signup.formatBodyNumber
 import com.learnrun.feature.foundation.signup.nicknameErrorText
@@ -99,17 +93,22 @@ import kotlinx.coroutines.withContext
 import com.learnrun.core.designsystem.R as DesignR
 
 object AccountTestTags {
-    const val NICKNAME_FIELD = "account_nickname_field"
-    const val NICKNAME_SAVE = "account_nickname_save"
-    const val NICKNAME_SAVED = "account_nickname_saved"
-    const val NICKNAME_STATUS = "account_nickname_status"
-    const val HEIGHT_FIELD = "account_height_field"
-    const val WEIGHT_FIELD = "account_weight_field"
     const val AVATAR = "account_avatar"
     const val AVATAR_PICK = "account_avatar_pick"
     const val AVATAR_DELETE = "account_avatar_delete"
-    const val BODY_SAVE = "account_body_save"
-    const val BODY_SAVED = "account_body_saved"
+
+    // 내 정보 줄. 누르면 그 칸 시트가 열린다.
+    const val ROW_NICKNAME = "account_row_nickname"
+    const val ROW_WEIGHT = "account_row_weight"
+    const val ROW_HEIGHT = "account_row_height"
+    const val ROW_SEX = "account_row_sex"
+
+    const val NICKNAME_FIELD = "account_nickname_field"
+    const val NICKNAME_SAVE = "account_nickname_save"
+    const val NICKNAME_CANCEL = "account_nickname_cancel"
+    const val NICKNAME_STATUS = "account_nickname_status"
+    const val SEX_SAVE = "account_sex_save"
+    const val SEX_CANCEL = "account_sex_cancel"
 
     fun sex(sex: Sex) = "account_sex_${sex.name}"
 
@@ -123,6 +122,7 @@ object AccountTestTags {
     const val DELETE_CONFIRM = "account_delete_confirm"
     const val RESET = "account_reset"
     const val RESET_CONTINUE = "account_reset_continue"
+    const val RESET_CANCEL = "account_reset_cancel"
     const val RESET_ACKNOWLEDGE = "account_reset_acknowledge"
     const val RESET_CONFIRM = "account_reset_confirm"
 }
@@ -134,12 +134,13 @@ private val deletionFacts =
     listOf(R.string.account_delete_fact_data, R.string.account_delete_fact_login, R.string.account_delete_fact_purge)
 
 /**
- * 설정 > 프로필(FR-002·FR-004·FR-030, 디자인 177~180). 닉네임·개인 정보(체중·키·성별)·로그인 계정과 로그아웃·기록 초기화·계정 삭제를 한 화면에 둔다.
- * 닉네임은 키보드 완료나 "저장"으로 저장한다. 로그아웃·기록 초기화·계정 삭제 확인은 이 화면 위 시트로 올린다.
+ * 설정 > 프로필(FR-002·FR-004·FR-030, 디자인 177~180). 머리에 큰 아바타와 닉네임을 두고, "내 정보"(닉네임·체중·키·성별)와
+ * "계정"(로그아웃·기록 초기화·탈퇴) 목록을 쌓는다.
+ * 내 정보 줄을 누르면 그 칸만 바꾸는 시트가 열리고, 시트에서 저장하면 바로 저장한 뒤 시트를 닫고 토스트로 알린다.
+ * 로그아웃·기록 초기화·계정 삭제 확인도 이 화면 위 시트로 올린다. 시트는 모두 손잡이를 아래로 끌어 닫을 수 있다.
  * 기록 초기화를 마치면 [onDataReset]을 한 번 부른다. app이 온보딩 첫 화면으로 보낸다.
- * 닉네임·단계·체중은 [AccountViewModel]이 받은 계정 값이다. 값이 없으면(측정 전 단계, 체중 기록 없음) 그 자리를 비운다.
+ * 줄의 값은 [AccountViewModel]이 받은 계정 값이다. 값이 없으면 "입력해 주세요"를 흐리게 보인다.
  * 체중은 2026-11-06에 기록 탭으로 옮겼다가 019 FR-018로 다시 둔다. 저장하면 011 체중 기록에 한 건이 남는다.
- * 개인 정보는 카드 아래 "저장"을 눌러야 저장한다.
  */
 @Composable
 fun ProfileScreen(
@@ -155,146 +156,266 @@ fun ProfileScreen(
             onDataReset()
         }
     }
+    val toast = rememberLearnRunToastState()
+    val noticeText = state.notice?.let { stringResource(it.text) }
+    LaunchedEffect(state.notice) {
+        if (noticeText != null) {
+            toast.show(noticeText)
+            viewModel.onNoticeShown()
+        }
+    }
     LearnRunSettingsPage(
         title = stringResource(R.string.profile_title),
         onBack = onBack,
         backContentDescription = stringResource(R.string.profile_back),
         modifier = modifier,
         overlay = {
+            NicknameSheet(state, viewModel)
+            SexSheet(state, viewModel)
             AvatarSheet(state, viewModel)
             LogoutSheets(state, viewModel)
             DataResetSheets(state, viewModel)
             DeletionSheets(state, viewModel)
+            LearnRunToastHost(
+                state = toast,
+                modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = LearnRunTheme.spacing.xxl),
+            )
         },
     ) {
-        AvatarHeader(
-            nickname = state.nickname,
-            stage = state.account.stage,
+        ProfileHeader(
+            nickname = state.account.nickname.orEmpty(),
             image = state.avatar,
             enabled = !state.avatarBusy,
             onClick = viewModel::openAvatarMenu,
         )
-        NicknameCard(state, viewModel)
-        BodyCard(state, viewModel)
-        LearnRunSettingsCard {
-            // 로그인은 Google만 지원한다. 이메일은 앱에 저장하지 않아 제공자만 적는다.
-            LearnRunSettingsRow(
-                title = stringResource(R.string.profile_login_account),
-                trailing = {
-                    Text(
-                        text = stringResource(R.string.profile_login_provider_google),
-                        style = LearnRunTheme.typography.bodySmall,
-                        color = LearnRunTheme.colors.textSecondary,
-                    )
-                },
-            )
-            ActionRow(
-                text = R.string.account_logout_button,
-                icon = DesignR.drawable.ic_lucide_log_out,
-                color = LearnRunTheme.colors.textPrimary,
-                iconTint = LearnRunTheme.colors.textSecondary,
-                enabled = !state.busy,
-                onClick = viewModel::requestLogout,
-                tag = AccountTestTags.LOGOUT,
-            )
-            ActionRow(
-                text = R.string.account_reset_button,
-                icon = DesignR.drawable.ic_lucide_rotate_ccw,
-                color = LearnRunTheme.colors.textPrimary,
-                iconTint = LearnRunTheme.colors.cautionText,
-                enabled = !state.busy,
-                onClick = viewModel::startDataReset,
-                tag = AccountTestTags.RESET,
-            )
-            ActionRow(
-                text = R.string.account_delete_button,
-                icon = DesignR.drawable.ic_lucide_trash,
-                color = LearnRunTheme.colors.cautionText,
-                iconTint = LearnRunTheme.colors.cautionText,
-                enabled = !state.busy,
-                onClick = viewModel::startDeletion,
-                tag = AccountTestTags.DELETE,
-            )
-        }
+        InfoSection(state, viewModel)
+        AccountSection(state, viewModel)
     }
+    BodyWheelSheets(state, viewModel)
     ProblemDialog(state.problem.takeIf { state.logoutDialog == null }, onDismiss = viewModel::dismissProblem)
     AvatarProblemDialog(state.avatarProblem, onDismiss = viewModel::dismissAvatarProblem)
 }
 
+private val ProfileNotice.text: Int
+    get() =
+        when (this) {
+            ProfileNotice.NICKNAME_SAVED -> R.string.account_nickname_saved
+            ProfileNotice.WEIGHT_SAVED -> R.string.profile_notice_weight
+            ProfileNotice.HEIGHT_SAVED -> R.string.profile_notice_height
+            ProfileNotice.HEIGHT_CLEARED -> R.string.profile_notice_height_cleared
+            ProfileNotice.SEX_SAVED -> R.string.profile_notice_sex
+            ProfileNotice.AVATAR_CHANGED -> R.string.profile_notice_avatar_changed
+            ProfileNotice.AVATAR_DELETED -> R.string.profile_notice_avatar_deleted
+        }
+
 /**
- * 머리 소품 자리의 아바타 키캡. 단계가 있으면 오른쪽 위에 지형·단계 알약을 붙이고 아래에 바닥 그림자를 깐다.
+ * 머리. 큰 아바타 오른쪽 아래에 카메라 배지를 겹치고, 아래에 저장된 닉네임을 쓴다.
  * 프로필 사진이 있으면 사진을 보이고, 누르면 사진 고르기·지우기 시트를 연다(019 FR-019).
  */
 @Composable
-private fun AvatarHeader(
+private fun ProfileHeader(
     nickname: String,
-    stage: Int?,
     image: AvatarImage?,
     enabled: Boolean,
     onClick: () -> Unit,
 ) {
-    val sizes = LearnRunTheme.sizes
     val spacing = LearnRunTheme.spacing
-    // 머리 소품 칸 높이에서 카드 사이 간격을 빼 다른 설정 화면과 카드 시작 높이를 맞춘다.
-    Box(Modifier.fillMaxWidth().height(sizes.settingsHeader - spacing.xl), contentAlignment = Alignment.Center) {
-        // 시안은 아바타가 칸 가운데보다 조금 위, 조금 오른쪽에 있다(다른 설정 화면 머리 소품과 같은 쪽).
-        Column(Modifier.padding(bottom = spacing.xxl).offset(x = spacing.xxs), horizontalAlignment = Alignment.CenterHorizontally) {
-            Box(Modifier.floating()) {
-                val bitmap = remember(image) { image?.let { BitmapFactory.decodeByteArray(it.bytes, 0, it.bytes.size)?.asImageBitmap() } }
-                LearnRunAvatar(
-                    initial = nickname.take(1),
-                    image = bitmap,
-                    onClick = onClick.takeIf { enabled },
-                    onClickLabel = stringResource(R.string.profile_avatar_change),
-                    modifier = Modifier.padding(top = spacing.lg).testTag(AccountTestTags.AVATAR),
-                )
-                if (stage != null) {
-                    LearnRunPill(
-                        text = stringResource(R.string.profile_place, LearnRunTheme.zones.forStage(stage).name, stage),
-                        tone = LearnRunPillTone.INVERSE,
-                        modifier = Modifier.offset(x = sizes.avatar),
-                    )
-                }
-            }
-            Box(
-                Modifier
-                    .padding(top = spacing.sm)
-                    .width(sizes.avatar + spacing.lg)
-                    .height(spacing.section)
-                    .clip(LearnRunTheme.shapes.circle)
-                    .background(LearnRunTheme.colors.line),
+    Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
+        Box {
+            val bitmap = remember(image) { image?.let { BitmapFactory.decodeByteArray(it.bytes, 0, it.bytes.size)?.asImageBitmap() } }
+            LearnRunAvatar(
+                initial = nickname.take(1),
+                image = bitmap,
+                onClick = onClick.takeIf { enabled },
+                onClickLabel = stringResource(R.string.profile_avatar_change),
+                large = true,
+                modifier = Modifier.testTag(AccountTestTags.AVATAR),
             )
+            // 배지는 아바타 원 밖으로 조금 나오게 둔다. 누르는 동작은 아바타 쪽에 있다.
+            LearnRunAvatarCameraBadge(Modifier.align(Alignment.BottomEnd).offset(x = spacing.xxs, y = spacing.xxs))
         }
+        Text(
+            text = nickname,
+            style = LearnRunTheme.typography.headline,
+            color = LearnRunTheme.colors.textPrimary,
+            modifier = Modifier.padding(top = spacing.md),
+        )
     }
 }
 
+/** 목록 묶음 제목과 카드. */
 @Composable
-private fun NicknameCard(
+private fun ProfileSection(
+    @StringRes title: Int,
+    content: @Composable ColumnScope.() -> Unit,
+) {
+    Column(verticalArrangement = Arrangement.spacedBy(LearnRunTheme.spacing.sm)) {
+        Text(
+            text = stringResource(title),
+            style = LearnRunTheme.typography.headlineSmall,
+            color = LearnRunTheme.colors.textPrimary,
+            modifier = Modifier.padding(horizontal = LearnRunTheme.spacing.sm).semantics { heading() },
+        )
+        LearnRunSettingsCard(content = content)
+    }
+}
+
+/** 내 정보(닉네임·개인 정보, 001 FR-005a와 같은 칸). 줄을 누르면 그 칸 시트가 열린다. */
+@Composable
+private fun InfoSection(
+    state: AccountUiState,
+    viewModel: AccountViewModel,
+) {
+    val account = state.account
+    ProfileSection(R.string.profile_section_info) {
+        InfoRow(
+            title = R.string.signup_nickname_label,
+            value = account.nickname,
+            divider = false,
+            tag = AccountTestTags.ROW_NICKNAME,
+            onClick = { viewModel.openProfileSheet(ProfileSheet.NICKNAME) },
+        )
+        InfoRow(
+            title = R.string.profile_weight,
+            value = bodyValue(account.weightKg, R.string.profile_weight_unit),
+            tag = AccountTestTags.ROW_WEIGHT,
+            onClick = { viewModel.openProfileSheet(ProfileSheet.WEIGHT) },
+        )
+        InfoRow(
+            title = R.string.profile_height,
+            value = bodyValue(account.heightCm, R.string.profile_height_unit),
+            tag = AccountTestTags.ROW_HEIGHT,
+            onClick = { viewModel.openProfileSheet(ProfileSheet.HEIGHT) },
+        )
+        InfoRow(
+            title = R.string.signup_body_sex,
+            value = account.sex?.let { sex -> stringResource(SEX_OPTIONS.first { it.first == sex }.second) },
+            tag = AccountTestTags.ROW_SEX,
+            onClick = { viewModel.openProfileSheet(ProfileSheet.SEX) },
+        )
+    }
+}
+
+/** 키·체중 줄 값. 휠과 같은 0.1 단위로 반올림하고, 소수점 아래가 0이면 떼어 172 cm처럼 보인다. 값이 없으면 null이다. */
+@Composable
+private fun bodyValue(
+    value: Double?,
+    @StringRes unit: Int,
+): String? {
+    val number = value?.let { formatBodyNumber(it).removeSuffix(".0") } ?: return null
+    return stringResource(R.string.profile_body_value, number, stringResource(unit))
+}
+
+/** 내 정보 한 줄. 값이 없으면 "입력해 주세요"를 흐리게 보인다. */
+@Composable
+private fun InfoRow(
+    @StringRes title: Int,
+    value: String?,
+    tag: String,
+    onClick: () -> Unit,
+    divider: Boolean = true,
+) {
+    val colors = LearnRunTheme.colors
+    LearnRunSettingsRow(
+        title = stringResource(title),
+        value = value ?: stringResource(R.string.profile_value_unset),
+        valueColor = if (value != null) colors.textStrong else colors.textDisabled,
+        divider = divider,
+        onClick = onClick,
+        modifier = Modifier.testTag(tag),
+    )
+}
+
+/** 계정 묶음. 로그아웃·기록 초기화·탈퇴는 확인 시트를 여는 동작이라 꺾쇠 없이 둔다. */
+@Composable
+private fun AccountSection(
     state: AccountUiState,
     viewModel: AccountViewModel,
 ) {
     val colors = LearnRunTheme.colors
+    ProfileSection(R.string.profile_section_account) {
+        ActionRow(
+            text = R.string.account_logout_button,
+            icon = DesignR.drawable.ic_lucide_log_out,
+            color = colors.textPrimary,
+            iconTint = colors.textSecondary,
+            pressedTone = LearnRunSettingsRowTone.DEFAULT,
+            divider = false,
+            enabled = !state.busy,
+            onClick = viewModel::requestLogout,
+            tag = AccountTestTags.LOGOUT,
+        )
+        ActionRow(
+            text = R.string.account_reset_button,
+            icon = DesignR.drawable.ic_lucide_rotate_ccw,
+            color = colors.textPrimary,
+            iconTint = colors.cautionText,
+            pressedTone = LearnRunSettingsRowTone.CAUTION,
+            enabled = !state.busy,
+            onClick = viewModel::startDataReset,
+            tag = AccountTestTags.RESET,
+        )
+        ActionRow(
+            text = R.string.account_delete_button,
+            icon = DesignR.drawable.ic_lucide_trash,
+            color = colors.cautionText,
+            iconTint = colors.cautionText,
+            pressedTone = LearnRunSettingsRowTone.CAUTION,
+            enabled = !state.busy,
+            onClick = viewModel::startDeletion,
+            tag = AccountTestTags.DELETE,
+        )
+    }
+}
+
+/** 계정 카드 안 아이콘이 붙은 동작 줄(로그아웃·기록 초기화·탈퇴). */
+@Composable
+private fun ActionRow(
+    @StringRes text: Int,
+    @DrawableRes icon: Int,
+    color: Color,
+    iconTint: Color,
+    pressedTone: LearnRunSettingsRowTone,
+    enabled: Boolean,
+    onClick: () -> Unit,
+    tag: String,
+    divider: Boolean = true,
+) {
+    LearnRunSettingsRow(
+        title = stringResource(text),
+        titleColor = color,
+        divider = divider,
+        enabled = enabled,
+        onClick = onClick,
+        pressedTone = pressedTone,
+        showChevron = false,
+        modifier = Modifier.testTag(tag),
+        leading = {
+            Icon(
+                painter = painterResource(icon),
+                contentDescription = null,
+                tint = iconTint,
+                modifier = Modifier.size(LearnRunTheme.sizes.icon),
+            )
+        },
+    )
+}
+
+/**
+ * 닉네임 시트. 열 때 저장된 닉네임으로 칸을 채우고, 닫으면 고치던 값은 버린다.
+ * 글자 필터·중복 확인 안내는 가입과 같고(019 FR-001~003), "저장"은 저장된 닉네임과 다르고 쓸 수 있다고 확인된 값일 때만 켜진다.
+ */
+@Composable
+private fun NicknameSheet(
+    state: AccountUiState,
+    viewModel: AccountViewModel,
+) {
     val spacing = LearnRunTheme.spacing
-    // 계정에 저장된 닉네임과 다를 때만 저장 링크를 보인다.
-    val dirty = state.nickname != state.account.nickname.orEmpty() && !state.nicknameSaved
-    ProfileFieldCard(
-        label = stringResource(R.string.signup_nickname_label),
-        trailing =
-            if (dirty) {
-                {
-                    LearnRunTextLink(
-                        text = stringResource(R.string.account_nickname_save),
-                        onClick = viewModel::saveNickname,
-                        enabled = !state.busy,
-                        modifier = Modifier.height(LearnRunTheme.sizes.icon).testTag(AccountTestTags.NICKNAME_SAVE),
-                    )
-                }
-            } else {
-                null
-            },
-    ) {
+    AccountSheet(visible = state.profileSheet == ProfileSheet.NICKNAME, onDismiss = viewModel::dismissProfileSheet) {
+        SheetTitle(R.string.signup_nickname_label)
         val errorText = state.nicknameError?.let { stringResource(nicknameErrorText(it)) }
         val filter = remember(viewModel) { nicknameFilter(viewModel::onNicknameCharsRejected) }
+        val savable = state.nicknameSavable && !state.busy
         InsetField(
             value = state.nickname,
             onValueChange = viewModel::onNicknameChange,
@@ -306,185 +427,112 @@ private fun NicknameCard(
                 ),
             isError = state.nicknameError != null || state.nicknameCheck == NicknameCheck.TAKEN,
             inputFilter = filter,
-            onDone = viewModel::saveNickname,
+            onDone = { if (savable) viewModel.saveNickname() },
             modifier =
                 Modifier
+                    .padding(top = spacing.lg)
                     .testTag(AccountTestTags.NICKNAME_FIELD)
                     .semantics { if (errorText != null) error(errorText) },
         )
         val line =
-            if (state.nicknameError == null && state.nicknameSaved) {
-                NicknameLine(R.string.account_nickname_saved, colors.successText, AccountTestTags.NICKNAME_SAVED)
-            } else {
-                nicknameLine(
-                    error = state.nicknameError,
-                    check = state.nicknameCheck,
-                    charsetHint = state.nicknameCharsetHint,
-                    help = R.string.account_nickname_help,
-                    statusTag = AccountTestTags.NICKNAME_STATUS,
-                )
-            }
+            nicknameLine(
+                error = state.nicknameError,
+                check = state.nicknameCheck,
+                charsetHint = state.nicknameCharsetHint,
+                help = R.string.account_nickname_help,
+                statusTag = AccountTestTags.NICKNAME_STATUS,
+            )
         NicknameLineText(line, Modifier.padding(top = spacing.sm))
+        SheetButtons {
+            LearnRunKeycapButton(
+                text = stringResource(R.string.account_nickname_save),
+                onClick = viewModel::saveNickname,
+                enabled = savable,
+                modifier = Modifier.testTag(AccountTestTags.NICKNAME_SAVE),
+            )
+            LearnRunKeycapButton(
+                text = stringResource(R.string.account_cancel),
+                onClick = viewModel::dismissProfileSheet,
+                style = LearnRunKeycapStyle.SECONDARY,
+                modifier = Modifier.testTag(AccountTestTags.NICKNAME_CANCEL),
+            )
+        }
     }
 }
 
 /**
- * 개인 정보(체중·키·성별, 001 FR-005a와 같은 칸). 저장된 값과 다른 칸이 있을 때만 "저장"이 켜지고, 바뀐 칸만 저장한다.
- * 체중은 프로필 현재 체중을 보여 주고, 바꿔 저장하면 011 체중 기록에 한 건을 남긴다(019 FR-018). 체중 기록은 지울 수 없어 비우는 칸은 없다.
+ * 체중·키 휠 시트(019 FR-004). 가입과 같은 휠이고, "확인"을 누르면 고른 값을 바로 저장한다.
+ * 키는 값이 있을 때 "지우기"로 지울 수 있다(001 FR-005a). 체중 기록은 지울 수 없어(019 FR-018) 체중 시트에는 두지 않는다.
  */
 @Composable
-private fun BodyCard(
+private fun BodyWheelSheets(
     state: AccountUiState,
     viewModel: AccountViewModel,
 ) {
-    val colors = LearnRunTheme.colors
-    val spacing = LearnRunTheme.spacing
-    val dirty = state.body != state.account.bodyForm()
-    // 체중·키는 직접 치지 않고 휠로만 고른다(019 FR-004). 가입과 같은 시트다.
-    var picking by rememberSaveable { mutableStateOf<BodyWheel?>(null) }
-    picking?.let { wheel ->
-        val current = if (wheel == BodyWheel.WEIGHT) state.body.weightKg else state.body.heightCm
-        // 키는 "비우기"로 지울 수 있다(001 FR-005a). 체중 기록은 지울 수 없어(019 FR-018) 체중 시트에는 두지 않는다.
-        LearnRunNumberWheelModalSheet(
-            title = stringResource(wheel.title),
-            value = current.toDoubleOrNull() ?: wheel.start,
-            min = wheel.min,
-            max = wheel.max,
-            unit = stringResource(wheel.unit),
-            onConfirm = { value ->
-                if (wheel == BodyWheel.WEIGHT) {
-                    viewModel.onWeightChange(formatBodyNumber(value))
-                } else {
-                    viewModel.onHeightChange(formatBodyNumber(value))
-                }
-                picking = null
-            },
-            onDismissRequest = { picking = null },
-            onClear =
-                if (wheel == BodyWheel.HEIGHT && current.isNotEmpty()) {
-                    {
-                        viewModel.onHeightChange("")
-                        picking = null
-                    }
-                } else {
-                    null
-                },
-        )
-    }
-    ProfileFieldCard(label = stringResource(R.string.profile_body_title), trailing = null) {
-        Column(verticalArrangement = Arrangement.spacedBy(spacing.md)) {
-            BodyPickerField(
-                label = R.string.profile_weight,
-                value = state.body.weightKg,
-                onClick = { picking = BodyWheel.WEIGHT },
-                suffix = R.string.profile_weight_unit,
-                isError = BodyError.WEIGHT in state.bodyErrors,
-                tag = AccountTestTags.WEIGHT_FIELD,
-                modifier = Modifier.fillMaxWidth(),
-            )
-            if (BodyError.WEIGHT in state.bodyErrors) BodyMessage(R.string.signup_body_weight_error, colors.cautionText)
-            BodyPickerField(
-                label = R.string.profile_height,
-                value = state.body.heightCm,
-                onClick = { picking = BodyWheel.HEIGHT },
-                suffix = R.string.profile_height_unit,
-                isError = BodyError.HEIGHT in state.bodyErrors,
-                tag = AccountTestTags.HEIGHT_FIELD,
-                modifier = Modifier.fillMaxWidth(),
-            )
-            if (BodyError.HEIGHT in state.bodyErrors) BodyMessage(R.string.signup_body_height_error, colors.cautionText)
-            Column(verticalArrangement = Arrangement.spacedBy(spacing.sm)) {
-                Text(
-                    text = stringResource(R.string.signup_body_sex),
-                    style = LearnRunTheme.typography.label,
-                    color = colors.textSecondary,
-                )
-                Row(modifier = Modifier.selectableGroup(), horizontalArrangement = Arrangement.spacedBy(spacing.sm)) {
-                    SEX_OPTIONS.forEach { (sex, label) ->
-                        LearnRunChoiceChip(
-                            text = stringResource(label),
-                            // 성별을 넣지 않은 계정은 "선택 안 함"이 골라진 모양이다.
-                            selected = (state.body.sex ?: Sex.UNSPECIFIED) == sex,
-                            onClick = { viewModel.onSexChange(sex) },
-                            modifier = Modifier.weight(1f).testTag(AccountTestTags.sex(sex)),
-                        )
-                    }
-                }
-            }
-            if (state.bodySaved) {
-                BodyMessage(R.string.profile_body_saved, colors.successText, tag = AccountTestTags.BODY_SAVED)
+    val wheel =
+        when (state.profileSheet) {
+            ProfileSheet.WEIGHT -> BodyWheel.WEIGHT
+            ProfileSheet.HEIGHT -> BodyWheel.HEIGHT
+            else -> return
+        }
+    val current = if (wheel == BodyWheel.WEIGHT) state.body.weightKg else state.body.heightCm
+    LearnRunNumberWheelModalSheet(
+        title = stringResource(wheel.title),
+        value = current.toDoubleOrNull() ?: wheel.start,
+        min = wheel.min,
+        max = wheel.max,
+        unit = stringResource(wheel.unit),
+        onConfirm = { value ->
+            val text = formatBodyNumber(value)
+            if (wheel == BodyWheel.WEIGHT) viewModel.saveWeight(text) else viewModel.saveHeight(text)
+        },
+        onDismissRequest = viewModel::dismissProfileSheet,
+        onClear =
+            if (wheel == BodyWheel.HEIGHT && state.account.heightCm != null) {
+                { viewModel.saveHeight("") }
             } else {
-                BodyMessage(R.string.profile_body_help, colors.textSecondary)
+                null
+            },
+    )
+}
+
+/** 성별 시트. 셋 중 하나를 고르고, 저장된 값과 다를 때만 "저장"이 켜진다. 성별을 넣지 않은 계정은 아무것도 골라지지 않은 채로 연다. */
+@Composable
+private fun SexSheet(
+    state: AccountUiState,
+    viewModel: AccountViewModel,
+) {
+    val spacing = LearnRunTheme.spacing
+    AccountSheet(visible = state.profileSheet == ProfileSheet.SEX, onDismiss = viewModel::dismissProfileSheet) {
+        SheetTitle(R.string.signup_body_sex)
+        Row(
+            modifier = Modifier.padding(top = spacing.lg).selectableGroup(),
+            horizontalArrangement = Arrangement.spacedBy(spacing.sm),
+        ) {
+            SEX_OPTIONS.forEach { (sex, label) ->
+                LearnRunChoiceChip(
+                    text = stringResource(label),
+                    selected = state.body.sex == sex,
+                    onClick = { viewModel.onSexChange(sex) },
+                    modifier = Modifier.weight(1f).testTag(AccountTestTags.sex(sex)),
+                )
             }
+        }
+        SheetButtons {
             LearnRunKeycapButton(
                 text = stringResource(R.string.profile_body_save),
                 onClick = viewModel::saveBody,
-                enabled = dirty && !state.busy,
-                modifier = Modifier.fillMaxWidth().testTag(AccountTestTags.BODY_SAVE),
+                enabled = state.body.sex != state.account.sex && !state.busy,
+                modifier = Modifier.testTag(AccountTestTags.SEX_SAVE),
+            )
+            LearnRunKeycapButton(
+                text = stringResource(R.string.account_cancel),
+                onClick = viewModel::dismissProfileSheet,
+                style = LearnRunKeycapStyle.SECONDARY,
+                modifier = Modifier.testTag(AccountTestTags.SEX_CANCEL),
             )
         }
     }
-}
-
-/** 개인 정보 숫자 칸. 위에 칸 이름, 오목한 칸 오른쪽에 단위를 보인다. 누르면 휠 시트가 열린다. 값이 없으면 "-"다. */
-@Composable
-private fun BodyPickerField(
-    @StringRes label: Int,
-    value: String,
-    onClick: () -> Unit,
-    @StringRes suffix: Int,
-    isError: Boolean,
-    tag: String,
-    modifier: Modifier = Modifier,
-) {
-    val colors = LearnRunTheme.colors
-    val spacing = LearnRunTheme.spacing
-    val labelText = stringResource(label)
-    val unsetDescription = stringResource(R.string.signup_body_unset_description)
-    Column(modifier, verticalArrangement = Arrangement.spacedBy(spacing.xs)) {
-        Text(
-            text = labelText,
-            style = LearnRunTheme.typography.label,
-            color = colors.textSecondary,
-        )
-        Row(
-            modifier =
-                Modifier
-                    .fillMaxWidth()
-                    .heightIn(min = LearnRunTheme.sizes.field)
-                    .clip(LearnRunTheme.shapes.inset)
-                    .background(if (isError) colors.warningBackground else colors.field)
-                    .clickable(role = Role.Button, onClick = onClick)
-                    .testTag(tag)
-                    .semantics { if (isError) error(labelText) }
-                    .padding(horizontal = spacing.lg),
-            horizontalArrangement = Arrangement.spacedBy(spacing.sm),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Text(
-                text = value.ifEmpty { stringResource(R.string.signup_body_unset) },
-                style = if (value.isEmpty()) LearnRunTheme.typography.title else LearnRunTheme.typography.numberMedium,
-                color = if (value.isEmpty()) colors.textDisabled else colors.textPrimary,
-                // 빈 값 "-"는 스크린리더가 읽지 못하므로 "선택 안 함"으로 읽힌다.
-                modifier = Modifier.weight(1f).semantics { if (value.isEmpty()) contentDescription = unsetDescription },
-            )
-            Text(text = stringResource(suffix), style = LearnRunTheme.typography.label, color = colors.textSecondary)
-        }
-    }
-}
-
-@Composable
-private fun BodyMessage(
-    @StringRes text: Int,
-    color: Color,
-    tag: String? = null,
-) {
-    Text(
-        text = stringResource(text),
-        style = LearnRunTheme.typography.caption,
-        color = color,
-        modifier = if (tag != null) Modifier.testTag(tag) else Modifier,
-    )
 }
 
 private val SEX_OPTIONS =
@@ -493,27 +541,6 @@ private val SEX_OPTIONS =
         Sex.FEMALE to R.string.signup_body_sex_female,
         Sex.UNSPECIFIED to R.string.signup_body_sex_unspecified,
     )
-
-@Composable
-private fun ProfileFieldCard(
-    label: String,
-    trailing: (@Composable () -> Unit)?,
-    content: @Composable ColumnScope.() -> Unit,
-) {
-    val spacing = LearnRunTheme.spacing
-    LearnRunCard(Modifier.fillMaxWidth(), contentPadding = PaddingValues(horizontal = spacing.lg, vertical = spacing.md)) {
-        Row(Modifier.fillMaxWidth().padding(bottom = spacing.sm), verticalAlignment = Alignment.CenterVertically) {
-            Text(
-                text = label,
-                style = LearnRunTheme.typography.title,
-                color = LearnRunTheme.colors.textPrimary,
-                modifier = Modifier.weight(1f),
-            )
-            trailing?.invoke()
-        }
-        content()
-    }
-}
 
 /**
  * 원본 `.fld`. 오목한 회색 칸에 글자를 쓰고 오른쪽에 글자 수·단위를 보인다. [numeric]이면 숫자 글꼴이다.
@@ -571,34 +598,6 @@ private fun InsetField(
                     color = colors.textSecondary,
                 )
             }
-        },
-    )
-}
-
-/** 계정 카드 안 아이콘이 붙은 동작 줄(로그아웃·계정 삭제). */
-@Composable
-private fun ActionRow(
-    @StringRes text: Int,
-    @DrawableRes icon: Int,
-    color: Color,
-    iconTint: Color,
-    enabled: Boolean,
-    onClick: () -> Unit,
-    tag: String,
-) {
-    LearnRunSettingsRow(
-        title = stringResource(text),
-        titleColor = color,
-        divider = true,
-        enabled = enabled,
-        modifier = Modifier.clickable(enabled = enabled, role = Role.Button, onClick = onClick).testTag(tag),
-        leading = {
-            Icon(
-                painter = painterResource(icon),
-                contentDescription = null,
-                tint = iconTint,
-                modifier = Modifier.size(LearnRunTheme.sizes.icon),
-            )
         },
     )
 }
@@ -890,7 +889,7 @@ internal fun AcknowledgeRow(
     }
 }
 
-/** 프로필 위에 올리는 확인 시트. 뒤로 가기와 어둠막 누르기는 [onDismiss]로 닫는다. */
+/** 프로필 위에 올리는 시트. 뒤로 가기, 어둠막 누르기, 손잡이를 아래로 끌기는 [onDismiss]로 닫는다. 키보드가 뜨면 그 위로 올라간다. */
 @Composable
 internal fun AccountSheet(
     visible: Boolean,
@@ -902,8 +901,7 @@ internal fun AccountSheet(
     LearnRunSheet(
         visible = visible,
         onDismissRequest = onDismiss,
-        showHandle = false,
-        modifier = Modifier.padding(horizontal = LearnRunTheme.spacing.md).padding(bottom = LearnRunTheme.spacing.md),
+        modifier = Modifier.imePadding().padding(horizontal = LearnRunTheme.spacing.md).padding(bottom = LearnRunTheme.spacing.md),
         content = content,
     )
 }
