@@ -299,8 +299,8 @@ private fun HomeScene(
     var lastSheet by remember { mutableIntStateOf(current) }
     if (sheetStage != null) lastSheet = sheetStage
     val motion = LearnRunTheme.motion
-    // 홈을 열면 기록 탭 카드처럼 요약 카드·오프라인 배너·섬 장면·아래 안내 카드가 위에서부터 차례로 올라온다(S15P31E104-644, 667).
-    // 위 XP·연속 줄은 다른 탭 제목처럼 그대로 둔다. 하위 화면에서 돌아오면 끝난 모습이다.
+    // 홈을 열면 기록 탭 카드처럼 위 XP·연속 줄·요약 카드·오프라인 배너·섬 장면·아래 안내 카드가 위에서부터 차례로 올라온다
+    // (S15P31E104-644, 667). 위 줄도 기록·설정 탭 제목처럼 첫 순서로 올라온다(S15P31E104-671). 하위 화면에서 돌아오면 끝난 모습이다.
     val entrance = rememberStaggeredEntrance()
     // 안내를 접는 동안에도 카드를 그리도록 마지막 안내를 남긴다.
     var shownCard by remember { mutableStateOf(statusCard) }
@@ -456,7 +456,12 @@ private fun HomeScene(
             ) {
                 // 012가 누적 XP·연속 주를 주면 그것을 쓰고, 없으면(테스트·debug 갤러리) 데모 값을 그린다.
                 // 시안 위 줄은 28dp 높이다. 아이콘(22dp) 위아래로 여백을 둬 요약 카드 위치를 맞춘다.
-                val header = Modifier.onSizeChanged { headerHeight = it.height }.padding(horizontal = spacing.xxl, vertical = spacing.xxs)
+                // 올라오는 동안 그리기만 옮기므로 잰 높이(고른 섬 자리)는 그대로다.
+                val header =
+                    Modifier
+                        .onSizeChanged { headerHeight = it.height }
+                        .staggeredEnter(entrance, ENTER_HEADER)
+                        .padding(horizontal = spacing.xxl, vertical = spacing.xxs)
                 if (topBarContent != null) {
                     // 012 위 줄도 하늘 위에 바로 놓이므로 보이는 하늘의 지형 글자색을 넘긴다(S15P31E104-673).
                     Box(header) { CompositionLocalProvider(LocalSkyContentColor provides headerInk) { topBarContent() } }
@@ -617,12 +622,13 @@ internal fun guideStackHeight(
     return shown.sum() + gap * (shown.size - 1).coerceAtLeast(0)
 }
 
-// 홈을 열 때 올라오는 순서. 위에서부터 요약 카드, 오프라인 배너, 섬 장면, 아래 안내 카드(접었으면 펴기 버튼), 012 카드 순이다.
-private const val ENTER_SUMMARY = 0
-private const val ENTER_OFFLINE = 1
-private const val ENTER_ISLANDS = 2
-private const val ENTER_CARD = 3
-private const val ENTER_EXTRA = 4
+// 홈을 열 때 올라오는 순서. 위에서부터 XP·연속 줄, 요약 카드, 오프라인 배너, 섬 장면, 아래 안내 카드(접었으면 펴기 버튼), 012 카드 순이다.
+private const val ENTER_HEADER = 0
+private const val ENTER_SUMMARY = 1
+private const val ENTER_OFFLINE = 2
+private const val ENTER_ISLANDS = 3
+private const val ENTER_CARD = 4
+private const val ENTER_EXTRA = 5
 
 // 하늘길 방향(다음 단계 쪽, 오른쪽 위)의 단위 벡터. 끝에서 넘쳐 끌 때 장면을 이 반대 방향으로 민다.
 private const val PATH_X = 0.8f

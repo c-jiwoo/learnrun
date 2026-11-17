@@ -51,6 +51,7 @@ import com.learnrun.core.designsystem.component.LocalNavIslandInset
 import com.learnrun.core.designsystem.component.ScrollToTopOnTabReselect
 import com.learnrun.core.designsystem.component.StaggeredColumn
 import com.learnrun.core.designsystem.component.diorama.SettingsKeyTone
+import com.learnrun.core.designsystem.component.enterUp
 import com.learnrun.core.designsystem.component.settingsBackdrop
 import com.learnrun.core.designsystem.theme.LearnRunTheme
 import com.learnrun.core.domain.watch.WatchStatus
@@ -160,13 +161,15 @@ fun SettingsScreen(
                 LearnRunTheme.typography.labelSmall.lineHeight
                     .toDp()
             }
+        // 제목이 먼저 올라오고 그룹이 한 순서씩 늦게 뒤따른다. 탭을 바꿀 때 제목만 먼저 바뀌어 보이지 않게 한다(S15P31E104-671).
         LearnRunPageHeading(
             eyebrow = null,
             title = stringResource(R.string.settings_title),
-            modifier = Modifier.padding(top = eyebrowHeight),
+            modifier = Modifier.padding(top = eyebrowHeight).enterUp(),
         )
         StaggeredColumn(
             modifier = Modifier.fillMaxWidth().padding(top = spacing.xl + spacing.sm),
+            delayMillis = LearnRunTheme.motion.staggerMillis,
             // 원본 그룹 사이 간격은 22다.
             verticalArrangement = Arrangement.spacedBy(spacing.xl + spacing.xxs / 2),
         ) {
