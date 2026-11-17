@@ -404,7 +404,7 @@ class ResultScreenTest {
         show(ready(shortRun, held = true), mode = ResultScreenMode.DETAIL)
 
         composeRule.onAllNodesWithText("이 러닝을 저장할까요?").assertCountEquals(0)
-        composeRule.onNodeWithText("0.5km 미만이라 판정하지 않았어요").assertExists()
+        composeRule.onNodeWithText("달린 거리가 0.5km가 안 돼 판정하지 않았어요").assertExists()
     }
 
     @Test
@@ -412,7 +412,7 @@ class ResultScreenTest {
         show(ready(shortRun, held = false))
 
         composeRule.onAllNodesWithText("이 러닝을 저장할까요?").assertCountEquals(0)
-        composeRule.onNodeWithText("0.5km 미만이라 판정하지 않았어요").assertExists()
+        composeRule.onNodeWithText("달린 거리가 0.5km가 안 돼 판정하지 않았어요").assertExists()
     }
 
     @Test

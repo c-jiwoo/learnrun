@@ -69,6 +69,7 @@ object RecordCardTestTags {
     const val SHARE = "report_card_share"
     const val BACK = "report_card_back"
     const val MESSAGE = "report_card_message"
+    const val AUTO_NOTICE = "report_card_auto_notice"
 }
 
 /**

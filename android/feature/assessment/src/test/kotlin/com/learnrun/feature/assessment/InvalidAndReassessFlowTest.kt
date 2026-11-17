@@ -75,7 +75,7 @@ class InvalidAndReassessFlowTest {
             }
         }
 
-        composeRule.onNodeWithText("지금은 저장하지 못했어요", substring = true).performScrollTo().assertIsDisplayed()
+        composeRule.onNodeWithText("저장하지 못했어요").performScrollTo().assertIsDisplayed()
         composeRule.onNodeWithText("저장 다시 시도").performScrollTo().performClick()
         assertEquals(1, saves)
         assertEquals(0, starts)
@@ -94,7 +94,11 @@ class InvalidAndReassessFlowTest {
         )
 
         composeRule.onNodeWithText("달린 시간이 10분이 안 돼요").assertIsDisplayed()
-        composeRule.onNodeWithText("10분 이상 달려요", substring = true).performScrollTo().assertIsDisplayed()
+        // 2026-11-16: 팁은 "10분 이상 달려요 / 걸어도 괜찮아요 / 편한 속도로 달려요" 세 줄이고 잠금 안내 줄은 없다.
+        listOf("10분 이상 달려요", "걸어도 괜찮아요", "편한 속도로 달려요").forEach {
+            composeRule.onNodeWithText(it).performScrollTo().assertIsDisplayed()
+        }
+        composeRule.onNodeWithText("스테이지는 잠겨 있어요", substring = true).assertDoesNotExist()
         composeRule.onNodeWithText("얼마나 힘들었나요?").assertDoesNotExist()
         composeRule.onNodeWithText("다음").assertDoesNotExist()
         composeRule.onNodeWithTag(InvalidResultTestTags.RETRY).performScrollTo().performClick()
@@ -139,7 +143,25 @@ class InvalidAndReassessFlowTest {
             ),
         )
 
-        composeRule.onNodeWithText("하늘이 트인 공원이나 강변에서 달려요").performScrollTo().assertIsDisplayed()
+        composeRule.onNodeWithText("위치 신호가 약해\n기록이 튀었어요").assertIsDisplayed()
+        listOf("하늘이 트인 공원이나 강변에서 달려요", "'위치 잡힘'이 뜬 뒤 출발해요", "휴대폰은 가방보다 몸에 가까이 두세요").forEach {
+            composeRule.onNodeWithText(it).performScrollTo().assertIsDisplayed()
+        }
+    }
+
+    // 2026-11-16: 위치 권한이 꺼졌으면 "'항상 허용'으로 두세요"와 "'위치 잡힘'" 두 줄만 둔다. "권한을 켜고 다시 재요"는 버튼과 같은 말이라 없다.
+    @Test
+    fun permissionRevokedShowsTwoTips() {
+        setInvalid(
+            AssessmentResultUiState.Invalid(
+                reason = InvalidReason.PERMISSION_REVOKED,
+                advice = InvalidAdvice(1, InvalidReason.PERMISSION_REVOKED, emphasis = false, tip = InvalidTip.ENABLE_PERMISSION),
+            ),
+        )
+
+        composeRule.onNodeWithText("위치 권한은 '항상 허용'으로 두세요").performScrollTo().assertIsDisplayed()
+        composeRule.onNodeWithText("'위치 잡힘'이 뜬 뒤 출발해요").performScrollTo().assertIsDisplayed()
+        composeRule.onNodeWithText("위치 권한을 켜고", substring = true).assertDoesNotExist()
     }
 
     @Test
@@ -151,9 +173,11 @@ class InvalidAndReassessFlowTest {
             ),
         )
 
-        composeRule.onNodeWithText("3번 이어서", substring = true).performScrollTo().assertIsDisplayed()
-        composeRule.onNodeWithText("걷기는 멈춤이 아니에요", substring = true).performScrollTo().assertIsDisplayed()
-        composeRule.onNodeWithText("걸어서라도 10분 동안 멈추지 말아요", substring = true).performScrollTo().assertIsDisplayed()
+        // 2026-11-16: 연속 횟수 줄은 없고 첫 팁만 바꿔 굵게 보인다.
+        composeRule.onNodeWithText("3번 이어서", substring = true).assertDoesNotExist()
+        composeRule.onNodeWithText("힘들면 걸어도 되니 10분 동안 서지 마세요").performScrollTo().assertIsDisplayed()
+        composeRule.onNodeWithText("'위치 잡힘'이 뜬 뒤 출발해요").performScrollTo().assertIsDisplayed()
+        composeRule.onNodeWithText("편한 속도로 달려요").performScrollTo().assertIsDisplayed()
         composeRule.onNodeWithText("달리기 1분·걷기 1분", substring = true).assertDoesNotExist()
     }
 
@@ -172,7 +196,9 @@ class InvalidAndReassessFlowTest {
         composeRule.onNodeWithTag(LadderRecommendTestTags.KEEP).performScrollTo().performClick()
         composeRule.onNodeWithText("새 여정 시작", useUnmergedTree = true).assertExists()
         composeRule.onNodeWithText("지금 여정 계속", useUnmergedTree = true).assertExists()
-        composeRule.onNodeWithText("바로 1단계부터 달려요", substring = true).performScrollTo().assertIsDisplayed()
+        composeRule.onNodeWithText("새 여정으로 다시 시작할까요?").performScrollTo().assertIsDisplayed()
+        composeRule.onNodeWithText("새 여정은 스테이지 1부터 시작해요. 지금까지의 기록은 그대로 남아요").performScrollTo().assertIsDisplayed()
+        composeRule.onNodeWithText("적용할 목표", substring = true).assertDoesNotExist()
         composeRule.onNodeWithText("새로 짜기", substring = true).assertDoesNotExist()
         composeRule.onNodeWithText("지금 스테이지 유지").assertDoesNotExist()
         composeRule.onNodeWithText("다음 러닝부터 적용", substring = true).assertDoesNotExist()
@@ -190,8 +216,8 @@ class InvalidAndReassessFlowTest {
             }
         }
 
-        composeRule.onNodeWithText("지금은 7단계 수준이에요").assertIsDisplayed()
-        composeRule.onNodeWithText("스테이지는 바뀌지 않아요", substring = true).assertIsDisplayed()
+        composeRule.onNodeWithText("지금은 스테이지 7 수준이에요").assertIsDisplayed()
+        composeRule.onNodeWithText("현재 스테이지는 그대로예요").assertIsDisplayed()
         composeRule.onNodeWithText("새 여정 시작").assertDoesNotExist()
         composeRule.onNodeWithTag(ReassessmentLevelTestTags.CONFIRM).performClick()
         assertEquals(1, confirmed)
@@ -215,7 +241,7 @@ class InvalidAndReassessFlowTest {
         }
 
         composeRule.onNodeWithTag(LadderRecommendTestTags.START).performScrollTo().assertIsDisplayed()
-        composeRule.onNodeWithText("시작", useUnmergedTree = true).assertExists()
+        composeRule.onNodeWithText("여정 시작", useUnmergedTree = true).assertExists()
         composeRule.onNodeWithText("조금 쉽게", substring = true).assertDoesNotExist()
         composeRule.onNodeWithText("선택 후 다음 러닝부터 적용", substring = true).assertDoesNotExist()
     }

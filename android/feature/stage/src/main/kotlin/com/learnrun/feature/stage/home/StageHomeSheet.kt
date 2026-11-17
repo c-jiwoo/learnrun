@@ -206,15 +206,8 @@ private fun ColumnScope.SheetContent(
                 },
             modifier = Modifier.testTag("stage_next_kind").semantics(mergeDescendants = true) {},
         )
+        // 건너뛰는 단계도 "잠김" 알약은 두지 않는다. 아래 한 줄이 한 번에 올라간다는 것을 알린다(2026-11-16).
         if (recommended) LearnRunStatusPill(stringResource(R.string.stage_home_pick_today), tone = LearnRunStatusPillTone.DARK)
-        if (skipped) {
-            LearnRunStatusPill(
-                stringResource(R.string.stage_home_locked_badge),
-                tone = LearnRunStatusPillTone.GRAY,
-                leadingIcon = DesignR.drawable.ic_lucide_lock,
-                modifier = Modifier.testTag("stage_sheet_locked"),
-            )
-        }
         Text(
             stringResource(
                 if (kind == SheetKind.CURRENT) R.string.stage_home_sheet_label_current else R.string.stage_home_sheet_label,
@@ -232,7 +225,7 @@ private fun ColumnScope.SheetContent(
         }
     }
 
-    // 바로 위 기록 도전은 아래 승급 조건이 설명을 대신한다. 더 위 단계는 몇 단계를 건너뛰는지 알린다.
+    // 시트는 설명 문장 없이 규칙과 사실만 둔다(2026-11-16). 여정 끝과 건너뛰는 단계만 한 줄을 남긴다.
     val description =
         when (kind) {
             SheetKind.CURRENT -> {
@@ -241,16 +234,16 @@ private fun ColumnScope.SheetContent(
                         if (plan.nextGoalOnChallengeTurn()) R.string.stage_next_goal_challenge_turn else R.string.stage_max_reached,
                     )
                 } else {
-                    stringResource(R.string.stage_home_sheet_current_desc)
+                    null
                 }
             }
 
             SheetKind.CHALLENGE -> {
-                if (skipped) stringResource(R.string.stage_home_sheet_skip_desc, current, stage - current, stage) else null
+                if (skipped) stringResource(R.string.stage_home_sheet_skip_desc, stage) else null
             }
 
             SheetKind.LOWER -> {
-                stringResource(R.string.stage_home_sheet_lower_desc, current)
+                null
             }
         }
     if (description != null) {
@@ -360,7 +353,7 @@ private fun RecommendLink(
     }
 }
 
-/** 기록 도전 승급 조건: 완료(끝까지 이어 달리기)와 통과(범위 안 시간 비율). */
+/** 기록 도전 승급 조건: 완료(목표만큼 달리기)와 통과(목표 페이스 유지 비율). */
 @Composable
 private fun ChallengeRules(goal: String) {
     val colors = LearnRunTheme.colors
@@ -372,7 +365,7 @@ private fun ChallengeRules(goal: String) {
             modifier = Modifier.semantics { heading() },
         )
         RuleRow(DesignR.drawable.ic_lucide_timer, stringResource(R.string.stage_home_sheet_done_label)) {
-            stringResource(R.string.stage_home_sheet_done_rule, goal + if (hasFinalConsonant(goal)) "을" else "를")
+            stringResource(R.string.stage_home_sheet_done_rule, goal)
         }
         RuleRow(DesignR.drawable.ic_lucide_target, stringResource(R.string.stage_home_sheet_pass_label)) {
             stringResource(R.string.stage_home_sheet_pass_rule, HomeDemo.PASS_PERCENT)
@@ -404,7 +397,7 @@ private fun RuleRow(
 @Composable
 private fun sheetTileColors() = IconTileColors(LearnRunTheme.colors.primary, LearnRunTheme.colors.primaryLip)
 
-/** 지난 단계 시트: 언제 통과하고 올라갔는지와 낮은 단계 회차도 인정된다는 안내. */
+/** 지난 단계 시트: 언제 통과하고 올라갔는지. */
 @Composable
 private fun PassedNote(promotedTo: Int) {
     val colors = LearnRunTheme.colors
@@ -417,23 +410,16 @@ private fun PassedNote(promotedTo: Int) {
                 size = LearnRunTheme.sizes.iconKey,
                 shape = LearnRunTheme.shapes.iconKey,
             )
-            Column {
-                Text(
-                    buildAnnotatedString {
-                        withStyle(SpanStyle(fontWeight = FontWeight.Bold)) {
-                            append(stringResource(R.string.stage_home_sheet_passed_on, date.monthValue, date.dayOfMonth))
-                        }
-                        append(stringResource(R.string.stage_home_sheet_passed, promotedTo))
-                    },
-                    color = colors.textPrimary,
-                    style = LearnRunTheme.typography.bodySmall,
-                )
-                Text(
-                    stringResource(R.string.stage_home_sheet_passed_note),
-                    color = colors.textSecondary,
-                    style = LearnRunTheme.typography.bodySmall,
-                )
-            }
+            Text(
+                buildAnnotatedString {
+                    withStyle(SpanStyle(fontWeight = FontWeight.Bold)) {
+                        append(stringResource(R.string.stage_home_sheet_passed_on, date.monthValue, date.dayOfMonth))
+                    }
+                    append(stringResource(R.string.stage_home_sheet_passed, promotedTo))
+                },
+                color = colors.textPrimary,
+                style = LearnRunTheme.typography.bodySmall,
+            )
         }
     }
 }

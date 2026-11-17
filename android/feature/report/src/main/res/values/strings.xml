@@ -6,7 +6,7 @@
     <string name="report_result_title">러닝 결과</string>
     <!-- 결과 화면을 붙이지 않은 그래프(테스트)의 자리 표시 화면 -->
     <string name="report_result_placeholder_message">결과 화면을 준비하고 있어요.</string>
-    <string name="report_result_missing">기록을 찾을 수 없어요.</string>
+    <string name="report_result_missing">기록을 찾을 수 없어요</string>
     <string name="report_close">닫기</string>
 
     <!-- 판정 줄(FR-003·FR-008·FR-036). 점수·별은 쓰지 않는다. -->
@@ -30,11 +30,11 @@
 
     <!-- 짧은 기록(FR-006) -->
     <string name="report_short_question">이 러닝을 저장할까요?</string>
-    <string name="report_short_question_detail">0.5km 미만이라 도전 결과는 없어요. 기록은 저장할 수 있어요.</string>
+    <string name="report_short_question_detail">달린 거리가 0.5km가 안 돼 도전 결과는 없어요</string>
     <string name="report_short_keep">저장</string>
     <string name="report_short_discard">버리기</string>
-    <string name="report_short_kept">이 기록은 판정 없이 보관했어요.</string>
-    <string name="report_short_not_judged">0.5km 미만이라 판정하지 않았어요</string>
+    <string name="report_short_kept">판정 없이 보관했어요</string>
+    <string name="report_short_not_judged">달린 거리가 0.5km가 안 돼 판정하지 않았어요</string>
 
     <!-- 경로 지도 -->
     <string name="report_route_title">달린 경로</string>
@@ -58,7 +58,7 @@
     <!-- 자리 블록 -->
     <string name="report_fatigue_title">피로도</string>
     <string name="report_fatigue_pending">피로 신호를 확인하고 있어요.</string>
-    <string name="report_ai_waiting">코치 리포트를 기다리고 있어요.</string>
+    <string name="report_ai_waiting">코치 한마디를 쓰고 있어요</string>
     <string name="report_ai_helpful">도움이 됐어요</string>
     <!-- 018 세 칸 러닝 리포트 칸 이름. 이 순서로만 그린다(018 FR-006). -->
     <string name="report_ai_section_good">잘한 점</string>
@@ -85,17 +85,17 @@
     <!-- 오늘의 한 장·기록 카드(FR-029~FR-032). 카드에는 위치·경로·이름을 넣지 않는다. -->
     <!-- 결과 화면 "공유하기" 키로 여는 창이라 제목도 같게 쓴다(2026-11-16 UI 검수, 전에는 "인증하기"). -->
     <string name="report_card_title">공유하기</string>
-    <string name="report_card_auto_title">자동 기록 카드</string>
-    <!-- 누르면 카메라가 열린다(T141). 탭 수는 오늘의 한 장 → 촬영 → 공유 3번(SC-008) -->
-    <string name="report_card_pick">오늘의 한 장</string>
+    <string name="report_card_auto_title">기록 카드</string>
+    <!-- 누르면 카메라가 열린다(T141). 탭 수는 사진 찍기 → 촬영 → 공유 3번(SC-008) -->
+    <string name="report_card_pick">사진 찍기</string>
     <string name="report_card_take_photo">사진 촬영하기</string>
     <!-- 카메라 대신 앨범에서 고른다. 자동 카드 미리보기 아래와 카드 시트에 둔다(T141). -->
     <string name="report_card_pick_album">앨범에서 고르기</string>
     <string name="report_card_retake">다시 찍기</string>
-    <string name="report_card_auto_notice">사진을 찍거나 고르지 않으면 이 카드가 앨범에 들어가요.</string>
+    <string name="report_card_auto_notice">사진을 안 고르면 이 카드가 러닝 앨범에 남아요</string>
     <string name="report_card_stage">스테이지 %1$d</string>
-    <string name="report_card_elapsed">총 소요 시간</string>
-    <string name="report_card_ratio">목표 페이스를 지킨 시간 %1$d%%</string>
+    <string name="report_card_elapsed">전체 시간</string>
+    <string name="report_card_ratio">목표 페이스 유지 %1$d%%</string>
     <string name="report_card_comparison">비교 문구</string>
     <string name="report_card_comparison_detail">지난 기록과 비교한 한 줄을 넣어요</string>
     <string name="report_card_share">공유하기</string>
@@ -108,7 +108,7 @@
     <!-- 지표 그래프("자세히 보기", FR-022~FR-028) -->
     <string name="report_metrics_title">지표 그래프</string>
     <string name="report_metrics_loading">그래프를 준비하고 있어요.</string>
-    <string name="report_metrics_not_found">기록을 찾지 못했어요.</string>
+    <string name="report_metrics_not_found">기록을 찾을 수 없어요</string>
     <string name="report_metrics_none">없음</string>
     <string name="report_metric_pace">페이스</string>
     <string name="report_metric_gap">GAP(경사 보정 페이스)</string>
@@ -123,9 +123,9 @@
     <string name="report_band_after_fatigue">피로 시작 이후</string>
     <string name="report_band_pause">멈춘 구간</string>
     <string name="report_metrics_display_smoothing">곡선은 보기 쉽게 보정했어요. 선택한 수치는 원래 지표 값이에요.</string>
-    <string name="report_metrics_time_range">시간  %1$s – %2$s</string>
+    <string name="report_metrics_time_range">시간 %1$s – %2$s</string>
     <string name="report_metrics_help_title">그래프 읽는 방법</string>
-    <string name="report_metrics_help_message">좌우로 밀면 모든 그래프의 시간이 함께 이동해요. 누르거나 길게 누른 뒤 움직이면 그 시각의 원래 지표 값을 확인할 수 있어요.\n\n노란 구간은 측정 끊김이에요. 앞뒤 값이 있으면 점선으로 연결하지만 실제 측정값은 아니에요. 회색 구간은 일시정지이며 선을 연결하지 않아요. 구간을 누르면 자세한 안내가 나타나요.\n\n곡선은 보기 쉽게 보정했어요. 페이스·GAP은 주로 달린 범위를 보여주며 범위 밖의 값은 선이 잘려 보일 수 있어요. 선택한 수치는 그대로예요.</string>
+    <string name="report_metrics_help_message">좌우로 밀면 모든 그래프의 시간이 함께 이동해요. 누르거나 길게 누른 뒤 움직이면 그 시각의 원래 지표 값을 확인할 수 있어요.\n\n노란 구간은 측정 끊김이에요. 앞뒤 값이 있으면 점선으로 연결하지만 실제 측정값은 아니에요. 회색 구간은 일시정지라 선이 끊겨요. 구간을 누르면 자세한 안내가 나타나요.\n\n곡선은 보기 쉽게 다듬었고, 페이스·GAP은 주로 달린 범위만 보여요. 눌러서 보는 수치는 원래 값이에요.</string>
     <string name="report_metrics_help_close">닫기</string>
     <string name="report_pace_flow_title">페이스 흐름</string>
     <string name="report_verdict_title">판정</string>
@@ -163,17 +163,17 @@
     <string name="report_info_verdict_title">이렇게 통과 여부를 정해요</string>
     <!-- 판정 카드의 큰 숫자가 무엇인지와 이번 목표 페이스. %1$s~%2$s: 목표 페이스 범위(단위 없음) -->
     <string name="report_info_verdict_range">큰 숫자는 목표 페이스 %1$s~%2$s로 달린 시간의 비율이에요.</string>
-    <string name="report_info_verdict_1">목표 거리·목표 시간·목표 페이스 유지·후반 페이스를 모두 지켜야 통과해요. 기록 유지와 기록 도전에도 같은 기준을 적용해요.</string>
-    <string name="report_info_verdict_2">줄이기 여정은 목표 거리를 제한 시간 안에 다 달려야 해요. 늘리기 여정은 목표 시간 동안 끝까지 달리면서 목표 거리 이상을 채워야 해요.</string>
-    <string name="report_info_verdict_3">첫 3분은 몸 푸는 시간으로 빼고, 나머지 시간의 70% 이상은 3분 평균 페이스가 유지 기준보다 빨라야 해요. 유지 기준은 목표 범위의 느린 쪽에 5초를 더한 값이고, 목표 범위보다 빠르게 달려도 괜찮아요.</string>
+    <string name="report_info_verdict_1">목표 거리·목표 시간·목표 페이스 유지·후반 페이스를 모두 지켜야 통과해요. 기록 유지와 기록 도전 모두 같은 기준이에요.</string>
+    <string name="report_info_verdict_2">줄이기 여정은 목표 거리를 제한 시간 안에 다 달려야 해요. 늘리기 여정은 목표 시간 동안 끝까지 달리면서 목표 거리 이상을 채워야 해요. 버티기 여정은 목표 시간을 채워야 해요. 30초 넘게 멈추면 러닝이 끝나요.</string>
+    <string name="report_info_verdict_3">첫 3분을 뺀 시간의 70% 이상을 유지 기준(목표 범위 느린 쪽 + 5초)보다 빠르게 달려야 해요. 6분보다 짧은 러닝은 첫 3분도 넣어 판정해요.</string>
     <string name="report_info_verdict_4">5분 평균 페이스가 후반 페이스 기준보다 한 번이라도 느려지면 통과하지 못해요. 마지막에 페이스가 크게 떨어지지 않았는지 보는 기준으로, 목표 범위의 느린 쪽에 30초를 더한 값이에요.</string>
-    <string name="report_info_verdict_5">통과하지 못하면 네 조건 중 가장 먼저 걸린 조건을 실패 이유로 보여 드려요.</string>
+    <string name="report_info_verdict_5">통과하지 못하면 네 조건 중 가장 먼저 걸린 조건을 실패 이유로 보여요.</string>
     <string name="report_info_pace_flow_title">페이스 그래프는 이렇게 읽어요</string>
-    <string name="report_info_pace_flow_1">파란 선은 3분 평균, 보라 선은 5분 평균 페이스예요. GPS로 측정한 순간 페이스는 흔들릴 수 있어 평균으로 보여 드려요.</string>
+    <string name="report_info_pace_flow_1">파란 선은 3분 평균, 보라 선은 5분 평균 페이스예요. GPS로 측정한 순간 페이스는 흔들릴 수 있어 평균으로 보여요.</string>
     <string name="report_info_pace_flow_2">파란 띠는 목표 페이스 범위예요. 그래프는 아래로 갈수록 느린 페이스를 뜻해요.</string>
     <string name="report_info_pace_flow_3">주황 점선은 유지 기준이에요. 3분 평균 페이스가 이 기준보다 빨랐던 시간으로 목표 페이스를 얼마나 유지했는지 계산해요.</string>
     <string name="report_info_pace_flow_4">진한 주황 점선은 후반 페이스 기준이에요. 5분 평균 페이스가 이 기준보다 느려진 적이 있는지 확인해요.</string>
-    <string name="report_info_fatigue_title">달리는 동안의 피로 신호를 살펴봐요</string>
+    <string name="report_info_fatigue_title">피로 신호는 이렇게 봐요</string>
     <string name="report_info_fatigue_1">심박수는 워치를 착용해야 확인할 수 있어요. 케이던스는 1분 동안 내디딘 걸음 수로, 단위는 spm이에요.</string>
     <string name="report_info_fatigue_2">몸을 푸는 첫 3분은 빼고, 그다음 5분의 기록을 비교 기준으로 삼아요.</string>
     <string name="report_info_fatigue_3">비슷한 페이스인데 심박수가 기준보다 5% 넘게 오르거나, 케이던스가 기준보다 5% 넘게 떨어지면 피로 신호일 수 있어요.</string>

@@ -147,14 +147,7 @@ fun InvalidResultScreen(
                     .then(if (advice.emphasis) Modifier.testTag(InvalidResultTestTags.EMPHASIS) else Modifier),
             contentPadding = PaddingValues(horizontal = spacing.lg, vertical = spacing.xs),
         ) {
-            if (advice.emphasis) {
-                Text(
-                    text = stringResource(R.string.assessment_invalid_streak, advice.streak),
-                    style = LearnRunTheme.typography.labelSmall,
-                    color = colors.cautionText,
-                    modifier = Modifier.padding(top = spacing.md),
-                )
-            }
+            // 3번 이어 무효면 첫 팁을 사유에 맞춰 바꾸고 굵게 보인다. 연속 횟수 줄은 두지 않는다(2026-11-16).
             Text(
                 text = stringResource(R.string.assessment_invalid_tips_title),
                 style = LearnRunTheme.typography.label,
@@ -177,14 +170,6 @@ fun InvalidResultScreen(
                     )
                 }
             }
-        }
-        if (state.firstMeasurement) {
-            Text(
-                text = stringResource(R.string.assessment_invalid_locked),
-                style = LearnRunTheme.typography.bodySmall,
-                color = colors.textSecondary,
-                modifier = Modifier.padding(horizontal = spacing.screenHorizontal, vertical = spacing.md),
-            )
         }
     }
 }
@@ -264,7 +249,7 @@ private fun tips(
         } else {
             extra
         }
-    return (listOf(tipText(tip, emphasis)) + others).distinct()
+    return (listOfNotNull(tipText(tip, emphasis)) + others).distinct()
 }
 
 // 권한이 꺼졌거나 이유를 모르면 위치를 알 수 없으므로 점을 그리지 않는다.
@@ -292,12 +277,13 @@ private fun reasonText(reason: InvalidReason?): Int =
         null -> R.string.assessment_invalid_reason_unknown
     }
 
+// 위치 권한 꺼짐은 보조 팁 "'항상 허용'으로 두세요"가 같은 말이라 첫 팁을 따로 두지 않는다(2026-11-16).
 private fun tipText(
     tip: InvalidTip,
     emphasis: Boolean,
-): Int =
+): Int? =
     when (tip) {
-        InvalidTip.ENABLE_PERMISSION -> R.string.assessment_invalid_tip_permission
+        InvalidTip.ENABLE_PERMISSION -> null
         InvalidTip.OPEN_SKY -> if (emphasis) R.string.assessment_invalid_tip_open_sky_emphasis else R.string.assessment_invalid_tip_open_sky
         InvalidTip.WALKING_IS_NOT_STOP -> R.string.assessment_invalid_tip_walking
         InvalidTip.RUN_LONGER -> R.string.assessment_invalid_tip_run_longer
