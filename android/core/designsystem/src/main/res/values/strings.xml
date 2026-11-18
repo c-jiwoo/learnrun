@@ -1,0 +1,146 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- 동기화 상태 배너(T116) -->
+    <string name="sync_banner_syncing">기록 %1$d건을 서버에 올리고 있어요</string>
+    <string name="sync_banner_waiting">기록 %1$d건이 연결되면 올라가요</string>
+    <string name="sync_banner_delayed">기록 %1$d건이 늦어지고 있어요. 절전 모드나 배터리 최적화 때문에 늦어질 수 있어요</string>
+    <string name="sync_banner_action_required">동기화하지 못한 기록이 있어요. 확인해 주세요</string>
+
+    <!-- 달리기 지도(RunMap). 지명은 디자인 확인용 가상 동네 이름이다 -->
+    <string name="run_map_gps_good">GPS 정상(파란 점).</string>
+    <string name="run_map_gps_weak">GPS 신호가 약해요(주황 점).</string>
+    <string name="run_map_gps_lost">GPS가 끊겼어요(회색 점).</string>
+    <string name="run_map_gps_search">GPS를 찾는 중이에요.</string>
+    <string name="run_map_river">누리강</string>
+    <string name="run_map_riverside_road">강변로</string>
+    <string name="run_map_park">나루공원</string>
+    <string name="run_map_town_north">물빛동</string>
+    <string name="run_map_town_south">나루동</string>
+    <string name="run_map_street_north">물빛로</string>
+    <string name="run_map_bridge_west">새벽교</string>
+    <string name="run_map_bridge_east">누리교</string>
+    <!-- 펼친 지도의 1km 구간 페이스 말풍선 -->
+    <string name="run_map_kilometer">%1$d km</string>
+
+    <!-- 디오라마 그림 부품 접근성 문구 -->
+    <string name="stage_node_done">스테이지 %1$d, 통과함</string>
+    <string name="stage_node_current">스테이지 %1$d, 현재 스테이지</string>
+    <string name="stage_node_next">스테이지 %1$d, 기록 도전</string>
+    <string name="stage_node_locked">스테이지 %1$d, 잠김</string>
+    <string name="zone_emblem">%1$s 지형</string>
+    <string name="first_run_zone_label">%1$s · 스테이지 %2$d~%3$d</string>
+    <string name="first_run_start_here">여기서 출발해요</string>
+    <string name="journey_strip">지나온 여정, 지금은 %1$s 지형</string>
+    <string name="settings_object_clock_on">울리고 있는 주황색 자명종, 오전 7시를 가리켜요</string>
+    <string name="settings_object_clock_off">조용한 회색 자명종, 오전 7시를 가리켜요</string>
+    <string name="settings_object_clock_muted">회색 자명종 옆에 알림 꺼짐 표시가 있어요</string>
+    <string name="settings_object_stopwatch">목표 %1$s%2$s만큼 채워진 스톱워치</string>
+    <string name="settings_object_finish_flag">목표 거리 %1$s%2$s만큼 깃대가 차오른 결승 깃발</string>
+    <string name="settings_object_watch_off">화면이 꺼진 갤럭시 워치</string>
+    <string name="settings_object_watch_on">하트가 뜬 갤럭시 워치</string>
+    <string name="settings_object_shield">체크 표시가 있는 보라색 방패</string>
+    <string name="settings_object_perm">위치·동작·알림 권한 상태를 보여 주는 키캡 세 개</string>
+    <string name="settings_object_trash">뚜껑이 열린 휴지통</string>
+    <string name="settings_object_perm_location">위치</string>
+    <string name="settings_object_perm_motion">동작</string>
+    <string name="settings_object_perm_notification">알림</string>
+    <!-- 경로 지도(009 RouteCanvas). 경로 점이 하나도 없을 때 -->
+    <string name="route_empty">경로 없음</string>
+    <string name="route_pace_slow">느림</string>
+    <string name="route_pace_in_range">목표 범위</string>
+    <string name="route_pace_fast">빠름</string>
+    <!-- 카드 제목 옆 설명 버튼·설명 창(009 결과 화면, 2026-11-16) -->
+    <string name="info_open">%s 설명 보기</string>
+    <string name="info_close">닫기</string>
+    <string name="chart_empty">표시할 기록이 없어요</string>
+    <string name="chart_marker_circle">원</string>
+    <string name="chart_marker_square">사각형</string>
+    <string name="chart_marker_diamond">마름모</string>
+    <string name="chart_cursor_hint">그래프를 누르거나 끌면 그 시각의 값이 보여요</string>
+    <string name="chart_cursor_no_value">값 없음</string>
+    <!-- 상단 바(LearnRunTopBar) 뒤로 버튼 -->
+    <string name="top_bar_back">뒤로</string>
+    <!-- 여정 목표 직접 입력 칸 단위(JourneyGoalPicker) -->
+    <string name="journey_goal_unit_minutes">분</string>
+    <string name="journey_goal_unit_kilometers">km</string>
+    <!-- 여정 목표 +/− 조절기(JourneyGoalPicker, 004 FR-010 2026-11-10) -->
+    <string name="journey_goal_step_easier">한 칸 쉽게</string>
+    <string name="journey_goal_step_harder">한 칸 어렵게</string>
+    <string name="journey_goal_step_easy_end">쉬움 %1$s</string>
+    <string name="journey_goal_step_hard_end">어려움 %1$s</string>
+    <string name="journey_goal_step_tag_my_goal">내 목표</string>
+    <string name="heart_rate_sparse">심박이 드문드문 들어왔어요</string>
+    <string name="chart_interruption_summary">%1$s–%2$s · %3$s · %4$d초</string>
+    <string name="chart_interruption_paused">일시정지</string>
+    <string name="chart_interruption_missing">측정 끊김</string>
+    <string name="chart_interruption_pause_hint">일시정지 · 측정값 없음. 멈춘 구간은 선으로 연결하지 않아요.</string>
+    <string name="chart_interruption_missing_hint">측정 끊김 · 측정값 없음. 점선은 측정값 없이 앞뒤를 연결한 표시예요.</string>
+    <string name="chart_interruption_select_hint">구간을 누르면 측정 상태를 확인할 수 있어요.</string>
+    <string name="chart_time_window_accessibility">표시 구간, 끄면 5분 켜면 10분</string>
+    <string name="chart_five_minutes">5분</string>
+    <string name="chart_ten_minutes">10분</string>
+    <string name="chart_missing_dash">—</string>
+    <string name="chart_selected_time">선택 %1$s</string>
+    <string name="chart_close_selection">선택 안내 닫기</string>
+    <string name="chart_leading_gap_hint">첫 측정값이 나오기 전이에요</string>
+    <string name="chart_trailing_gap_hint">마지막 측정값 이후 기록이 없는 구간이에요.</string>
+    <string name="chart_pan_backward">이전 시간 구간</string>
+    <string name="chart_pan_forward">다음 시간 구간</string>
+    <string name="chart_notice_title">%1$s · %2$d초</string>
+    <string name="chart_notice_detail">%1$s–%2$s · %3$s</string>
+    <string name="chart_gap_connection_hint">점선은 측정값 없이 이은 선이에요</string>
+    <string name="chart_pause_connection_hint">멈춘 구간은 선을 잇지 않아요</string>
+    <string name="chart_notice_time">%1$s – %2$s · %3$d초</string>
+    <string name="chart_unconnected_gap_hint">측정값이 없어 선을 잇지 않은 구간이에요</string>
+    <string name="pace_flow_line">%d분 평균</string>
+    <string name="pace_flow_target">목표 범위</string>
+    <string name="pace_flow_keep_limit">유지 기준 %s /km</string>
+    <string name="pace_flow_collapse_limit">후반 페이스 기준 %s /km</string>
+    <string name="pace_flow_minute">%d분</string>
+    <string name="pace_flow_description">이동 시간에 따른 %d분 평균 페이스와 목표 페이스 범위</string>
+    <string name="pace_flow_description_no_target">이동 시간에 따른 %d분 평균 페이스</string>
+    <string name="run_time_total">총 소요 시간</string>
+    <string name="run_time_moving">이동 시간</string>
+    <string name="run_time_moving_explanation">이동 시간은 멈춤·일시정지를 제외하고, 총 소요 시간은 포함해요</string>
+    <string name="run_time_total_value">총 소요 시간 %1$s · 멈춤·일시정지 포함</string>
+    <string name="run_time_rest_value">멈춤·일시정지 %1$s</string>
+    <string name="run_goal_achieved">달성</string>
+    <string name="run_goal_not_achieved">미달</string>
+    <string name="run_goal_unknown">정보 없음</string>
+    <string name="run_goal_time_value">목표 시간 %1$s · %2$s</string>
+    <string name="run_goal_distance_value">목표 거리 %1$s · %2$s</string>
+    <string name="run_goal_time_actual">목표에 인정된 시간 %1$s</string>
+    <string name="run_goal_distance_actual">목표에 인정된 거리 %1$s</string>
+    <string name="run_end_goal">목표를 달성해 러닝을 마쳤어요</string>
+    <string name="run_end_user">직접 러닝을 마쳤어요</string>
+    <string name="run_end_stop">멈춤이 길어져 러닝을 마쳤어요</string>
+    <string name="run_end_pause">일시정지가 길어져 러닝을 마쳤어요</string>
+    <string name="run_end_app_exit">앱이 종료되어 러닝을 마쳤어요</string>
+    <string name="run_end_location">위치를 기록할 수 없어 러닝을 마쳤어요</string>
+    <string name="run_end_safety">안전 상한에 도달해 러닝을 마쳤어요</string>
+    <string name="run_end_start_failed">러닝을 시작하지 못했어요</string>
+
+    <!-- 휠 피커(LearnRunWheelPicker) 접근성 동작 -->
+    <string name="wheel_increase">다음 값</string>
+    <string name="wheel_decrease">이전 값</string>
+    <!-- 숫자 휠(LearnRunNumberWheel). %1$s는 칸 이름(키·몸무게) -->
+    <string name="number_wheel_integer">%1$s 정수 부분</string>
+    <string name="number_wheel_fraction">%1$s 소수 부분</string>
+    <string name="number_wheel_confirm">확인</string>
+    <string name="number_wheel_clear">지우기</string>
+    <!-- 시간 휠·알림 시간 시트(LearnRunTimeInputPanel) -->
+    <string name="time_am">오전</string>
+    <string name="time_pm">오후</string>
+    <string name="time_meridiem_label">오전 오후</string>
+    <string name="time_hour_label">시</string>
+    <string name="time_minute_label">분</string>
+    <string name="time_tab_wheel">고르기</string>
+    <string name="time_tab_typing">직접 입력</string>
+    <!-- 날짜 휠(LearnRunDateWheel) -->
+    <string name="date_year_item">%1$d년</string>
+    <string name="date_month_item">%1$d월</string>
+    <string name="date_day_item">%1$d일</string>
+    <string name="date_year_label">연도</string>
+    <string name="date_month_label">월</string>
+    <string name="date_day_label">일</string>
+</resources>

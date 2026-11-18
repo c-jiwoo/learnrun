@@ -1,0 +1,13 @@
+{
+  "version": "1.1.0",
+  "amounts": {
+    "MAINTENANCE_COMPLETE": 10,
+    "CHALLENGE_COMPLETE": 10,
+    "CHALLENGE_PASS_BONUS": 10,
+    "ASSESSMENT_COMPLETE": 10
+  },
+  "assessmentExcludedEndReasons": [
+    "APP_EXIT",
+    "PERMISSION_REVOKED"
+  ]
+}

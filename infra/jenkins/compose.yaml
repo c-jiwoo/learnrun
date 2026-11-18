@@ -1,0 +1,41 @@
+# EC2의 저장소 clone(/home/ubuntu/workspace/S15P31E104)에서 infra/jenkins로 가서 docker compose up -d --build로 띄운다.
+# jenkins.env는 jenkins.env.example을 복사해 서버에서만 채운다.
+# host network를 쓴다. Testcontainers가 띄운 PostgreSQL과 배포한 서버(127.0.0.1:8080)에 localhost로 붙기 위해서다.
+# Jenkins는 Tailscale IP(100.117.255.125):8081에서만 듣는다. ufw가 꺼져도 공개 인터페이스로는 열리지 않는다.
+# 공개 쪽은 nginx가 GitLab webhook 경로(/jenkins/project/)만 이 주소로 넘긴다.
+services:
+  jenkins:
+    build: .
+    image: learnrun-jenkins
+    container_name: jenkins
+    restart: unless-stopped
+    network_mode: host
+    # 호스트 docker 그룹 GID(getent group docker). 다르면 DOCKER_GID=... docker compose up으로 넘긴다.
+    group_add:
+      - "${DOCKER_GID:-988}"
+    env_file: jenkins.env
+    # 빌드(Android Gradle 최대 4g, Kotlin 데몬, 서버 Gradle, web next build)가 서버 메모리를 다 쓰면 커널 OOM이 API 서버·DB까지
+    # 멈춘다(2026-10-28 13:09·13:58 KST). Jenkins 안에서만 터지게 9g로 묶는다. 서버 15.4GB 중 API 서버·DB·관측·어드민 웹·OS 몫
+    # 약 3.5GB와 여유 약 3GB를 남긴 값이다. swap도 같은 값이라 넘으면 바로 컨테이너 안 프로세스가 OOM으로 끝난다.
+    mem_limit: 9g
+    memswap_limit: 9g
+    environment:
+      JAVA_OPTS: "-Djenkins.install.runSetupWizard=false -Xmx2g"
+      JENKINS_OPTS: "--httpListenAddress=100.117.255.125 --httpPort=8081 --prefix=/jenkins"
+      CASC_JENKINS_CONFIG: /var/jenkins_home/casc/casc.yaml
+      # host network라 Testcontainers 컨테이너는 localhost로 붙는다.
+      TESTCONTAINERS_HOST_OVERRIDE: localhost
+    volumes:
+      - jenkins-home:/var/jenkins_home
+      # 파일 하나가 아니라 폴더를 붙인다. git pull은 파일을 새로 써서 바꾸므로 파일 mount는 옛 내용을 계속 본다.
+      # 바꾼 뒤에는 Jenkins 재시작 없이 /jenkins/configuration-as-code/reload로 반영한다(infra/README.md).
+      - ./casc:/var/jenkins_home/casc:ro
+      - /var/run/docker.sock:/var/run/docker.sock
+      # 개발 서버 env. Jenkinsfile 배포 단계가 LEARNRUN_ENV_FILE로 읽는다.
+      - ../dev-server:/srv/learnrun-env:ro
+      # dev 빌드 APK를 올리는 곳. 호스트 nginx가 https://learn-run.run/download/로 공개한다(Jenkinsfile publishApk).
+      # 처음 한 번 sudo install -d -o 1000 -g 1000 -m 755 /srv/learnrun/apk 로 만든다.
+      - /srv/learnrun/apk:/srv/learnrun-apk
+
+volumes:
+  jenkins-home:

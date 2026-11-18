@@ -1,0 +1,145 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- 화면을 붙이기 전 자리 표시 -->
+    <string name="assessment_placeholder_message">곧 이 자리에 측정 화면이 들어와요.</string>
+    <string name="assessment_result_title">측정 결과</string>
+    <string name="assessment_recommend_title">첫 여정 시작하기</string>
+    <string name="assessment_reassess_title">실력 측정</string>
+    <!-- 005 측정 모드 시작 화면 상단 안내 카드(FR-001·002, US1 AS1) -->
+    <string name="assessment_guide_title_first">측정은 이럴 때 끝나요</string>
+    <string name="assessment_guide_title_reassess">측정은 이럴 때 끝나요</string>
+    <string name="assessment_guide_end_user">\"더 이상 못 뛰겠어요\"를 누르면</string>
+    <string name="assessment_guide_end_stop">%1$s 이상 멈추면</string>
+    <string name="assessment_guide_end_goal_duration">목표 %1$s 채우면</string>
+    <string name="assessment_guide_end_goal_distance">목표 %1$s 달리면</string>
+    <string name="assessment_guide_end_safety">시작하고 %1$s이 지나면</string>
+    <string name="assessment_guide_first">실력 측정을 해야 스테이지가 만들어져요</string>
+
+    <!-- 006 추적 화면 측정 HUD(FR-004·005) -->
+    <string name="assessment_hud_moving">이동 시간</string>
+    <string name="assessment_hud_stopped">멈췄어요 · %1$d초 뒤 측정이 끝나요</string>
+    <string name="assessment_hud_distance">거리</string>
+    <string name="assessment_hud_pace">현재 페이스</string>
+    <string name="assessment_hud_remaining_goal">목표까지 %1$s 남았어요</string>
+    <string name="assessment_hud_remaining_safety">안전 상한까지 %1$s 남았어요</string>
+    <string name="assessment_hud_remaining_minimum">목표에 닿았어요. %1$d분까지 %2$s 더 달려요</string>
+    <string name="assessment_hud_stop">더 이상 못 뛰겠어요</string>
+    <!-- 이동 10분 전에 "더 이상 못 뛰겠어요"를 눌렀을 때 확인(S15P31E104-575). %1$s: 남은 이동 시간 -->
+    <string name="assessment_hud_stop_confirm_title">지금 끝내면 무효예요</string>
+    <string name="assessment_hud_stop_confirm_body">%1$s만 더 달리면 측정이 인정돼요</string>
+    <!-- %1$d: 최소 거리(m). 이동 10분은 채웠지만 거리가 모자랄 때 -->
+    <string name="assessment_hud_stop_confirm_distance">%1$dm는 달려야 측정이 인정돼요</string>
+    <string name="assessment_hud_stop_confirm_continue">계속 달리기</string>
+    <string name="assessment_hud_stop_confirm_end">길게 눌러 종료</string>
+
+    <!-- 004 스테이지 홈 잠금(FR-016) -->
+    <string name="assessment_locked_message">실력 측정을 마치면 스테이지가 열려요</string>
+    <string name="assessment_locked_start">측정 시작</string>
+    <string name="assessment_locked_pending">측정은 끝났어요. 첫 여정을 정하면 스테이지가 열려요</string>
+    <string name="assessment_locked_continue">이어서 첫 여정 시작하기</string>
+    <string name="assessment_locked_restart">다시 재기</string>
+
+    <!-- 시간·거리 표시 -->
+    <string name="assessment_minutes">%1$d분</string>
+    <string name="assessment_seconds">%1$d초</string>
+    <string name="assessment_minutes_seconds">%1$d분 %2$d초</string>
+    <!-- 측정 결과·체감 강도(US2 AS1, FR-011) -->
+    <string name="assessment_result_sustained">버틴 시간</string>
+    <string name="assessment_result_distance">거리</string>
+    <string name="assessment_result_pace">편한 페이스</string>
+    <string name="assessment_result_exertion_title">얼마나 힘들었나요?</string>
+    <string name="assessment_exertion_1">거뜬해요</string>
+    <string name="assessment_exertion_2">괜찮아요</string>
+    <string name="assessment_exertion_3">적당해요</string>
+    <string name="assessment_exertion_4">힘들어요</string>
+    <string name="assessment_exertion_5">한계예요</string>
+    <string name="assessment_result_next">시작 스테이지 보기</string>
+    <string name="assessment_result_save_failed">저장하지 못했어요</string>
+    <string name="assessment_result_rules_unavailable">스테이지 규칙이 준비되면 첫 여정을 시작할 수 있어요.</string>
+    <string name="assessment_result_journey_unavailable">지금 측정값과 목표로는 여정을 정할 수 없어요. 다시 재 주세요.</string>
+    <string name="assessment_result_goal_unavailable">이 측정은 스테이지 추천에 쓸 수 없어요. 러닝 목표를 바꾼 뒤 다시 측정해 주세요.</string>
+    <string name="assessment_result_missing">측정 기록을 찾을 수 없어요</string>
+    <!-- 무효 측정(FR-017) -->
+    <string name="assessment_invalid_retry">다시 재기</string>
+    <string name="assessment_invalid_retry_save">저장 다시 시도</string>
+    <string name="assessment_invalid_reason_permission">위치 권한이 꺼져 측정이 멈췄어요</string>
+    <string name="assessment_invalid_reason_poor_gps">위치 신호가 약해\n기록이 튀었어요</string>
+    <string name="assessment_invalid_reason_short_time">달린 시간이 10분이 안 돼요</string>
+    <string name="assessment_invalid_reason_short_distance">달린 거리가 300m가 안 돼요</string>
+    <string name="assessment_invalid_reason_unknown">측정값이 모자라요</string>
+    <string name="assessment_invalid_tip_open_sky">하늘이 트인 공원이나 강변에서 달려요</string>
+    <string name="assessment_invalid_tip_open_sky_emphasis">하늘이 트인 곳으로 옮겨요. 높은 건물이나 나무 사이는 신호가 약해요</string>
+    <string name="assessment_invalid_tip_walking">힘들면 걸어도 되니 10분 동안 서지 마세요</string>
+    <string name="assessment_invalid_tip_run_longer">10분 이상 달려요</string>
+    <string name="assessment_invalid_tip_run_farther">300m 이상 달려요</string>
+    <!-- 사다리 제안(US2 AS2~AS5, FR-012~014) -->
+    <string name="assessment_recommend_first_goal">추천 시작 스테이지</string>
+    <string name="assessment_recommend_pace">목표 페이스 %1$s ~ %2$s</string>
+    <string name="assessment_recommend_pace_label">편한 페이스 범위</string>
+    <string name="assessment_recommend_pace_range">%1$s ~ %2$s</string>
+    <string name="assessment_recommend_default">여정 시작</string>
+    <string name="assessment_recommend_unavailable">이 제안은 더 이상 고를 수 없어요.</string>
+    <string name="assessment_recommend_failed">여정을 시작하지 못했어요</string>
+    <!-- 재측정 제안(US3 AS4~AS7, FR-019) -->
+    <string name="assessment_recommend_reassess_title">새 여정으로 다시 시작할까요?</string>
+    <string name="assessment_recommend_keep">지금 여정 계속</string>
+    <string name="assessment_recommend_reassess_note">새 여정은 스테이지 1부터 시작해요. 지금까지의 기록은 그대로 남아요</string>
+    <string name="assessment_level_title">지금은 스테이지 %1$d 수준이에요</string>
+    <string name="assessment_level_body">현재 스테이지는 그대로예요</string>
+    <string name="assessment_level_confirm">확인</string>
+    <string name="assessment_recommend_reassess_default">새 여정 시작</string>
+
+    <!-- 예약 취소 뒤 재선택 안내(US3 AS8, FR-020) -->
+
+    <!-- 측정 결과·추천 Figma 화면(214~217). 테스트용 흐름이라 spec 문구와 다를 수 있다 -->
+    <string name="assessment_xp">+%1$d XP</string>
+    <string name="assessment_result_headline_first">실력 측정을 마쳤어요</string>
+    <string name="assessment_result_headline_reassess">실력 측정을 마쳤어요</string>
+    <string name="assessment_required">필수</string>
+    <string name="assessment_unit_km">km</string>
+    <string name="assessment_back">이전 단계로</string>
+    <string name="assessment_close">닫기</string>
+    <string name="assessment_recommend_eyebrow">실력 측정 결과</string>
+    <string name="assessment_recommend_reassess_eyebrow">실력 측정 결과</string>
+    <!-- 지형 이름, 단계 -->
+    <string name="assessment_recommend_start_title">%1$s 스테이지 %2$d에서\n출발해요</string>
+    <string name="assessment_recommend_next_zone">다음 지형 · %1$s</string>
+    <!-- 단계, 목표 한 줄 -->
+    <string name="assessment_stage_goal">스테이지 %1$d · %2$s</string>
+    <string name="assessment_goal_duration_line">%1$s 이어 달리기</string>
+    <string name="assessment_goal_distance_line">%1$s 달리기</string>
+    <string name="assessment_journey_goal_extend">%1$s 동안 %2$s</string>
+    <string name="assessment_journey_goal_reduce">%1$s %2$s</string>
+    <string name="assessment_journey_goal_hold">쉬지 않고 %1$s</string>
+    <string name="assessment_recommend_intermediate_title">이번 여정의 중간 목표</string>
+    <!-- %1$s 최종 목표 값, %2$s 은/는 -->
+    <string name="assessment_recommend_intermediate_body">최종 목표 %1$s%2$s 이번 여정에서 닿기 어려워요</string>
+    <string name="assessment_recommend_goal_title">내 목표</string>
+    <!-- %1$s 넣은 목표 값(25분, 8km), %2$s 은/는 -->
+    <string name="assessment_recommend_goal_unreachable">넣은 목표 %1$s%2$s 이번 여정에서 닿기 어려워요</string>
+    <!-- 넣은 목표가 스테이지 1보다 쉬워 바꿨을 때(S15P31E104-614) -->
+    <string name="assessment_recommend_goal_easier">넣은 목표가 스테이지 1보다 쉬워서 바꿨어요</string>
+    <string name="assessment_recommend_goal_input_label">직접 넣기</string>
+    <string name="assessment_recommend_goal_range_minutes">%1$s~%2$s분 사이로 넣어 주세요</string>
+    <string name="assessment_recommend_goal_range_km">%1$s~%2$skm 사이로 넣어 주세요</string>
+    <string name="assessment_recommend_goal_error_range">이번 여정에서 닿을 수 있는 범위 밖이에요</string>
+    <string name="assessment_recommend_goal_error_number">숫자로 넣어 주세요</string>
+    <!-- 늘리기·줄이기 여정 목표 +/− 조절기(T192, 004 FR-010 2026-11-10) -->
+    <string name="assessment_recommend_goal_pick_title">이번 여정 목표를 골라요</string>
+    <string name="assessment_recommend_goal_confirm_title">내 목표를 확인해요</string>
+    <string name="assessment_recommend_goal_reachable_body">이번 여정 안에 닿을 수 있어요. %1$s까지 높일 수 있어요</string>
+    <string name="assessment_recommend_goal_reachable_max">이번 여정 안에 닿을 수 있어요</string>
+    <string name="assessment_recommend_goal_empty_body">고른 값이 내 목표가 돼요</string>
+    <string name="assessment_recommend_goal_step_duration">%1$s 동안</string>
+    <string name="assessment_recommend_goal_step_distance">%1$s를</string>
+    <!-- 조금 쉽게 시작 확인(216). 조사는 목표 값 끝소리에 맞춘 으로/로 -->
+    <!-- 무효 측정 설명과 다시 잴 때 팁(217) -->
+    <string name="assessment_invalid_jumps">위치가 튄 곳 %1$d번</string>
+    <string name="assessment_invalid_map_jumps">지도 위 측정 기록. 위치가 %1$d번 튀었어요</string>
+    <string name="assessment_invalid_tips_title">다시 잴 때는 이렇게 해 보세요</string>
+    <string name="assessment_invalid_tip_gps_fix">\'위치 잡힘\'이 뜬 뒤 출발해요</string>
+    <string name="assessment_invalid_tip_phone_close">휴대폰은 가방보다 몸에 가까이 두세요</string>
+    <string name="assessment_invalid_tip_walk_dont_stop">걸어도 괜찮아요</string>
+    <string name="assessment_invalid_tip_slow_pace">편한 속도로 달려요</string>
+    <string name="assessment_invalid_tip_permission_always">위치 권한은 \'항상 허용\'으로 두세요</string>
+</resources>

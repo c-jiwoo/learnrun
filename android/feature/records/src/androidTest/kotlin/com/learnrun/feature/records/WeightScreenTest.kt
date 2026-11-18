@@ -1,0 +1,185 @@
+package com.learnrun.feature.records
+
+import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.assert
+import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertTextContains
+import androidx.compose.ui.test.hasContentDescription
+import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
+import androidx.lifecycle.ViewModelStore
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import com.learnrun.core.designsystem.chart.ChartSemantics
+import com.learnrun.core.designsystem.component.LearnRunNumberWheelTestTags
+import com.learnrun.core.designsystem.theme.LearnRunTheme
+import com.learnrun.core.domain.common.Clock
+import com.learnrun.core.domain.common.DomainResult
+import com.learnrun.core.domain.model.Id
+import com.learnrun.core.domain.model.run.SyncState
+import com.learnrun.core.domain.records.DailyWeight
+import com.learnrun.core.domain.records.HcImportResult
+import com.learnrun.core.domain.records.HealthConnectWeight
+import com.learnrun.core.domain.records.LocalDateRange
+import com.learnrun.core.domain.records.ManualWeightInput
+import com.learnrun.core.domain.records.RecordsReadRepository
+import com.learnrun.core.domain.records.WeeklySummary
+import com.learnrun.core.domain.records.WeeklyWeightComparison
+import com.learnrun.core.domain.records.WeightComparisonState
+import com.learnrun.core.domain.records.WeightEntryPoint
+import com.learnrun.core.domain.records.WeightRecord
+import com.learnrun.core.domain.records.WeightRecordRepository
+import com.learnrun.core.domain.records.WeightRecordSource
+import com.learnrun.core.domain.records.WeightTrend
+import com.learnrun.feature.records.weight.WeightRoute
+import com.learnrun.feature.records.weight.WeightViewModel
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.flowOf
+import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import java.lang.reflect.Proxy
+import java.time.Instant
+import java.time.LocalDate
+import java.time.ZoneId
+import java.util.UUID
+
+@RunWith(AndroidJUnit4::class)
+class WeightScreenTest {
+    @get:Rule val compose = createComposeRule()
+    private val store = ViewModelStore()
+    private val day = LocalDate.of(2026, 10, 23)
+    private val id = Id(UUID.randomUUID())
+    private var writes = 0
+    private val clock =
+        object : Clock {
+            override fun now(): Instant = Instant.parse("2026-10-23T12:00:00Z")
+
+            override fun zoneId(): ZoneId = ZoneId.of("Asia/Seoul")
+        }
+    private val comparison = WeeklyWeightComparison(70.5, 72.0, WeightComparisonState.OK)
+    private val trend =
+        MutableStateFlow(
+            WeightTrend(
+                listOf(
+                    DailyWeight(day.minusDays(1), 71.0, WeightRecordSource.HEALTH_CONNECT, id),
+                    DailyWeight(day, 70.5, WeightRecordSource.MANUAL, id),
+                ),
+                comparison,
+                false,
+            ),
+        )
+    private val summary =
+        WeeklySummary(
+            LocalDateRange(day.minusDays(6), day),
+            3,
+            null,
+            null,
+            null,
+            null,
+            0,
+            emptyList(),
+            day.minusDays(4),
+            emptyList(),
+            null,
+            null,
+            830.0,
+            1,
+            true,
+        )
+    private val records =
+        Proxy.newProxyInstance(RecordsReadRepository::class.java.classLoader, arrayOf(RecordsReadRepository::class.java)) { _, method, _ ->
+            when (method.name.substringBefore('-')) {
+                "observeWeeklySummary" -> flowOf(summary)
+                "observeWeightTrend" -> trend
+                else -> error(method.name)
+            }
+        } as RecordsReadRepository
+    private val writer =
+        object : WeightRecordRepository {
+            override fun observeAll() = flowOf(emptyList<WeightRecord>())
+
+            override fun observeDaily(range: LocalDateRange) = flowOf(emptyList<DailyWeight>())
+
+            override fun observeLatest() = flowOf<WeightRecord?>(null)
+
+            override suspend fun upsertFromHealthConnect(items: List<HealthConnectWeight>) = DomainResult.Success(HcImportResult(0, 0, 0))
+
+            override suspend fun addManual(
+                input: ManualWeightInput,
+                entryPoint: WeightEntryPoint,
+            ): DomainResult<WeightRecord> {
+                assertEquals(WeightEntryPoint.RECORDS, entryPoint)
+                assertEquals(70.2, input.weightKg, 0.0)
+                writes++
+                return DomainResult.Success(
+                    WeightRecord(
+                        id,
+                        id,
+                        input.measuredAt,
+                        input.zoneId,
+                        day,
+                        input.weightKg,
+                        WeightRecordSource.MANUAL,
+                        entryPoint,
+                        null,
+                        clock.now(),
+                        null,
+                        null,
+                        null,
+                        SyncState.PENDING,
+                    ),
+                )
+            }
+        }
+
+    @After fun cleanup() {
+        compose.runOnIdle { store.clear() }
+    }
+
+    private fun open() {
+        val model = WeightViewModel(records, writer, clock)
+        store.put("weight", model)
+        compose.setContent { LearnRunTheme { WeightRoute(model, {}) } }
+    }
+
+    @Test fun weightToggleMixedTrend() {
+        open()
+        compose.onNodeWithText("830 kcal · 추정").assertIsDisplayed()
+        compose.onNodeWithText("칼로리가 없는 기록 1개는 빼고 셌어요").assertIsDisplayed()
+        compose.onNodeWithText("기본 체중 65kg으로 추정한 기록이 포함돼요").assertIsDisplayed()
+        compose.onNodeWithTag("weight_chart").assertDoesNotExist()
+        compose.onNodeWithTag("weight_toggle").performClick()
+        compose.onNodeWithText("원: 직접 입력 · 사각형: Health Connect").performScrollTo().assertIsDisplayed()
+        compose.onNodeWithTag("weight_chart").performScrollTo().assertIsDisplayed()
+        compose
+            .onNodeWithTag("weight_chart")
+            .assert(SemanticsMatcher.expectValue(ChartSemantics.PointCount, 2))
+            .assert(SemanticsMatcher.expectValue(ChartSemantics.SegmentCount, 1))
+            .assert(hasContentDescription("2026-10-22 Health Connect", substring = true))
+            .assert(hasContentDescription("2026-10-23 직접 입력", substring = true))
+    }
+
+    @Test fun weightEmptyInsufficientAndActualInputValidationThenSave() {
+        trend.value = WeightTrend(emptyList(), WeeklyWeightComparison(null, null, WeightComparisonState.INSUFFICIENT), true)
+        open()
+        compose.onNodeWithTag("weight_toggle").performClick()
+        compose.onNodeWithText("체중을 입력하거나 설정에서 Health Connect를 연결해 주세요").performScrollTo().assertIsDisplayed()
+        compose.onNodeWithText("비교할 기록이 부족해요").assertDoesNotExist()
+        compose.onNodeWithText("체중 입력").performScrollTo().performClick()
+        // 체중을 고르지 않고 저장하면 막는다. 체중은 휠로만 고른다(019 FR-004).
+        compose.onNodeWithText("저장").performClick()
+        compose.onNodeWithText("체중을 골라 주세요").assertIsDisplayed()
+        compose.runOnIdle { assertEquals(0, writes) }
+        compose.onNodeWithTag("weight_kg").performClick()
+        compose.onNodeWithTag(LearnRunNumberWheelTestTags.CONFIRM).performClick()
+        compose.onNodeWithTag("weight_kg").assertTextContains("65.0")
+        compose.onNodeWithText("저장").performClick()
+        compose.runOnIdle { assertEquals(1, writes) }
+        compose.onNodeWithTag("weight_kg").assertDoesNotExist()
+    }
+}

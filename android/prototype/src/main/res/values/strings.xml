@@ -1,0 +1,82 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- 갤러리 -->
+    <string name="prototype_gallery_title">화면 프로토타입</string>
+    <string name="prototype_gallery_eyebrow">debug 전용 · spec과 연결 안 됨</string>
+    <string name="prototype_gallery_close">닫기</string>
+    <string name="prototype_gallery_back">목록으로</string>
+    <string name="prototype_gallery_figma">Figma %1$s</string>
+    <string name="prototype_gallery_spec_005">005 출발 준비</string>
+
+    <!-- 005 시작 화면 -->
+    <string name="prerun_start_screen">시작 화면</string>
+    <string name="prerun_countdown_screen">카운트다운</string>
+    <string name="prerun_back">홈으로</string>
+    <string name="prerun_eyebrow">이번 주 %1$d번째 · %2$s</string>
+    <string name="prerun_title">%1$d단계 · %2$d분 이어 달리기</string>
+    <string name="prerun_trailing_pace">목표 페이스</string>
+    <string name="prerun_pace_range">%1$s~%2$s</string>
+    <string name="prerun_pace_range_spaced">%1$s ~ %2$s</string>
+
+    <string name="prerun_kind_maintenance">기록 유지</string>
+    <string name="prerun_kind_challenge">기록 도전</string>
+
+    <string name="prerun_section_today">오늘의 달리기</string>
+    <string name="prerun_stage_label">단계</string>
+    <string name="prerun_stage_hint">단계는 홈에서 골라요</string>
+    <string name="prerun_stage_value">%1$d단계</string>
+    <string name="prerun_pace_label">편한 페이스 범위</string>
+    <string name="prerun_pace_hint">%1$d분을 쉬지 않고 이어 달려요</string>
+
+
+    <string name="prerun_section_body">오늘 몸 상태</string>
+    <string name="prerun_answered">답했어요</string>
+    <string name="prerun_pain_question">아픈 데가 있나요?</string>
+    <string name="prerun_pain_no">없어요</string>
+    <string name="prerun_pain_yes">있어요</string>
+    <string name="prerun_fatigue">피로도</string>
+    <string name="prerun_fatigue_low">가뿐해요</string>
+    <string name="prerun_fatigue_high">많이 지쳤어요</string>
+
+    <string name="prerun_section_method">달리기 방식</string>
+    <string name="prerun_mode_phone">휴대폰만</string>
+    <string name="prerun_mode_phone_watch">휴대폰+워치</string>
+    <string name="prerun_position">휴대폰 위치</string>
+    <string name="prerun_position_pocket">주머니</string>
+    <string name="prerun_position_armband">암밴드</string>
+    <string name="prerun_position_hand">손</string>
+    <string name="prerun_method_change">바꾸기</string>
+
+    <!-- 바람이 불어오는 방향. 북쪽부터 시계 방향 8방위. -->
+    <string-array name="prerun_wind_directions">
+        <item>북풍</item>
+        <item>북동풍</item>
+        <item>동풍</item>
+        <item>남동풍</item>
+        <item>남풍</item>
+        <item>남서풍</item>
+        <item>서풍</item>
+        <item>북서풍</item>
+    </string-array>
+    <string name="prerun_wind_loading">날씨를 불러오는 중이에요</string>
+    <string name="prerun_gps_accuracy">%1$s · 오차 약 %2$dm</string>
+    <string name="prerun_gps_ready_tag">GPS %1$s · 오차 %2$dm</string>
+    <string name="prerun_gps_unavailable">위치를 쓸 수 없어요</string>
+    <string name="prerun_map_description">지도. 강변 산책로 출발 지점이에요</string>
+    <string name="prerun_map_tag_me">내 위치</string>
+    <string name="prerun_map_tag_start">출발</string>
+
+    <string name="prerun_start">러닝 시작</string>
+    <string name="prerun_status_wait_gps">GPS가 잡히면 시작할 수 있어요</string>
+    <string name="prerun_status_ready">준비됐어요</string>
+    <string name="prerun_status_checkin">몸 상태를 먼저 알려 주세요</string>
+    <string name="prerun_status_position">휴대폰 위치를 골라 주세요</string>
+
+    <!-- 005 카운트다운 -->
+    <string name="prerun_countdown_tag">%1$s · %2$d단계 %3$s</string>
+    <string name="prerun_countdown_title">%1$d분 이어 달리기</string>
+    <string name="prerun_countdown_pace">편한 페이스 %1$s</string>
+    <string name="prerun_countdown_voice">페이스가 범위를 벗어나면 음성으로 알려 드려요</string>
+    <string name="prerun_countdown_cancel">시작 취소</string>
+    <string name="prerun_countdown_a11y">%1$d초 뒤 출발해요</string>
+</resources>

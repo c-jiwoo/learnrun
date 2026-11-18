@@ -1,0 +1,585 @@
+package com.learnrun.feature.stage.selection
+
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.assert
+import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsEnabled
+import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.assertIsOff
+import androidx.compose.ui.test.assertIsOn
+import androidx.compose.ui.test.assertTextContains
+import androidx.compose.ui.test.hasClickAction
+import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import com.learnrun.core.designsystem.theme.LearnRunTheme
+import com.learnrun.core.domain.common.Clock
+import com.learnrun.core.domain.common.getOrNull
+import com.learnrun.core.domain.model.Axis
+import com.learnrun.core.domain.model.Goal
+import com.learnrun.core.domain.model.Id
+import com.learnrun.core.domain.model.PaceRange
+import com.learnrun.core.domain.stage.LadderCalculator
+import com.learnrun.core.domain.stage.model.ChallengeAvailability
+import com.learnrun.core.domain.stage.model.LadderBasis
+import com.learnrun.core.domain.stage.model.LadderSource
+import com.learnrun.core.domain.stage.model.ResolvedRunTarget
+import com.learnrun.core.domain.stage.model.RunSelection
+import com.learnrun.core.domain.stage.model.RunSlotKind
+import com.learnrun.core.domain.stage.model.StageReadiness
+import com.learnrun.core.domain.stage.model.StageSelection
+import com.learnrun.core.domain.stage.model.TodayRunPlan
+import com.learnrun.core.domain.stage.usecase.ResolveRunSelection
+import org.junit.Assert.assertEquals
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import java.time.Instant
+import java.time.LocalDate
+import java.time.ZoneId
+import java.util.UUID
+
+@RunWith(AndroidJUnit4::class)
+class RunSelectionPanelTest {
+    @get:Rule
+    val composeRule = createComposeRule()
+
+    @Test
+    fun defaultChallengeSwitchesToMaintenanceAndPointsBackToHome() {
+        val plan = readyPlan().copy(defaultKind = RunSlotKind.CHALLENGE, defaultSelection = RunSelection(RunSlotKind.CHALLENGE))
+        val selection = mutableStateOf(plan.defaultSelection!!)
+        composeRule.setContent { RunSelectionPanel(plan, selection.value, { selection.value = it }, onSetNextGoal = {}) }
+
+        composeRule.onNodeWithTag("stage_selection_stage").assertTextContains("도전 스테이지", substring = true)
+        composeRule.onNodeWithTag("stage_selection_to_maintenance").performClick()
+        // 지금 스테이지로 바꾸면 스테이지 줄이 없다(2026-11-16). 기록 도전으로 되돌리는 조작도 없다.
+        composeRule.onNodeWithTag("stage_selection_stage").assertDoesNotExist()
+        composeRule.onNodeWithTag("stage_selection_challenge").assertDoesNotExist()
+        composeRule.onNodeWithTag("stage_selection_to_maintenance").assertDoesNotExist()
+    }
+
+    @Test
+    fun lowerSelectionFromHomeIsReadOnlyAndShowsCurrentStageSeparatelyFromSelectedGoal() {
+        val selection = mutableStateOf(RunSelection(RunSlotKind.MAINTENANCE))
+        val changes = mutableListOf<RunSelection>()
+        val plan = lowerPlan()
+        composeRule.setContent { RunSelectionPanel(plan, selection.value, changes::add, onSetNextGoal = {}) }
+
+        // 시작 화면에는 스테이지를 바꾸는 조작이 없다. 홈에서 넘겨받은 스테이지만 보인다.
+        composeRule.onNodeWithTag("stage_selection_picker").assertDoesNotExist()
+        composeRule.onNodeWithTag("stage_selection_stage").assertDoesNotExist()
+        composeRule.onNodeWithTag("stage_selection_goal").assertTextContains("22분")
+
+        composeRule.runOnIdle { selection.value = RunSelection(RunSlotKind.MAINTENANCE, StageSelection.Lower(5)) }
+        composeRule.onNodeWithTag("stage_selection_stage").assertTextContains("스테이지 5 · 현재 6")
+        composeRule.onNodeWithTag("stage_selection_goal").assertTextContains("20분")
+        composeRule.onNodeWithTag("stage_selection_pace").assertTextContains("5'45\" ~ 6'15\" /km", substring = true)
+        // 20분을 5'45\"~6'15\"로 달리면 3.2~3.5km다.
+        composeRule.onNodeWithTag("stage_selection_expected").assertTextContains("약 3.2~3.5km")
+        composeRule.runOnIdle { assertEquals(emptyList<RunSelection>(), changes) }
+    }
+
+    @Test
+    fun incomingCurrentPlusOneChallengeIsReadOnlyAndSwitchesBackToCurrentMaintenance() {
+        val selection = mutableStateOf(RunSelection.challenge())
+        composeRule.setContent { RunSelectionPanel(lowerPlan(), selection.value, { selection.value = it }, onSetNextGoal = {}) }
+
+        composeRule.onNodeWithTag("stage_selection_stage").assertTextContains("도전 스테이지 7 · 현재 6")
+        composeRule.onNodeWithTag("stage_selection_goal").assertTextContains("24분")
+        composeRule.onNodeWithTag("stage_selection_picker").assertDoesNotExist()
+        // 종류 칸은 없다. 넘겨받은 도전은 기록 유지로 바꾸는 버튼만 둔다.
+        composeRule.onNode(hasText("인터벌") and hasClickAction()).assertDoesNotExist()
+        composeRule.runOnIdle { assertEquals(RunSelection.challenge(), selection.value) }
+        composeRule.onNodeWithTag("stage_selection_to_maintenance").performClick()
+        composeRule.runOnIdle { assertEquals(RunSelection(RunSlotKind.MAINTENANCE), selection.value) }
+        composeRule.onNodeWithTag("stage_selection_stage").assertDoesNotExist()
+    }
+
+    @Test
+    fun recordLowerSelectionUsesItsOwnGoalAndPace() {
+        show(RunSelection(RunSlotKind.MAINTENANCE, StageSelection.Lower(5)), lowerPlan(axis = Axis.RECORD))
+
+        composeRule.onNodeWithTag("stage_selection_stage").assertTextContains("스테이지 5 · 현재 6")
+        composeRule.onNodeWithTag("stage_selection_goal").assertTextContains("5km · 36분")
+        composeRule.onNodeWithTag("stage_selection_pace").assertTextContains("6'57\" ~ 7'27\" /km", substring = true)
+    }
+
+    @Test
+    fun firstStageShowsCurrentStageOnly() {
+        val plan = mutableStateOf(lowerPlan(current = 1))
+        composeRule.setContent { RunSelectionPanel(plan.value, RunSelection(RunSlotKind.MAINTENANCE), {}, onSetNextGoal = {}) }
+
+        composeRule.onNodeWithTag("stage_selection_stage").assertDoesNotExist()
+        composeRule.onNodeWithTag("stage_selection_challenge").assertDoesNotExist()
+
+        composeRule.runOnIdle { plan.value = lowerPlan(current = 31, firstStage = 31) }
+        composeRule.onNodeWithTag("stage_selection_stage").assertDoesNotExist()
+    }
+
+    @Test
+    fun numericMaximumKeepsLowerMaintenanceAvailable() {
+        val plan = lowerPlan(current = 2, firstDurationMs = 14_340_000L)
+        show(RunSelection(RunSlotKind.MAINTENANCE, StageSelection.Lower(1)), plan)
+
+        composeRule.onNodeWithTag("stage_selection_goal").assertTextContains("239분")
+        composeRule.onNodeWithTag("stage_selection_stage").assertTextContains("스테이지 1 · 현재 2")
+        composeRule.onNodeWithTag("stage_selection_challenge").assertDoesNotExist()
+        composeRule.onNodeWithTag("stage_selection_next_goal").assertIsDisplayed()
+    }
+
+    @Test
+    fun continuationLadderAllowsLowerFromHomeAtMaximum() {
+        val plan = lowerPlan(current = 60, firstStage = 31)
+        var nextGoals = 0
+        show(RunSelection(RunSlotKind.MAINTENANCE, StageSelection.Lower(31)), plan, onSetNextGoal = { nextGoals++ })
+
+        composeRule.onNodeWithTag("stage_selection_stage").assertTextContains("스테이지 31 · 현재 60")
+        composeRule.onNodeWithTag("stage_selection_goal").assertTextContains("12분")
+        composeRule.onNodeWithTag("stage_selection_challenge").assertDoesNotExist()
+        composeRule.onNodeWithTag("stage_selection_next_goal").performClick()
+        composeRule.runOnIdle { assertEquals(1, nextGoals) }
+    }
+
+    @Test
+    fun invalidLowerTargetIsNotOfferedAndDoesNotDisplayAGoalOrPace() {
+        val plan = lowerPlan()
+        val invalid = plan.lowerStageTargets.getValue(5).copy(ladderId = Id(UUID(0, 999)))
+        show(
+            RunSelection(RunSlotKind.MAINTENANCE, StageSelection.Lower(5)),
+            plan.copy(lowerStageTargets = plan.lowerStageTargets + (5 to invalid)),
+        )
+
+        composeRule.onNodeWithTag("stage_selection_invalid").assertIsDisplayed()
+        composeRule.onNodeWithTag("stage_selection_goal").assertDoesNotExist()
+        composeRule.onNodeWithTag("stage_selection_pace").assertDoesNotExist()
+        // 해석되지 않아도 홈에서 넘겨받은 스테이지 번호는 그대로 보인다.
+        composeRule.onNodeWithTag("stage_selection_stage").assertTextContains("스테이지 5", substring = true)
+    }
+
+    @Test
+    fun callbackDoesNotChangeSelectionUntilParentSuppliesIt() {
+        val selection = mutableStateOf(RunSelection(RunSlotKind.CHALLENGE))
+        val changes = mutableListOf<RunSelection>()
+        composeRule.setContent {
+            LearnRunTheme {
+                RunSelectionPanel(readyPlan(), selection.value, changes::add, onSetNextGoal = {})
+            }
+        }
+
+        composeRule.onNodeWithTag("stage_selection_stage").assertTextContains("도전 스테이지", substring = true)
+        composeRule.onNodeWithTag("stage_selection_stage").assertTextContains("도전 스테이지 6 · 현재 5")
+        composeRule.onNodeWithTag("stage_selection_goal").assertTextContains("22분")
+        composeRule.onNodeWithTag("stage_selection_to_maintenance").performClick()
+        composeRule.runOnIdle { assertEquals(listOf(RunSelection(RunSlotKind.MAINTENANCE)), changes) }
+        composeRule.onNodeWithTag("stage_selection_stage").assertTextContains("도전 스테이지", substring = true)
+        composeRule.onNodeWithTag("stage_selection_goal").assertTextContains("22분")
+
+        composeRule.runOnIdle { selection.value = changes.single() }
+        composeRule.onNodeWithTag("stage_selection_stage").assertDoesNotExist()
+        composeRule.onNodeWithTag("stage_selection_goal").assertTextContains("20분")
+        composeRule.onNodeWithTag("stage_selection_challenge").assertDoesNotExist()
+    }
+
+    @Test
+    fun higherStageChallengeFromHomeShowsItsTargetGoalAndPace() {
+        val changes = mutableListOf<RunSelection>()
+        show(RunSelection.challenge(8), readyPlan().copy(challengeTargets = mapOf(8 to higherTarget())), changes::add)
+
+        composeRule.onNodeWithTag("stage_selection_stage").assertTextContains("도전 스테이지", substring = true)
+        composeRule.onNodeWithTag("stage_selection_stage").assertTextContains("도전 스테이지 8 · 현재 5")
+        composeRule.onNodeWithTag("stage_selection_goal").assertTextContains("27분")
+        composeRule.onNodeWithTag("stage_selection_pace").assertTextContains("7'10\" ~ 7'40\" /km", substring = true)
+        composeRule.onNodeWithTag("stage_selection_picker").assertDoesNotExist()
+        composeRule
+            .onNodeWithTag("stage_selection_to_maintenance")
+            .assertTextContains("기록 유지로 바꾸기")
+            .performClick()
+        composeRule.runOnIdle { assertEquals(listOf(RunSelection(RunSlotKind.MAINTENANCE)), changes) }
+    }
+
+    @Test
+    fun firstMiddleLastAndExtraSlotsAllowChallengeEvenWhileJudgementIsPending() {
+        val plan = mutableStateOf(readyPlan())
+        val changes = mutableListOf<RunSelection>()
+        composeRule.setContent {
+            RunSelectionPanel(plan.value, RunSelection(RunSlotKind.CHALLENGE), changes::add, onSetNextGoal = {})
+        }
+        for (completed in listOf(0, 1, 2, 3, 6)) {
+            composeRule.runOnIdle {
+                val kind = if (completed == 2) RunSlotKind.CHALLENGE else RunSlotKind.MAINTENANCE
+                plan.value =
+                    readyPlan().copy(
+                        completedRuns = completed,
+                        nextSlotIndex = completed + 1,
+                        defaultKind = kind,
+                        defaultSelection = RunSelection(kind),
+                        judgementPendingRunIds = listOf(Id(UUID(0, 2))),
+                    )
+            }
+            composeRule.onNodeWithTag("stage_selection_stage").assertTextContains("도전 스테이지", substring = true)
+            composeRule.onNodeWithTag("stage_selection_goal").assertTextContains("22분")
+        }
+        // 넘겨받은 기록 도전은 보여 주기만 하므로 선택을 바꾸지 않는다.
+        composeRule.runOnIdle { assertEquals(emptyList<RunSelection>(), changes) }
+    }
+
+    @Test
+    fun pendingJudgementAllowsSwitchingBetweenMaintenanceAndChallenge() {
+        val plan = readyPlan(Axis.RECORD).copy(judgementPendingRunIds = listOf(Id(UUID(0, 2))))
+        val selection = mutableStateOf(RunSelection(RunSlotKind.CHALLENGE))
+        val changes = mutableListOf<RunSelection>()
+        composeRule.setContent {
+            LearnRunTheme {
+                RunSelectionPanel(
+                    plan,
+                    selection.value,
+                    onSelectionChange = {
+                        changes.add(it)
+                        selection.value = it
+                    },
+                    onSetNextGoal = {},
+                )
+            }
+        }
+        composeRule.onNodeWithTag("stage_selection_stage").assertTextContains("도전 스테이지", substring = true)
+        composeRule.onNodeWithTag("stage_selection_stage").assertTextContains("도전 스테이지 6", substring = true)
+        composeRule.onNodeWithTag("stage_selection_goal").assertTextContains("5km · 31분 20초")
+
+        composeRule
+            .onNodeWithTag("stage_selection_to_maintenance")
+            .assertIsEnabled()
+            .performClick()
+
+        composeRule.onNodeWithTag("stage_selection_stage").assertDoesNotExist()
+        composeRule.onNodeWithTag("stage_selection_goal").assertTextContains("5km · 32분")
+        composeRule.runOnIdle {
+            assertEquals(listOf(RunSelection(RunSlotKind.MAINTENANCE)), changes)
+            assertEquals(listOf(Id(UUID(0, 2))), plan.judgementPendingRunIds)
+        }
+    }
+
+    @Test
+    fun unsupportedLowerSelectionHasNoGoalAndOffersNoPicker() {
+        val changes = mutableListOf<RunSelection>()
+        show(RunSelection(RunSlotKind.MAINTENANCE, StageSelection.Lower(4)), onSelectionChange = changes::add)
+
+        composeRule.onNodeWithTag("stage_selection_goal").assertDoesNotExist()
+        composeRule.onNodeWithTag("stage_selection_invalid").assertIsDisplayed()
+        composeRule.onNodeWithTag("stage_selection_challenge").assertDoesNotExist()
+        composeRule.onNodeWithTag("stage_selection_picker").assertDoesNotExist()
+        composeRule.runOnIdle { assertEquals(emptyList<RunSelection>(), changes) }
+    }
+
+    @Test
+    fun distanceGoalShowsExpectedTimeRange() {
+        show(RunSelection(RunSlotKind.MAINTENANCE), readyPlan(Axis.DISTANCE))
+
+        composeRule.onNodeWithTag("stage_selection_goal").assertTextContains("3km")
+        // 3km를 5'45\"~6'15\"로 달리면 17~19분이다.
+        composeRule.onNodeWithTag("stage_selection_expected").assertTextContains("약 17~19분")
+    }
+
+    @Test
+    fun recordGoalHasNoExpectedLine() {
+        show(RunSelection(RunSlotKind.MAINTENANCE), readyPlan(Axis.RECORD))
+
+        composeRule.onNodeWithTag("stage_selection_goal").assertTextContains("5km · 32분")
+        composeRule.onNodeWithTag("stage_selection_expected").assertDoesNotExist()
+    }
+
+    @Test
+    fun challengeIncomingLowerIntentDisplaysResolvedNextStage() {
+        show(RunSelection(RunSlotKind.CHALLENGE, StageSelection.Lower(4)))
+
+        composeRule.onNodeWithTag("stage_selection_stage").assertTextContains("도전 스테이지", substring = true)
+        composeRule.onNodeWithTag("stage_selection_stage").assertTextContains("스테이지 6", substring = true)
+        composeRule.onNodeWithTag("stage_selection_goal").assertTextContains("22분")
+    }
+
+    @Test
+    fun replacementPlanUpdatesTargetWithoutKeepingAnOldGoal() {
+        val plan = mutableStateOf(readyPlan())
+        composeRule.setContent {
+            RunSelectionPanel(plan.value, RunSelection(RunSlotKind.CHALLENGE), {}, onSetNextGoal = {})
+        }
+        composeRule.onNodeWithTag("stage_selection_goal").assertTextContains("22분")
+        composeRule.runOnIdle {
+            plan.value = readyPlan(Axis.RECORD)
+        }
+        composeRule.onNodeWithTag("stage_selection_goal").assertTextContains("5km · 31분 20초")
+    }
+
+    @Test
+    fun distanceChallengeUsesSuppliedGoalIncludingFractionalKilometers() {
+        show(RunSelection(RunSlotKind.CHALLENGE), readyPlan(Axis.DISTANCE))
+
+        composeRule.onNodeWithTag("stage_selection_goal").assertTextContains("3.3km")
+    }
+
+    // T124: FR-039·FR-044. 다음 목표 대기 중 넘겨받은 도전 차례는 다음 목표 정하기를 안내하고 기록 유지로 시작한다.
+    @Test
+    fun awaitingNextGoalTurnsChallengeIntoMaintenanceAndOffersNextGoal() {
+        var nextGoals = 0
+        val changes = mutableListOf<RunSelection>()
+        show(
+            RunSelection(RunSlotKind.CHALLENGE),
+            maximumPlan(),
+            changes::add,
+            onSetNextGoal = { nextGoals++ },
+        )
+
+        composeRule
+            .onNodeWithTag("stage_selection_next_goal_hint")
+            .assertIsDisplayed()
+            .assertTextContains("기록 도전 차례지만 다음 목표를 정하기 전이라 기록 유지로 달려요")
+        composeRule.onNodeWithTag("stage_selection_stage").assertDoesNotExist()
+        composeRule.onNodeWithTag("stage_selection_goal").assertTextContains("70분")
+        composeRule.onNodeWithTag("stage_selection_challenge").assertDoesNotExist()
+        composeRule.onNodeWithTag("stage_selection_to_maintenance").assertDoesNotExist()
+        composeRule
+            .onNodeWithTag("stage_selection_next_goal")
+            .assertIsDisplayed()
+            .assertTextContains("다음 목표 정하기")
+            .performClick()
+        composeRule.runOnIdle {
+            assertEquals(1, nextGoals)
+            assertEquals(listOf(RunSelection(RunSlotKind.MAINTENANCE)), changes)
+        }
+    }
+
+    @Test
+    fun awaitingNextGoalOnMaintenanceTurnShowsGoalPromptWithoutChangingSelection() {
+        val changes = mutableListOf<RunSelection>()
+        show(RunSelection(RunSlotKind.MAINTENANCE), maximumPlan().copy(completedRuns = 0, nextSlotIndex = 1), changes::add)
+
+        composeRule
+            .onNodeWithTag("stage_selection_next_goal_hint")
+            .assertTextContains("다음 목표를 정하면 새 여정이 열려요", substring = true)
+        composeRule.onNodeWithTag("stage_selection_next_goal").assertIsDisplayed()
+        composeRule.runOnIdle { assertEquals(emptyList<RunSelection>(), changes) }
+    }
+
+    @Test
+    fun maximumStageStillDisplaysSelectedMaintenanceGoal() {
+        show(RunSelection(RunSlotKind.MAINTENANCE), maximumPlan(firstStage = 1, firstDurationMs = 14_340_000))
+
+        composeRule.onNodeWithTag("stage_selection_stage").assertDoesNotExist()
+        composeRule.onNodeWithTag("stage_selection_goal").assertTextContains("240분")
+        composeRule.onNodeWithTag("stage_selection_challenge").assertDoesNotExist()
+        composeRule.onNodeWithTag("stage_selection_locked").assertDoesNotExist()
+        composeRule.onNodeWithTag("stage_selection_next_goal").assertIsDisplayed()
+    }
+
+    @Test
+    fun thirtiethStepOfContinuationLadderKeepsItsActualNumberAndMaintenanceGoal() {
+        show(RunSelection(RunSlotKind.MAINTENANCE), maximumPlan())
+
+        composeRule.onNodeWithTag("stage_selection_stage").assertDoesNotExist()
+        composeRule.onNodeWithTag("stage_selection_goal").assertTextContains("70분")
+        composeRule.onNodeWithTag("stage_selection_challenge").assertDoesNotExist()
+        composeRule.onNodeWithTag("stage_selection_invalid").assertDoesNotExist()
+        composeRule.onNodeWithTag("stage_selection_locked").assertDoesNotExist()
+        composeRule.onNodeWithTag("stage_selection_next_goal").assertIsDisplayed()
+    }
+
+    @Test
+    fun stalePlanDoesNotInventTargetOrAllowInvalidChoices() {
+        val plan = readyPlan()
+        show(RunSelection(RunSlotKind.CHALLENGE), plan.copy(maintenance = null))
+
+        composeRule.onNodeWithTag("stage_selection_goal").assertDoesNotExist()
+        composeRule.onNodeWithTag("stage_selection_invalid").assertIsDisplayed()
+        composeRule.onNodeWithTag("stage_selection_to_maintenance").assertIsNotEnabled()
+    }
+
+    @Test
+    fun everyNonReadyStateLocksSelectionEvenIfOldTargetsRemain() {
+        val plan = mutableStateOf(readyPlan().copy(readiness = StageReadiness.NEEDS_ONBOARDING))
+        composeRule.setContent {
+            RunSelectionPanel(plan.value, RunSelection(RunSlotKind.CHALLENGE), {}, onSetNextGoal = {})
+        }
+        for (readiness in StageReadiness.entries.filter { it != StageReadiness.READY }) {
+            composeRule.runOnIdle { plan.value = readyPlan().copy(readiness = readiness) }
+            composeRule.onNodeWithTag("stage_selection_locked").assertIsDisplayed()
+            listOf("goal", "target_stage", "to_maintenance", "next_goal").forEach {
+                composeRule.onNodeWithTag("stage_selection_$it").assertDoesNotExist()
+            }
+        }
+    }
+
+    private fun show(
+        selection: RunSelection,
+        plan: TodayRunPlan = readyPlan(),
+        onSelectionChange: (RunSelection) -> Unit = {},
+        onSetNextGoal: () -> Unit = {},
+    ) {
+        composeRule.setContent {
+            LearnRunTheme {
+                RunSelectionPanel(plan, selection, onSelectionChange, onSetNextGoal)
+            }
+        }
+    }
+
+    private fun lowerPlan(
+        current: Int = 6,
+        firstStage: Int = 1,
+        axis: Axis = Axis.DURATION,
+        firstDurationMs: Long = 720_000L,
+    ): TodayRunPlan {
+        val calculator = LadderCalculator()
+        val ladder =
+            calculator.create(
+                source = if (firstStage == 1) LadderSource.FIRST_ASSESSMENT else LadderSource.REASSESSMENT,
+                axis = axis,
+                targetDistanceMeters = if (axis == Axis.RECORD) 5_000.0 else null,
+                firstGoal =
+                    if (axis == Axis.RECORD) {
+                        Goal(axis, distanceMeters = 5_000.0, targetTimeMs = 2_400_000L)
+                    } else {
+                        Goal(axis, durationMs = firstDurationMs)
+                    },
+                firstPace = PaceRange(345.0, 375.0),
+                firstStageNumber = firstStage,
+                basis = LadderBasis(Id(UUID(0, 1)), ladderReservationId = Id(UUID(0, 2)), basisMeasurementId = Id(UUID(0, 3))),
+                clock =
+                    object : Clock {
+                        override fun now(): Instant = Instant.parse("2026-10-19T00:00:00Z")
+
+                        override fun zoneId(): ZoneId = ZoneId.of("Asia/Seoul")
+                    },
+            )
+        val step = requireNotNull(calculator.stepAt(ladder, current))
+        val next = calculator.stepAt(ladder, current + 1)
+        val maintenance =
+            readyPlan(axis).maintenance!!.copy(
+                ladderId = ladder.id,
+                currentStageNumber = current,
+                selectedStageNumber = current,
+                goal = step.maintenanceGoal,
+                paceRange = step.paceRange,
+            )
+        return readyPlan(axis).copy(
+            currentStageNumber = current,
+            ladderId = ladder.id,
+            selectableStages = firstStage..current,
+            maintenance = maintenance,
+            lowerStageTargets =
+                (firstStage until current).associateWith { number ->
+                    val lower = requireNotNull(calculator.stepAt(ladder, number))
+                    maintenance.copy(selectedStageNumber = number, goal = lower.maintenanceGoal, paceRange = lower.paceRange)
+                },
+            challenge =
+                next?.let { ChallengeAvailability.Available(it.stageNumber, it.maintenanceGoal, it.paceRange) }
+                    ?: ChallengeAvailability.AwaitingNextGoal(longBreak = false),
+        )
+    }
+
+    private fun maximumPlan(
+        firstStage: Int = 31,
+        firstDurationMs: Long = 720_000,
+    ): TodayRunPlan {
+        val calculator = LadderCalculator()
+        val ladder =
+            calculator.create(
+                source = if (firstStage == 1) LadderSource.FIRST_ASSESSMENT else LadderSource.REASSESSMENT,
+                axis = Axis.DURATION,
+                targetDistanceMeters = null,
+                firstGoal = Goal(Axis.DURATION, durationMs = firstDurationMs),
+                firstPace = PaceRange(345.0, 375.0),
+                firstStageNumber = firstStage,
+                basis = LadderBasis(Id(UUID(0, 1)), ladderReservationId = Id(UUID(0, 2)), basisMeasurementId = Id(UUID(0, 3))),
+                clock =
+                    object : Clock {
+                        override fun now(): Instant = Instant.parse("2026-10-19T00:00:00Z")
+
+                        override fun zoneId(): ZoneId = ZoneId.of("Asia/Seoul")
+                    },
+            )
+        val top = calculator.stepAt(ladder, ladder.maxStageNumber)!!
+        val plan = readyPlan()
+        return plan.copy(
+            currentStageNumber = top.stageNumber,
+            ladderId = ladder.id,
+            selectableStages = firstStage..top.stageNumber,
+            maintenance =
+                plan.maintenance!!.copy(
+                    ladderId = ladder.id,
+                    currentStageNumber = top.stageNumber,
+                    selectedStageNumber = top.stageNumber,
+                    goal = top.maintenanceGoal,
+                    paceRange = top.paceRange,
+                ),
+            challenge = ChallengeAvailability.AwaitingNextGoal(longBreak = false),
+        )
+    }
+
+    private fun readyPlan(axis: Axis = Axis.DURATION): TodayRunPlan {
+        val goal =
+            when (axis) {
+                Axis.DURATION -> Goal(axis = axis, durationMs = 1_200_000L)
+                Axis.DISTANCE -> Goal(axis = axis, distanceMeters = 3_000.0)
+                Axis.RECORD -> Goal(axis = axis, distanceMeters = 5_000.0, targetTimeMs = 1_920_000L)
+                Axis.WEIGHT -> error("체중 목표는 스테이지 축이 아니다")
+            }
+        val challengeGoal =
+            when (axis) {
+                Axis.DURATION -> goal.copy(durationMs = 1_320_000L)
+                Axis.DISTANCE -> goal.copy(distanceMeters = 3_300.0)
+                Axis.RECORD -> goal.copy(targetTimeMs = 1_880_000L)
+                Axis.WEIGHT -> error("체중 목표는 스테이지 축이 아니다")
+            }
+        val ladderId = Id(UUID(0, 1))
+        val pace = PaceRange(fastSecPerKm = 345.0, slowSecPerKm = 375.0)
+        return TodayRunPlan(
+            version = 1L,
+            readiness = StageReadiness.READY,
+            axis = axis,
+            currentStageNumber = 5,
+            ladderId = ladderId,
+            weekStart = LocalDate.of(2026, 10, 19),
+            weeklyFrequency = 3,
+            completedRuns = 0,
+            nextSlotIndex = 1,
+            defaultKind = RunSlotKind.MAINTENANCE,
+            defaultSelection = RunSelection(RunSlotKind.MAINTENANCE),
+            selectableStages = 1..5,
+            maintenance =
+                ResolvedRunTarget(
+                    kind = RunSlotKind.MAINTENANCE,
+                    axis = axis,
+                    targetDistanceMeters = if (axis == Axis.RECORD) 5_000.0 else null,
+                    ladderId = ladderId,
+                    currentStageNumber = 5,
+                    selectedStageNumber = 5,
+                    challengeStageNumber = null,
+                    challengeGoal = null,
+                    goal = goal,
+                    paceRange = pace,
+                ),
+            challenge = ChallengeAvailability.Available(6, challengeGoal, pace),
+        )
+    }
+
+    // 홈에서 고른 스테이지 8 기록 도전. 계획이 준 그 단계 목표·페이스를 그대로 보여 줘야 한다.
+    private fun higherTarget(): ResolvedRunTarget {
+        val goal = Goal(axis = Axis.DURATION, durationMs = 1_620_000L)
+        return ResolvedRunTarget(
+            kind = RunSlotKind.CHALLENGE,
+            axis = Axis.DURATION,
+            targetDistanceMeters = null,
+            ladderId = Id(UUID(0, 1)),
+            currentStageNumber = 5,
+            selectedStageNumber = 5,
+            challengeStageNumber = 8,
+            challengeGoal = goal,
+            goal = goal,
+            paceRange = PaceRange(fastSecPerKm = 430.0, slowSecPerKm = 460.0),
+        )
+    }
+}

@@ -1,0 +1,18 @@
+configuration-as-code
+job-dsl
+workflow-aggregator
+git
+gitlab-plugin
+credentials-binding
+timestamper
+ws-cleanup
+junit
+pipeline-graph-view
+ansicolor
+warnings-ng
+# 14.21.0(2026-11-08)은 Jackson 3를 의존성 없이 써서 recordIssues가 NoClassDefFoundError(tools/jackson/databind/JavaType)로
+# 빌드를 실패시킨다(2026-11-09 #817~#820). 고쳐진 버전이 나오기 전까지 14.18에 묶는다.
+analysis-model-api:14.18.0-1028.v9c938eeda_ef2
+embeddable-build-status
+prometheus
+dark-theme

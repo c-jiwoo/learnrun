@@ -1,0 +1,1364 @@
+{
+  "description": "003 golden 표본을 Android 저장 흐름에 넣어 만든 foundation:sync 본문. AssessmentGoldenExportTest가 만든다.",
+  "userId": "11111111-1111-4111-8111-111111111111",
+  "runs": [
+    {
+      "id": "f2076e01-f3c6-4f75-8076-5b5b256d0bd0",
+      "startedAt": "2026-10-12T22:00:00Z"
+    },
+    {
+      "id": "5af78dd4-04f0-4895-b973-12c91c94d303",
+      "startedAt": "2026-10-12T22:00:00Z"
+    },
+    {
+      "id": "aea38378-e910-4cdb-9091-bcd57cd0e829",
+      "startedAt": "2026-10-12T22:00:00Z"
+    },
+    {
+      "id": "0593ab4b-17e6-463b-8955-4d3f4539265a",
+      "startedAt": "2026-10-12T22:00:00Z"
+    },
+    {
+      "id": "5e3fdb78-8618-43db-8fff-60fe40e42c51",
+      "startedAt": "2026-10-12T22:00:00Z"
+    },
+    {
+      "id": "3791a626-4eaf-4225-abb1-b545be8133d4",
+      "startedAt": "2026-10-12T22:00:00Z"
+    },
+    {
+      "id": "a0ec8503-ed00-4676-93cf-70b626b92ace",
+      "startedAt": "2026-10-12T22:00:00Z"
+    },
+    {
+      "id": "37fcecd2-1bcc-4d96-9c1b-c9601f50f3fd",
+      "startedAt": "2026-10-12T22:00:00Z"
+    },
+    {
+      "id": "c3907e7a-ffec-47e0-a3bf-273c7f150727",
+      "startedAt": "2026-10-12T22:00:00Z"
+    },
+    {
+      "id": "6ca0de49-1120-4f40-ac32-96ea46ed4754",
+      "startedAt": "2026-10-12T22:00:00Z"
+    },
+    {
+      "id": "8d5606f2-965a-431e-b76f-27d90e69df46",
+      "startedAt": "2026-10-12T22:00:00Z"
+    },
+    {
+      "id": "246566e1-66af-43fe-be82-b84b35821f75",
+      "startedAt": "2026-10-12T22:00:00Z"
+    },
+    {
+      "id": "d7ba1c6b-828f-41b8-875f-524f55c632af",
+      "startedAt": "2026-10-12T22:00:00Z"
+    },
+    {
+      "id": "80c9845a-723a-4258-8e8c-09c56e1dfbdc",
+      "startedAt": "2026-10-12T22:00:00Z"
+    },
+    {
+      "id": "09174151-de83-4502-9194-f6a3980d7cd7",
+      "startedAt": "2026-10-12T22:00:00Z"
+    },
+    {
+      "id": "b0266984-2e35-4e22-9a58-8771aff5bda4",
+      "startedAt": "2026-10-12T22:00:00Z"
+    },
+    {
+      "id": "5b7b3fc8-ca55-474c-a179-a12dcfb1b07e",
+      "startedAt": "2026-10-12T22:00:00Z"
+    },
+    {
+      "id": "f48a5ffb-3aa3-40ac-aa76-58f7f8597a4d",
+      "startedAt": "2026-10-12T22:00:00Z"
+    },
+    {
+      "id": "ad4eb7c8-ad5e-4a4c-a30c-4d448b867c56",
+      "startedAt": "2026-10-12T22:00:00Z"
+    }
+  ],
+  "mutations": [
+    {
+      "mutationId": "cab86b22-11ef-4727-82ea-dae19f135792",
+      "baseRevision": 0,
+      "stage": null,
+      "goalChanges": [],
+      "measurements": [
+        {
+          "id": "f9b9c999-c381-414c-ae8b-36653a3092de",
+          "runId": "f2076e01-f3c6-4f75-8076-5b5b256d0bd0",
+          "type": "FIRST",
+          "configuration": "COMFORTABLE",
+          "sustainedMs": 590000,
+          "distanceMeters": 1475.0,
+          "comfortablePaceSecPerKm": 400.0,
+          "endReason": "USER",
+          "perceivedExertion": null,
+          "valid": false,
+          "invalidReason": "SHORT_MOVING_TIME",
+          "measuredAt": "2026-10-12T22:09:50Z",
+          "axis": "DURATION",
+          "goal": null,
+          "estimatedTargetTimeMs": null,
+          "stageRuleVersion": null
+        }
+      ],
+      "ladderReservations": [],
+      "ladderHistory": [],
+      "journeys": []
+    },
+    {
+      "mutationId": "4c5a10e2-cc00-4016-b8a0-876e9325d11e",
+      "baseRevision": 0,
+      "stage": null,
+      "goalChanges": [],
+      "measurements": [
+        {
+          "id": "1ffe6d1e-f707-4a81-a0cd-1a897058765e",
+          "runId": "5af78dd4-04f0-4895-b973-12c91c94d303",
+          "type": "FIRST",
+          "configuration": "COMFORTABLE",
+          "sustainedMs": 600000,
+          "distanceMeters": 280.0,
+          "comfortablePaceSecPerKm": 2143.0,
+          "endReason": "USER",
+          "perceivedExertion": null,
+          "valid": false,
+          "invalidReason": "SHORT_DISTANCE",
+          "measuredAt": "2026-10-12T22:10:00Z",
+          "axis": "DURATION",
+          "goal": null,
+          "estimatedTargetTimeMs": null,
+          "stageRuleVersion": null
+        }
+      ],
+      "ladderReservations": [],
+      "ladderHistory": [],
+      "journeys": []
+    },
+    {
+      "mutationId": "126c64fb-3c94-41f0-b5bc-cf6be1a625a7",
+      "baseRevision": 0,
+      "stage": null,
+      "goalChanges": [],
+      "measurements": [
+        {
+          "id": "1aad7f95-7fee-4c78-9794-f4e08688b819",
+          "runId": "aea38378-e910-4cdb-9091-bcd57cd0e829",
+          "type": "FIRST",
+          "configuration": "COMFORTABLE",
+          "sustainedMs": 600000,
+          "distanceMeters": 1500.0,
+          "comfortablePaceSecPerKm": 400.0,
+          "endReason": "USER",
+          "perceivedExertion": null,
+          "valid": false,
+          "invalidReason": "POOR_GPS",
+          "measuredAt": "2026-10-12T22:10:00Z",
+          "axis": "DURATION",
+          "goal": null,
+          "estimatedTargetTimeMs": null,
+          "stageRuleVersion": null
+        }
+      ],
+      "ladderReservations": [],
+      "ladderHistory": [],
+      "journeys": []
+    },
+    {
+      "mutationId": "29172e1f-60ee-4b62-a526-9bc8a8d88185",
+      "baseRevision": 0,
+      "stage": null,
+      "goalChanges": [],
+      "measurements": [
+        {
+          "id": "cce6fc64-5aa7-458f-91be-475234d0f9de",
+          "runId": "0593ab4b-17e6-463b-8955-4d3f4539265a",
+          "type": "FIRST",
+          "configuration": "COMFORTABLE",
+          "sustainedMs": 300000,
+          "distanceMeters": 750.0,
+          "comfortablePaceSecPerKm": 400.0,
+          "endReason": "PERMISSION_REVOKED",
+          "perceivedExertion": null,
+          "valid": false,
+          "invalidReason": "PERMISSION_REVOKED",
+          "measuredAt": "2026-10-12T22:05:00Z",
+          "axis": "DURATION",
+          "goal": null,
+          "estimatedTargetTimeMs": null,
+          "stageRuleVersion": null
+        }
+      ],
+      "ladderReservations": [],
+      "ladderHistory": [],
+      "journeys": []
+    },
+    {
+      "mutationId": "4649cfaa-fe04-4be4-b0f3-9b0b45a784d1",
+      "baseRevision": 0,
+      "stage": null,
+      "goalChanges": [],
+      "measurements": [
+        {
+          "id": "8a3fed34-7b56-4b32-b3d2-dcc7a954e03a",
+          "runId": "5e3fdb78-8618-43db-8fff-60fe40e42c51",
+          "type": "FIRST",
+          "configuration": "COMFORTABLE",
+          "sustainedMs": 600000,
+          "distanceMeters": 270.0,
+          "comfortablePaceSecPerKm": 2222.0,
+          "endReason": "STOP",
+          "perceivedExertion": null,
+          "valid": false,
+          "invalidReason": "SHORT_DISTANCE",
+          "measuredAt": "2026-10-12T22:10:25Z",
+          "axis": "DURATION",
+          "goal": null,
+          "estimatedTargetTimeMs": null,
+          "stageRuleVersion": null
+        }
+      ],
+      "ladderReservations": [],
+      "ladderHistory": [],
+      "journeys": []
+    },
+    {
+      "mutationId": "9c8d3eae-593b-4607-8ada-8dee609bfc1f",
+      "baseRevision": 0,
+      "stage": null,
+      "goalChanges": [],
+      "measurements": [
+        {
+          "id": "e876acad-7c50-49c4-975f-6c29bd333789",
+          "runId": "3791a626-4eaf-4225-abb1-b545be8133d4",
+          "type": "FIRST",
+          "configuration": "COMFORTABLE",
+          "sustainedMs": 1080000,
+          "distanceMeters": 3000.0,
+          "comfortablePaceSecPerKm": 360.0,
+          "endReason": "USER",
+          "perceivedExertion": 2,
+          "valid": true,
+          "invalidReason": null,
+          "measuredAt": "2026-10-12T22:18:00Z",
+          "axis": "RECORD",
+          "goal": {
+            "axis": "RECORD",
+            "distanceMeters": 5000.0
+          },
+          "estimatedTargetTimeMs": 1848000,
+          "stageRuleVersion": null
+        }
+      ],
+      "ladderReservations": [
+        {
+          "id": "e62cb090-c07b-447e-b46f-dd0504baf243",
+          "measurementId": "e876acad-7c50-49c4-975f-6c29bd333789",
+          "axis": "DISTANCE",
+          "goal": {
+            "axis": "DISTANCE",
+            "distanceMeters": 5000.0
+          },
+          "recommendedFirstGoal": {
+            "axis": "DISTANCE",
+            "distanceMeters": 5000.0,
+            "targetTimeMs": 2053000
+          },
+          "reason": "3km를 18분에 달렸으니 5km 34분 13초부터 시작해요",
+          "recommendedPace": {
+            "fastSecPerKm": 395.6,
+            "slowSecPerKm": 425.6
+          },
+          "choice": null,
+          "selectedFirstGoal": null,
+          "selectedAt": null,
+          "boundary": "INITIAL_SELECTION",
+          "status": "AWAITING_SELECTION",
+          "appliedLadderId": null,
+          "startStageNumber": null,
+          "appliedAt": null,
+          "appliedWeek": null,
+          "appliedJourneyId": null,
+          "journeyKind": "REDUCE"
+        }
+      ],
+      "ladderHistory": [],
+      "journeys": []
+    },
+    {
+      "mutationId": "6c8d4403-3c17-4bb6-90d6-aa0d2b48d6db",
+      "baseRevision": 0,
+      "stage": {
+        "currentStageNumber": 1,
+        "reachedAt": "2026-10-20T03:00:00Z",
+        "axis": "DISTANCE",
+        "maintenanceGoal": {
+          "axis": "DISTANCE",
+          "distanceMeters": 5000.0,
+          "targetTimeMs": 2053000
+        },
+        "challengeGoal": {
+          "axis": "DISTANCE",
+          "distanceMeters": 5000.0,
+          "targetTimeMs": 1998000
+        },
+        "targetPace": {
+          "fastSecPerKm": 395.6,
+          "slowSecPerKm": 425.6
+        },
+        "ladderId": "d89c3395-c52f-5d1c-aca2-b5db5651c954",
+        "firstStageNumber": 1,
+        "firstStageGoal": {
+          "axis": "DISTANCE",
+          "distanceMeters": 5000.0,
+          "targetTimeMs": 2053000
+        },
+        "assessmentId": "e876acad-7c50-49c4-975f-6c29bd333789",
+        "weeklyCompletedRuns": 0,
+        "belongingWeek": "2026-10-19",
+        "journeyId": "2a11eadf-3e32-55fd-8bdc-740df5fba61a",
+        "journeyKind": "REDUCE"
+      },
+      "goalChanges": [],
+      "measurements": [],
+      "ladderReservations": [
+        {
+          "id": "e62cb090-c07b-447e-b46f-dd0504baf243",
+          "measurementId": "e876acad-7c50-49c4-975f-6c29bd333789",
+          "axis": "DISTANCE",
+          "goal": {
+            "axis": "DISTANCE",
+            "distanceMeters": 5000.0
+          },
+          "recommendedFirstGoal": {
+            "axis": "DISTANCE",
+            "distanceMeters": 5000.0,
+            "targetTimeMs": 2053000
+          },
+          "reason": "3km를 18분에 달렸으니 5km 34분 13초부터 시작해요",
+          "recommendedPace": {
+            "fastSecPerKm": 395.6,
+            "slowSecPerKm": 425.6
+          },
+          "choice": "DEFAULT",
+          "selectedFirstGoal": {
+            "axis": "DISTANCE",
+            "distanceMeters": 5000.0,
+            "targetTimeMs": 2053000
+          },
+          "selectedAt": "2026-10-20T03:00:00Z",
+          "boundary": "INITIAL_SELECTION",
+          "status": "APPLIED",
+          "appliedLadderId": "d89c3395-c52f-5d1c-aca2-b5db5651c954",
+          "startStageNumber": 1,
+          "appliedAt": "2026-10-20T03:00:00Z",
+          "appliedWeek": "2026-10-19",
+          "appliedJourneyId": "2a11eadf-3e32-55fd-8bdc-740df5fba61a",
+          "journeyKind": "REDUCE"
+        }
+      ],
+      "ladderHistory": [],
+      "journeys": [
+        {
+          "id": "2a11eadf-3e32-55fd-8bdc-740df5fba61a",
+          "kind": "REDUCE",
+          "axis": "DISTANCE",
+          "fixedGoal": {
+            "axis": "DISTANCE",
+            "distanceMeters": 5000.0
+          },
+          "finalGoal": {
+            "axis": "DISTANCE",
+            "distanceMeters": 5000.0,
+            "targetTimeMs": 1380000
+          },
+          "ladderId": "d89c3395-c52f-5d1c-aca2-b5db5651c954",
+          "stageCount": 30,
+          "startBasis": "MEASUREMENT",
+          "startBasisId": "e876acad-7c50-49c4-975f-6c29bd333789",
+          "startedAt": "2026-10-20T03:00:00Z",
+          "endedAt": null,
+          "endReason": null
+        }
+      ]
+    },
+    {
+      "mutationId": "1b3e068f-6fe2-4d8e-9c9c-ce5dcfe1d6ec",
+      "baseRevision": 0,
+      "stage": null,
+      "goalChanges": [],
+      "measurements": [
+        {
+          "id": "cfd65609-8c15-4bc9-86e3-e22e05399cb9",
+          "runId": "a0ec8503-ed00-4676-93cf-70b626b92ace",
+          "type": "REASSESSMENT",
+          "configuration": "COMFORTABLE",
+          "sustainedMs": 720000,
+          "distanceMeters": 1800.0,
+          "comfortablePaceSecPerKm": 400.0,
+          "endReason": "USER",
+          "perceivedExertion": 3,
+          "valid": true,
+          "invalidReason": null,
+          "measuredAt": "2026-10-12T22:12:00Z",
+          "axis": "DURATION",
+          "goal": null,
+          "estimatedTargetTimeMs": null,
+          "stageRuleVersion": null
+        }
+      ],
+      "ladderReservations": [
+        {
+          "id": "433c52fb-4a23-46fc-8cc4-3e30ae36b31e",
+          "measurementId": "cfd65609-8c15-4bc9-86e3-e22e05399cb9",
+          "axis": "DISTANCE",
+          "goal": {
+            "axis": "DISTANCE",
+            "distanceMeters": 5000.0,
+            "targetTimeMs": 1380000
+          },
+          "recommendedFirstGoal": {
+            "axis": "DISTANCE",
+            "distanceMeters": 5000.0,
+            "targetTimeMs": 2355000
+          },
+          "reason": "1.8km를 12분에 달렸으니 5km 39분 15초부터 시작해요",
+          "recommendedPace": {
+            "fastSecPerKm": 456.0,
+            "slowSecPerKm": 486.0
+          },
+          "choice": null,
+          "selectedFirstGoal": null,
+          "selectedAt": null,
+          "boundary": "INITIAL_SELECTION",
+          "status": "AWAITING_SELECTION",
+          "appliedLadderId": null,
+          "startStageNumber": null,
+          "appliedAt": null,
+          "appliedWeek": null,
+          "appliedJourneyId": null,
+          "journeyKind": "REDUCE"
+        }
+      ],
+      "ladderHistory": [],
+      "journeys": []
+    },
+    {
+      "mutationId": "7ea05bbd-2d0e-4894-bb61-b1c5d12ed2a4",
+      "baseRevision": 0,
+      "stage": null,
+      "goalChanges": [],
+      "measurements": [
+        {
+          "id": "86da558d-a102-4e69-9e88-2718bf90f6bc",
+          "runId": "37fcecd2-1bcc-4d96-9c1b-c9601f50f3fd",
+          "type": "REASSESSMENT",
+          "configuration": "COMFORTABLE",
+          "sustainedMs": 1800000,
+          "distanceMeters": 5000.0,
+          "comfortablePaceSecPerKm": 360.0,
+          "endReason": "GOAL",
+          "perceivedExertion": 3,
+          "valid": true,
+          "invalidReason": null,
+          "measuredAt": "2026-10-12T22:30:00Z",
+          "axis": "DISTANCE",
+          "goal": {
+            "axis": "DISTANCE",
+            "distanceMeters": 5000.0
+          },
+          "estimatedTargetTimeMs": null,
+          "stageRuleVersion": null
+        }
+      ],
+      "ladderReservations": [],
+      "ladderHistory": [],
+      "journeys": []
+    },
+    {
+      "mutationId": "016f6433-08e4-47d7-b319-266e4ee0573e",
+      "baseRevision": 0,
+      "stage": null,
+      "goalChanges": [],
+      "measurements": [
+        {
+          "id": "ab35aba2-7a0f-4f3d-82bd-0f1625f191f9",
+          "runId": "c3907e7a-ffec-47e0-a3bf-273c7f150727",
+          "type": "REASSESSMENT",
+          "configuration": "COMFORTABLE",
+          "sustainedMs": 5400000,
+          "distanceMeters": 11250.0,
+          "comfortablePaceSecPerKm": 480.0,
+          "endReason": "SAFETY_LIMIT",
+          "perceivedExertion": 3,
+          "valid": true,
+          "invalidReason": null,
+          "measuredAt": "2026-10-12T23:30:00Z",
+          "axis": "DURATION",
+          "goal": null,
+          "estimatedTargetTimeMs": null,
+          "stageRuleVersion": null
+        }
+      ],
+      "ladderReservations": [
+        {
+          "id": "433c52fb-4a23-46fc-8cc4-3e30ae36b31e",
+          "measurementId": "cfd65609-8c15-4bc9-86e3-e22e05399cb9",
+          "axis": "DISTANCE",
+          "goal": {
+            "axis": "DISTANCE",
+            "distanceMeters": 5000.0,
+            "targetTimeMs": 1380000
+          },
+          "recommendedFirstGoal": {
+            "axis": "DISTANCE",
+            "distanceMeters": 5000.0,
+            "targetTimeMs": 2355000
+          },
+          "reason": "1.8km를 12분에 달렸으니 5km 39분 15초부터 시작해요",
+          "recommendedPace": {
+            "fastSecPerKm": 456.0,
+            "slowSecPerKm": 486.0
+          },
+          "choice": null,
+          "selectedFirstGoal": null,
+          "selectedAt": null,
+          "boundary": "INITIAL_SELECTION",
+          "status": "CANCELLED",
+          "appliedLadderId": null,
+          "startStageNumber": null,
+          "appliedAt": null,
+          "appliedWeek": null,
+          "appliedJourneyId": null,
+          "journeyKind": "REDUCE"
+        },
+        {
+          "id": "0ef5f0be-2724-4f1a-a5f8-0d232e0a14bd",
+          "measurementId": "ab35aba2-7a0f-4f3d-82bd-0f1625f191f9",
+          "axis": "DISTANCE",
+          "goal": {
+            "axis": "DISTANCE",
+            "distanceMeters": 5000.0,
+            "targetTimeMs": 1380000
+          },
+          "recommendedFirstGoal": {
+            "axis": "DISTANCE",
+            "distanceMeters": 5000.0,
+            "targetTimeMs": 2540000
+          },
+          "reason": "11.25km를 90분에 달렸으니 5km 42분 20초부터 시작해요",
+          "recommendedPace": {
+            "fastSecPerKm": 493.0,
+            "slowSecPerKm": 523.0
+          },
+          "choice": null,
+          "selectedFirstGoal": null,
+          "selectedAt": null,
+          "boundary": "INITIAL_SELECTION",
+          "status": "AWAITING_SELECTION",
+          "appliedLadderId": null,
+          "startStageNumber": null,
+          "appliedAt": null,
+          "appliedWeek": null,
+          "appliedJourneyId": null,
+          "journeyKind": "REDUCE"
+        }
+      ],
+      "ladderHistory": [],
+      "journeys": []
+    },
+    {
+      "mutationId": "61c24c60-94cf-46af-8480-c6e9c2ae8bd1",
+      "baseRevision": 0,
+      "stage": null,
+      "goalChanges": [],
+      "measurements": [
+        {
+          "id": "a13e663e-06ea-41f1-bd28-9c32d2d23f31",
+          "runId": "6ca0de49-1120-4f40-ac32-96ea46ed4754",
+          "type": "REASSESSMENT",
+          "configuration": "COMFORTABLE",
+          "sustainedMs": 720000,
+          "distanceMeters": 1800.0,
+          "comfortablePaceSecPerKm": 400.0,
+          "endReason": "STOP",
+          "perceivedExertion": 3,
+          "valid": true,
+          "invalidReason": null,
+          "measuredAt": "2026-10-12T22:12:25Z",
+          "axis": "DURATION",
+          "goal": null,
+          "estimatedTargetTimeMs": null,
+          "stageRuleVersion": null
+        }
+      ],
+      "ladderReservations": [
+        {
+          "id": "0ef5f0be-2724-4f1a-a5f8-0d232e0a14bd",
+          "measurementId": "ab35aba2-7a0f-4f3d-82bd-0f1625f191f9",
+          "axis": "DISTANCE",
+          "goal": {
+            "axis": "DISTANCE",
+            "distanceMeters": 5000.0,
+            "targetTimeMs": 1380000
+          },
+          "recommendedFirstGoal": {
+            "axis": "DISTANCE",
+            "distanceMeters": 5000.0,
+            "targetTimeMs": 2540000
+          },
+          "reason": "11.25km를 90분에 달렸으니 5km 42분 20초부터 시작해요",
+          "recommendedPace": {
+            "fastSecPerKm": 493.0,
+            "slowSecPerKm": 523.0
+          },
+          "choice": null,
+          "selectedFirstGoal": null,
+          "selectedAt": null,
+          "boundary": "INITIAL_SELECTION",
+          "status": "CANCELLED",
+          "appliedLadderId": null,
+          "startStageNumber": null,
+          "appliedAt": null,
+          "appliedWeek": null,
+          "appliedJourneyId": null,
+          "journeyKind": "REDUCE"
+        },
+        {
+          "id": "d58496ff-04ac-42b5-982f-18c00986767a",
+          "measurementId": "a13e663e-06ea-41f1-bd28-9c32d2d23f31",
+          "axis": "DISTANCE",
+          "goal": {
+            "axis": "DISTANCE",
+            "distanceMeters": 5000.0,
+            "targetTimeMs": 1380000
+          },
+          "recommendedFirstGoal": {
+            "axis": "DISTANCE",
+            "distanceMeters": 5000.0,
+            "targetTimeMs": 2355000
+          },
+          "reason": "1.8km를 12분에 달렸으니 5km 39분 15초부터 시작해요",
+          "recommendedPace": {
+            "fastSecPerKm": 456.0,
+            "slowSecPerKm": 486.0
+          },
+          "choice": null,
+          "selectedFirstGoal": null,
+          "selectedAt": null,
+          "boundary": "INITIAL_SELECTION",
+          "status": "AWAITING_SELECTION",
+          "appliedLadderId": null,
+          "startStageNumber": null,
+          "appliedAt": null,
+          "appliedWeek": null,
+          "appliedJourneyId": null,
+          "journeyKind": "REDUCE"
+        }
+      ],
+      "ladderHistory": [],
+      "journeys": []
+    },
+    {
+      "mutationId": "29465418-60dd-4502-8b0c-2b23f93c5305",
+      "baseRevision": 0,
+      "stage": null,
+      "goalChanges": [],
+      "measurements": [
+        {
+          "id": "5ff1f1c8-4997-443a-8b1e-899556ddaf73",
+          "runId": "8d5606f2-965a-431e-b76f-27d90e69df46",
+          "type": "REASSESSMENT",
+          "configuration": "COMFORTABLE",
+          "sustainedMs": 890000,
+          "distanceMeters": 2225.0,
+          "comfortablePaceSecPerKm": 400.0,
+          "endReason": "USER",
+          "perceivedExertion": 3,
+          "valid": true,
+          "invalidReason": null,
+          "measuredAt": "2026-10-12T22:15:00Z",
+          "axis": "DURATION",
+          "goal": null,
+          "estimatedTargetTimeMs": null,
+          "stageRuleVersion": null
+        }
+      ],
+      "ladderReservations": [
+        {
+          "id": "d58496ff-04ac-42b5-982f-18c00986767a",
+          "measurementId": "a13e663e-06ea-41f1-bd28-9c32d2d23f31",
+          "axis": "DISTANCE",
+          "goal": {
+            "axis": "DISTANCE",
+            "distanceMeters": 5000.0,
+            "targetTimeMs": 1380000
+          },
+          "recommendedFirstGoal": {
+            "axis": "DISTANCE",
+            "distanceMeters": 5000.0,
+            "targetTimeMs": 2355000
+          },
+          "reason": "1.8km를 12분에 달렸으니 5km 39분 15초부터 시작해요",
+          "recommendedPace": {
+            "fastSecPerKm": 456.0,
+            "slowSecPerKm": 486.0
+          },
+          "choice": null,
+          "selectedFirstGoal": null,
+          "selectedAt": null,
+          "boundary": "INITIAL_SELECTION",
+          "status": "CANCELLED",
+          "appliedLadderId": null,
+          "startStageNumber": null,
+          "appliedAt": null,
+          "appliedWeek": null,
+          "appliedJourneyId": null,
+          "journeyKind": "REDUCE"
+        },
+        {
+          "id": "d3f95100-1313-4123-852e-bd3912180aee",
+          "measurementId": "5ff1f1c8-4997-443a-8b1e-899556ddaf73",
+          "axis": "DISTANCE",
+          "goal": {
+            "axis": "DISTANCE",
+            "distanceMeters": 5000.0,
+            "targetTimeMs": 1380000
+          },
+          "recommendedFirstGoal": {
+            "axis": "DISTANCE",
+            "distanceMeters": 5000.0,
+            "targetTimeMs": 2320000
+          },
+          "reason": "2.23km를 14분 50초에 달렸으니 5km 38분 40초부터 시작해요",
+          "recommendedPace": {
+            "fastSecPerKm": 449.0,
+            "slowSecPerKm": 479.0
+          },
+          "choice": null,
+          "selectedFirstGoal": null,
+          "selectedAt": null,
+          "boundary": "INITIAL_SELECTION",
+          "status": "AWAITING_SELECTION",
+          "appliedLadderId": null,
+          "startStageNumber": null,
+          "appliedAt": null,
+          "appliedWeek": null,
+          "appliedJourneyId": null,
+          "journeyKind": "REDUCE"
+        }
+      ],
+      "ladderHistory": [],
+      "journeys": []
+    },
+    {
+      "mutationId": "26accd0c-8fe9-42f8-b1c4-e6cb0ea35517",
+      "baseRevision": 0,
+      "stage": null,
+      "goalChanges": [],
+      "measurements": [
+        {
+          "id": "bb9c9889-be4f-485b-86ab-495907e63309",
+          "runId": "246566e1-66af-43fe-be82-b84b35821f75",
+          "type": "REASSESSMENT",
+          "configuration": "COMFORTABLE",
+          "sustainedMs": 900000,
+          "distanceMeters": 2250.0,
+          "comfortablePaceSecPerKm": 400.0,
+          "endReason": "USER",
+          "perceivedExertion": 3,
+          "valid": true,
+          "invalidReason": null,
+          "measuredAt": "2026-10-12T22:15:15Z",
+          "axis": "DURATION",
+          "goal": null,
+          "estimatedTargetTimeMs": null,
+          "stageRuleVersion": null
+        }
+      ],
+      "ladderReservations": [
+        {
+          "id": "d3f95100-1313-4123-852e-bd3912180aee",
+          "measurementId": "5ff1f1c8-4997-443a-8b1e-899556ddaf73",
+          "axis": "DISTANCE",
+          "goal": {
+            "axis": "DISTANCE",
+            "distanceMeters": 5000.0,
+            "targetTimeMs": 1380000
+          },
+          "recommendedFirstGoal": {
+            "axis": "DISTANCE",
+            "distanceMeters": 5000.0,
+            "targetTimeMs": 2320000
+          },
+          "reason": "2.23km를 14분 50초에 달렸으니 5km 38분 40초부터 시작해요",
+          "recommendedPace": {
+            "fastSecPerKm": 449.0,
+            "slowSecPerKm": 479.0
+          },
+          "choice": null,
+          "selectedFirstGoal": null,
+          "selectedAt": null,
+          "boundary": "INITIAL_SELECTION",
+          "status": "CANCELLED",
+          "appliedLadderId": null,
+          "startStageNumber": null,
+          "appliedAt": null,
+          "appliedWeek": null,
+          "appliedJourneyId": null,
+          "journeyKind": "REDUCE"
+        },
+        {
+          "id": "6ad61347-a7e8-4cc3-a693-4d3f17718776",
+          "measurementId": "bb9c9889-be4f-485b-86ab-495907e63309",
+          "axis": "DISTANCE",
+          "goal": {
+            "axis": "DISTANCE",
+            "distanceMeters": 5000.0,
+            "targetTimeMs": 1380000
+          },
+          "recommendedFirstGoal": {
+            "axis": "DISTANCE",
+            "distanceMeters": 5000.0,
+            "targetTimeMs": 2318000
+          },
+          "reason": "2.25km를 15분에 달렸으니 5km 38분 38초부터 시작해요",
+          "recommendedPace": {
+            "fastSecPerKm": 448.6,
+            "slowSecPerKm": 478.6
+          },
+          "choice": null,
+          "selectedFirstGoal": null,
+          "selectedAt": null,
+          "boundary": "INITIAL_SELECTION",
+          "status": "AWAITING_SELECTION",
+          "appliedLadderId": null,
+          "startStageNumber": null,
+          "appliedAt": null,
+          "appliedWeek": null,
+          "appliedJourneyId": null,
+          "journeyKind": "REDUCE"
+        }
+      ],
+      "ladderHistory": [],
+      "journeys": []
+    },
+    {
+      "mutationId": "ea889458-f52e-4c06-9a0e-46b1ce23b8a4",
+      "baseRevision": 0,
+      "stage": null,
+      "goalChanges": [],
+      "measurements": [
+        {
+          "id": "98eb2936-a48b-4a9e-a3e3-c9b23214df72",
+          "runId": "d7ba1c6b-828f-41b8-875f-524f55c632af",
+          "type": "REASSESSMENT",
+          "configuration": "COMFORTABLE",
+          "sustainedMs": 600000,
+          "distanceMeters": 1500.0,
+          "comfortablePaceSecPerKm": 400.0,
+          "endReason": "APP_EXIT",
+          "perceivedExertion": 3,
+          "valid": true,
+          "invalidReason": null,
+          "measuredAt": "2026-10-12T22:12:40Z",
+          "axis": "DURATION",
+          "goal": null,
+          "estimatedTargetTimeMs": null,
+          "stageRuleVersion": null
+        }
+      ],
+      "ladderReservations": [
+        {
+          "id": "6ad61347-a7e8-4cc3-a693-4d3f17718776",
+          "measurementId": "bb9c9889-be4f-485b-86ab-495907e63309",
+          "axis": "DISTANCE",
+          "goal": {
+            "axis": "DISTANCE",
+            "distanceMeters": 5000.0,
+            "targetTimeMs": 1380000
+          },
+          "recommendedFirstGoal": {
+            "axis": "DISTANCE",
+            "distanceMeters": 5000.0,
+            "targetTimeMs": 2318000
+          },
+          "reason": "2.25km를 15분에 달렸으니 5km 38분 38초부터 시작해요",
+          "recommendedPace": {
+            "fastSecPerKm": 448.6,
+            "slowSecPerKm": 478.6
+          },
+          "choice": null,
+          "selectedFirstGoal": null,
+          "selectedAt": null,
+          "boundary": "INITIAL_SELECTION",
+          "status": "CANCELLED",
+          "appliedLadderId": null,
+          "startStageNumber": null,
+          "appliedAt": null,
+          "appliedWeek": null,
+          "appliedJourneyId": null,
+          "journeyKind": "REDUCE"
+        },
+        {
+          "id": "ed34ed0b-bbfc-4c56-9aee-308aeb20f29c",
+          "measurementId": "98eb2936-a48b-4a9e-a3e3-c9b23214df72",
+          "axis": "DISTANCE",
+          "goal": {
+            "axis": "DISTANCE",
+            "distanceMeters": 5000.0,
+            "targetTimeMs": 1380000
+          },
+          "recommendedFirstGoal": {
+            "axis": "DISTANCE",
+            "distanceMeters": 5000.0,
+            "targetTimeMs": 2390000
+          },
+          "reason": "1.5km를 10분에 달렸으니 5km 39분 50초부터 시작해요",
+          "recommendedPace": {
+            "fastSecPerKm": 463.0,
+            "slowSecPerKm": 493.0
+          },
+          "choice": null,
+          "selectedFirstGoal": null,
+          "selectedAt": null,
+          "boundary": "INITIAL_SELECTION",
+          "status": "AWAITING_SELECTION",
+          "appliedLadderId": null,
+          "startStageNumber": null,
+          "appliedAt": null,
+          "appliedWeek": null,
+          "appliedJourneyId": null,
+          "journeyKind": "REDUCE"
+        }
+      ],
+      "ladderHistory": [],
+      "journeys": []
+    },
+    {
+      "mutationId": "a8ff78c4-605f-4d19-a103-beab33a76711",
+      "baseRevision": 0,
+      "stage": null,
+      "goalChanges": [],
+      "measurements": [
+        {
+          "id": "37524a60-8344-4868-8533-dded108c3690",
+          "runId": "80c9845a-723a-4258-8e8c-09c56e1dfbdc",
+          "type": "REASSESSMENT",
+          "configuration": "WALK_RUN",
+          "sustainedMs": 690000,
+          "distanceMeters": 1266.7,
+          "comfortablePaceSecPerKm": 545.0,
+          "endReason": "STOP",
+          "perceivedExertion": 3,
+          "valid": true,
+          "invalidReason": null,
+          "measuredAt": "2026-10-12T22:11:55Z",
+          "axis": "DURATION",
+          "goal": null,
+          "estimatedTargetTimeMs": null,
+          "stageRuleVersion": null
+        }
+      ],
+      "ladderReservations": [
+        {
+          "id": "ed34ed0b-bbfc-4c56-9aee-308aeb20f29c",
+          "measurementId": "98eb2936-a48b-4a9e-a3e3-c9b23214df72",
+          "axis": "DISTANCE",
+          "goal": {
+            "axis": "DISTANCE",
+            "distanceMeters": 5000.0,
+            "targetTimeMs": 1380000
+          },
+          "recommendedFirstGoal": {
+            "axis": "DISTANCE",
+            "distanceMeters": 5000.0,
+            "targetTimeMs": 2390000
+          },
+          "reason": "1.5km를 10분에 달렸으니 5km 39분 50초부터 시작해요",
+          "recommendedPace": {
+            "fastSecPerKm": 463.0,
+            "slowSecPerKm": 493.0
+          },
+          "choice": null,
+          "selectedFirstGoal": null,
+          "selectedAt": null,
+          "boundary": "INITIAL_SELECTION",
+          "status": "CANCELLED",
+          "appliedLadderId": null,
+          "startStageNumber": null,
+          "appliedAt": null,
+          "appliedWeek": null,
+          "appliedJourneyId": null,
+          "journeyKind": "REDUCE"
+        },
+        {
+          "id": "bd674a68-7b2c-4eac-81b0-b88b80e1dc36",
+          "measurementId": "37524a60-8344-4868-8533-dded108c3690",
+          "axis": "DISTANCE",
+          "goal": {
+            "axis": "DISTANCE",
+            "distanceMeters": 5000.0,
+            "targetTimeMs": 1380000
+          },
+          "recommendedFirstGoal": {
+            "axis": "DISTANCE",
+            "distanceMeters": 1140.0
+          },
+          "reason": "1.27km를 쉬지 않고 달렸으니 1.14km부터 늘려 가요",
+          "recommendedPace": {
+            "fastSecPerKm": 529.7225073024393,
+            "slowSecPerKm": 559.7225073024393
+          },
+          "choice": null,
+          "selectedFirstGoal": null,
+          "selectedAt": null,
+          "boundary": "INITIAL_SELECTION",
+          "status": "AWAITING_SELECTION",
+          "appliedLadderId": null,
+          "startStageNumber": null,
+          "appliedAt": null,
+          "appliedWeek": null,
+          "appliedJourneyId": null,
+          "journeyKind": "HOLD"
+        }
+      ],
+      "ladderHistory": [],
+      "journeys": []
+    },
+    {
+      "mutationId": "c2c10fd5-eb29-413e-8ced-35dc0b59afb1",
+      "baseRevision": 0,
+      "stage": null,
+      "goalChanges": [],
+      "measurements": [
+        {
+          "id": "6abcf226-b21b-48c2-b350-6844993dc21d",
+          "runId": "09174151-de83-4502-9194-f6a3980d7cd7",
+          "type": "REASSESSMENT",
+          "configuration": "COMFORTABLE",
+          "sustainedMs": 1560000,
+          "distanceMeters": 4000.0,
+          "comfortablePaceSecPerKm": 390.0,
+          "endReason": "USER",
+          "perceivedExertion": 3,
+          "valid": true,
+          "invalidReason": null,
+          "measuredAt": "2026-10-12T22:26:00Z",
+          "axis": "RECORD",
+          "goal": {
+            "axis": "RECORD",
+            "distanceMeters": 10000.0
+          },
+          "estimatedTargetTimeMs": 4103000,
+          "stageRuleVersion": null
+        }
+      ],
+      "ladderReservations": [],
+      "ladderHistory": [],
+      "journeys": []
+    },
+    {
+      "mutationId": "befa845f-8b8a-4f36-acd9-8fbc3a9a57fd",
+      "baseRevision": 0,
+      "stage": null,
+      "goalChanges": [],
+      "measurements": [
+        {
+          "id": "b849b8d4-3697-41ca-8d05-7fd1db7da19d",
+          "runId": "b0266984-2e35-4e22-9a58-8771aff5bda4",
+          "type": "REASSESSMENT",
+          "configuration": "COMFORTABLE",
+          "sustainedMs": 1800000,
+          "distanceMeters": 5000.0,
+          "comfortablePaceSecPerKm": 360.0,
+          "endReason": "GOAL",
+          "perceivedExertion": 3,
+          "valid": true,
+          "invalidReason": null,
+          "measuredAt": "2026-10-12T22:30:00Z",
+          "axis": "RECORD",
+          "goal": {
+            "axis": "RECORD",
+            "distanceMeters": 5000.0
+          },
+          "estimatedTargetTimeMs": null,
+          "stageRuleVersion": null
+        }
+      ],
+      "ladderReservations": [],
+      "ladderHistory": [],
+      "journeys": []
+    },
+    {
+      "mutationId": "9c412f4f-0f89-4fa0-9fa0-f4d5b10891a7",
+      "baseRevision": 0,
+      "stage": null,
+      "goalChanges": [],
+      "measurements": [
+        {
+          "id": "4ecb6562-70a7-4fce-80ae-dc8a16c8537b",
+          "runId": "5b7b3fc8-ca55-474c-a179-a12dcfb1b07e",
+          "type": "REASSESSMENT",
+          "configuration": "WALK_RUN",
+          "sustainedMs": 690000,
+          "distanceMeters": 1225.0,
+          "comfortablePaceSecPerKm": 563.0,
+          "endReason": "USER",
+          "perceivedExertion": 3,
+          "valid": true,
+          "invalidReason": null,
+          "measuredAt": "2026-10-12T22:12:00Z",
+          "axis": "DURATION",
+          "goal": null,
+          "estimatedTargetTimeMs": null,
+          "stageRuleVersion": null
+        }
+      ],
+      "ladderReservations": [
+        {
+          "id": "bd674a68-7b2c-4eac-81b0-b88b80e1dc36",
+          "measurementId": "37524a60-8344-4868-8533-dded108c3690",
+          "axis": "DISTANCE",
+          "goal": {
+            "axis": "DISTANCE",
+            "distanceMeters": 5000.0,
+            "targetTimeMs": 1380000
+          },
+          "recommendedFirstGoal": {
+            "axis": "DISTANCE",
+            "distanceMeters": 1140.0
+          },
+          "reason": "1.27km를 쉬지 않고 달렸으니 1.14km부터 늘려 가요",
+          "recommendedPace": {
+            "fastSecPerKm": 529.7225073024393,
+            "slowSecPerKm": 559.7225073024393
+          },
+          "choice": null,
+          "selectedFirstGoal": null,
+          "selectedAt": null,
+          "boundary": "INITIAL_SELECTION",
+          "status": "CANCELLED",
+          "appliedLadderId": null,
+          "startStageNumber": null,
+          "appliedAt": null,
+          "appliedWeek": null,
+          "appliedJourneyId": null,
+          "journeyKind": "HOLD"
+        },
+        {
+          "id": "466eebe4-c423-4cad-890f-3543a5cd6361",
+          "measurementId": "4ecb6562-70a7-4fce-80ae-dc8a16c8537b",
+          "axis": "DISTANCE",
+          "goal": {
+            "axis": "DISTANCE",
+            "distanceMeters": 5000.0,
+            "targetTimeMs": 1380000
+          },
+          "recommendedFirstGoal": {
+            "axis": "DISTANCE",
+            "distanceMeters": 1100.0
+          },
+          "reason": "1.23km를 쉬지 않고 달렸으니 1.1km부터 늘려 가요",
+          "recommendedPace": {
+            "fastSecPerKm": 548.265306122449,
+            "slowSecPerKm": 578.265306122449
+          },
+          "choice": null,
+          "selectedFirstGoal": null,
+          "selectedAt": null,
+          "boundary": "INITIAL_SELECTION",
+          "status": "AWAITING_SELECTION",
+          "appliedLadderId": null,
+          "startStageNumber": null,
+          "appliedAt": null,
+          "appliedWeek": null,
+          "appliedJourneyId": null,
+          "journeyKind": "HOLD"
+        }
+      ],
+      "ladderHistory": [],
+      "journeys": []
+    },
+    {
+      "mutationId": "fc27525b-554b-4fe1-b558-eb1ec783ee93",
+      "baseRevision": 0,
+      "stage": null,
+      "goalChanges": [],
+      "measurements": [
+        {
+          "id": "8de8334d-daa4-4b5a-a4a3-f2d94ea40333",
+          "runId": "f48a5ffb-3aa3-40ac-aa76-58f7f8597a4d",
+          "type": "REASSESSMENT",
+          "configuration": "COMFORTABLE",
+          "sustainedMs": 600000,
+          "distanceMeters": 1100.0,
+          "comfortablePaceSecPerKm": 545.0,
+          "endReason": "USER",
+          "perceivedExertion": 3,
+          "valid": true,
+          "invalidReason": null,
+          "measuredAt": "2026-10-12T22:10:00Z",
+          "axis": "DURATION",
+          "goal": null,
+          "estimatedTargetTimeMs": null,
+          "stageRuleVersion": null
+        }
+      ],
+      "ladderReservations": [
+        {
+          "id": "466eebe4-c423-4cad-890f-3543a5cd6361",
+          "measurementId": "4ecb6562-70a7-4fce-80ae-dc8a16c8537b",
+          "axis": "DISTANCE",
+          "goal": {
+            "axis": "DISTANCE",
+            "distanceMeters": 5000.0,
+            "targetTimeMs": 1380000
+          },
+          "recommendedFirstGoal": {
+            "axis": "DISTANCE",
+            "distanceMeters": 1100.0
+          },
+          "reason": "1.23km를 쉬지 않고 달렸으니 1.1km부터 늘려 가요",
+          "recommendedPace": {
+            "fastSecPerKm": 548.265306122449,
+            "slowSecPerKm": 578.265306122449
+          },
+          "choice": null,
+          "selectedFirstGoal": null,
+          "selectedAt": null,
+          "boundary": "INITIAL_SELECTION",
+          "status": "CANCELLED",
+          "appliedLadderId": null,
+          "startStageNumber": null,
+          "appliedAt": null,
+          "appliedWeek": null,
+          "appliedJourneyId": null,
+          "journeyKind": "HOLD"
+        },
+        {
+          "id": "5f66ea64-3e68-4f9a-9c57-4a6938211b6c",
+          "measurementId": "8de8334d-daa4-4b5a-a4a3-f2d94ea40333",
+          "axis": "DISTANCE",
+          "goal": {
+            "axis": "DISTANCE",
+            "distanceMeters": 5000.0,
+            "targetTimeMs": 1380000
+          },
+          "recommendedFirstGoal": {
+            "axis": "DISTANCE",
+            "distanceMeters": 990.0
+          },
+          "reason": "1.1km를 쉬지 않고 달렸으니 990m부터 늘려 가요",
+          "recommendedPace": {
+            "fastSecPerKm": 530.4545454545455,
+            "slowSecPerKm": 560.4545454545455
+          },
+          "choice": null,
+          "selectedFirstGoal": null,
+          "selectedAt": null,
+          "boundary": "INITIAL_SELECTION",
+          "status": "AWAITING_SELECTION",
+          "appliedLadderId": null,
+          "startStageNumber": null,
+          "appliedAt": null,
+          "appliedWeek": null,
+          "appliedJourneyId": null,
+          "journeyKind": "HOLD"
+        }
+      ],
+      "ladderHistory": [],
+      "journeys": []
+    },
+    {
+      "mutationId": "24f33206-28ee-488e-bf7e-b727b0dbb49d",
+      "baseRevision": 0,
+      "stage": null,
+      "goalChanges": [],
+      "measurements": [
+        {
+          "id": "a39b5e6f-2582-4181-8c68-4bb8177a94d1",
+          "runId": "ad4eb7c8-ad5e-4a4c-a30c-4d448b867c56",
+          "type": "REASSESSMENT",
+          "configuration": "COMFORTABLE",
+          "sustainedMs": 600000,
+          "distanceMeters": 1600.0,
+          "comfortablePaceSecPerKm": 375.0,
+          "endReason": "GOAL",
+          "perceivedExertion": 3,
+          "valid": true,
+          "invalidReason": null,
+          "measuredAt": "2026-10-12T22:10:00Z",
+          "axis": "DISTANCE",
+          "goal": {
+            "axis": "DISTANCE",
+            "distanceMeters": 1000.0
+          },
+          "estimatedTargetTimeMs": null,
+          "stageRuleVersion": null
+        }
+      ],
+      "ladderReservations": [],
+      "ladderHistory": [],
+      "journeys": []
+    }
+  ],
+  "ladderBatches": [
+    {
+      "mutationId": "bb6eee5a-f5bc-4d99-86e4-e22bc22c5ded",
+      "items": [
+        {
+          "id": "d89c3395-c52f-5d1c-aca2-b5db5651c954",
+          "axis": "DISTANCE",
+          "targetDistanceMeters": 5000.0,
+          "source": "FIRST_ASSESSMENT",
+          "ladderReservationId": "e62cb090-c07b-447e-b46f-dd0504baf243",
+          "goalChangeReservationId": null,
+          "basisRunId": null,
+          "basisMeasurementId": "e876acad-7c50-49c4-975f-6c29bd333789",
+          "firstStageNumber": 1,
+          "firstStageGoal": {
+            "axis": "DISTANCE",
+            "distanceMeters": 5000.0,
+            "targetTimeMs": 2053000
+          },
+          "firstPaceRange": {
+            "fastSecPerKm": 395.6,
+            "slowSecPerKm": 425.6
+          },
+          "maxStageNumber": 30,
+          "ruleVersion": "stage-2.0.0",
+          "createdAt": "2026-10-20T03:00:00Z",
+          "appliedAt": "2026-10-20T03:00:00Z",
+          "appliedProfileGoal": {
+            "axis": "DISTANCE",
+            "goal": {
+              "axis": "DISTANCE",
+              "distanceMeters": 5000.0,
+              "targetTimeMs": 1380000
+            },
+            "targetDistanceMeters": null
+          },
+          "journeyId": "2a11eadf-3e32-55fd-8bdc-740df5fba61a",
+          "journeyIndex": 1,
+          "kind": "REDUCE",
+          "fixedDurationMs": null,
+          "finalTargetDistanceMeters": null,
+          "finalTargetRecordMs": 1380000,
+          "journeyGoal": {
+            "axis": "DISTANCE",
+            "distanceMeters": 5000.0,
+            "targetTimeMs": 1380000
+          },
+          "intermediateGoal": false,
+          "previousLadderId": null,
+          "startVdot": 26.28420399600228,
+          "firstGap": 0.891599333233171
+        }
+      ]
+    }
+  ]
+}

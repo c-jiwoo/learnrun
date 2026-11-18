@@ -1,0 +1,201 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- 공통 -->
+    <string name="onboarding_next">다음</string>
+    <string name="onboarding_choose_one">하나를 골라 주세요</string>
+    <string name="onboarding_save_failed">저장하지 못했어요. 다시 눌러 주세요</string>
+    <!-- 온보딩 진행 막대. 지금 질문 / 전체 질문 -->
+    <string name="onboarding_progress">질문 %1$d / %2$d</string>
+    <string name="onboarding_back">이전 질문으로</string>
+
+    <!-- US1 경험 (FR-001). 선택지 문구는 Figma 206 시안을 따른다(테스트용) -->
+    <string name="onboarding_experience_title">달려 본 적 있어요?</string>
+    <string name="onboarding_experience_new">처음 달려요</string>
+    <string name="onboarding_experience_past">가끔 달려요</string>
+    <string name="onboarding_experience_current">꾸준히 달려요</string>
+    <string name="onboarding_experience_new_description">걷기는 익숙한데 러닝은 거의 안 해 봤어요</string>
+    <string name="onboarding_experience_past_description">한 달에 몇 번, 생각날 때 가볍게 달려요</string>
+    <string name="onboarding_experience_current_description">일주일에 두 번 넘게 정해 두고 달려요</string>
+
+    <!-- US2 목표 (FR-004~008, research R8·R9 초안 범위). 체중 줄이기는 후속 설계 전까지 목표 화면에 보이지 않는다 -->
+    <string name="onboarding_goal_title">무엇을 목표로 달릴까요?</string>
+    <!-- 온보딩 목표 카드(Figma 208). 시간 고정·거리 고정 두 개다(2026-11-09). 설정은 onboarding_goal_axis_* 이름을 그대로 쓴다 -->
+    <string name="onboarding_goal_card_duration">시간 고정</string>
+    <string name="onboarding_goal_card_distance">거리 고정</string>
+    <string name="onboarding_goal_card_duration_desc">더 멀리</string>
+    <string name="onboarding_goal_card_distance_desc">더 빠르게</string>
+    <string name="onboarding_goal_optional">선택</string>
+    <string name="onboarding_goal_required">필수</string>
+    <!-- 시간 고정 입력: 고정 시간과 선택 최종 목표 거리(FR-006·028·029) -->
+    <string name="onboarding_goal_duration_title">고정 시간</string>
+    <string name="onboarding_goal_duration_placeholder">예: 30</string>
+    <string name="onboarding_goal_duration_unit">분</string>
+    <string name="onboarding_goal_duration_help">10~240분, 5분 단위. 비우면 30분으로 시작해요</string>
+    <!-- 목표 거리를 넣어 고정 시간이 필수가 됐을 때. 비우면 기본값으로 시작한다는 말은 뺀다 -->
+    <string name="onboarding_goal_duration_help_required">10~240분, 5분 단위</string>
+    <string name="onboarding_goal_target_distance_title">목표 거리</string>
+    <string name="onboarding_goal_target_distance_placeholder">예: 5</string>
+    <string name="onboarding_goal_target_distance_unit">km</string>
+    <string name="onboarding_goal_target_distance_help">고정 시간 안에 달리고 싶은 거리예요</string>
+    <string name="onboarding_goal_axis_duration">이어 달리는 시간</string>
+    <string name="onboarding_goal_axis_distance">달리는 거리</string>
+    <string name="onboarding_goal_axis_record">기록 줄이기</string>
+    <string name="onboarding_goal_axis_weight">체중 줄이기</string>
+    <!-- US4 체중 입력 (FR-009~013, 초안 30~200kg·0.1kg, 4~24주). 식단·칼로리 질문과 의료·영양 진단 문구를 넣지 않는다 -->
+    <string name="onboarding_weight_current">현재 체중(kg)</string>
+    <string name="onboarding_weight_default_date">%1$d월 %2$d일 기록이에요. 고칠 수 있어요</string>
+    <string name="onboarding_weight_target">목표 체중(kg, 비워도 돼요)</string>
+    <string name="onboarding_weight_period">기간(주, 비워도 돼요)</string>
+    <string name="onboarding_weight_current_placeholder">예: 70.5</string>
+    <string name="onboarding_weight_target_placeholder">예: 65</string>
+    <string name="onboarding_weight_period_placeholder">예: 12</string>
+    <string name="onboarding_weight_hint">체중은 30~200kg, 0.1kg 단위로 넣어요. 기간은 4~24주예요</string>
+    <string name="onboarding_weight_warning">무리한 목표일 수 있어요. 그대로 저장하려면 한 번 더 눌러 주세요</string>
+    <string name="onboarding_weight_error_required">현재 체중을 넣어 주세요</string>
+    <string name="onboarding_weight_error_range">체중은 30~200kg 사이로 넣어 주세요</string>
+    <string name="onboarding_weight_error_step">체중은 0.1kg 단위로 넣어 주세요</string>
+    <string name="onboarding_weight_error_not_lower">목표 체중은 현재 체중보다 작아야 해요</string>
+    <string name="onboarding_weight_error_period">기간은 4~24주로 넣어 주세요</string>
+    <!-- 거리 고정 입력: 고정 거리와 선택 최종 목표 기록(분 단위, FR-007·008·028) -->
+    <string name="onboarding_goal_distance_label">고정 거리</string>
+    <string name="onboarding_goal_distance_placeholder">예: 5</string>
+    <string name="onboarding_goal_distance_unit">km</string>
+    <string name="onboarding_goal_distance_hint">1~42.195km, 0.1km 단위. 비우면 5km로 시작해요</string>
+    <!-- 목표 기록을 넣어 고정 거리가 필수가 됐을 때 -->
+    <string name="onboarding_goal_distance_hint_required">1~42.195km, 0.1km 단위</string>
+    <string name="onboarding_goal_preset_km">%1$skm</string>
+    <string name="onboarding_goal_preset_half">하프</string>
+    <string name="onboarding_goal_preset_full">풀</string>
+    <string name="onboarding_goal_record_label">목표 기록</string>
+    <string name="onboarding_goal_record_placeholder">예: 30</string>
+    <string name="onboarding_goal_record_unit">분</string>
+    <!-- 예전에 초까지 저장한 목표 기록(FR-008). 칸에는 분만 보이므로 저장된 값을 한 줄 더 보여 준다 -->
+    <string name="onboarding_goal_record_legacy">지금 저장된 목표 기록은 %1$d분 %2$d초예요. 고치면 분 단위로 저장해요</string>
+    <string name="onboarding_goal_error_duration_range">고정 시간은 10~240분 사이로 넣어 주세요</string>
+    <string name="onboarding_goal_error_duration_step">고정 시간은 5분 단위로 넣어 주세요</string>
+    <string name="onboarding_goal_error_distance_range">거리는 1~42.195km 사이로 넣거나 하프·풀을 골라 주세요</string>
+    <string name="onboarding_goal_error_distance_step">거리는 0.1km 단위로 넣거나 하프·풀을 골라 주세요</string>
+    <string name="onboarding_goal_error_target_distance">기록 줄이기는 목표 거리를 꼭 정해 주세요</string>
+    <string name="onboarding_goal_error_target_time_world_record">세계 기록보다 빠른 기록은 받을 수 없어요</string>
+    <string name="onboarding_goal_error_target_time_too_slow">목표 기록은 1km당 15분보다 빠르게 넣어 주세요</string>
+    <string name="onboarding_goal_error_target_distance_world_record">세계 기록보다 먼 거리예요. 거리를 줄여 주세요</string>
+    <string name="onboarding_goal_error_target_distance_too_short">목표 거리는 0.1km 이상으로 넣어 주세요</string>
+    <string name="onboarding_goal_error_fixed_duration_required">목표 거리를 넣으려면 고정 시간도 정해 주세요</string>
+    <string name="onboarding_goal_error_fixed_distance_required">목표 기록을 넣으려면 고정 거리도 정해 주세요</string>
+
+    <!-- US3 주간 빈도 (FR-014·015, 1~7회) -->
+    <string name="onboarding_frequency_title">일주일에 몇 회 달릴까요?</string>
+    <string name="onboarding_frequency_unit">주 %1$d회</string>
+    <string name="onboarding_frequency_times">회</string>
+    <string name="onboarding_frequency_decrease">한 번 줄이기</string>
+    <string name="onboarding_frequency_increase">한 번 늘리기</string>
+    <string name="onboarding_complete_failed">온보딩을 마치지 못했어요. 다시 눌러 주세요</string>
+
+    <!-- 알림 단계(Figma 210). 012 알림 화면이 붙기 전까지 쓰는 테스트용 화면이다. 설정은 저장하지 않는다 -->
+    <string name="onboarding_reminder_title">달릴 날 아침에\n알려 드릴까요?</string>
+    <string name="onboarding_reminder_description">고른 요일에 한 번만 알려 드려요. 설정에서 언제든 바꿀 수 있어요.</string>
+    <string name="onboarding_reminder_switch">러닝 알림</string>
+    <string name="onboarding_reminder_time">시간</string>
+    <string name="onboarding_reminder_time_value">%1$s %2$d:%3$02d</string>
+    <string name="onboarding_reminder_am">오전</string>
+    <string name="onboarding_reminder_pm">오후</string>
+    <string name="onboarding_reminder_days">요일</string>
+    <string name="onboarding_reminder_every_day">매일</string>
+    <string name="onboarding_reminder_need_day">켜려면 요일을 하루 이상 골라 주세요</string>
+    <string name="onboarding_reminder_skip">건너뛰기</string>
+    <string name="onboarding_reminder_monday">월</string>
+    <string name="onboarding_reminder_tuesday">화</string>
+    <string name="onboarding_reminder_wednesday">수</string>
+    <string name="onboarding_reminder_thursday">목</string>
+    <string name="onboarding_reminder_friday">금</string>
+    <string name="onboarding_reminder_saturday">토</string>
+    <string name="onboarding_reminder_sunday">일</string>
+
+    <!-- US2 AS6 설정 "목표·주간 빈도"(읽기 전용, 편집은 US5) -->
+    <string name="settings_goal_title">목표·주간 빈도</string>
+    <string name="settings_goal_title_goal">운동 목표</string>
+    <string name="settings_goal_title_frequency">주간 빈도</string>
+    <string name="settings_goal_axis">목표 종류</string>
+    <string name="settings_goal_value">목표</string>
+    <string name="settings_goal_weekly_frequency">주간 빈도</string>
+    <string name="settings_goal_weekly_frequency_value">주 %1$d회</string>
+    <string name="settings_goal_none">목표 없음</string>
+    <string name="settings_goal_minutes">%1$d분</string>
+    <string name="settings_goal_record">%1$s · %2$d:%3$02d</string>
+    <string name="settings_goal_record_without_time">%1$s · 목표 기록 없음</string>
+    <!-- US5 설정에서 바꾸기 (FR-017~020, research R5~R9) -->
+    <string name="settings_goal_notice_reserve">목표는 바로 바뀌고, 주간 빈도는 %1$s부터 적용돼요.</string>
+    <string name="settings_goal_notice_reserve_frequency">바꾸면 %1$s부터 적용돼요</string>
+    <string name="settings_goal_notice_reserve_date">다음 주 월요일(%1$d월 %2$d일)</string>
+    <string name="settings_goal_back">설정으로 돌아가기</string>
+    <string name="settings_goal_reserve">변경 예약하기</string>
+    <string name="settings_goal_axis_title">목표 설정</string>
+    <!-- 축 아래 설명 칸. %1$s는 굵게 쓰는 값(settings_goal_howto_minutes·settings_goal_howto_km)이다. -->
+    <string name="settings_goal_howto">매번 %1$s 달리기</string>
+    <string name="settings_goal_howto_minutes">%1$s분</string>
+    <string name="settings_goal_howto_km">%1$skm</string>
+    <!-- 값이 비었을 때 숫자 자리에 쓰는 대시. -->
+    <string name="settings_goal_empty">–</string>
+    <string name="settings_goal_duration_placeholder">%1$d ~ %2$d분, %3$d분 단위로 입력해 주세요</string>
+    <string name="settings_goal_distance_placeholder">1 ~ 42.2km, 0.1km 단위로 입력해 주세요</string>
+    <string name="settings_goal_missing_duration">고정 시간을 넣어 주세요</string>
+    <string name="settings_goal_missing_distance">고정 거리를 넣어 주세요</string>
+    <string name="settings_goal_missing_target_distance">목표 거리를 넣어 주세요</string>
+    <string name="settings_goal_missing_record">목표 기록을 넣어 주세요</string>
+    <string name="settings_goal_axis_duration">시간</string>
+    <string name="settings_goal_axis_duration_note">정한 시간만큼 달리기</string>
+    <string name="settings_goal_axis_distance">거리</string>
+    <string name="settings_goal_axis_distance_note">정한 거리까지 달리기</string>
+    <string name="settings_goal_axis_record">기록 줄이기</string>
+    <string name="settings_goal_axis_record_note">같은 거리를 더 빨리</string>
+    <string name="settings_goal_duration_title">목표 시간</string>
+    <string name="settings_goal_duration_note">%1$d~%2$d분, %3$d분 단위</string>
+    <string name="settings_goal_duration_decrease">%1$d분 줄이기</string>
+    <string name="settings_goal_duration_increase">%1$d분 늘리기</string>
+    <string name="settings_goal_distance_title">목표 거리</string>
+    <string name="settings_goal_record_title">목표 기록</string>
+    <string name="settings_goal_unit_seconds">초</string>
+    <string name="settings_goal_times">회</string>
+    <string name="settings_goal_frequency_note">편한 요일에 달리면 돼요</string>
+    <string name="settings_goal_measurement">실력 재측정</string>
+    <string name="settings_goal_pending_title">적용 예정</string>
+    <string name="settings_goal_pending_item">%1$s: %2$s</string>
+    <string name="settings_goal_pending_effective">%1$s부터</string>
+    <string name="settings_goal_date">%1$d월 %2$d일(월)</string>
+    <string name="settings_goal_cancel">예약 취소</string>
+    <string name="settings_goal_edit">바꿀 목표</string>
+    <string name="settings_goal_save">저장</string>
+    <string name="settings_goal_saved_applied">저장했어요</string>
+    <string name="settings_goal_saved_reserved">예약했어요</string>
+    <string name="settings_goal_saved_mixed">목표는 바로 적용했어요. 주간 빈도는 %1$s부터 적용돼요</string>
+    <string name="settings_goal_saved_cancelled">예약을 취소했어요</string>
+    <string name="settings_goal_record_suggestion">예상 기록 %1$d:%2$02d 쓰기</string>
+    <string name="settings_goal_unit_minutes">분</string>
+    <string name="settings_goal_unit_km">km</string>
+    <string name="settings_goal_weight">체중 줄이기</string>
+    <string name="settings_goal_weight_target">체중 줄이기 · 목표 %1$skg</string>
+    <!-- 설정 목표 저장 전 확인(T182, FR-018·029). 30단계로 닿지 않는 최종 목표면 닿는 목표를 고르게 한다 -->
+    <string name="settings_goal_pick_title">이번 여정 목표를 골라요</string>
+    <!-- %1$s 넣은 목표 값(40분, 8km), %2$s 은/는 -->
+    <string name="settings_goal_pick_notice">넣은 목표 %1$s%2$s 이번 여정에서 닿기 어려워요</string>
+    <string name="settings_goal_pick_notice_plain">넣은 목표는 이번 여정에서 닿기 어려워요</string>
+    <string name="settings_goal_pick_km">%1$skm</string>
+    <string name="settings_goal_pick_confirm">이 목표로 저장</string>
+    <string name="settings_goal_pick_dismiss">취소</string>
+    <string name="settings_goal_pick_direct">직접 넣기</string>
+    <!-- 늘리기·줄이기 여정 목표 +/− 조절기 값 위 작은 글(T192, 004 FR-010 2026-11-10) -->
+    <string name="settings_goal_pick_step_duration">%1$s 동안</string>
+    <string name="settings_goal_pick_step_distance">%1$s를</string>
+    <string name="settings_goal_pick_extend">%1$d분 동안 %2$skm</string>
+    <string name="settings_goal_pick_reduce">%1$skm %2$s</string>
+    <string name="settings_goal_pick_minutes">%1$d분</string>
+    <string name="settings_goal_pick_minutes_seconds">%1$d분 %2$d초</string>
+    <string name="settings_goal_pick_range_km">%1$s~%2$skm 사이로 넣어 주세요</string>
+    <string name="settings_goal_pick_range_minutes">%1$d~%2$d분 사이로 넣어 주세요</string>
+    <string name="settings_goal_pick_out_of_range">이번 여정에서 닿을 수 있는 범위 밖이에요</string>
+    <string name="settings_goal_pick_invalid">숫자로 넣어 주세요</string>
+    <string name="settings_goal_journey_end_title">목표를 바꿀까요?</string>
+    <string name="settings_goal_journey_end_message">지금 여정이 끝나고 새 여정을 만들어요</string>
+    <string name="settings_goal_journey_end_confirm">바꾸기</string>
+    <string name="settings_goal_journey_end_dismiss">취소</string>
+</resources>

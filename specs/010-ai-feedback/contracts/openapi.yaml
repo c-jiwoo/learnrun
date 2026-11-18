@@ -1,0 +1,319 @@
+openapi: 3.1.0
+info:
+  title: Learn Run 010 AI 피드백 API
+  version: 1.0.0
+  description: >-
+    001 공통 API(../../001-foundation/contracts/openapi.yaml)에 더하는 endpoint다.
+    인증·오류 형식·시각·UUID 규칙은 001을 따른다. 앱은 runId만 보내고 입력 요약·prompt·GMS credential은
+    서버에만 있다. 응답에 입력 요약을 넣지 않는다(운영자 표본 제외). 운영자 경로(/admin/feedback/**)는 016 운영자 토큰(016 contracts operatorAuth, token_use=operator)만 받는다.
+    앱 access token이나 토큰 없음은 401 OPERATOR_UNAUTHENTICATED다(016 research R2). 공개 nginx는 /api/v1/admin/ 아래를 404로 돌린다.
+servers:
+  - url: http://localhost:8080/api/v1
+    description: 로컬 개발
+security:
+  - bearerAuth: []
+paths:
+  /me/runs/{runId}/feedback:
+    parameters:
+      - {name: runId, in: path, required: true, schema: {$ref: '../../001-foundation/contracts/openapi.yaml#/components/schemas/Id'}}
+    get:
+      operationId: getRunFeedback
+      summary: 기록 하나의 피드백 상태·문장 조회
+      description: >-
+        결과 화면이 떠 있는 동안 1초 간격으로 부른다. 요청 행이 없으면 404 FEEDBACK_NOT_FOUND이며
+        run이 아직 서버에 없을 때도 같다. 조회는 요청을 만들지 않는다. HIDDEN이면 sentences는 빈 목록이다.
+      responses:
+        '200': {description: 피드백 상태, content: {application/json: {schema: {$ref: '#/components/schemas/FeedbackView'}}}}
+        default: {$ref: '../../001-foundation/contracts/openapi.yaml#/components/responses/Failure'}
+    post:
+      operationId: ensureRunFeedback
+      summary: 피드백 요청 보강(멱등)
+      description: >-
+        서버 trigger가 빠졌을 때만 쓰는 보강 경로다. report가 반영된 run이면 요청 행을 만들거나
+        기존 행을 그대로 돌려준다. 몇 번 불러도 외부 호출은 runId당 최대 2회다. report 미반영이면
+        409 REPORT_NOT_SYNCED, 무효 측정이면 422 NOT_APPLICABLE.
+      responses:
+        '200': {description: 기존 요청, content: {application/json: {schema: {$ref: '#/components/schemas/FeedbackView'}}}}
+        '202': {description: 새 요청 생성, content: {application/json: {schema: {$ref: '#/components/schemas/FeedbackView'}}}}
+        default: {$ref: '../../001-foundation/contracts/openapi.yaml#/components/responses/Failure'}
+  /me/runs/{runId}/feedback/reaction:
+    parameters:
+      - {name: runId, in: path, required: true, schema: {$ref: '../../001-foundation/contracts/openapi.yaml#/components/schemas/Id'}}
+    put:
+      operationId: putFeedbackReaction
+      summary: 결과 화면 진입·노출·도움이 됐어요 기록(2026-11-17부터 앱은 helpfulAt을 보내지 않음)
+      description: >-
+        outbox로 보낸다. 같은 mutationId/body는 원래 응답을 돌려준다. 필드별로 처음 받은 non-null 값을
+        유지하고 덮어쓰지 않는다. 요청 행이 아직 없으면 409 FEEDBACK_NOT_READY(outbox가 다시 보낸다).
+        resultOpenedAt은 상태와 관계없이 받는다. shownOnResultAt·helpfulAt은 GENERATED가 아니면
+        422 NOT_GENERATED, shownOnResultAt 없이 helpfulAt만 있으면 422 NOT_SHOWN_ON_RESULT.
+      requestBody: {required: true, content: {application/json: {schema: {$ref: '#/components/schemas/FeedbackReactionPut'}}}}
+      responses:
+        '200': {description: 병합된 반응, content: {application/json: {schema: {$ref: '#/components/schemas/FeedbackReaction'}}}}
+        default: {$ref: '../../001-foundation/contracts/openapi.yaml#/components/responses/Failure'}
+  /me/feedback:
+    get:
+      operationId: listFeedbackChanges
+      summary: cursor 이후 바뀐 피드백 결과
+      description: >-
+        앱 시작·복원 때 Room을 채운다. 001 listRuns와 같은 cursor 규칙(changeSeq 순서, 410 CURSOR_EXPIRED)이다.
+      parameters:
+        - {name: cursor, in: query, schema: {type: string}}
+        - {name: limit, in: query, schema: {type: integer, minimum: 1, maximum: 100, default: 100}}
+      responses:
+        '200': {description: 변경 페이지, content: {application/json: {schema: {$ref: '#/components/schemas/FeedbackPage'}}}}
+        default: {$ref: '../../001-foundation/contracts/openapi.yaml#/components/responses/Failure'}
+  /admin/feedback/settings:
+    get:
+      operationId: getFeedbackSettings
+      security: [{operatorAuth: []}]
+      summary: 생성 일시 중지 상태 조회
+      responses:
+        '200': {description: 현재 설정, content: {application/json: {schema: {$ref: '#/components/schemas/FeedbackSettings'}}}}
+        default: {$ref: '../../001-foundation/contracts/openapi.yaml#/components/responses/Failure'}
+    put:
+      operationId: putFeedbackSettings
+      security: [{operatorAuth: []}]
+      summary: 생성 일시 중지·재개
+      description: 중지 중 생긴 요청은 PAUSED로 끝나며 재개해도 다시 만들지 않는다.
+      requestBody: {required: true, content: {application/json: {schema: {$ref: '#/components/schemas/FeedbackSettingsPut'}}}}
+      responses:
+        '200': {description: 바뀐 설정, content: {application/json: {schema: {$ref: '#/components/schemas/FeedbackSettings'}}}}
+        default: {$ref: '../../001-foundation/contracts/openapi.yaml#/components/responses/Failure'}
+  /admin/feedback/samples:
+    post:
+      operationId: drawFeedbackSample
+      security: [{operatorAuth: []}]
+      summary: 기간 안에서 무작위 표본 추출
+      description: 계정 식별자·runId 없이 reviewItemId로만 돌려준다. 보관 기간이 지난 요청은 뽑지 않는다.
+      requestBody: {required: true, content: {application/json: {schema: {$ref: '#/components/schemas/SampleRequest'}}}}
+      responses:
+        '201': {description: 추출한 표본, content: {application/json: {schema: {$ref: '#/components/schemas/ReviewSample'}}}}
+        default: {$ref: '../../001-foundation/contracts/openapi.yaml#/components/responses/Failure'}
+  /admin/feedback/review-items/{reviewItemId}:
+    parameters:
+      - {name: reviewItemId, in: path, required: true, schema: {$ref: '../../001-foundation/contracts/openapi.yaml#/components/schemas/Id'}}
+    put:
+      operationId: judgeReviewItem
+      security: [{operatorAuth: []}]
+      summary: 표본 판정과 감춤
+      description: hide=true면 연결된 결과를 HIDDEN으로 바꾸고 앱은 다음 조회에서 RP-02만 보여 준다. 감춤은 되돌리지 않는다.
+      requestBody: {required: true, content: {application/json: {schema: {$ref: '#/components/schemas/ReviewJudgement'}}}}
+      responses:
+        '200': {description: 판정 결과, content: {application/json: {schema: {$ref: '#/components/schemas/ReviewItem'}}}}
+        default: {$ref: '../../001-foundation/contracts/openapi.yaml#/components/responses/Failure'}
+components:
+  securitySchemes:
+    bearerAuth: {type: http, scheme: bearer, bearerFormat: JWT}
+    operatorAuth: {type: http, scheme: bearer, bearerFormat: JWT, description: 'token_use=operator, 8시간(016 contracts)'}
+  schemas:
+    FeedbackStatus:
+      type: string
+      enum: [PENDING, REQUESTING, GENERATED, FAILED, TIMED_OUT, REJECTED, NO_CONSENT, PAUSED, HIDDEN]
+    FeedbackView:
+      type: object
+      additionalProperties: false
+      required: [runId, status, sentences, displayOnResult, requestedAt, generatedAt, revision, updatedAt]
+      description: GENERATED가 아니면 sentences=[]이고 displayOnResult=false다. displayOnResult는 서버 생성 지연 15초 이내 여부(보조 지표)이며, 결과 화면 표시는 앱이 결과 화면 진입 시각부터 15초로 판단한다.
+      properties:
+        runId: {$ref: '../../001-foundation/contracts/openapi.yaml#/components/schemas/Id'}
+        status: {$ref: '#/components/schemas/FeedbackStatus'}
+        sentences:
+          type: array
+          maxItems: 2
+          items: {type: string, minLength: 1, maxLength: 60}
+        displayOnResult: {type: boolean}
+        requestedAt: {type: [string, 'null'], format: date-time}
+        generatedAt: {type: [string, 'null'], format: date-time}
+        revision: {type: integer, minimum: 0}
+        updatedAt: {$ref: '../../001-foundation/contracts/openapi.yaml#/components/schemas/Instant'}
+    FeedbackPage:
+      type: object
+      required: [items, nextCursor, hasMore]
+      properties:
+        items: {type: array, items: {$ref: '#/components/schemas/FeedbackView'}}
+        nextCursor: {type: string}
+        hasMore: {type: boolean}
+    FeedbackReactionPut:
+      type: object
+      additionalProperties: false
+      required: [mutationId, resultOpenedAt, shownOnResultAt, helpfulAt]
+      properties:
+        mutationId: {$ref: '../../001-foundation/contracts/openapi.yaml#/components/schemas/Id'}
+        resultOpenedAt: {type: [string, 'null'], format: date-time, description: AI 자리가 결과 화면에 처음 들어온 시각(SC-001 시작점)}
+        shownOnResultAt: {type: [string, 'null'], format: date-time}
+        helpfulAt: {type: [string, 'null'], format: date-time}
+    FeedbackReaction:
+      type: object
+      required: [runId, resultOpenedAt, shownOnResultAt, helpfulAt]
+      properties:
+        runId: {$ref: '../../001-foundation/contracts/openapi.yaml#/components/schemas/Id'}
+        resultOpenedAt: {type: [string, 'null'], format: date-time}
+        shownOnResultAt: {type: [string, 'null'], format: date-time}
+        helpfulAt: {type: [string, 'null'], format: date-time}
+    FeedbackSettings:
+      type: object
+      required: [generationEnabled, changedAt, reason]
+      properties:
+        generationEnabled: {type: boolean}
+        changedAt: {$ref: '../../001-foundation/contracts/openapi.yaml#/components/schemas/Instant'}
+        reason: {type: [string, 'null']}
+    FeedbackSettingsPut:
+      type: object
+      additionalProperties: false
+      required: [generationEnabled, reason]
+      properties:
+        generationEnabled: {type: boolean}
+        reason: {type: [string, 'null'], maxLength: 200}
+    SampleRequest:
+      type: object
+      additionalProperties: false
+      required: [from, to, size]
+      properties:
+        from: {$ref: '../../001-foundation/contracts/openapi.yaml#/components/schemas/Instant'}
+        to: {$ref: '../../001-foundation/contracts/openapi.yaml#/components/schemas/Instant'}
+        size: {type: integer, minimum: 1, maximum: 200, default: 50}
+        statuses:
+          type: array
+          items: {$ref: '#/components/schemas/FeedbackStatus'}
+          default: [GENERATED]
+    ReviewSample:
+      type: object
+      required: [sampleId, drawnAt, items]
+      properties:
+        sampleId: {$ref: '../../001-foundation/contracts/openapi.yaml#/components/schemas/Id'}
+        drawnAt: {$ref: '../../001-foundation/contracts/openapi.yaml#/components/schemas/Instant'}
+        items: {type: array, items: {$ref: '#/components/schemas/ReviewItem'}}
+    ReviewItem:
+      type: object
+      required: [reviewItemId, status, sentences, inputSummary, latencyMs, failureReason, promptVersion, validatorVersion, coachRulesVersion, verdict, reason]
+      description: 계정 식별자·runId·날짜를 담지 않는다.
+      properties:
+        reviewItemId: {$ref: '../../001-foundation/contracts/openapi.yaml#/components/schemas/Id'}
+        status: {$ref: '#/components/schemas/FeedbackStatus'}
+        sentences: {type: array, items: {type: string}}
+        inputSummary:
+          description: 추출 시점 입력 복사본. 보관 기간·동의 철회 정리 뒤에는 null이다.
+          anyOf:
+            - {$ref: '#/components/schemas/FeedbackInput'}
+            - {type: 'null'}
+        latencyMs: {type: [integer, 'null'], minimum: 0}
+        failureReason: {type: [string, 'null']}
+        promptVersion: {type: string}
+        validatorVersion: {type: string}
+        coachRulesVersion: {type: string}
+        verdict: {type: [string, 'null'], enum: [SUITABLE, UNSUITABLE, null]}
+        reason: {type: [string, 'null'], enum: [FORBIDDEN_EXPRESSION, FACT_MISMATCH, ACTION_MISMATCH, TONE, OTHER, null]}
+        recommendationReason: {type: [string, 'null'], description: (018 US7) 추출 당시 추천 이유 복사본}
+        recommendationBasis: {type: [object, 'null'], description: '(018 US7) 이유를 만들 때 본 추천 {kind, reasons}'}
+    ReviewJudgement:
+      type: object
+      additionalProperties: false
+      required: [verdict, reason, note, hide]
+      properties:
+        verdict: {type: string, enum: [SUITABLE, UNSUITABLE]}
+        reason: {type: [string, 'null'], enum: [FORBIDDEN_EXPRESSION, FACT_MISMATCH, ACTION_MISMATCH, TONE, OTHER, null]}
+        note: {type: [string, 'null'], maxLength: 500}
+        hide: {type: boolean}
+        target:
+          description: (018 US7) 감출 대상. 없으면 리포트 전체, RECOMMENDATION_REASON이면 러닝 리포트의 추천 이유만 감춘다.
+          type: [string, 'null']
+          enum: [REPORT, RECOMMENDATION_REASON, null]
+    FeedbackInput:
+      type: object
+      additionalProperties: false
+      description: >-
+        provider로 보내는 입력 요약. contracts/feedback-provider.md와 같다. 위치·경로·이름·닉네임·연락처·
+        계정 식별자·날짜 필드는 없다. 시각은 달리기 시작 기준 offset 초다.
+      required: [runKind, stageNumber, stageRunOrdinal, axis, goalDurationMs, goalDistanceMeters, goalTargetTimeMs, targetPaceFastSecPerKm, targetPaceSlowSecPerKm, gapSplitPacesSecPerKm, cadenceAvgSpm, cadenceEarlySpm, cadenceLateSpm, distanceMeters, movingMs, inRangeTimeRatio, passed, perceivedExertion, checkIn, fatigueSignals, heartRateDriftPercent, overloadMs, improvementKind, improvementEvidence, recommendationKind, recommendationReasons, challengeThresholdPercent, levelGuidance, placement, experience]
+      properties:
+        runKind: {type: string, enum: [ASSESSMENT, MAINTENANCE, CHALLENGE]}
+        stageNumber: {type: [integer, 'null'], minimum: 1}
+        stageRunOrdinal: {type: [integer, 'null'], minimum: 1}
+        axis: {$ref: '../../001-foundation/contracts/openapi.yaml#/components/schemas/Axis'}
+        goalDurationMs: {type: [integer, 'null'], minimum: 0}
+        goalDistanceMeters: {type: [number, 'null'], minimum: 0}
+        goalTargetTimeMs: {type: [integer, 'null'], minimum: 0}
+        targetPaceFastSecPerKm: {type: [number, 'null'], exclusiveMinimum: 0}
+        targetPaceSlowSecPerKm: {type: [number, 'null'], exclusiveMinimum: 0}
+        gapSplitPacesSecPerKm: {type: array, items: {type: number, exclusiveMinimum: 0}}
+        cadenceAvgSpm: {type: [number, 'null'], minimum: 0}
+        cadenceEarlySpm: {type: [number, 'null'], minimum: 0}
+        cadenceLateSpm: {type: [number, 'null'], minimum: 0}
+        distanceMeters: {type: number, minimum: 0}
+        movingMs: {type: integer, minimum: 0}
+        inRangeTimeRatio: {type: [number, 'null'], minimum: 0, maximum: 1}
+        passed: {type: [boolean, 'null']}
+        perceivedExertion: {type: [integer, 'null'], minimum: 1, maximum: 5}
+        checkIn:
+          type: [object, 'null']
+          additionalProperties: false
+          required: [pain, painAreas, fatigue]
+          properties:
+            pain: {type: boolean}
+            painAreas: {type: array, items: {type: string}, description: 005 고정 부위 코드 목록(001 계약 1.1.0 CheckIn.painAreas). 통증이 없으면 빈 목록}
+            fatigue: {type: integer, minimum: 1, maximum: 5}
+        fatigueSignals:
+          type: array
+          items:
+            type: object
+            additionalProperties: false
+            required: [kind, startOffsetSec, causes]
+            properties:
+              kind: {type: string, enum: [FATIGUE, OVERLOAD, DRIFT]}
+              startOffsetSec: {type: integer, minimum: 0}
+              causes: {type: array, items: {type: string, description: 008 원인 코드}}
+        heartRateDriftPercent: {type: [number, 'null']}
+        overloadMs: {type: [integer, 'null'], minimum: 0}
+        improvementKind: {type: [string, 'null'], enum: [FATIGUE, VARIATION, FAST, SLOW, NONE, null], description: 001 계약 1.1.0 Report.improvement의 종류(009가 씀). null이면 improvementEvidence는 빈 객체다. 철자는 009 plan과 맞춘다.}
+        improvementEvidence: {type: object, additionalProperties: {type: number}}
+        recommendationKind: {type: [string, 'null'], enum: [MAINTENANCE, CHALLENGE, NONE, null]}
+        recommendationReasons:
+          description: (018 US7) 기록 유지 추천의 억제 사유 코드. 그 밖에는 빈 배열이다.
+          type: array
+          items: {type: string, enum: [BELOW_THRESHOLD, FATIGUE_SIGNAL, RPE_HIGH, CHECKIN_FATIGUE_HIGH, NOT_CHALLENGE]}
+        challengeThresholdPercent:
+          description: (018 US7) 009 FR-019 기록 도전 추천 기준 비율(%). 추천이 없으면 null이다.
+          type: [integer, 'null']
+        levelGuidance:
+          description: >-
+            (018 T118) 009 FR-044 결과 수준 안내와 004 ResultLevelRule이 본 근거. 안내가 없으면 null이다. 근거를 못 읽으면
+            journeyKind와 today·stageGoal 값이 모두 null이다. HOLD 시간은 todayDurationMs↔stageGoalDurationMs, HOLD 거리는
+            todayDistanceMeters↔stageGoalDistanceMeters, EXTEND는 stageGoalDurationMs 안 todayDistanceMeters↔stageGoalDistanceMeters,
+            REDUCE는 stageGoalDistanceMeters 기록 todayDurationMs↔stageGoalTargetTimeMs다.
+          type: [object, 'null']
+          additionalProperties: false
+          required: [kind, stageNumber, journeyKind, todayDurationMs, todayDistanceMeters, stageGoalDurationMs, stageGoalDistanceMeters, stageGoalTargetTimeMs]
+          properties:
+            kind: {type: string, enum: [CAN_CLEAR_HIGHER, TRY_AGAIN]}
+            stageNumber: {type: [integer, 'null'], minimum: 1}
+            journeyKind: {type: [string, 'null'], enum: [HOLD, EXTEND, REDUCE, null]}
+            todayDurationMs: {type: [integer, 'null'], minimum: 0}
+            todayDistanceMeters: {type: [number, 'null'], minimum: 0}
+            stageGoalDurationMs: {type: [integer, 'null'], minimum: 0}
+            stageGoalDistanceMeters: {type: [number, 'null'], minimum: 0}
+            stageGoalTargetTimeMs: {type: [integer, 'null'], minimum: 0}
+        placement:
+          description: >-
+            (018 US8 T128) 첫 측정 배치 요약의 근거. 첫 여정이 만들어진 유효한 첫 측정 run만 값이 있고 그 밖에는 null이다. 004 여정 규칙이
+            1단계를 정한 값을 그대로 옮긴다. reachable 값은 측정 VDOT로 고정 시간 동안 갈 수 있는 거리 또는 고정 거리 기록이다.
+          type: [object, 'null']
+          additionalProperties: false
+          required: [journeyKind, axis, fixedDurationMs, fixedDistanceMeters, measuredSustainedMs, measuredDistanceMeters, reachableDistanceMeters, reachableTimeMs, marginRatio, stage1DurationMs, stage1DistanceMeters, stage1TargetTimeMs, stage1PaceFastSecPerKm, stage1PaceSlowSecPerKm, walkingPaceSecPerKm]
+          properties:
+            journeyKind: {type: string, enum: [HOLD, EXTEND, REDUCE]}
+            axis: {type: string, enum: [DURATION, DISTANCE]}
+            fixedDurationMs: {type: [integer, 'null'], minimum: 0}
+            fixedDistanceMeters: {type: [number, 'null'], minimum: 0}
+            measuredSustainedMs: {type: integer, minimum: 0}
+            measuredDistanceMeters: {type: number, minimum: 0}
+            reachableDistanceMeters: {type: [number, 'null'], minimum: 0}
+            reachableTimeMs: {type: [integer, 'null'], minimum: 0}
+            marginRatio: {type: number, exclusiveMinimum: 0, maximum: 1}
+            stage1DurationMs: {type: [integer, 'null'], minimum: 0}
+            stage1DistanceMeters: {type: [number, 'null'], minimum: 0}
+            stage1TargetTimeMs: {type: [integer, 'null'], minimum: 0}
+            stage1PaceFastSecPerKm: {type: number, exclusiveMinimum: 0}
+            stage1PaceSlowSecPerKm: {type: number, exclusiveMinimum: 0}
+            walkingPaceSecPerKm: {type: [number, 'null'], exclusiveMinimum: 0}
+        experience: {type: [string, 'null'], enum: [NEW, PAST, CURRENT, null]}

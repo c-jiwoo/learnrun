@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- 012 하루 한 번 달리기 알림 채널(research R8). -->
+    <string name="engagement_reminder_channel_name">러닝 알림</string>
+    <!-- 014 친구 알림 채널(contracts/fcm-messages.md). -->
+    <!-- 018 주간 리포트 알림 채널과 문구(contracts/android-interfaces.md "푸시 WEEKLY_REPORT_READY"). 건강 정보·숫자를 넣지 않는다. -->
+    <string name="weekly_report_channel_name">주간 리포트</string>
+    <string name="weekly_report_ready_text">지난주 리포트가 나왔어요</string>
+</resources>

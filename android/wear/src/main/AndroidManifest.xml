@@ -1,0 +1,75 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+
+    <uses-feature android:name="android.hardware.type.watch" />
+
+    <uses-permission android:name="android.permission.ACTIVITY_RECOGNITION" />
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <!-- 휴대폰+워치 페이스 안내 진동. 설치 때 자동으로 주어지는 일반 권한이다. -->
+    <uses-permission android:name="android.permission.VIBRATE" />
+    <!-- Wear OS 5(API 35) 이하는 BODY_SENSORS, API 36 이상은 READ_HEART_RATE를 쓴다. -->
+    <uses-permission
+        android:name="android.permission.BODY_SENSORS"
+        android:maxSdkVersion="35" />
+    <uses-permission android:name="android.permission.health.READ_HEART_RATE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_HEALTH" />
+    <!-- 화면 꺼짐 중에도 직접 센서를 받도록 측정 세션에서만 CPU를 유지한다. -->
+    <uses-permission android:name="android.permission.WAKE_LOCK" />
+
+    <application
+        android:name=".WearApplication"
+        android:allowBackup="false"
+        android:icon="@mipmap/ic_launcher"
+        android:label="@string/app_name"
+        android:roundIcon="@mipmap/ic_launcher_round"
+        android:supportsRtl="true"
+        android:theme="@android:style/Theme.DeviceDefault">
+        <!-- phone 앱 없이 설치·실행은 되지만 기록 저장은 phone과 연동한다(013). -->
+        <meta-data
+            android:name="com.google.android.wearable.standalone"
+            android:value="false" />
+
+        <!-- phone의 권한 딥링크와 런처가 같은 화면을 여러 개 쌓지 않게 한 task에 하나만 둔다. 새 요청은 onNewIntent로 받는다. -->
+        <activity
+            android:name=".WearMainActivity"
+            android:exported="true"
+            android:launchMode="singleTask">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+            <!-- phone 설정의 "워치에서 권한 허용"이 RemoteActivityHelper로 연다(core:data WatchRemoteLauncher.WATCH_APP_URI). -->
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data
+                    android:host="watch"
+                    android:pathPrefix="/permission"
+                    android:scheme="learnrun" />
+            </intent-filter>
+        </activity>
+
+        <!-- phone의 PHONE_WATCH 명령·시각 보정을 받는다(core:data WatchDataLayerPaths.MESSAGE_PATH). -->
+        <service
+            android:name=".connection.WearMessageListenerService"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="com.google.android.gms.wearable.MESSAGE_RECEIVED" />
+                <data
+                    android:host="*"
+                    android:pathPrefix="/learnrun/watch/message"
+                    android:scheme="wear" />
+            </intent-filter>
+        </service>
+
+        <!-- fake flavor에서는 비활성화하고 P2의 Fake 계약으로 교체한다. -->
+        <service
+            android:name=".sensor.WearExerciseService"
+            android:enabled="${platformWatchServiceEnabled}"
+            android:exported="false"
+            android:foregroundServiceType="health" />
+    </application>
+
+</manifest>

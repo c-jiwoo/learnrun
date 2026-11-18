@@ -1,0 +1,101 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- 홈 디오라마(위 줄·요약 카드·섬 이름표) -->
+    <string name="stage_home_banner_stage">적정 스테이지</string>
+    <string name="stage_home_banner_distance">거리</string>
+    <string name="stage_home_banner_time">시간</string>
+    <string name="stage_home_banner_pace">페이스</string>
+    <string name="stage_home_banner_description">적정 스테이지 %1$d, 거리 약 %2$s, 시간 %3$s, 페이스 %4$s. 누르면 전체 여정을 봐요</string>
+    <string name="stage_home_stage_number">스테이지 %1$d</string>
+    <string name="stage_home_xp_unit">XP</string>
+    <string name="stage_home_xp_description">누적 XP %1$s</string>
+    <string name="stage_home_streak_weeks">%1$d주</string>
+    <string name="stage_home_streak_unit">연속</string>
+    <string name="stage_home_streak_description">%1$d주 연속 달성</string>
+    <string name="stage_home_island_zone_stage">%1$s 스테이지 %2$d</string>
+    <string name="stage_home_island_summit">정상 스테이지 %1$d</string>
+    <string name="stage_home_islands_description">하늘에 떠 있는 %1$s 스테이지 %2$d 섬</string>
+    <string name="stage_home_browse_next">다음 스테이지 보기</string>
+    <string name="stage_home_browse_previous">지난 스테이지 보기</string>
+
+    <!-- 섬 위 추천 알약 -->
+    <string name="stage_home_pick_today">오늘 추천</string>
+    <string name="stage_home_pick_more">더 달린다면 · 기록 유지</string>
+    <string name="stage_home_pick_top">최고 스테이지 · 기록 유지</string>
+    <string name="stage_home_pick_summit">정상 · 기록 도전</string>
+
+    <!-- 아래 안내 카드 -->
+    <string name="stage_home_card_close">안내 닫기</string>
+    <string name="stage_home_card_minimize">안내 접기</string>
+    <!-- 내 목표 카드(FR-004, 2026-11-17) -->
+    <string name="stage_home_goal_cap">내 목표까지</string>
+    <string name="stage_home_goal_collapse">내 목표 접기</string>
+    <string name="stage_home_goal_expand">내 목표 펼치기</string>
+    <string name="stage_home_goal_now">지금</string>
+    <string name="stage_home_goal_left_distance">남은 거리</string>
+    <string name="stage_home_goal_left_record">줄일 기록</string>
+    <string name="stage_home_goal_left_duration">남은 시간</string>
+    <string name="stage_home_goal_left_stages">남은 단계</string>
+    <string name="stage_home_goal_stages">%1$d단계</string>
+    <string name="stage_home_goal_description">내 목표 %1$s, %2$d단계 중 %3$d단계</string>
+    <string name="stage_home_card_expand">안내 펼치기</string>
+    <string name="stage_home_card_week">%1$d / %2$d</string>
+    <string name="stage_home_card_week_done_cap">이번 주 %1$d / %2$d</string>
+    <string name="stage_home_card_week_done_title">이번 주 목표를 채웠어요</string>
+    <string name="stage_home_card_week_done_body">일요일이 지나면 %1$d주 연속이 돼요. 이번 주 러닝 알림은 쉬어요.</string>
+    <string name="stage_home_card_week_done_flags">깃발 %1$d개 모았어요</string>
+    <string name="stage_home_card_zone_cap">스테이지 %1$d~%2$d · %3$s</string>
+    <string name="stage_home_card_zone_title">새 지형 %1$s에 들어왔어요</string>
+    <string name="stage_home_card_zone_body">%1$s 섬 %2$d개를 지나면 %3$s. 다음 스테이지는 %4$s %5$s.</string>
+    <string name="stage_home_card_zone_grow">늘어요</string>
+    <string name="stage_home_card_zone_shrink">줄어요</string>
+    <string name="stage_home_card_summit_cap">%1$s 스테이지 %2$d~%3$d</string>
+    <string name="stage_home_card_summit_title">%1$s · 정상까지 스테이지 %2$d개</string>
+    <string name="stage_home_card_summit_body">스테이지 %1$d, %2$s 정상이에요.</string>
+    <string name="stage_home_card_top_cap">%1$s 스테이지 %2$d · %3$s</string>
+    <string name="stage_home_card_top_title">여정 마지막 스테이지를 깼어요</string>
+    <string name="stage_home_card_top_body">다음 목표를 정하면 새 여정이 열려요</string>
+    <string name="stage_home_card_top_keep">기록 유지</string>
+
+    <!-- 오프라인 배너 -->
+    <string name="stage_home_offline_title">인터넷 연결이 끊겼어요</string>
+    <string name="stage_home_offline_pending">기록 %1$d개는 연결되면 올려요</string>
+    <string name="stage_home_offline_body">러닝 기록은 연결되면 알아서 올려요</string>
+
+    <!-- 스테이지 시트 -->
+    <string name="stage_home_sheet_lower_tag">지난 스테이지 · 기록 유지</string>
+    <string name="stage_home_sheet_label_current">스테이지 %1$d · 현재 스테이지</string>
+    <string name="stage_home_sheet_label">스테이지 %1$d</string>
+    <!-- 끝 공백은 리소스에서 잘리므로 \u0020으로 쓴다 -->
+    <string name="stage_home_sheet_recommend_prefix">이번 주 %1$d번째는\u0020</string>
+    <string name="stage_home_sheet_recommend_target">스테이지 %1$d 기록 도전</string>
+    <string name="stage_home_sheet_recommend_suffix">을 추천해요</string>
+    <string name="stage_home_sheet_rules_title">승급 조건</string>
+    <string name="stage_home_sheet_done_label">완료</string>
+    <string name="stage_home_sheet_done_rule">\u0020· %1$s 달리기</string>
+    <string name="stage_home_sheet_pass_label">통과</string>
+    <string name="stage_home_sheet_pass_rule">\u0020· 목표 페이스 유지 %1$d%% 이상</string>
+    <string name="stage_home_sheet_passed_on">%1$d월 %2$d일</string>
+    <string name="stage_home_sheet_passed">에 통과하고 스테이지 %1$d에 올라갔어요.</string>
+    <string name="stage_home_sheet_separator">·</string>
+    <string name="stage_home_sheet_start_current">이 스테이지로 달리기</string>
+    <string name="stage_home_sheet_start_challenge">기록 도전 준비</string>
+    <string name="stage_home_sheet_skip_desc">통과하면 스테이지 %1$d까지 한 번에 올라가요</string>
+    <string name="stage_home_sheet_start_lower">스테이지 %1$d에서 가볍게 달리기</string>
+
+    <!-- 잠긴 스테이지 안내 -->
+    <string name="stage_home_locked_badge">잠김</string>
+    <string name="stage_home_locked_unavailable">아직 목표가 정해지지 않은 스테이지예요.</string>
+
+    <!-- 전체 여정 -->
+    <string name="stage_journey_title">전체 여정</string>
+    <string name="stage_journey_count">%1$d</string>
+    <string name="stage_journey_count_total"> / 스테이지 %1$d</string>
+    <string name="stage_journey_back">홈으로 돌아가기</string>
+    <string name="stage_journey_zone_range">스테이지 %1$d~%2$d</string>
+    <string name="stage_journey_zone_passed">지나온 지형</string>
+    <string name="stage_journey_zone_current">지금 여기</string>
+    <string name="stage_journey_zone_locked">잠김</string>
+    <string name="stage_journey_start">출발</string>
+    <string name="stage_journey_description">스테이지마다 떠 있는 섬 하나씩, 스테이지 1에서 스테이지 %1$d까지 이어진 하늘길. 지금은 %2$s 스테이지 %3$d 섬이에요</string>
+</resources>

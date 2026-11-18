@@ -1,0 +1,35 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  006 달리기 기록 권한과 위치 foreground service(research 1절).
+  앱이 보일 때 시작한 위치 FGS는 사용 중 위치 권한만으로 화면이 꺼져도 위치를 받으므로
+  ACCESS_BACKGROUND_LOCATION은 넣지 않는다.
+-->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+
+    <!-- Android 12+는 FINE을 요청할 때 COARSE도 같이 선언해야 한다. 기록에는 FINE이 필요하다. -->
+    <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
+    <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_LOCATION" />
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <uses-permission android:name="android.permission.ACTIVITY_RECOGNITION" />
+    <uses-permission android:name="android.permission.WAKE_LOCK" />
+    <!-- 버티기 쉬는 시간 제한을 진동으로 알린다(006 FR-044). -->
+    <uses-permission android:name="android.permission.VIBRATE" />
+
+    <queries>
+        <intent>
+            <action android:name="android.intent.action.TTS_SERVICE" />
+        </intent>
+        <package android:name="com.samsung.SMT" />
+    </queries>
+
+    <application>
+        <!-- 프로세스가 죽은 뒤 시스템이 다시 띄우지 않는다(START_NOT_STICKY). 앱을 다시 열 때 이어 간다(FR-005). -->
+        <service
+            android:name=".service.RunTrackingService"
+            android:exported="false"
+            android:foregroundServiceType="location" />
+    </application>
+
+</manifest>

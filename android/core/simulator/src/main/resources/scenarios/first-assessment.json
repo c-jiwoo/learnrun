@@ -1,0 +1,227 @@
+{
+  "schemaVersion": "1.0.0",
+  "scenarioId": "first-assessment",
+  "revision": 1,
+  "name": "첫 측정 15분 후 종료",
+  "seed": "1",
+  "generatorVersion": "simulator-1",
+  "baseline": {
+    "appVersion": "0.1.0",
+    "ruleVersions": {
+      "tracking": "tracking-5"
+    },
+    "initialDataHash": "192dc3ddc297523f81ad5ebda548e6960e038124d34fd55f1f9d8dedc222c694"
+  },
+  "initialData": {
+    "profile": {
+      "user": {
+        "id": "00000000-0015-4000-8000-000000000001",
+        "provider": "GOOGLE",
+        "nickname": "러너",
+        "createdAt": "2026-10-01T00:00:00Z",
+        "deletionRequestedAt": null,
+        "status": "ACTIVE"
+      },
+      "profile": {
+        "userId": "00000000-0015-4000-8000-000000000001",
+        "fields": {
+          "nickname": "러너",
+          "experience": "CURRENT",
+          "axis": "DURATION",
+          "targetDistanceMeters": null,
+          "goal": {
+            "axis": "DURATION",
+            "durationMs": 1800000
+          },
+          "weeklyFrequency": 3,
+          "currentWeightKg": 65.0,
+          "birthYear": 1995,
+          "defaultRunMode": "PHONE",
+          "defaultPhonePosition": "POCKET",
+          "notificationTime": null,
+          "notificationDays": []
+        },
+        "revision": 1,
+        "updatedAt": "2026-10-13T07:00:00Z"
+      }
+    },
+    "history": [],
+    "checkIn": null,
+    "weather": [],
+    "startCondition": {
+      "start": {
+        "kind": "ASSESSMENT",
+        "goalSnapshot": {
+          "kind": "ASSESSMENT",
+          "goal": {
+            "axis": "DURATION",
+            "durationMs": 1800000
+          },
+          "ladderId": null,
+          "stageNumber": null,
+          "assessmentConfiguration": "COMFORTABLE",
+          "safetyLimitMs": 5400000
+        },
+        "mode": "PHONE",
+        "startedAt": "2026-10-20T06:00:00Z",
+        "axis": "DURATION",
+        "targetDistanceMeters": null,
+        "ladderId": null,
+        "currentStageNumber": null,
+        "selectedStageNumber": null,
+        "challengeStageNumber": null,
+        "challengeGoal": null,
+        "targetPace": null,
+        "zoneId": "Asia/Seoul",
+        "localDate": "2026-10-20",
+        "belongingWeek": "2026-10-19",
+        "weightKg": 65.0,
+        "weightSource": "DEFAULT",
+        "phonePosition": "POCKET",
+        "checkIn": null,
+        "aiConsentId": null,
+        "trainingConsentId": null
+      },
+      "policyInput": null
+    },
+    "stage": null,
+    "externalResponses": {
+      "weather": null,
+      "dem": null,
+      "watchRetry": null,
+      "healthConnect": null
+    }
+  },
+  "clock": {
+    "startedAt": "2026-10-20T15:00:00+09:00",
+    "zoneId": "Asia/Seoul",
+    "monotonicOriginNanos": "1000000000000",
+    "bootCount": 3
+  },
+  "endAtMs": 900000,
+  "inputIntervalMs": 1000,
+  "initialSpeed": 60,
+  "runner": {
+    "fitness": "NORMAL",
+    "basePaceSecPerKm": 435.0,
+    "baseHeartRateBpm": 150.0,
+    "maxHeartRateBpm": 190.0,
+    "baseCadenceSpm": 170.0,
+    "movement": "RUN",
+    "walkPaceSecPerKm": 720.0,
+    "walkCadenceSpm": 100.0,
+    "overrides": {
+      "pace": null,
+      "heartRate": null,
+      "cadence": null
+    },
+    "fatigueCurve": {
+      "enabled": false,
+      "startAtMs": 0,
+      "durationMs": 60000,
+      "endPaceSecPerKm": 435.0,
+      "endHeartRateBpm": 150.0,
+      "endCadenceSpm": null
+    }
+  },
+  "course": {
+    "courseId": "han-river-east",
+    "revision": 1,
+    "name": "한강 동쪽 직선 4.4km",
+    "points": [
+      {
+        "lat": 37.5,
+        "lon": 127.0,
+        "altitudeMeters": 10.0
+      },
+      {
+        "lat": 37.5,
+        "lon": 127.025,
+        "altitudeMeters": 10.0
+      },
+      {
+        "lat": 37.5,
+        "lon": 127.05,
+        "altitudeMeters": 10.0
+      }
+    ],
+    "repeatCount": 1,
+    "sections": []
+  },
+  "events": [
+    {
+      "eventId": "finish",
+      "atMs": 900000,
+      "order": 0,
+      "kind": "RUN_COMMAND",
+      "payload": {
+        "action": "FINISH"
+      }
+    }
+  ],
+  "capabilities": {
+    "tracking": "REQUIRED",
+    "fatigue": "UNUSED",
+    "report": "UNUSED",
+    "watch": "UNUSED"
+  },
+  "comparison": {
+    "precisionVersion": "simulator-1",
+    "recordIdentity": "logical-mapping"
+  },
+  "expected": {
+    "inputDigest": "ff4baa41efe9fe6590d1783d2f46fd0aa1a7d03445c25839d7d6545d49129030",
+    "assertions": [
+      {
+        "id": "end-by-user",
+        "feature": "tracking",
+        "atMs": 900000,
+        "target": "record",
+        "path": "/trackingEndReason",
+        "operator": "equals",
+        "value": "USER"
+      },
+      {
+        "id": "no-pause",
+        "feature": "tracking",
+        "atMs": 900000,
+        "target": "record",
+        "path": "/pauses",
+        "operator": "absent"
+      },
+      {
+        "id": "start-cue-once",
+        "feature": "tracking",
+        "atMs": 900000,
+        "target": "coaching",
+        "path": "/assessment.start",
+        "operator": "count",
+        "value": 1
+      },
+      {
+        "id": "no-goal-reached",
+        "feature": "tracking",
+        "atMs": 900000,
+        "target": "coaching",
+        "path": "/assessment.goal_reached",
+        "operator": "absent"
+      },
+      {
+        "id": "no-stopped-cue",
+        "feature": "tracking",
+        "atMs": 900000,
+        "target": "coaching",
+        "path": "/assessment.stopped",
+        "operator": "absent"
+      },
+      {
+        "id": "no-split-cue",
+        "feature": "tracking",
+        "atMs": 900000,
+        "target": "coaching",
+        "path": "/split.km",
+        "operator": "absent"
+      }
+    ]
+  }
+}

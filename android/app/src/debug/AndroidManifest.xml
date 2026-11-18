@@ -1,0 +1,75 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- debug 빌드에만 합쳐진다. 운영 빌드에는 샘플 주입 화면이 없다. -->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+
+    <!-- 로컬 서버(http://10.0.2.2:8080 등) cleartext 허용. main manifest에는 networkSecurityConfig가 없어 debug에만 붙는다. -->
+    <application android:networkSecurityConfig="@xml/debug_network_security_config">
+        <!-- debug에는 런처 항목이 여럿이라 getLaunchIntentForPackage가 아래 debug 화면을 먼저 고른다. 그 함수는 INFO category를
+             LAUNCHER보다 먼저 찾으므로 MainActivity에만 붙여, 알림(006 달리기·012 리마인더·014 친구)을 누르면 본 앱이 열리게 한다. -->
+        <activity
+            android:name=".MainActivity"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.INFO" />
+            </intent-filter>
+        </activity>
+
+        <!-- 앱 내비게이션을 건드리지 않으려고 별도 런처 항목으로 연다. -->
+        <activity
+            android:name=".debug.SampleInjectorActivity"
+            android:exported="true"
+            android:label="@string/sample_injector_label"
+            android:taskAffinity="com.learnrun.debug.sample">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity>
+        <!-- 006 "샘플 목표로 시작". 005 시작 화면 없이 달리기 엔진을 확인한다. -->
+        <activity
+            android:name=".debug.SampleRunActivity"
+            android:exported="true"
+            android:label="@string/sample_run_label"
+            android:taskAffinity="com.learnrun.debug.run">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity>
+        <!-- 화면 프로토타입. spec과 연결하지 않은 화면을 상태별로 본다(:prototype). -->
+        <activity
+            android:name=".debug.PrototypeGalleryActivity"
+            android:exported="true"
+            android:label="@string/prototype_gallery_label"
+            android:taskAffinity="com.learnrun.debug.prototype">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity>
+        <!-- 015 러닝 시뮬레이터. 시나리오 재생과 웹 대시보드 서버를 켠다. -->
+        <activity
+            android:name=".simulator.ui.SimulatorActivity"
+            android:exported="true"
+            android:label="@string/simulator_label"
+            android:taskAffinity="com.learnrun.debug.simulator">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity>
+        <!-- 012 알림 확인 메뉴. 다음 알람 즉시 실행·시각 지정·다른 기기에서 저장으로 quickstart 24~39를 확인한다(T087). -->
+        <activity
+            android:name=".debug.ReminderDebugActivity"
+            android:exported="true"
+            android:label="@string/reminder_debug_label"
+            android:taskAffinity="com.learnrun.debug.reminder">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity>
+    </application>
+
+</manifest>

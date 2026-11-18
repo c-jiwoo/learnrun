@@ -1,0 +1,136 @@
+@import "tailwindcss";
+
+/*
+ * 디자인 토큰. 원본은 레포 루트 DESIGN.md다.
+ * 값을 바꾸거나 새로 추가할 때는 DESIGN.md를 먼저 고친 뒤 여기에 옮긴다.
+ * 페이지 코드에는 hex 색이나 text-[13px] 같은 임의 값을 쓰지 않고 아래 토큰 유틸리티만 쓴다.
+ * 다크 모드는 디자인 전이라 정의하지 않는다(DESIGN.md 커스텀 테마).
+ */
+@theme {
+  /* 바탕·표면 */
+  --color-screen: #f7f8ff;
+  --color-surface: #ffffff;
+  --color-surface-sunken: #eef1f8;
+  --color-surface-tint: #f1f4ff;
+  --color-field: #f4f6fb;
+  --color-card-lip: #dce2f1;
+  --color-key-lip: #d5dcef;
+  --color-inverse-surface: #141a2e;
+
+  /* 글자 */
+  --color-text-primary: #141a2e;
+  --color-text-strong: #3e4660;
+  --color-text-secondary: #56607a;
+  --color-text-disabled: #8a92a6;
+  --color-on-accent: #ffffff;
+
+  /* 강조 */
+  --color-primary-start: #5c76ff;
+  --color-primary-end: #7c4dff;
+  --color-primary-lip: #2f33b8;
+  --color-primary-text: #2e46d8;
+  --color-accent-text: #5b2fd6;
+
+  /* 위험·주의 */
+  --color-danger-start: #ff7a68;
+  --color-danger-end: #e5483a;
+  --color-danger-lip: #a8281d;
+  --color-caution-text: #b8461a;
+
+  /* 상태 */
+  --color-success: #1db97a;
+  --color-success-text: #17714a;
+  --color-warning: #e0a21e;
+  --color-warning-text: #8a4e0e;
+  --color-warning-background: #fff4e0;
+  --color-success-background: #ddf5ea;
+  --color-danger-background: #fde7e3;
+
+  /* 글꼴. 변수는 app/layout.tsx의 next/font가 채운다. */
+  --font-sans: var(--font-noto-sans-kr), system-ui, sans-serif;
+  --font-display: var(--font-jua), var(--font-noto-sans-kr), sans-serif;
+  --font-number: var(--font-manrope), system-ui, sans-serif;
+
+  /* 타이포그래피. 글꼴은 font-display·font-sans·font-number와 함께 쓴다. */
+  --text-display: 32px;
+  --text-display--line-height: 38px;
+  --text-display--letter-spacing: -0.01em;
+  --text-headline: 23px;
+  --text-headline--line-height: 27px;
+  --text-headline--letter-spacing: -0.01em;
+  --text-title: 16px;
+  --text-title--line-height: 1.35;
+  --text-title--font-weight: 700;
+  --text-body: 15px;
+  --text-body--line-height: 1.45;
+  --text-body-small: 13px;
+  --text-body-small--line-height: 1.45;
+  --text-label: 14px;
+  --text-label--line-height: 1.3;
+  --text-label--font-weight: 700;
+  --text-caption: 12px;
+  --text-caption--line-height: 1.45;
+  --text-micro: 11px;
+  --text-micro--line-height: 1.3;
+  --text-micro--font-weight: 700;
+  --text-number-hero: 64px;
+  --text-number-hero--line-height: 64px;
+  --text-number-hero--letter-spacing: -0.05em;
+  --text-number-hero--font-weight: 800;
+  --text-number-large: 40px;
+  --text-number-large--line-height: 40px;
+  --text-number-large--letter-spacing: -0.05em;
+  --text-number-large--font-weight: 800;
+
+  /* 간격. p-lg, gap-md, px-screen처럼 쓴다. */
+  --spacing-xxs: 4px;
+  --spacing-xs: 6px;
+  --spacing-sm: 8px;
+  --spacing-md: 12px;
+  --spacing-lg: 16px;
+  --spacing-xl: 20px;
+  --spacing-xxl: 24px;
+  --spacing-screen: 16px;
+  --spacing-section: 14px;
+  --spacing-card: 18px;
+
+  /* 반경 */
+  --radius-card: 26px;
+  --radius-sheet: 30px;
+  --radius-key: 18px;
+  --radius-segment: 20px;
+  --radius-segment-option: 15px;
+  --radius-inset: 18px;
+  --radius-badge: 10px;
+
+  /* 크기 */
+  --spacing-touch-target: 48px;
+  --spacing-primary-button: 58px;
+  --spacing-secondary-button: 52px;
+  --spacing-icon: 20px;
+
+  /* 웹 어드민(016). DESIGN.md "웹 어드민" 절 */
+  --spacing-admin-sidebar: 240px;
+  --spacing-admin-content: 1200px;
+  --spacing-admin-row: 48px;
+  --spacing-admin-dialog: 480px;
+  --spacing-admin-chart: 160px;
+  /* 로그 JSON 원문(DESIGN.md fontMono). */
+  --font-mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+
+  /* 그림자·키캡: 면 아래 lip 한 겹과 퍼지는 그림자. 누르면 lip이 줄어든 만큼(key-press) 면을 내린다. */
+  --spacing-key-press: 3px;
+  --shadow-card: 0 5px 0 var(--color-card-lip), 0 18px 34px rgb(36 48 96 / 0.13);
+  --shadow-key: 0 4px 0 var(--color-key-lip), 0 10px 22px rgb(36 48 96 / 0.1);
+  --shadow-key-pressed: 0 1px 0 var(--color-key-lip), 0 10px 22px rgb(36 48 96 / 0.1);
+  --shadow-primary: 0 5px 0 var(--color-primary-lip), 0 16px 26px rgb(61 90 254 / 0.32);
+  --shadow-primary-pressed: 0 2px 0 var(--color-primary-lip), 0 16px 26px rgb(61 90 254 / 0.32);
+  /* 위험 키: 주요 키와 같은 lip 두께에 danger-lip을 쓴다(DESIGN.md 그림자·키캡). 퍼지는 그림자는 쓰지 않는다. */
+  --shadow-danger: 0 5px 0 var(--color-danger-lip);
+  --shadow-danger-pressed: 0 2px 0 var(--color-danger-lip);
+}
+
+body {
+  background-color: var(--color-screen);
+  color: var(--color-text-primary);
+}

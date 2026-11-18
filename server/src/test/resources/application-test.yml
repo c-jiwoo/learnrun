@@ -1,0 +1,41 @@
+# 016: 관리 포트는 테스트마다 빈 포트를 쓴다. Jenkins가 같은 호스트에서 8081을 쓰기 때문이다.
+management:
+  server:
+    port: 0
+learnrun:
+  jwt:
+    signing-key: test-signing-key-0123456789abcdef-0123456789abcdef
+  google:
+    client-ids: test-client-id.apps.googleusercontent.com
+  # 테스트는 삭제 job을 직접 호출한다.
+  account-purge:
+    cron: "-"
+  # run 만료 job도 직접 호출한다.
+  run-expiry:
+    cron: "-"
+  # 010: 테스트는 피드백 worker를 직접 한 번씩 돌리고, fake provider가 받은 prompt로 호출 수를 센다.
+  feedback:
+    # 010 테스트는 문장형을 전제로 한다. 세 칸 테스트는 prompt-version을 report-v1로 직접 정한다.
+    prompt-version: feedback-v1
+    worker:
+      enabled: false
+    fake:
+      record-prompts: true
+    # 018: 주간 리포트 scheduler·worker·notifier도 테스트가 직접 부른다.
+    weekly:
+      enabled: false
+  # 014: 테스트는 정리 job을 직접 호출한다.
+  # push 전송을 같은 쓰레드에서 돌려 결과를 바로 본다.
+  push:
+    executor:
+      sync: true
+  # 016: 운영자 로그인 테스트용 tailnet login과 공유 비밀값(AdminApiTest.OPERATOR_EMAIL·WEB_SECRET).
+  operator:
+    logins: Operator@Example.com
+    web-secret: test-admin-web-secret
+  # 016: 보관 기간 정리 job은 테스트가 직접 호출한다.
+  admin:
+    retention-cron: "-"
+  training:
+    collector-cron: "-"
+    purge-cron: "-"

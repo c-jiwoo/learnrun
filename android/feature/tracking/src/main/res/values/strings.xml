@@ -1,0 +1,167 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- 종료 중 아래 띠. 저장하지 않는 3분 미만 종료·목표 전 종료·목표를 채운 종료를 나눈다(2026-11-16). -->
+    <string name="run_finish_ending">러닝을 끝내고 있어요</string>
+    <string name="run_finish_saving">기록을 저장하고 있어요</string>
+    <string name="run_finish_saving_goal">목표를 채웠어요. 기록을 저장하고 있어요</string>
+    <string name="run_finish_save_failed">기록을 저장하지 못했어요</string>
+    <string name="run_finish_retry">저장 다시 시도</string>
+    <!-- 진행 중 알림(006 research 1절, FR-001). 채널 이름은 설정 앱 알림 목록에 보인다. -->
+    <string name="tracking_channel_name">러닝 기록</string>
+    <string name="tracking_notification_title">달리는 중</string>
+    <string name="tracking_notification_paused_title">일시정지했어요</string>
+    <string name="tracking_notification_distance">%1$s km</string>
+    <string name="tracking_action_pause">일시정지</string>
+    <string name="tracking_action_resume">다시 달리기</string>
+    <string name="tracking_action_finish">종료</string>
+    <string name="tracking_pause_long_title">러닝을 종료할까요?</string>
+    <string name="tracking_pause_long_text">30분째 멈춰 있어요. 이어서 달리거나 끝내요.</string>
+    <!-- 달리기 화면(FR-002·FR-003). -->
+    <string name="run_remaining_time">남은 시간</string>
+    <string name="run_remaining_distance">남은 거리</string>
+    <string name="run_moving_time">이동 시간</string>
+    <string name="run_distance_unit">km</string>
+    <string name="run_current_pace">현재 페이스</string>
+    <string name="run_average_pace">평균 페이스</string>
+    <string name="run_cadence">케이던스</string>
+    <string name="run_heart_rate">심박</string>
+    <string name="run_no_value">-</string>
+    <string name="run_paused">일시정지 중</string>
+    <string name="run_stopped">멈췄어요</string>
+    <string name="run_signal_lost">위치 신호가 약해요</string>
+    <string name="run_pause">일시정지</string>
+    <string name="run_resume">다시 달리기</string>
+    <string name="run_finish_hold">길게 눌러 종료</string>
+    <!-- 종료 키를 짧게 눌렀을 때 키 위에 잠깐 띄우는 안내(S15P31E104-575). -->
+    <string name="run_finish_hold_hint">길게 눌러 끝내요</string>
+    <string name="run_distance">거리</string>
+    <string name="run_pace_range">%1$s~%2$s</string>
+    <!-- 위쪽 지도. 말풍선은 지금 위치 위에 뜬다. -->
+    <string name="run_map_description">지도. 지금까지 %1$s km 달렸어요.</string>
+    <string name="run_map_now">지금 %1$s</string>
+    <string name="run_map_paused">여기서 멈췄어요</string>
+    <string name="run_map_goal">%1$s 달성</string>
+    <string name="run_map_lost">%1$s에서 멈춤</string>
+    <string name="run_map_expand">아래로 당기면 지도를 크게 볼 수 있어요</string>
+    <string name="run_map_locate">내 위치로 지도 옮기기</string>
+    <string name="run_map_collapse">위로 올리면 러닝 화면으로 돌아가요</string>
+    <!-- 남은 시간 카드의 연속 구간 진행. -->
+    <string name="run_streak_progress">이어 달린 시간 %1$s</string>
+    <string name="run_streak_progress_segment">연속 구간 %1$d · 이어 달린 시간 %2$s</string>
+    <string name="run_streak_label">연속 구간 %1$d · 이어 달린 시간</string>
+    <!-- 늘리기는 연속 조건이 없어 진행 막대에 "달린 시간"만 쓴다(006 FR-038). -->
+    <string name="run_streak_label_extend">달린 시간</string>
+    <string name="run_streak_ends">연속 구간 %1$d은 여기서 끝나요</string>
+    <!-- 보조 지표. -->
+    <string name="run_cadence_spm">케이던스 spm</string>
+    <string name="run_cadence_target">케이던스 · 목표 %1$d</string>
+    <string name="run_best_streak">최고 연속</string>
+    <string name="run_heart_rate_none">심박 · 워치 없음</string>
+    <string name="run_heart_rate_waiting">심박 · 최근 심박 없음</string>
+    <string name="run_heart_rate_disconnected">심박 · 워치 연결 끊김</string>
+    <string name="run_heart_rate_permission">심박 · 워치 권한 필요</string>
+    <string name="run_distance_paused">거리 · 멈춤</string>
+    <string name="run_next_segment">다음 구간</string>
+    <!-- 페이스 카드. 범위 밖이면 목표와의 차이를 알려 준다. 60초가 넘으면 "16분 43초"처럼 분·초로 쓴다. -->
+    <string name="run_pace_slow_down">%1$s 늦춰요</string>
+    <string name="run_pace_speed_up">%1$s 당겨요</string>
+    <string name="run_pace_waiting">--\'--\"</string>
+    <string name="run_pace_waiting_tag">신호 대기</string>
+    <!-- 지도 위 마지막 음성 안내 말풍선. -->
+    <string name="run_voice_muted">코칭 음성을 껐어요</string>
+    <string name="run_voice_fast">속도를 조금 줄이세요</string>
+    <string name="run_voice_cadence">발걸음이 느려졌어요, 박자에 맞춰 달리세요</string>
+    <string name="run_coaching_mute">코칭 음성 끄기</string>
+    <string name="run_coaching_unmute">코칭 음성 켜기, 지금 꺼져 있어요</string>
+    <string name="run_gps_weak_title">위치 신호가 약해요</string>
+    <string name="run_gps_weak_body">이 구간은 판정에서 빼요</string>
+    <!-- 일시정지 카드. -->
+    <string name="run_paused_for">멈춘 지</string>
+    <string name="run_paused_manual_title">잠깐 멈췄어요</string>
+    <string name="run_paused_notice_title">다시 달리면 새 구간이에요</string>
+    <!-- 이어 달리는 시간 축의 연속 시간 조건. 러닝 종류별로 다르게 말한다(006 FR-040). -->
+    <string name="run_rule_challenge_streak">기록 도전은 %1$d분을 한 번에 이어 달려야 승급해요.</string>
+    <string name="run_rule_maintenance_streak">기록 유지는 %1$d분을 한 번에 이어 달려야 완료돼요.</string>
+    <string name="run_rule_challenge_no_promotion">이번 기록 도전으로는 승급하지 않아요.</string>
+    <string name="run_distance_km">거리 km</string>
+    <!-- 자동 종료를 끈 러닝의 목표 도달 카드(006 FR-025, 2026-11-17. 2026-11-11 전 문구 그대로). -->
+    <string name="run_goal_tag">목표 달성</string>
+    <string name="run_goal_title">오늘 목표를 달성했어요!</string>
+    <string name="run_goal_body">%1$d분을 한 번에 이어 달렸어요. 끝낼 때까지 기록은 계속 남아요.</string>
+    <!-- 연속 조건이 없는 달리기(거리를 채우는 달리기 등). 연속 시간을 말하지 않는다(006 FR-038·FR-039). -->
+    <string name="run_goal_body_distance">목표 %1$s km를 채웠어요. 끝낼 때까지 기록은 계속 남아요.</string>
+    <string name="run_goal_body_plain">끝낼 때까지 기록은 계속 남아요.</string>
+    <string name="run_goal_streak">연속 달성</string>
+    <string name="run_goal_recording">지금도 기록 중 · 경과</string>
+    <string name="run_goal_note">더 달려도 통과 판정은 %1$d분 구간까지만 해요.</string>
+    <string name="run_goal_note_distance">더 달려도 통과 판정은 %1$s km 지점까지만 해요.</string>
+    <string name="run_goal_note_plain">목표를 채운 뒤에 달린 구간은 통과 판정에 넣지 않아요.</string>
+    <string name="run_goal_finish">길게 눌러 끝내고 결과 보기</string>
+    <string name="run_continue">계속 달리기</string>
+    <!-- 목표 전 종료 확인. -->
+    <string name="run_end_title">아직 목표 전이에요</string>
+    <string name="run_end_body_prefix">"지금 끝내면 "</string>
+    <string name="run_end_body_emphasis">실패</string>
+    <string name="run_end_body_emphasis_maintenance">미완료</string>
+    <string name="run_end_body_suffix">로 저장돼요.</string>
+    <!-- 이동 시간이 워밍업에 못 미치면 저장하지 않으므로(009 FR-006) 미완료·실패 저장 문구 대신 쓴다. 규칙 숫자는 넣지 않는다(S15P31E104-575). -->
+    <string name="run_end_body_discard">지금 끝내면 이 기록은 저장되지 않아요</string>
+    <string name="run_end_body_assessment">지금 끝내면 여기까지 잰 값으로 측정이 끝나요. 이동 시간 %1$d분, 거리 %2$dm를 못 채우면 무효라 다시 재야 해요.</string>
+    <!-- designsystem의 run_end_goal(종료 사유)과 이름이 겹치면 앱에서 한쪽 값이 덮인다(S15P31E104-581). -->
+    <string name="run_end_confirm_goal">목표 %1$s</string>
+    <string name="run_end_left">%1$s만 더 이어 달리면 돼요</string>
+    <string name="run_end_hold">길게 눌러 종료</string>
+    <string name="run_minutes_seconds">%1$d분 %2$d초</string>
+    <string name="run_minutes">%1$d분</string>
+    <string name="run_seconds">%1$d초</string>
+    <!-- 위치 끊김. -->
+    <string name="run_lost_title">위치가 끊겨\n기록을 멈췄어요</string>
+    <string name="run_lost_body">위치 서비스가 꺼졌어요. 여기까지 기록은 저장했어요</string>
+    <string name="run_lost_moving">이동 시간</string>
+    <string name="run_lost_note">목표 %1$d분에 못 미쳐 실패로 저장돼요</string>
+    <string name="run_lost_result">결과 보기</string>
+    <string name="run_lost_settings">위치 설정 열기</string>
+    <string name="run_recovery_title">이어서 달릴까요?</string>
+    <string name="run_recovery_message">앱이 꺼진 동안은 기록하지 않았어요. %1$s km에서 이어 가요.</string>
+    <string name="run_recovery_resume">이어 달리기</string>
+    <string name="run_recovery_finish">여기서 종료</string>
+    <string name="run_notice_notification">알림이 꺼져 있어도 기록은 계속돼요</string>
+    <string name="run_notice_cadence">케이던스는 기록되지 않아요.</string>
+    <string name="run_notice_watch_start_failed">워치 측정을 시작하지 못했어요. 휴대폰으로 기록해요.</string>
+    <string name="run_notice_watch_disconnected">워치 연결이 끊겼어요. 휴대폰으로 계속 기록해요.</string>
+    <string name="run_notice_voice">한국어 음성이 없어 음성 안내를 할 수 없어요. 기록은 계속돼요.</string>
+    <string name="run_notice_close">닫기</string>
+    <!-- 음성 안내 설정(FR-022). -->
+    <string name="voice_guidance_title">음성 안내</string>
+    <string name="voice_guidance_back">설정으로 돌아가기</string>
+    <string name="voice_guidance_description">끄면 구간·페이스 안내를 말하지 않아요. 기록과 판정은 그대로예요.</string>
+    <!-- 페이스 게이지(FR-017). 색과 함께 라벨로도 구분한다. -->
+    <string name="pace_slow">느림</string>
+    <string name="pace_in_range">목표 범위</string>
+    <string name="pace_fast">빠름</string>
+    <string name="pace_slow_tag">느려요</string>
+    <string name="pace_fast_tag">빨라요</string>
+    <!-- 메트로놈(FR-027·FR-028). -->
+    <string name="metronome_title">메트로놈</string>
+    <string name="metronome_target">목표 %1$d SPM</string>
+    <string name="metronome_turn_on">켜기</string>
+    <string name="metronome_turn_off">끄기</string>
+    <string name="metronome_turn_on_description">메트로놈 켜기, 목표 %1$d SPM</string>
+    <string name="metronome_turn_off_description">메트로놈 끄기, 목표 %1$d SPM</string>
+    <string name="metronome_suggestion">발걸음이 느려졌어요. 메트로놈을 켜 볼까요?</string>
+    <!-- 늘리기는 멈춤·일시정지 뒤에도 이어 세므로 "한 번에"를 쓰지 않는다(006 FR-038·FR-040, 2026-11-12). -->
+    <string name="run_rule_extend_challenge">%1$s 채우고 그 안에 %2$skm를 달려야 승급해요.</string>
+    <string name="run_rule_extend_maintenance">%1$s 채워야 완료돼요</string>
+    <string name="run_rule_hold_challenge">%1$s 한 번에 이어 달려야 승급해요.</string>
+    <string name="run_rule_hold_maintenance">%1$s 한 번에 이어 달려야 완료돼요.</string>
+    <string name="run_end_distance_summary">지금까지 %1$skm · 목표 %2$skm</string>
+    <string name="run_end_hold_distance">최고 연속 %1$skm · 목표 %2$skm</string>
+    <string name="run_paused_resume_notice">다시 달리면 기록을 이어 가요</string>
+    <!-- 버티기 쉬는 시간 제한(006 FR-044). 멈춤·일시정지가 30초 이어지면 자동으로 끝난다. 안내는 남은 초 제목만 둔다. -->
+    <string name="run_paused_rest_title">%1$d초 뒤 러닝이 끝나요</string>
+    <string name="run_stopped_rest">멈췄어요 · %1$d초 뒤 종료</string>
+    <string name="run_streak_continues">다시 달리면 이어서 세어요</string>
+    <string name="run_distance_value">%1$skm</string>
+    <string name="run_object_eul">%1$s을</string>
+    <string name="run_object_reul">%1$s를</string>
+</resources>
